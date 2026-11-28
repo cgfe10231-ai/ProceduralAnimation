@@ -42,7 +42,8 @@ from src.motion.body_kinematics import (
     BodyVelocityState,
     enrich_motion_state_with_kinematics,
 )
-from src.motion.contact_force_solver import ContactConstraintSpec
+from src.motion.closed_loop_dynamics import ClosedLoopFrameTelemetry, ClosedLoopStepStatus
+from src.motion.contact_force_solver import ContactConstraintSpec, ContactSolverStatus
 from src.motion.contact_model import (
     ContactLifecycle,
     ContactRecord,
@@ -59,6 +60,7 @@ from src.motion.contact_model import (
 from src.motion.forward_dynamics import (
     ForwardDynamicsState,
     InertiaTensor3x3,
+    mat3_multiply_vec,
     mat3_transpose,
     quat_to_rot_matrix,
 )
@@ -554,6 +556,262 @@ def convert_effective_contacts_to_force_constraints(
             contact_tolerance=tolerance,
         )
     return tuple(constraints[contact_id] for contact_id in sorted(constraints))
+
+
+# [INTRODUCED 2026-11-28T20:37:31+08:00]
+# TASK: TASK 7C-3
+# CLASS: DynamicsMotionTarget
+# PURPOSE: Preserve a complete world-space candidate root pose and the admitted dynamics prediction.
+# REASON: Carry all six pose degrees of freedom before existing consumers can accept full orientation.
+@dataclass(frozen=True)
+class DynamicsMotionTarget:
+    """WORLD_Z_UP candidate pose and predictions for one admitted dynamics step.
+
+    The root quaternion is an active (w, x, y, z) Body-to-World rotation.
+    Position is in m, velocity in m/s, acceleration in m/s², angular momentum
+    in kg·m²/s, angular momentum rate in N·m, and time in s. Predictions
+    represent the equivalent rigid body; the production rig has yet to solve them.
+    """
+
+    source_frame: int
+    target_frame: int
+    source_time_sec: float
+    target_time_sec: float
+    dt: float
+    root_position_world: Tuple[float, float, float]
+    root_orientation_quat_world: Tuple[float, float, float, float]
+    predicted_com_position_world: Tuple[float, float, float]
+    predicted_com_velocity_world: Tuple[float, float, float]
+    predicted_angular_momentum_about_com_world: Tuple[float, float, float]
+    actual_linear_acceleration_world: Tuple[float, float, float]
+    actual_angular_momentum_rate_world: Tuple[float, float, float]
+    step_status: ClosedLoopStepStatus
+    solver_status: ContactSolverStatus
+    is_control_feasible: bool
+    is_target_satisfied: bool
+
+
+# [INTRODUCED 2026-11-28T20:37:31+08:00]
+# TASK: TASK 7C-3
+# FUNCTION: convert_dynamics_result_to_motion_target
+# PURPOSE: Admit a same-source dynamics step and map its complete SE(3) prediction into a candidate root goal.
+# REASON: Keep the measured local Root-CoM offset and preserve full rotation without resampling or solving.
+def convert_dynamics_result_to_motion_target(
+    body_motion: BodyMotionState,
+    source_state: ForwardDynamicsState,
+    dynamics_result: ClosedLoopFrameTelemetry,
+    *,
+    target_frame: int,
+    target_time_sec: float,
+    dt: float,
+) -> DynamicsMotionTarget:
+    """Map admitted telemetry without advancing either pipeline or solving the rig."""
+    for name, value, expected in (
+        ("body_motion", body_motion, BodyMotionState),
+        ("source_state", source_state, ForwardDynamicsState),
+        ("dynamics_result", dynamics_result, ClosedLoopFrameTelemetry),
+    ):
+        if not isinstance(value, expected):
+            raise TypeError(f"{name} must be a {expected.__name__}")
+
+    pose, velocity = body_motion.pose, body_motion.velocity
+    next_state = dynamics_result.state_next
+    step_status, solver_status = dynamics_result.step_status, dynamics_result.solver_status
+    for name, value, expected in (
+        ("body_motion.pose", pose, BodyPoseSnapshot),
+        ("body_motion.velocity", velocity, BodyVelocityState),
+        ("dynamics_result.state_current", dynamics_result.state_current, ForwardDynamicsState),
+        ("dynamics_result.state_next", next_state, ForwardDynamicsState),
+        ("source_state.inertia_tensor_body", source_state.inertia_tensor_body, InertiaTensor3x3),
+        ("state_next.inertia_tensor_body", next_state.inertia_tensor_body, InertiaTensor3x3),
+        ("step_status", step_status, ClosedLoopStepStatus),
+        ("solver_status", solver_status, ContactSolverStatus),
+    ):
+        if not isinstance(value, expected):
+            raise TypeError(f"{name} must be a {expected.__name__}")
+
+    for name, value in (
+        ("pose.frame", pose.frame),
+        ("dynamics_result.frame_index", dynamics_result.frame_index),
+        ("target_frame", target_frame),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"{name} must be a non-boolean integer")
+    if dynamics_result.frame_index != pose.frame:
+        raise ValueError("dynamics_result.frame_index must equal the source pose frame")
+    if target_frame <= pose.frame:
+        raise ValueError("target_frame must be greater than the source pose frame")
+    if dynamics_result.state_current is not source_state:
+        raise ValueError("dynamics_result.state_current must be the original source_state object")
+
+    status_context = f"step_status={step_status.value}, solver_status={solver_status.value}"
+    advancement_flags = (
+        ("state_advanced", dynamics_result.state_advanced),
+        ("is_physically_valid", dynamics_result.is_physically_valid),
+        ("solver_is_physically_valid", dynamics_result.solver_is_physically_valid),
+        ("is_contact_solution_physically_valid", dynamics_result.is_contact_solution_physically_valid),
+        ("is_policy_admitted", dynamics_result.is_policy_admitted),
+    )
+    control_feasible = dynamics_result.is_control_feasible
+    target_satisfied = dynamics_result.is_target_satisfied
+    for name, flag in (*advancement_flags, ("is_control_feasible", control_feasible),
+                       ("is_target_satisfied", target_satisfied)):
+        if type(flag) is not bool:
+            raise TypeError(f"{status_context}: {name} must be a bool")
+    admitted_statuses = {
+        ClosedLoopStepStatus.SUCCESS_EXACT: ((ContactSolverStatus.SOLVED,), True),
+        ClosedLoopStepStatus.SUCCESS_APPROXIMATE: ((ContactSolverStatus.APPROXIMATE,), True),
+        ClosedLoopStepStatus.CONTROL_INFEASIBLE_PHYSICS_ADVANCED: (
+            (ContactSolverStatus.INFEASIBLE, ContactSolverStatus.APPROXIMATE), False,
+        ),
+    }
+    if step_status not in admitted_statuses:
+        raise ValueError(f"{status_context}: step did not admit physical advancement")
+    for name, flag in advancement_flags:
+        if not flag:
+            raise ValueError(f"{status_context}: {name} must be True")
+    allowed_solvers, expected_control = admitted_statuses[step_status]
+    if solver_status not in allowed_solvers or (control_feasible, target_satisfied) != (expected_control, expected_control):
+        raise ValueError(
+            f"{status_context}: inconsistent solver or control flags "
+            f"(is_control_feasible={control_feasible}, is_target_satisfied={target_satisfied})"
+        )
+
+    scalars = [
+        ("pose.time_sec", pose.time_sec),
+        ("velocity.time_sec", velocity.time_sec),
+        ("source_state.timestamp", source_state.timestamp),
+        ("dynamics_result.timestamp", dynamics_result.timestamp),
+        ("state_next.timestamp", next_state.timestamp),
+        ("target_time_sec", target_time_sec),
+        ("dt", dt),
+        ("source_state.mass", source_state.mass),
+        ("state_next.mass", next_state.mass),
+    ]
+    for name, state in (("source_state", source_state), ("state_next", next_state)):
+        scalars.extend(
+            (f"{name}.inertia_tensor_body.{component}", getattr(state.inertia_tensor_body, component))
+            for component in ("ixx", "iyy", "izz", "ixy", "ixz", "iyz")
+        )
+    vectors = {}
+    for name, vector, size in (
+        ("root", pose.root_position, 3),
+        ("pose_com", pose.com_world, 3),
+        ("pose_velocity", velocity.com_linear_velocity, 3),
+        ("source_com", source_state.com_position_world, 3),
+        ("source_velocity", source_state.com_velocity_world, 3),
+        ("source_momentum", source_state.angular_momentum_about_com_world, 3),
+        ("next_com", next_state.com_position_world, 3),
+        ("next_velocity", next_state.com_velocity_world, 3),
+        ("next_momentum", next_state.angular_momentum_about_com_world, 3),
+        ("acceleration", dynamics_result.actual_linear_acceleration_world, 3),
+        ("momentum_rate", dynamics_result.actual_angular_momentum_rate_world, 3),
+        ("net_force", dynamics_result.actual_net_force_world, 3),
+        ("net_torque", dynamics_result.actual_net_torque_about_com_world, 3),
+        ("pose_quaternion", pose.root_orientation_quat, 4),
+        ("source_quaternion", source_state.orientation_quat_world, 4),
+        ("next_quaternion", next_state.orientation_quat_world, 4),
+    ):
+        if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)):
+            raise TypeError(f"{name} must be a numeric sequence")
+        if len(vector) != size:
+            raise ValueError(f"{name} must contain exactly {size} components")
+        vectors[name] = tuple(vector)
+        scalars.extend((f"{name}[{index}]", value) for index, value in enumerate(vectors[name]))
+    for name, value in scalars:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a non-boolean number")
+        try:
+            finite = math.isfinite(value)
+        except OverflowError as exc:
+            raise ValueError(f"{name} must be representable as a finite number") from exc
+        if not finite:
+            raise ValueError(f"{name} must be finite")
+
+    times = (pose.time_sec, velocity.time_sec, source_state.timestamp, dynamics_result.timestamp)
+    if min(times) < 0.0 or max(times) - min(times) > 1e-9:
+        raise ValueError("Source timestamps must be non-negative and agree within 1e-9 seconds")
+    if dt <= 1e-9:
+        raise ValueError("dt must be greater than 1e-9 seconds")
+    if target_time_sec <= source_state.timestamp or next_state.timestamp <= source_state.timestamp:
+        raise ValueError("Target and next-state times must strictly advance the source timestamp")
+    step_seconds = float(dt)
+    predicted_time = float(source_state.timestamp) + step_seconds
+    if (not math.isfinite(predicted_time)
+            or not math.isclose(target_time_sec, predicted_time, rel_tol=0.0, abs_tol=1e-9)
+            or not math.isclose(next_state.timestamp, target_time_sec, rel_tol=0.0, abs_tol=1e-9)):
+        raise ValueError("Target and next-state times must agree with the explicit step")
+    if source_state.mass <= 0.0 or next_state.mass <= 0.0 or next_state.mass != source_state.mass:
+        raise ValueError("The dynamics step must preserve positive mass")
+    if next_state.inertia_tensor_body != source_state.inertia_tensor_body:
+        raise ValueError("The dynamics step must preserve body-fixed inertia")
+
+    vectors = {name: tuple(float(component) for component in vector) for name, vector in vectors.items()}
+    for left, right in (("pose_com", "source_com"), ("pose_velocity", "source_velocity")):
+        if not all(math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6)
+                   for a, b in zip(vectors[left], vectors[right])):
+            raise ValueError(f"{left} must agree with {right}")
+    quaternions = {}
+    for name in ("pose_quaternion", "source_quaternion", "next_quaternion"):
+        quat = vectors[name]
+        norm = math.hypot(*quat)
+        if abs(norm - 1.0) > 1e-6:
+            raise ValueError(f"{name} must have unit length within 1e-6")
+        quaternions[name] = tuple(component / norm for component in quat)
+    q0 = quaternions["source_quaternion"]
+    q1 = quaternions["next_quaternion"]
+    pose_q = quaternions["pose_quaternion"]
+    if min(math.dist(q0, pose_q), math.dist(q0, tuple(-v for v in pose_q))) > 1e-6:
+        raise ValueError("Source orientation must represent the pose's Root rotation")
+
+    acceleration = vectors["acceleration"]
+    momentum_rate = vectors["momentum_rate"]
+    consistency_checks = (
+        ("force / mass and acceleration", acceleration,
+         tuple(force / float(source_state.mass) for force in vectors["net_force"])),
+        ("torque and angular momentum rate", momentum_rate, vectors["net_torque"]),
+        ("next CoM velocity", vectors["next_velocity"],
+         tuple(v + a * step_seconds for v, a in zip(vectors["source_velocity"], acceleration))),
+        ("next angular momentum", vectors["next_momentum"],
+         tuple(h + rate * step_seconds for h, rate in zip(vectors["source_momentum"], momentum_rate))),
+    )
+    for name, actual, expected in consistency_checks:
+        if not all(math.isfinite(b) and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8)
+                   for a, b in zip(actual, expected)):
+            raise ValueError(f"Inconsistent or non-finite dynamics step: {name}")
+
+    # Keep the measured local Root-to-CoM offset of the current configuration.
+    r0, c0, c1 = vectors["root"], vectors["source_com"], vectors["next_com"]
+    rotation0, rotation1 = quat_to_rot_matrix(q0), quat_to_rot_matrix(q1)
+    world_offset0 = tuple(c - r for c, r in zip(c0, r0))
+    local_offset = mat3_multiply_vec(mat3_transpose(rotation0), world_offset0)
+    world_offset1 = mat3_multiply_vec(rotation1, local_offset)
+    r1 = tuple(c - offset for c, offset in zip(c1, world_offset1))
+    reconstructed_com = tuple(r + offset for r, offset in zip(r1, world_offset1))
+    if not all(math.isfinite(v) for vector in
+               (world_offset0, local_offset, world_offset1, r1, reconstructed_com) for v in vector):
+        raise ValueError("Root-CoM mapping produced a non-finite intermediate or target")
+    if not all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8) for a, b in zip(reconstructed_com, c1)):
+        raise ValueError("Root target and rotated local offset do not reconstruct the predicted CoM")
+
+    return DynamicsMotionTarget(
+        source_frame=pose.frame,
+        target_frame=target_frame,
+        source_time_sec=source_state.timestamp,
+        target_time_sec=next_state.timestamp,
+        dt=dt,
+        root_position_world=r1,
+        root_orientation_quat_world=q1,
+        predicted_com_position_world=c1,
+        predicted_com_velocity_world=vectors["next_velocity"],
+        predicted_angular_momentum_about_com_world=vectors["next_momentum"],
+        actual_linear_acceleration_world=acceleration,
+        actual_angular_momentum_rate_world=momentum_rate,
+        step_status=step_status,
+        solver_status=solver_status,
+        is_control_feasible=control_feasible,
+        is_target_satisfied=target_satisfied,
+    )
 
 
 # =============================================================================
