@@ -1,0 +1,933 @@
+{
+  "groups": [
+    {
+      "id": "G01",
+      "unit": "unittest_method",
+      "status": "PASS",
+      "exit_code": 0,
+      "started_at": "2026-11-28T23:33:17.345826+08:00",
+      "finished_at": "2026-11-28T23:33:21.006705+08:00",
+      "launched": true,
+      "planned": 12,
+      "executed": 12,
+      "counts": {
+        "PASS": 12,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 0
+      },
+      "cases": {
+        "test_t01_actual_stationary_19_bone_state": "PASS",
+        "test_t02_authoritative_mass_com_time_and_linear_momentum": "PASS",
+        "test_t03_world_to_body_inertia_with_non_axis_aligned_attitude": "PASS",
+        "test_t04_body_to_world_round_trip": "PASS",
+        "test_t05_world_translation_covariance": "PASS",
+        "test_t06_global_rotation_covariance_preserves_body_inertia": "PASS",
+        "test_t07_root_com_and_commanded_velocity_are_distinct": "PASS",
+        "test_t08_real_independent_arm_spin_orbital_and_total_angular_momentum": "PASS",
+        "test_t09_equivalent_angular_velocity_is_not_root_angular_velocity": "PASS",
+        "test_t10_snapshot_contract_rejects_mismatches": "PASS",
+        "test_t11_rejects_illegal_types_nonfinite_values_quaternions_and_tensors": "PASS",
+        "test_t12_repeatability_immutability_and_no_scene_side_effects": "PASS"
+      },
+      "stdout": "G01/stdout.log",
+      "stderr": "G01/stderr.log",
+      "unittest_ran": 12,
+      "fixture_errors": []
+    },
+    {
+      "id": "G02",
+      "unit": "unittest_method",
+      "status": "PASS",
+      "exit_code": 0,
+      "started_at": "2026-11-28T23:33:21.126881+08:00",
+      "finished_at": "2026-11-28T23:33:23.357016+08:00",
+      "launched": true,
+      "planned": 16,
+      "executed": 16,
+      "counts": {
+        "PASS": 16,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 0
+      },
+      "cases": {
+        "test_t01_real_standing_double_support": "PASS",
+        "test_t02_real_independent_arm_ik_creates_no_force_contact": "PASS",
+        "test_t03_lifecycle_exclusion_matrix": "PASS",
+        "test_t04_excludes_unverified_and_geometrically_invalid_contacts": "PASS",
+        "test_t05_airborne_and_empty_contact_sets": "PASS",
+        "test_t06_synthetic_unilateral_hand_contact": "PASS",
+        "test_t07_floor_slope_and_wall_keep_distinct_world_geometry": "PASS",
+        "test_t08_static_friction_surface_identity_and_support_flag": "PASS",
+        "test_t09_signed_distance_with_asymmetric_limits": "PASS",
+        "test_t10_world_translation_changes_only_constraint_positions": "PASS",
+        "test_t11_world_rotation_preserves_constraint_covariance": "PASS",
+        "test_t12_rejects_invalid_structure_and_contact_identity": "PASS",
+        "test_t13_rejects_non_finite_and_nonphysical_input_values": "PASS",
+        "test_t14_effective_grasp_is_rejected_without_partial_results": "PASS",
+        "test_t15_sorted_constraints_feed_existing_wrench_mapping": "PASS",
+        "test_t16_deterministic_immutable_and_read_only": "PASS"
+      },
+      "stdout": "G02/stdout.log",
+      "stderr": "G02/stderr.log",
+      "unittest_ran": 16,
+      "fixture_errors": []
+    },
+    {
+      "id": "G03",
+      "unit": "unittest_method",
+      "status": "PASS",
+      "exit_code": 0,
+      "started_at": "2026-11-28T23:33:23.465876+08:00",
+      "finished_at": "2026-11-28T23:33:25.624074+08:00",
+      "launched": true,
+      "planned": 20,
+      "executed": 20,
+      "counts": {
+        "PASS": 20,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 0
+      },
+      "cases": {
+        "test_t01_real_stationary_body_zero_change_mapping": "PASS",
+        "test_t02_real_body_with_existing_dynamics_single_step": "PASS",
+        "test_t03_three_dimensional_pure_translation": "PASS",
+        "test_t04_non_axis_aligned_full_rotation": "PASS",
+        "test_t05_preserves_independent_roll_pitch_and_yaw": "PASS",
+        "test_t06_large_angles_and_near_singular_pitch": "PASS",
+        "test_t07_quaternion_double_cover": "PASS",
+        "test_t08_world_translation_covariance": "PASS",
+        "test_t09_world_rotation_covariance": "PASS",
+        "test_t10_root_com_reconstruction_invariant": "PASS",
+        "test_t11_actual_acceleration_is_separate_from_command": "PASS",
+        "test_t12_rejects_inconsistent_force_torque_velocity_and_momentum": "PASS",
+        "test_t13_admits_matching_exact_and_approximate_statuses": "PASS",
+        "test_t14_infeasible_hover_retains_actual_free_fall_step": "PASS",
+        "test_t15_rejects_nonadvancement_and_status_contradictions": "PASS",
+        "test_t16_same_source_identity_pose_and_frame_gate": "PASS",
+        "test_t17_explicit_step_is_independent_of_historical_dt": "PASS",
+        "test_t18_rejects_raw_bad_numeric_values_and_mass_inertia_changes": "PASS",
+        "test_t19_real_arm_motion_preserves_equivalent_prediction_boundary": "PASS",
+        "test_t20_immutable_repeatable_and_no_scene_side_effects": "PASS"
+      },
+      "stdout": "G03/stdout.log",
+      "stderr": "G03/stderr.log",
+      "unittest_ran": 20,
+      "fixture_errors": []
+    },
+    {
+      "id": "G04",
+      "unit": "unittest_method",
+      "status": "FAILED",
+      "exit_code": 1,
+      "started_at": "2026-11-28T23:33:25.730291+08:00",
+      "finished_at": "2026-11-28T23:33:27.850563+08:00",
+      "launched": true,
+      "planned": 30,
+      "executed": 5,
+      "counts": {
+        "PASS": 4,
+        "FAIL": 1,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 25
+      },
+      "cases": {
+        "test_t01_legacy_yaw_uses_existing_rotation_path": "PASS",
+        "test_t02_full_quaternion_admission": "PASS",
+        "test_t03_wbc_rejects_double_orientation_before_placement": "PASS",
+        "test_t04_wbc_writes_each_axis_and_composed_rotation": "PASS",
+        "test_t05_quaternion_fcurves_evaluate_all_four_components": "FAIL",
+        "test_t06_mixing_rotation_encodings_is_rejected": "NOT_RUN",
+        "test_t07_reject_unsupported_root_transforms": "NOT_RUN",
+        "test_t08_motion_state_uses_full_body_frame": "NOT_RUN",
+        "test_t09_root_local_wrist_and_pole_follow_all_axes": "NOT_RUN",
+        "test_t10_predicted_root_remaps_local_wrist_and_pole_only": "NOT_RUN",
+        "test_t11_contact_lock_cannot_be_reanchored_to_root": "NOT_RUN",
+        "test_t12_first_frame_bootstraps_without_advancing_dynamics": "NOT_RUN",
+        "test_t13_planner_passes_config_to_one_production_bridge": "NOT_RUN",
+        "test_t14_second_frame_runs_dynamics_then_wbc_then_measured_feedback": "NOT_RUN",
+        "test_t15_one_wbc_solve_per_frame": "NOT_RUN",
+        "test_t16_time_step_and_source_identity_admission": "NOT_RUN",
+        "test_t17_compliance_retains_frame_and_time_identity": "NOT_RUN",
+        "test_t18_foot_uses_measured_sole_and_distinct_lock_anchor": "NOT_RUN",
+        "test_t19_hand_uses_surface_palm_and_actual_bone_anchor": "NOT_RUN",
+        "test_t20_true_surfaces_use_explicit_whitebox_zero_friction": "NOT_RUN",
+        "test_t21_free_ik_preserves_hand_ownership_without_contact_force": "NOT_RUN",
+        "test_t22_effective_grasp_is_explicitly_rejected": "NOT_RUN",
+        "test_t23_infeasible_control_preserves_admitted_physics": "NOT_RUN",
+        "test_t24_rejected_physics_does_not_call_wbc_or_commit": "NOT_RUN",
+        "test_t25_wbc_fault_compensates_and_does_not_publish": "NOT_RUN",
+        "test_t26_contact_or_measured_conversion_fault_prevents_commit": "NOT_RUN",
+        "test_t27_keyframe_failure_retains_committed_source_and_blocks_sequence": "NOT_RUN",
+        "test_t28_each_step_consumes_previous_actual_feedback": "NOT_RUN",
+        "test_t29_action_telemetry_separates_actual_and_planned_values": "NOT_RUN",
+        "test_t30_reset_and_new_sequences_drop_actual_source": "NOT_RUN"
+      },
+      "stdout": "G04/stdout.log",
+      "stderr": "G04/stderr.log",
+      "unittest_ran": 5,
+      "fixture_errors": [],
+      "problem": "Nonzero exit code, test failure, fixture error or mandatory count mismatch",
+      "first_failed_method": "test_t05_quaternion_fcurves_evaluate_all_four_components",
+      "first_failed_file": "tests/verify_task7c4_pipeline_confluence.py",
+      "first_failed_line": 159,
+      "parsing_note": "A Blender deprecation warning split T01's verbose unittest header and terminal ok across lines. The terminal ok was matched without modifying or rerunning the test."
+    },
+    {
+      "id": "G05",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 12,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 12
+      },
+      "cases": {
+        "test_t01_vertical_wall_directional_ray": "NOT_RUN",
+        "test_t02_vault_box_top_directional_ray": "NOT_RUN",
+        "test_t03_ledge_bar_directional_ray": "NOT_RUN",
+        "test_t04_nearest_surface_3d_queries": "NOT_RUN",
+        "test_t05_identity_provenance_and_normal_contract": "NOT_RUN",
+        "test_t06_insufficient_max_distance_fails": "NOT_RUN",
+        "test_t07_ray_miss_fails_honestly": "NOT_RUN",
+        "test_t08_occlusion_returns_first_hit_no_penetration": "NOT_RUN",
+        "test_t09_environment_translation_updates_target": "NOT_RUN",
+        "test_t10_environment_rotation_updates_position_and_normal": "NOT_RUN",
+        "test_t11_unlinked_object_evicted_from_cache": "NOT_RUN",
+        "test_t12_source_blend_integrity_and_repeat_consistency": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G06",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 14,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 14
+      },
+      "cases": {
+        "test_t01_real_wall_target_conversion": "NOT_RUN",
+        "test_t02_real_vault_box_top_target_conversion": "NOT_RUN",
+        "test_t03_real_ledge_bar_bottom_target_conversion": "NOT_RUN",
+        "test_t04_bilateral_hand_local_anchor_contract": "NOT_RUN",
+        "test_t05_non_axis_aligned_tilted_surface": "NOT_RUN",
+        "test_t06_same_surface_different_tangents": "NOT_RUN",
+        "test_t07_so3_orthogonality_and_right_handedness": "NOT_RUN",
+        "test_t08_xyz_euler_roundtrip_via_rotation_matrix": "NOT_RUN",
+        "test_t09_forward_contact_anchor_reconstruction": "NOT_RUN",
+        "test_t10_environment_translation_covariance": "NOT_RUN",
+        "test_t11_environment_rotation_covariance": "NOT_RUN",
+        "test_t12_invalid_inputs_and_failed_query_rejection": "NOT_RUN",
+        "test_t13_zero_parallel_and_near_degenerate_tangent_rejection": "NOT_RUN",
+        "test_t14_repeat_consistency_and_zero_state_side_effects": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G07",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 20,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 20
+      },
+      "cases": {
+        "test_t01_real_mesh_target_through_full_central_pipeline": "NOT_RUN",
+        "test_t02_left_hand_ik_right_hand_preserves_historical_fk": "NOT_RUN",
+        "test_t03_right_hand_ik_left_hand_preserves_historical_fk": "NOT_RUN",
+        "test_t04_bilateral_distinct_surface_targets_and_independent_trajectories": "NOT_RUN",
+        "test_t05_continuous_frame_planned_and_actual_wrist_tracking": "NOT_RUN",
+        "test_t06_actual_hand_bone_matrix_reconstructs_palm_anchor": "NOT_RUN",
+        "test_t07_actual_3d_orientation_normal_and_tangent_alignment": "NOT_RUN",
+        "test_t08_world_target_invariance_under_root_translation_and_yaw": "NOT_RUN",
+        "test_t09_environment_translation_requery_replan_and_execute": "NOT_RUN",
+        "test_t10_environment_rotation_requery_replan_and_execute": "NOT_RUN",
+        "test_t11_failed_mesh_query_refuses_hand_trajectory_generation": "NOT_RUN",
+        "test_t12_beyond_max_arm_reach_fails_truthfully": "NOT_RUN",
+        "test_t13_below_min_arm_reach_fails_truthfully": "NOT_RUN",
+        "test_t14_geometrically_reachable_but_rom_infeasible_reports_truthfully": "NOT_RUN",
+        "test_t15_same_side_central_and_local_ownership_conflict_rejected": "NOT_RUN",
+        "test_t16_ik_execution_creates_zero_fake_contact_or_support": "NOT_RUN",
+        "test_t17_timeline_bounds_endpoint_hold_and_contiguous_frames": "NOT_RUN",
+        "test_t18_non_target_limbs_and_historical_standing_preserved": "NOT_RUN",
+        "test_t19_single_armature_unique_control_chain_and_exact_call_counts": "NOT_RUN",
+        "test_t20_input_immutability_asset_integrity_and_evidence_completeness": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G08",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 4,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 4
+      },
+      "cases": {
+        "test_case_a_hand_reaching_no_contact_intent": "NOT_RUN",
+        "test_case_b_hand_contact_candidate": "NOT_RUN",
+        "test_case_c_hand_contact_established_within_threshold": "NOT_RUN",
+        "test_case_d_hand_contact_explicit_lock": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G09",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 6,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 6
+      },
+      "cases": {
+        "test_case_a_normal_walk_contact_state_ownership": "NOT_RUN",
+        "test_case_b_planned_vs_actual_contact_position_discrepancy": "NOT_RUN",
+        "test_case_c_contact_failure_broken_stance_preserved": "NOT_RUN",
+        "test_case_d_upper_limb_contact_preservation": "NOT_RUN",
+        "test_case_e_action_chain_final_state_preservation": "NOT_RUN",
+        "test_original_boundary_condition_failure_exposure": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G10",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 10,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 10
+      },
+      "cases": {
+        "test_01_two_normal_actions_success": "NOT_RUN",
+        "test_02_first_action_fails_with_result_blocks_subsequent": "NOT_RUN",
+        "test_03_action_raises_runtime_error_propagates": "NOT_RUN",
+        "test_04_action_claims_success_but_empty_trajectory_rejected": "NOT_RUN",
+        "test_05_action_final_state_mismatch_rejected": "NOT_RUN",
+        "test_06_unmet_constraints_fatal_vs_warning_distinction": "NOT_RUN",
+        "test_07_start_stop_walk_action_compatibility": "NOT_RUN",
+        "test_08_terrain_walk_action_compatibility": "NOT_RUN",
+        "test_09_is_fatal_constraint_severity_priority_matrix": "NOT_RUN",
+        "test_10_conflicting_severity_in_planner_execution": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G11",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 6,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 6
+      },
+      "cases": {
+        "test_case_a_bridge_overall_success": "NOT_RUN",
+        "test_case_b_wbc_unreachable_failure": "NOT_RUN",
+        "test_case_c_contact_geometry_failure_when_wbc_reachable": "NOT_RUN",
+        "test_case_d_joint_rom_failure": "NOT_RUN",
+        "test_case_e_motion_state_none_contract_exception": "NOT_RUN",
+        "test_case_f_normal_continuous_scene_regression": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G12",
+      "unit": "unittest_method",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 6,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 6
+      },
+      "cases": {
+        "test_contract10_01_normal_bilateral_feedback": "NOT_RUN",
+        "test_contract10_02_cleanup_pending_admission_rejection": "NOT_RUN",
+        "test_contract10_03_failed_isolation_propagation_to_wbc": "NOT_RUN",
+        "test_contract10_04_arm_ik_rollback_vs_wbc_prior_writes_restoration": "NOT_RUN",
+        "test_contract10_05_unreachable_hand_target_feedback": "NOT_RUN",
+        "test_contract10_06_second_hand_failure_bilateral_partial_commit": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G13",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 15,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 15
+      },
+      "cases": {
+        "T01": "NOT_RUN",
+        "T02": "NOT_RUN",
+        "T03": "NOT_RUN",
+        "T04": "NOT_RUN",
+        "T05": "NOT_RUN",
+        "T06": "NOT_RUN",
+        "T07": "NOT_RUN",
+        "T08": "NOT_RUN",
+        "T09": "NOT_RUN",
+        "T10": "NOT_RUN",
+        "T11": "NOT_RUN",
+        "T12": "NOT_RUN",
+        "T13": "NOT_RUN",
+        "T14": "NOT_RUN",
+        "T15": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G14",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 38,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 38
+      },
+      "cases": {
+        "A01": "NOT_RUN",
+        "A02": "NOT_RUN",
+        "A03": "NOT_RUN",
+        "A04": "NOT_RUN",
+        "A05": "NOT_RUN",
+        "A06": "NOT_RUN",
+        "A07": "NOT_RUN",
+        "A08": "NOT_RUN",
+        "A09": "NOT_RUN",
+        "A10": "NOT_RUN",
+        "A11": "NOT_RUN",
+        "A12": "NOT_RUN",
+        "A13": "NOT_RUN",
+        "A14": "NOT_RUN",
+        "A15": "NOT_RUN",
+        "A16": "NOT_RUN",
+        "A17": "NOT_RUN",
+        "A18": "NOT_RUN",
+        "B01": "NOT_RUN",
+        "B02": "NOT_RUN",
+        "B03": "NOT_RUN",
+        "B04": "NOT_RUN",
+        "B05": "NOT_RUN",
+        "B06": "NOT_RUN",
+        "B07": "NOT_RUN",
+        "B08": "NOT_RUN",
+        "B09": "NOT_RUN",
+        "B10": "NOT_RUN",
+        "B11": "NOT_RUN",
+        "B12": "NOT_RUN",
+        "B13": "NOT_RUN",
+        "B14": "NOT_RUN",
+        "B15": "NOT_RUN",
+        "B16": "NOT_RUN",
+        "B17": "NOT_RUN",
+        "B18": "NOT_RUN",
+        "B20": "NOT_RUN",
+        "CHAIN": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G15",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 20,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 20
+      },
+      "cases": {
+        "A01": "NOT_RUN",
+        "A02": "NOT_RUN",
+        "A03": "NOT_RUN",
+        "A04": "NOT_RUN",
+        "A05": "NOT_RUN",
+        "A06": "NOT_RUN",
+        "A07": "NOT_RUN",
+        "A08": "NOT_RUN",
+        "A09": "NOT_RUN",
+        "A10": "NOT_RUN",
+        "A11": "NOT_RUN",
+        "A12": "NOT_RUN",
+        "A13": "NOT_RUN",
+        "A14": "NOT_RUN",
+        "A15": "NOT_RUN",
+        "A16": "NOT_RUN",
+        "A17": "NOT_RUN",
+        "A18": "NOT_RUN",
+        "A19": "NOT_RUN",
+        "A20": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G16",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 19,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 19
+      },
+      "cases": {
+        "B01": "NOT_RUN",
+        "B02": "NOT_RUN",
+        "B03": "NOT_RUN",
+        "B04": "NOT_RUN",
+        "B05": "NOT_RUN",
+        "B06": "NOT_RUN",
+        "B07": "NOT_RUN",
+        "B08": "NOT_RUN",
+        "B09": "NOT_RUN",
+        "B10": "NOT_RUN",
+        "B11": "NOT_RUN",
+        "B12": "NOT_RUN",
+        "B13": "NOT_RUN",
+        "B14": "NOT_RUN",
+        "B15": "NOT_RUN",
+        "B16": "NOT_RUN",
+        "B17": "NOT_RUN",
+        "B18": "NOT_RUN",
+        "B19": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G17",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 17,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 17
+      },
+      "cases": {
+        "C01": "NOT_RUN",
+        "C02": "NOT_RUN",
+        "C03": "NOT_RUN",
+        "C04": "NOT_RUN",
+        "C05": "NOT_RUN",
+        "C06": "NOT_RUN",
+        "C07": "NOT_RUN",
+        "C08": "NOT_RUN",
+        "C09": "NOT_RUN",
+        "C10": "NOT_RUN",
+        "C11": "NOT_RUN",
+        "C12": "NOT_RUN",
+        "C13": "NOT_RUN",
+        "C14": "NOT_RUN",
+        "C15": "NOT_RUN",
+        "C16": "NOT_RUN",
+        "10C_RETIREMENT_C4_T07_T09": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G18",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 3,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 3
+      },
+      "cases": {
+        "chained_walk_plus_terrain": "NOT_RUN",
+        "run_and_sprint_chain": "NOT_RUN",
+        "reset_unequal_dt_retry": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G19",
+      "unit": "historical_case",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 2,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 2
+      },
+      "cases": {
+        "scene1_bridge_mixed_retry": "NOT_RUN",
+        "scene2_terrain_bilateral": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G20",
+      "unit": "runner_suite",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 19,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 19
+      },
+      "cases": {
+        "architecture_integrity_gate": "NOT_RUN",
+        "spatial_layout_clearance": "NOT_RUN",
+        "dynamics_environment_query": "NOT_RUN",
+        "contact_dynamics_math": "NOT_RUN",
+        "contact_force_solver": "NOT_RUN",
+        "forward_dynamics": "NOT_RUN",
+        "closed_loop_dynamics": "NOT_RUN",
+        "runner_unit_tests": "NOT_RUN",
+        "physics_joint_limits": "NOT_RUN",
+        "physics_rigid_link_com": "NOT_RUN",
+        "mesh_environment_query": "NOT_RUN",
+        "task7a2_p0_teleport_regression": "NOT_RUN",
+        "task7a2_negative_invariance": "NOT_RUN",
+        "environment_gate01_unit3": "NOT_RUN",
+        "environment_gate01_u3_s1": "NOT_RUN",
+        "environment_gate01_u3_s2": "NOT_RUN",
+        "environment_gate01_unit4": "NOT_RUN",
+        "environment_gate01_unit4_closure": "NOT_RUN",
+        "terrain_planning_contract": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G21",
+      "unit": "runner_suite",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 27,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 27
+      },
+      "cases": {
+        "dynamics_environment_query": "NOT_RUN",
+        "contact_dynamics_math": "NOT_RUN",
+        "contact_force_solver": "NOT_RUN",
+        "forward_dynamics": "NOT_RUN",
+        "closed_loop_dynamics": "NOT_RUN",
+        "physics_joint_limits": "NOT_RUN",
+        "physics_rigid_link_com": "NOT_RUN",
+        "physics_whole_body_controller": "NOT_RUN",
+        "physics_arm_ik": "NOT_RUN",
+        "physics_body_kinematics": "NOT_RUN",
+        "physics_body_inertia": "NOT_RUN",
+        "physics_contact_model": "NOT_RUN",
+        "contact_model_geometry_support_contract": "NOT_RUN",
+        "leg_ik_worldspace_init_reset": "NOT_RUN",
+        "leg_ik_ground_height_contract": "NOT_RUN",
+        "leg_ik_world_rotation_contract": "NOT_RUN",
+        "arm_ik_lifecycle_world_transform_contract": "NOT_RUN",
+        "arm_ik_input_validation_contract": "NOT_RUN",
+        "physics_bridge_contract": "NOT_RUN",
+        "dynamics_playground_blend": "NOT_RUN",
+        "playground_dynamics_states": "NOT_RUN",
+        "visual_evidence_telemetry": "NOT_RUN",
+        "mesh_environment_query": "NOT_RUN",
+        "contact_elevation_gap_repro": "NOT_RUN",
+        "task7a2_negative_invariance": "NOT_RUN",
+        "environment_gate01_unit4": "NOT_RUN",
+        "environment_gate01_unit4_closure": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G22",
+      "unit": "runner_suite",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 12,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 12
+      },
+      "cases": {
+        "motion_walk_r3b2": "NOT_RUN",
+        "motion_run_r3b2": "NOT_RUN",
+        "motion_sprint_start_r3b2": "NOT_RUN",
+        "motion_sprint_brake_r3b2": "NOT_RUN",
+        "integration_unified_motion": "NOT_RUN",
+        "task7a1_character_playground": "NOT_RUN",
+        "task7a2_p0_teleport_regression": "NOT_RUN",
+        "task7a2_terrain_traversal": "NOT_RUN",
+        "environment_gate01_unit3": "NOT_RUN",
+        "environment_gate01_u3_s1": "NOT_RUN",
+        "environment_gate01_u3_s2": "NOT_RUN",
+        "terrain_planning_contract": "NOT_RUN"
+      }
+    },
+    {
+      "id": "G23",
+      "unit": "runner_suite",
+      "status": "NOT_RUN",
+      "executed": 0,
+      "planned": 42,
+      "counts": {
+        "PASS": 0,
+        "FAIL": 0,
+        "ERROR": 0,
+        "SKIP": 0,
+        "NOT_RUN": 42
+      },
+      "cases": {
+        "architecture_integrity_gate": "NOT_RUN",
+        "spatial_layout_clearance": "NOT_RUN",
+        "dynamics_environment_query": "NOT_RUN",
+        "contact_dynamics_math": "NOT_RUN",
+        "contact_force_solver": "NOT_RUN",
+        "forward_dynamics": "NOT_RUN",
+        "closed_loop_dynamics": "NOT_RUN",
+        "runner_unit_tests": "NOT_RUN",
+        "physics_joint_limits": "NOT_RUN",
+        "physics_rigid_link_com": "NOT_RUN",
+        "mesh_environment_query": "NOT_RUN",
+        "task7a2_p0_teleport_regression": "NOT_RUN",
+        "task7a2_negative_invariance": "NOT_RUN",
+        "environment_gate01_unit3": "NOT_RUN",
+        "environment_gate01_u3_s1": "NOT_RUN",
+        "environment_gate01_u3_s2": "NOT_RUN",
+        "environment_gate01_unit4": "NOT_RUN",
+        "environment_gate01_unit4_closure": "NOT_RUN",
+        "terrain_planning_contract": "NOT_RUN",
+        "physics_whole_body_controller": "NOT_RUN",
+        "physics_arm_ik": "NOT_RUN",
+        "physics_body_kinematics": "NOT_RUN",
+        "physics_body_inertia": "NOT_RUN",
+        "physics_contact_model": "NOT_RUN",
+        "contact_model_geometry_support_contract": "NOT_RUN",
+        "leg_ik_worldspace_init_reset": "NOT_RUN",
+        "leg_ik_ground_height_contract": "NOT_RUN",
+        "leg_ik_world_rotation_contract": "NOT_RUN",
+        "arm_ik_lifecycle_world_transform_contract": "NOT_RUN",
+        "arm_ik_input_validation_contract": "NOT_RUN",
+        "physics_bridge_contract": "NOT_RUN",
+        "dynamics_playground_blend": "NOT_RUN",
+        "playground_dynamics_states": "NOT_RUN",
+        "visual_evidence_telemetry": "NOT_RUN",
+        "contact_elevation_gap_repro": "NOT_RUN",
+        "motion_walk_r3b2": "NOT_RUN",
+        "motion_run_r3b2": "NOT_RUN",
+        "motion_sprint_start_r3b2": "NOT_RUN",
+        "motion_sprint_brake_r3b2": "NOT_RUN",
+        "integration_unified_motion": "NOT_RUN",
+        "task7a1_character_playground": "NOT_RUN",
+        "task7a2_terrain_traversal": "NOT_RUN"
+      }
+    }
+  ],
+  "first_stop": {
+    "id": "G04",
+    "unit": "unittest_method",
+    "status": "FAILED",
+    "exit_code": 1,
+    "started_at": "2026-11-28T23:33:25.730291+08:00",
+    "finished_at": "2026-11-28T23:33:27.850563+08:00",
+    "launched": true,
+    "planned": 30,
+    "executed": 5,
+    "counts": {
+      "PASS": 4,
+      "FAIL": 1,
+      "ERROR": 0,
+      "SKIP": 0,
+      "NOT_RUN": 25
+    },
+    "cases": {
+      "test_t01_legacy_yaw_uses_existing_rotation_path": "PASS",
+      "test_t02_full_quaternion_admission": "PASS",
+      "test_t03_wbc_rejects_double_orientation_before_placement": "PASS",
+      "test_t04_wbc_writes_each_axis_and_composed_rotation": "PASS",
+      "test_t05_quaternion_fcurves_evaluate_all_four_components": "FAIL",
+      "test_t06_mixing_rotation_encodings_is_rejected": "NOT_RUN",
+      "test_t07_reject_unsupported_root_transforms": "NOT_RUN",
+      "test_t08_motion_state_uses_full_body_frame": "NOT_RUN",
+      "test_t09_root_local_wrist_and_pole_follow_all_axes": "NOT_RUN",
+      "test_t10_predicted_root_remaps_local_wrist_and_pole_only": "NOT_RUN",
+      "test_t11_contact_lock_cannot_be_reanchored_to_root": "NOT_RUN",
+      "test_t12_first_frame_bootstraps_without_advancing_dynamics": "NOT_RUN",
+      "test_t13_planner_passes_config_to_one_production_bridge": "NOT_RUN",
+      "test_t14_second_frame_runs_dynamics_then_wbc_then_measured_feedback": "NOT_RUN",
+      "test_t15_one_wbc_solve_per_frame": "NOT_RUN",
+      "test_t16_time_step_and_source_identity_admission": "NOT_RUN",
+      "test_t17_compliance_retains_frame_and_time_identity": "NOT_RUN",
+      "test_t18_foot_uses_measured_sole_and_distinct_lock_anchor": "NOT_RUN",
+      "test_t19_hand_uses_surface_palm_and_actual_bone_anchor": "NOT_RUN",
+      "test_t20_true_surfaces_use_explicit_whitebox_zero_friction": "NOT_RUN",
+      "test_t21_free_ik_preserves_hand_ownership_without_contact_force": "NOT_RUN",
+      "test_t22_effective_grasp_is_explicitly_rejected": "NOT_RUN",
+      "test_t23_infeasible_control_preserves_admitted_physics": "NOT_RUN",
+      "test_t24_rejected_physics_does_not_call_wbc_or_commit": "NOT_RUN",
+      "test_t25_wbc_fault_compensates_and_does_not_publish": "NOT_RUN",
+      "test_t26_contact_or_measured_conversion_fault_prevents_commit": "NOT_RUN",
+      "test_t27_keyframe_failure_retains_committed_source_and_blocks_sequence": "NOT_RUN",
+      "test_t28_each_step_consumes_previous_actual_feedback": "NOT_RUN",
+      "test_t29_action_telemetry_separates_actual_and_planned_values": "NOT_RUN",
+      "test_t30_reset_and_new_sequences_drop_actual_source": "NOT_RUN"
+    },
+    "stdout": "G04/stdout.log",
+    "stderr": "G04/stderr.log",
+    "unittest_ran": 5,
+    "fixture_errors": [],
+    "problem": "Nonzero exit code, test failure, fixture error or mandatory count mismatch",
+    "first_failed_method": "test_t05_quaternion_fcurves_evaluate_all_four_components",
+    "first_failed_file": "tests/verify_task7c4_pipeline_confluence.py",
+    "first_failed_line": 159,
+    "parsing_note": "A Blender deprecation warning split T01's verbose unittest header and terminal ok across lines. The terminal ok was matched without modifying or rerunning the test."
+  },
+  "continuous_feedback_acceptance": {
+    "A_bootstrap": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T12"
+      ]
+    },
+    "B_previous_actual_source": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T14",
+        "T28"
+      ]
+    },
+    "C_exclude_previous_prediction": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T28"
+      ]
+    },
+    "D_single_solve": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T14",
+        "T15"
+      ]
+    },
+    "E_spatial_orientation": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T12"
+      ],
+      "partial_observation": "G04 T02 and T04 passed; the full initial pose / ROOT_LOCAL assertion was not executed."
+    },
+    "F_frame_and_step_identity": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T16",
+        "T17"
+      ]
+    },
+    "G_actual_feedback": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T28",
+        "T29"
+      ]
+    },
+    "H_error_reporting": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T29"
+      ]
+    },
+    "I_failed_commit_isolation": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T24",
+        "T25",
+        "T26",
+        "T27",
+        "T30"
+      ]
+    },
+    "J_zero_friction": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T20"
+      ]
+    },
+    "K_tangential_force_restriction": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T20"
+      ]
+    },
+    "L_action_telemetry": {
+      "status": "NOT_RUN",
+      "group": "G04",
+      "planned_methods": [
+        "T29"
+      ]
+    }
+  }
+}

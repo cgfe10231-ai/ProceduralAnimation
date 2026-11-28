@@ -1,0 +1,21 @@
+test_t01_legacy_yaw_uses_existing_rotation_path (__main__.TestTask7C4PipelineConfluence.test_t01_legacy_yaw_uses_existing_rotation_path) ... C:\Users\64701\AppData\Local\Temp\procedural-7c5-hnlusdoi\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t02_full_quaternion_admission (__main__.TestTask7C4PipelineConfluence.test_t02_full_quaternion_admission) ... ok
+test_t03_wbc_rejects_double_orientation_before_placement (__main__.TestTask7C4PipelineConfluence.test_t03_wbc_rejects_double_orientation_before_placement) ... ok
+test_t04_wbc_writes_each_axis_and_composed_rotation (__main__.TestTask7C4PipelineConfluence.test_t04_wbc_writes_each_axis_and_composed_rotation) ... ok
+test_t05_quaternion_fcurves_evaluate_all_four_components (__main__.TestTask7C4PipelineConfluence.test_t05_quaternion_fcurves_evaluate_all_four_components) ... FAIL
+
+======================================================================
+FAIL: test_t05_quaternion_fcurves_evaluate_all_four_components (__main__.TestTask7C4PipelineConfluence.test_t05_quaternion_fcurves_evaluate_all_four_components)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7c5-hnlusdoi\repo\tests\verify_task7c4_pipeline_confluence.py", line 159, in test_t05_quaternion_fcurves_evaluate_all_four_components
+    self.assertTrue(result.success, result.unmet_constraints)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : [UnmetConstraint(category='REACHABILITY', target_name='foot_R', description='Foot R target exceeds maximum leg reach (0.823m > 0.820m) or tracking error 3.3mm > 5.0mm', error_amount=0.0032643036431758694, details={'requested_reach': 0.8232617681353548, 'applied_reach': 0.8199974468599572, 'max_reach': 0.8200000000000001})]
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.604s
+
+FAILED (failures=1)

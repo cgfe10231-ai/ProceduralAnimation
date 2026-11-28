@@ -1,0 +1,27 @@
+C:\Users\64701\AppData\Local\Temp\procedural-7c5-hnlusdoi\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+test_t01_real_stationary_body_zero_change_mapping (__main__.TestTask7C3DynamicsMotionTarget.test_t01_real_stationary_body_zero_change_mapping) ... ok
+test_t02_real_body_with_existing_dynamics_single_step (__main__.TestTask7C3DynamicsMotionTarget.test_t02_real_body_with_existing_dynamics_single_step) ... ok
+test_t03_three_dimensional_pure_translation (__main__.TestTask7C3DynamicsMotionTarget.test_t03_three_dimensional_pure_translation) ... ok
+test_t04_non_axis_aligned_full_rotation (__main__.TestTask7C3DynamicsMotionTarget.test_t04_non_axis_aligned_full_rotation) ... ok
+test_t05_preserves_independent_roll_pitch_and_yaw (__main__.TestTask7C3DynamicsMotionTarget.test_t05_preserves_independent_roll_pitch_and_yaw) ... ok
+test_t06_large_angles_and_near_singular_pitch (__main__.TestTask7C3DynamicsMotionTarget.test_t06_large_angles_and_near_singular_pitch) ... ok
+test_t07_quaternion_double_cover (__main__.TestTask7C3DynamicsMotionTarget.test_t07_quaternion_double_cover) ... ok
+test_t08_world_translation_covariance (__main__.TestTask7C3DynamicsMotionTarget.test_t08_world_translation_covariance) ... ok
+test_t09_world_rotation_covariance (__main__.TestTask7C3DynamicsMotionTarget.test_t09_world_rotation_covariance) ... ok
+test_t10_root_com_reconstruction_invariant (__main__.TestTask7C3DynamicsMotionTarget.test_t10_root_com_reconstruction_invariant) ... ok
+test_t11_actual_acceleration_is_separate_from_command (__main__.TestTask7C3DynamicsMotionTarget.test_t11_actual_acceleration_is_separate_from_command) ... ok
+test_t12_rejects_inconsistent_force_torque_velocity_and_momentum (__main__.TestTask7C3DynamicsMotionTarget.test_t12_rejects_inconsistent_force_torque_velocity_and_momentum) ... ok
+test_t13_admits_matching_exact_and_approximate_statuses (__main__.TestTask7C3DynamicsMotionTarget.test_t13_admits_matching_exact_and_approximate_statuses) ... ok
+test_t14_infeasible_hover_retains_actual_free_fall_step (__main__.TestTask7C3DynamicsMotionTarget.test_t14_infeasible_hover_retains_actual_free_fall_step) ... ok
+test_t15_rejects_nonadvancement_and_status_contradictions (__main__.TestTask7C3DynamicsMotionTarget.test_t15_rejects_nonadvancement_and_status_contradictions) ... ok
+test_t16_same_source_identity_pose_and_frame_gate (__main__.TestTask7C3DynamicsMotionTarget.test_t16_same_source_identity_pose_and_frame_gate) ... ok
+test_t17_explicit_step_is_independent_of_historical_dt (__main__.TestTask7C3DynamicsMotionTarget.test_t17_explicit_step_is_independent_of_historical_dt) ... ok
+test_t18_rejects_raw_bad_numeric_values_and_mass_inertia_changes (__main__.TestTask7C3DynamicsMotionTarget.test_t18_rejects_raw_bad_numeric_values_and_mass_inertia_changes) ... ok
+test_t19_real_arm_motion_preserves_equivalent_prediction_boundary (__main__.TestTask7C3DynamicsMotionTarget.test_t19_real_arm_motion_preserves_equivalent_prediction_boundary) ... ok
+test_t20_immutable_repeatable_and_no_scene_side_effects (__main__.TestTask7C3DynamicsMotionTarget.test_t20_immutable_repeatable_and_no_scene_side_effects) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.686s
+
+OK

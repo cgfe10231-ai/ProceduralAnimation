@@ -1,0 +1,138 @@
+{
+  "verification_head": "692ebcb4f768939ea581df8f75ceda6ae05f2de7",
+  "frozen_production_head": "0082b3d775cb14b61d724432a71c98f3c02a2f16",
+  "blender_version": "5.1.1",
+  "blender_build": "b70da489d7f4",
+  "python_version": "3.13.9",
+  "isolated_working_directory": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-hnlusdoi\\repo",
+  "finished_at": "2026-11-28T23:34:46.904958+08:00",
+  "status": "STOPPED_AT_FIRST_FAILURE",
+  "first_failed_group": "G04",
+  "first_failed_method": "test_t05_quaternion_fcurves_evaluate_all_four_components",
+  "formal_test_blender_processes": 4,
+  "blender_version_queries": 1,
+  "integrity_passed": true,
+  "files": [
+    {
+      "path": "execution_plan.json",
+      "bytes": 89227,
+      "sha256": "5e41bcca84e90f783683083743cdd27fe870464660e0cea07a1c7aca79b4d2c0"
+    },
+    {
+      "path": "G01/command.json",
+      "bytes": 647,
+      "sha256": "7500e40b648cd531ec90195a17320db844d2747d163c490d9c8def214ccfd0f0"
+    },
+    {
+      "path": "G01/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G01/results.json",
+      "bytes": 1343,
+      "sha256": "c32fb9083b73302c6391a06890b692c31ba918939a86700e82a89cfb147006d7"
+    },
+    {
+      "path": "G01/stderr.log",
+      "bytes": 2273,
+      "sha256": "a99436c6a9a5818c4d7604f38661e11026cd2f7dcc344dafc60861540487f85a"
+    },
+    {
+      "path": "G01/stdout.log",
+      "bytes": 193342,
+      "sha256": "3f030b18ca57189d75898db7cc7189ebc7ca5895fe46e1253c1d3e1c5d1786d4"
+    },
+    {
+      "path": "G02/command.json",
+      "bytes": 651,
+      "sha256": "6a2611798131108ba34f4b84c2da47eefda6abfa838c09e7d49e2e3d68d278cd"
+    },
+    {
+      "path": "G02/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G02/results.json",
+      "bytes": 1587,
+      "sha256": "d8223c9abe73d926710ba82074663d54277da77a5e0ca28eb3716af7840b8e06"
+    },
+    {
+      "path": "G02/stderr.log",
+      "bytes": 2913,
+      "sha256": "82fe2b2d0870140b7653d3f6d717765e4c686ba886ad0d6145e751aeeaf08317"
+    },
+    {
+      "path": "G02/stdout.log",
+      "bytes": 193342,
+      "sha256": "4252e572a7e6f857fd5eb0501370f2889c6d6cd98ac4d317cd2e4c11d3952855"
+    },
+    {
+      "path": "G03/command.json",
+      "bytes": 644,
+      "sha256": "a96bce113b00d3bb899196f7ca572b34ce06cbf89e076250769e539ba4ab5af3"
+    },
+    {
+      "path": "G03/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G03/results.json",
+      "bytes": 1824,
+      "sha256": "f572d8f5ec3f6b67a8e427cf32dc1b58b0663f3aab169d4cd3d1edb6b2715a81"
+    },
+    {
+      "path": "G03/stderr.log",
+      "bytes": 3351,
+      "sha256": "97410c56b971573d973b6d7546d76a6d44d9a9c69e1e1c74a9867d7ed1cd00ed"
+    },
+    {
+      "path": "G03/stdout.log",
+      "bytes": 193342,
+      "sha256": "c4bc16593937e1cdc03bc6ce7577a35aa41a99e2e8ff3fedd53214e30509db42"
+    },
+    {
+      "path": "G04/command.json",
+      "bytes": 641,
+      "sha256": "63262aa25efb7a1987249a579c15ac86b63809e233dba92acc2ea7ecc831aac7"
+    },
+    {
+      "path": "G04/exitcode.txt",
+      "bytes": 3,
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    {
+      "path": "G04/results.json",
+      "bytes": 3114,
+      "sha256": "c1fadf661ba778ee4301242e7fd6b8bf9415d3d9ab9f2590a8b0a08615119045"
+    },
+    {
+      "path": "G04/stderr.log",
+      "bytes": 2084,
+      "sha256": "e62322f0f2ba1dbe2490cedb963a68a69923562a864b0df85939b96c256fcbb5"
+    },
+    {
+      "path": "G04/stdout.log",
+      "bytes": 2740,
+      "sha256": "a5000e19aef50824a81f601581fec554156400eee2a1bcd0ba5afea5e9c5ecbd"
+    },
+    {
+      "path": "integrity_recheck.json",
+      "bytes": 613060,
+      "sha256": "655d1de10f21f6a679edeb02a98c7c00aa065885482cb11f670eb63bb54213c2"
+    },
+    {
+      "path": "isolated_asset_inventory.json",
+      "bytes": 146005,
+      "sha256": "da34aa400b3da314ea18eed708f726bcfdd79002353c5cbbdef418d965e7a13b"
+    },
+    {
+      "path": "results.json",
+      "bytes": 33334,
+      "sha256": "50a8aaf89e2936ec2fc9ed2b29ebc9eca3b2c448f24a164c923511dec7f738a8"
+    }
+  ],
+  "inventory_scope": "All evidence files other than this self-indexing manifest. The manifest itself is recorded by its Git blob at commit."
+}
