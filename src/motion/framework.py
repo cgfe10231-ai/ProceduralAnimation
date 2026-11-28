@@ -26,10 +26,10 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 import inspect
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
@@ -114,6 +114,37 @@ def root_local_to_world_vector(
     world_y = lx * ry + ly * fy
     world_z = lz
     return (world_x, world_y, world_z)
+
+
+# [INTRODUCED 2026-11-28T21:33:34+08:00]
+# TASK: 7C-4
+# FUNCTION: validate_root_orientation_quat_world()
+# PURPOSE: Validate and normalize (w, x, y, z) for active Body-to-World rotation.
+# REASON: Share full Root orientation admission without Euler projection.
+def validate_root_orientation_quat_world(
+    value: Sequence[float],
+) -> Tuple[float, float, float, float]:
+    from numbers import Real
+
+    if isinstance(value, (str, bytes, bytearray, Mapping)):
+        raise TypeError("Root orientation must be a four-component numeric sequence")
+    try:
+        if len(value) != 4:
+            raise ValueError("Root orientation must contain four components")
+        w, x, y, z = (value[index] for index in range(4))
+    except (TypeError, IndexError, KeyError) as exc:
+        raise TypeError("Root orientation must be a four-component numeric sequence") from exc
+    components = (w, x, y, z)
+    if any(isinstance(component, bool) or not isinstance(component, Real) for component in components):
+        raise TypeError("Root orientation components must be real numbers")
+    try:
+        w, x, y, z = (float(component) for component in components)
+    except OverflowError as exc:
+        raise ValueError("Root orientation components must be finite") from exc
+    norm = math.hypot(w, x, y, z)
+    if not math.isfinite(norm) or abs(norm - 1.0) > 1e-6:
+        raise ValueError("Root orientation must be finite and of unit length within 1e-6")
+    return (w / norm, x / norm, y / norm, z / norm)
 
 
 # ============================================================================
@@ -227,6 +258,7 @@ class MotionState:
     contacts: Dict[str, ContactPointState] = field(default_factory=dict)
     is_airborne: bool = False
     params: Dict[str, Any] = field(default_factory=dict)
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
 
     @property
     def yaw_deg(self) -> float:
@@ -243,14 +275,41 @@ class MotionState:
         return math.hypot(vx, vy)
 
     def forward_direction_world(self) -> Tuple[float, float, float]:
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: MotionState.forward_direction_world
+        # PURPOSE: Map the vector using complete Root orientation when available.
+        # REASON: Preserve the historical Yaw mapping for legacy states.
+        if self.root_orientation_quat_world is not None:
+            q = Quaternion(validate_root_orientation_quat_world(self.root_orientation_quat_world))
+            vector = q @ Vector((0.0, 1.0, 0.0))
+            return (vector.x, vector.y, vector.z)
         return forward_unit_vector_from_yaw(self.yaw_deg)
 
     def local_velocity(self) -> Tuple[float, float, float]:
         """Return velocity vector expressed in `CharacterRoot` Local Space (`+X` Right, `+Y` Forward, `+Z` Up)."""
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: MotionState.local_velocity
+        # PURPOSE: Map the vector using complete Root orientation when available.
+        # REASON: Preserve the historical Yaw mapping for legacy states.
+        if self.root_orientation_quat_world is not None:
+            q = Quaternion(validate_root_orientation_quat_world(self.root_orientation_quat_world))
+            vector = q.conjugated() @ Vector(self.velocity)
+            return (vector.x, vector.y, vector.z)
         return world_to_root_local_vector(self.velocity, self.yaw_deg)
 
     def local_acceleration(self) -> Tuple[float, float, float]:
         """Return acceleration vector expressed in `CharacterRoot` Local Space."""
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: MotionState.local_acceleration
+        # PURPOSE: Map the vector using complete Root orientation when available.
+        # REASON: Preserve the historical Yaw mapping for legacy states.
+        if self.root_orientation_quat_world is not None:
+            q = Quaternion(validate_root_orientation_quat_world(self.root_orientation_quat_world))
+            vector = q.conjugated() @ Vector(self.acceleration)
+            return (vector.x, vector.y, vector.z)
         return world_to_root_local_vector(self.acceleration, self.yaw_deg)
 
     def clone_with(self, **overrides: Any) -> "MotionState":
@@ -262,6 +321,7 @@ class MotionState:
             "time_sec": round(self.time_sec, 5),
             "position": tuple(round(v, 5) for v in self.position),
             "orientation_deg": tuple(round(v, 4) for v in self.orientation_deg),
+            "root_orientation_quat_world": self.root_orientation_quat_world,
             "velocity": tuple(round(v, 5) for v in self.velocity),
             "acceleration": tuple(round(v, 5) for v in self.acceleration),
             "speed_mps": round(self.speed_mps, 5),
@@ -707,6 +767,7 @@ class MotionRuntimeContext:
                 eval_time,
                 planned_pose.root_position,
                 planned_pose.root_yaw_deg,
+                root_orientation_quat_world=planned_pose.root_orientation_quat_world,
             )
 
             if selected_seg.mode == "FK":
@@ -1320,6 +1381,29 @@ class StartStopWalkAction(MotionAction):
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
+            # [INTRODUCED 2026-11-28T21:59:56+08:00]
+            # TASK: 7C-4
+            # FUNCTION: StartStopWalkAction.execute().actual_root_record
+            # PURPOSE: Record measured Root position, speed and acceleration from the successful Bridge MotionState.
+            # REASON: Keep planned commands, predicted Root and measured motion separate in existing frame records.
+            if getattr(bridge_res, "dynamics_feedback_state", None) is not None:
+                predicted = bridge_res.dynamics_motion_target
+                frame_records[-1].update({
+                    "root_x": round(ms.position[0], 5),
+                    "root_y": round(ms.position[1], 5),
+                    "root_z": round(ms.position[2], 5),
+                    "speed_mps": round(ms.horizontal_speed_mps, 5),
+                    "accel_mps2": round(ms.local_acceleration()[1], 5),
+                    "root_velocity_world": ms.velocity,
+                    "root_acceleration_world": ms.acceleration,
+                    "planned_root_position_world": planned_pose.root_position,
+                    "planned_root_y": round(planned_pose.root_position[1], 5),
+                    "planned_speed_mps": round(planned_pose.speed_mps, 5),
+                    "planned_accel_mps2": round(planned_pose.accel_mps2, 5),
+                    "predicted_root_position_world": (
+                        predicted.root_position_world if predicted is not None else None
+                    ),
+                })
 
         if unreachable_events:
             raise RuntimeError(
@@ -1450,7 +1534,18 @@ class MotionPlanner:
         upper_limb_L: Optional[Tuple[UpperLimbSegment, ...]] = None,
         upper_limb_R: Optional[Tuple[UpperLimbSegment, ...]] = None,
         sequence_duration_sec: Optional[float] = None,
+        dynamics_config: Optional["ClosedLoopControllerConfig"] = None,
     ) -> None:
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: MotionPlanner.__init__.dynamics_config
+        # PURPOSE: Admit the opt-in configuration before scene writes.
+        # REASON: Keep the existing bridge as sole frame executor.
+        from src.motion.closed_loop_dynamics import ClosedLoopControllerConfig
+
+        if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
+            raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
+        self.dynamics_config = dynamics_config
         if (
             isinstance(config.fps, bool)
             or not isinstance(config.fps, (int, float))
@@ -1682,18 +1777,35 @@ class MotionPlanner:
         if root_obj is None:
             raise RuntimeError("CharacterRoot object not found")
 
-        scene = bpy.context.scene
-        scene.render.fps = self.config.fps
-
         current_state = entry_state
-        start_x, start_y, start_z = current_state.position
-        root_obj.location = Vector((start_x, start_y, start_z))
-        root_obj.rotation_euler = tuple(math.radians(a) for a in current_state.orientation_deg)
+        scene = bpy.context.scene
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: MotionPlanner.execute().sequence_root_orientation
+        # PURPOSE: Initialize Root rotation encoding explicitly for the new sequence.
+        # REASON: Prevent the preceding sequence's rotation mode from leaking.
+        initial_quat = current_state.root_orientation_quat_world
+        if initial_quat is None and self.dynamics_config is not None:
+            half_yaw = math.radians(current_state.yaw_deg) * 0.5
+            initial_quat = (math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw))
+        if initial_quat is not None:
+            initial_quat = validate_root_orientation_quat_world(initial_quat)
+            _clear_existing_animation_data(arm)
+
+        scene.render.fps = self.config.fps
+        root_obj.location = Vector(current_state.position)
+        if initial_quat is not None:
+            root_obj.rotation_mode = "QUATERNION"
+            root_obj.rotation_quaternion = Quaternion(initial_quat)
+        else:
+            root_obj.rotation_mode = "XYZ"
+            root_obj.rotation_euler = tuple(math.radians(a) for a in current_state.orientation_deg)
 
         reset_pose(arm)
         setup_leg_ik(arm)
         reset_leg_ik(arm)
-        _clear_existing_animation_data(arm)
+        if initial_quat is None:
+            _clear_existing_animation_data(arm)
 
         contact_adapter = ContactConstraintAdapter(arm, self.environment)
         pose_applicator = BlenderPoseApplicator(arm, root_obj, self.config)
@@ -1703,6 +1815,7 @@ class MotionPlanner:
             root_obj=root_obj,
             environment=self.environment,
             default_fps=self.config.fps,
+            dynamics_config=self.dynamics_config,
         )
         # [INTRODUCED 2026-11-26T17:52:00+08:00]
         # [UPDATED 2026-11-26T21:39:00+08:00] TASK 10-d-4 / BUG-01

@@ -693,10 +693,15 @@ class BodyKinematicsTracker:
 
             motion_state = BodyMotionState(pose=snapshot, velocity=vel_state)
 
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: BodyKinematicsTracker.update.commit
+        # PURPOSE: Append the exact prepared state before publishing history pointers.
+        # REASON: A failed append must preserve the previous frame.
         if commit:
+            self._history.append(motion_state)
             self._prev_snapshot = snapshot
             self._prev_velocity = vel_state
-            self._history.append(motion_state)
         return motion_state
 
     # [INTRODUCED 2026-11-27T21:21:10+08:00]

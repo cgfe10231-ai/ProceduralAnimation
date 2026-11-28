@@ -19,7 +19,7 @@ import math
 import copy
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
@@ -113,6 +113,8 @@ class WholeBodyControlTargets:
     # Generic FK overrides for any bone
     fk_joint_rotations_deg: Dict[str, Tuple[float, float, float]] = field(default_factory=dict)
 
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
+
     # Fluent Builder Helpers
     def set_hand(
         self,
@@ -180,9 +182,11 @@ class WholeBodyControlTargets:
         self,
         position: Optional[Tuple[float, float, float]] = None,
         yaw_deg: Optional[float] = None,
+        root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None,
     ) -> WholeBodyControlTargets:
         self.root_position = position
         self.root_yaw_deg = yaw_deg
+        self.root_orientation_quat_world = root_orientation_quat_world
         return self
 
     def set_pelvis(
@@ -566,6 +570,7 @@ class WholeBodyController:
         enforce_rom_clamping: bool = False,
         tolerance_position_m: float = 0.005,
         tolerance_rotation_deg: float = 1.0,
+        precommit_validate: Optional[Callable[[WholeBodyControlResult], None]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
 
@@ -597,6 +602,13 @@ class WholeBodyController:
                         tolerance_position_m=tolerance_position_m,
                         tolerance_rotation_deg=tolerance_rotation_deg,
                     )
+                    # [INTRODUCED 2026-11-28T21:33:34+08:00]
+                    # TASK: 7C-4
+                    # FUNCTION: WholeBodyController.execute_frame.precommit_validate
+                    # PURPOSE: Prepare and validate read-only frame feedback inside the current WBC transaction.
+                    # REASON: Reuse existing compensation for failed frame preparation.
+                    if precommit_validate is not None:
+                        precommit_validate(outcome)
                 except BaseException as primary_exc:
                     compensation_attempted = True
                     try:
@@ -667,10 +679,54 @@ class WholeBodyController:
         # ---------------------------------------------------------------------
         # 1. Base / Floating Frame Dispatch
         # ---------------------------------------------------------------------
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: WholeBodyController._execute_frame_dispatch.full_root_orientation
+        # PURPOSE: Admit a writable CharacterRoot with identity parent, delta and scale before any pose writes.
+        # REASON: Apply exactly one world rotation target and keep valid quaternion sign continuity.
+        root_rotation = None
+        if targets.root_orientation_quat_world is not None:
+            from src.motion.framework import validate_root_orientation_quat_world
+
+            if targets.root_yaw_deg is not None:
+                raise ValueError("Conflicting Root orientation commands: quaternion and Yaw")
+            root_rotation = Quaternion(validate_root_orientation_quat_world(targets.root_orientation_quat_world))
+            if root is None or root != bpy.data.objects.get("CharacterRoot"):
+                raise ValueError("World quaternion requires a valid CharacterRoot")
+            if root.parent is not None:
+                raise ValueError("World quaternion requires an unparented CharacterRoot")
+            if any(not constraint.mute and constraint.influence != 0.0 for constraint in root.constraints):
+                raise ValueError("World quaternion requires CharacterRoot without active constraints")
+            if tuple(root.scale) != (1.0, 1.0, 1.0):
+                raise ValueError("World quaternion requires unit positive CharacterRoot scale")
+            delta_rotation = (
+                root.delta_rotation_quaternion
+                if root.rotation_mode == "QUATERNION" else root.delta_rotation_euler.to_quaternion()
+            )
+            if (tuple(root.delta_location) != (0.0, 0.0, 0.0)
+                    or tuple(root.delta_scale) != (1.0, 1.0, 1.0)
+                    or tuple(delta_rotation) not in ((1.0, 0.0, 0.0, 0.0), (-1.0, 0.0, 0.0, 0.0))
+                    or tuple(root.delta_rotation_quaternion) not in ((1.0, 0.0, 0.0, 0.0), (-1.0, 0.0, 0.0, 0.0))):
+                raise ValueError("World quaternion requires identity CharacterRoot delta transforms")
+            if targets.root_position is not None and (
+                    len(targets.root_position) != 3
+                    or not all(isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                               for value in targets.root_position)):
+                raise ValueError("World quaternion requires a finite CharacterRoot position")
+            previous_rotation = (
+                root.rotation_quaternion if root.rotation_mode == "QUATERNION"
+                else root.matrix_world.to_quaternion()
+            )
+            if previous_rotation.dot(root_rotation) < 0.0:
+                root_rotation.negate()
+
         if targets.root_position is not None and root is not None:
             root.location = Vector(targets.root_position)
 
-        if targets.root_yaw_deg is not None and root is not None:
+        if root_rotation is not None:
+            root.rotation_mode = "QUATERNION"
+            root.rotation_quaternion = root_rotation
+        elif targets.root_yaw_deg is not None and root is not None:
             root.rotation_mode = "XYZ"
             root.rotation_euler.z = math.radians(targets.root_yaw_deg)
 

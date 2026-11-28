@@ -1507,6 +1507,29 @@ class TerrainWalkAction(MotionAction):
                     "pass": (drift_l < 1e-4 and drift_r < 1e-4 and reach_l and reach_r),
                 },
             })
+            # [INTRODUCED 2026-11-28T21:59:56+08:00]
+            # TASK: 7C-4
+            # FUNCTION: TerrainWalkAction.execute().actual_root_record
+            # PURPOSE: Record measured Root position, speed and acceleration from the successful Bridge MotionState.
+            # REASON: Keep planned commands, predicted Root and measured motion separate in existing frame records.
+            if getattr(bridge_res, "dynamics_feedback_state", None) is not None:
+                predicted = bridge_res.dynamics_motion_target
+                frame_records[-1].update({
+                    "root_x": round(ms.position[0], 5),
+                    "root_y": round(ms.position[1], 5),
+                    "root_z": round(ms.position[2], 5),
+                    "speed_mps": round(ms.horizontal_speed_mps, 5),
+                    "accel_mps2": round(ms.local_acceleration()[1], 5),
+                    "root_velocity_world": ms.velocity,
+                    "root_acceleration_world": ms.acceleration,
+                    "planned_root_position_world": planned_pose.root_position,
+                    "planned_root_y": round(planned_pose.root_position[1], 5),
+                    "planned_speed_mps": round(planned_pose.speed_mps, 5),
+                    "planned_accel_mps2": round(planned_pose.accel_mps2, 5),
+                    "predicted_root_position_world": (
+                        predicted.root_position_world if predicted is not None else None
+                    ),
+                })
 
         disp_y = states[-1].position[1] - states[0].position[1] if states else 0.0
         disp_z = states[-1].position[2] - states[0].position[2] if states else 0.0

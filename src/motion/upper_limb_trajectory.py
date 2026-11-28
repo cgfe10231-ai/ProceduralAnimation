@@ -164,6 +164,7 @@ def _evaluate_upper_limb_segment(
     time_sec: float,
     root_position: Tuple[float, float, float],
     root_yaw_deg: float,
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None,
 ) -> Tuple[
     Optional["PlannedHandTarget"],
     Dict[str, Tuple[float, float, float]],
@@ -196,16 +197,28 @@ def _evaluate_upper_limb_segment(
         )
 
     root_pos = _validate_upper_limb_vector(root_position, "root_position")
-    if isinstance(root_yaw_deg, bool) or not isinstance(root_yaw_deg, (int, float)):
-        raise TypeError(
-            f"root_yaw_deg must be int or float, got {type(root_yaw_deg).__name__}"
-        )
-    try:
-        root_yaw = float(root_yaw_deg)
-    except OverflowError as exc:
-        raise ValueError("root_yaw_deg cannot be converted to a finite float") from exc
-    if not math.isfinite(root_yaw):
-        raise ValueError(f"root_yaw_deg must be finite, got {root_yaw!r}")
+    # [INTRODUCED 2026-11-28T21:33:34+08:00]
+    # TASK: 7C-4
+    # FUNCTION: _evaluate_upper_limb_segment.root_orientation
+    # PURPOSE: Map ROOT_LOCAL wrist and pole with complete orientation when supplied.
+    # REASON: Preserve existing interpolation and world-space hand rotation.
+    full_rotation = None
+    if root_orientation_quat_world is not None:
+        from mathutils import Quaternion, Vector
+        from src.motion.framework import validate_root_orientation_quat_world
+
+        full_rotation = Quaternion(validate_root_orientation_quat_world(root_orientation_quat_world))
+    else:
+        if isinstance(root_yaw_deg, bool) or not isinstance(root_yaw_deg, (int, float)):
+            raise TypeError(
+                f"root_yaw_deg must be int or float, got {type(root_yaw_deg).__name__}"
+            )
+        try:
+            root_yaw = float(root_yaw_deg)
+        except OverflowError as exc:
+            raise ValueError("root_yaw_deg cannot be converted to a finite float") from exc
+        if not math.isfinite(root_yaw):
+            raise ValueError(f"root_yaw_deg must be finite, got {root_yaw!r}")
 
     if segment.mode == "FK":
         if segment.position_space != "WORLD":
@@ -338,7 +351,10 @@ def _evaluate_upper_limb_segment(
                     f"Non-finite interpolated IK {field_name}: {val_vec!r}"
                 )
         if field_name in ("wrist", "pole") and segment.position_space == "ROOT_LOCAL":
-            wx, wy, wz = root_local_to_world_vector(val_vec, root_yaw)
+            if full_rotation is not None:
+                wx, wy, wz = full_rotation @ Vector(val_vec)
+            else:
+                wx, wy, wz = root_local_to_world_vector(val_vec, root_yaw)
             world_vec = (root_pos[0] + wx, root_pos[1] + wy, root_pos[2] + wz)
             if not all(math.isfinite(c) for c in world_vec):
                 raise ValueError(
@@ -360,6 +376,7 @@ def _evaluate_upper_limb_segment(
             is_locked=False,
             pole_hint_world_xyz=ik_values["pole"],
             clamp_reach=segment.clamp_reach,
+            position_space=segment.position_space,
         ),
         {},
     )
@@ -542,6 +559,7 @@ def evaluate_upper_limb_sequence_at_time(
     time_sec: float,
     root_position: Tuple[float, float, float],
     root_yaw_deg: float,
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None,
 ) -> Tuple[
     int,
     UpperLimbSegment,
@@ -556,5 +574,6 @@ def evaluate_upper_limb_sequence_at_time(
         time_sec,
         root_position,
         root_yaw_deg,
+        root_orientation_quat_world,
     )
     return selected_idx, selected_seg, hand_target, side_fk

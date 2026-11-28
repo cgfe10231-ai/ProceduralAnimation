@@ -19,12 +19,12 @@ Architectural Principles Enforced:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 from src.config import PipelineConfig
 from src.motion.body_inertia import (
@@ -42,7 +42,13 @@ from src.motion.body_kinematics import (
     BodyVelocityState,
     enrich_motion_state_with_kinematics,
 )
-from src.motion.closed_loop_dynamics import ClosedLoopFrameTelemetry, ClosedLoopStepStatus
+from src.motion.closed_loop_dynamics import (
+    ClosedLoopControllerConfig,
+    ClosedLoopFrameTelemetry,
+    ClosedLoopStepStatus,
+    DesiredMotionReference,
+    step_closed_loop_dynamics,
+)
 from src.motion.contact_force_solver import ContactConstraintSpec, ContactSolverStatus
 from src.motion.contact_model import (
     ContactLifecycle,
@@ -87,6 +93,7 @@ from src.rig.arm_ik import (
 )
 from src.rig.foot_contact import (
     evaluate_foot_support,
+    get_foot_support_state,
     lock_foot_contact,
     unlock_foot_contact,
 )
@@ -134,6 +141,7 @@ class PlannedHandTarget:
     # [2026-11-20T14:51:00+08:00] NODE: 10-c-child2 | FIELDS: pole_hint_world_xyz, clamp_reach | PURPOSE: Expose existing hand target Pole Hint and Reach Clamp capabilities while preserving legacy construction semantics.
     pole_hint_world_xyz: Optional[Tuple[float, float, float]] = None
     clamp_reach: bool = True
+    position_space: str = "WORLD"
 
 
 @dataclass
@@ -170,6 +178,7 @@ class KinematicPlannedPose:
     active_step_index: int = -1
     gait_phase: float = 0.0
     is_flight: bool = False
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
 
 
 # =============================================================================
@@ -211,9 +220,23 @@ def convert_planned_pose_to_wbc_targets(
 
     targets = WholeBodyControlTargets()
 
+    # [INTRODUCED 2026-11-28T21:33:34+08:00]
+    # TASK: 7C-4
+    # FUNCTION: convert_planned_pose_to_wbc_targets.root_orientation
+    # PURPOSE: Forward complete world rotation or legacy Yaw through the existing target contract.
+    # REASON: Make the full orientation the sole pose command when provided.
+    for hand in (planned.hand_L, planned.hand_R):
+        if hand is not None and hand.position_space not in ("WORLD", "ROOT_LOCAL"):
+            raise ValueError(f"Invalid hand target position_space: {hand.position_space!r}")
+
     # Floating base
     targets.root_position = planned.root_position
-    targets.root_yaw_deg = planned.root_yaw_deg
+    if planned.root_orientation_quat_world is None:
+        targets.root_yaw_deg = planned.root_yaw_deg
+    else:
+        from src.motion.framework import validate_root_orientation_quat_world
+
+        targets.root_orientation_quat_world = validate_root_orientation_quat_world(planned.root_orientation_quat_world)
     targets.pelvis_location = planned.pelvis_location
     targets.pelvis_rotation_deg = planned.pelvis_rotation_deg
 
@@ -833,6 +856,11 @@ class BridgeExecutionResult:
     inertia_state: Optional[WholeBodyInertiaState] = None
     contact_geometry_errors: Dict[str, GeometricConstraintResult] = field(default_factory=dict)
     multi_contact: Optional[MultiContactState] = None
+    body_motion_state: Optional[BodyMotionState] = None
+    dynamics_telemetry: Optional[ClosedLoopFrameTelemetry] = None
+    dynamics_motion_target: Optional[DynamicsMotionTarget] = None
+    dynamics_feedback_state: Optional[ForwardDynamicsState] = None
+    dynamics_bootstrap: bool = False
 
 
 class KinematicBridgeExecutor:
@@ -848,7 +876,20 @@ class KinematicBridgeExecutor:
         environment: Optional[EnvironmentQuery] = None,
         surfaces: Optional[Sequence[Any]] = None,
         default_fps: float = 24.0,
+        dynamics_config: Optional[ClosedLoopControllerConfig] = None,
     ) -> None:
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor.__init__.dynamics_config
+        # PURPOSE: Validate the optional controller config and initialize causal source admission.
+        # REASON: Keep the last measured source local to this executor.
+        if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
+            raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
+        self.dynamics_config = dynamics_config
+        self._last_dynamics_source: Optional[
+            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]]
+        ] = None
+        self._dynamics_requires_reinitialization = False
         self.armature_obj = armature_obj
         self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
         self.controller = controller or WholeBodyController(armature_obj=self.armature_obj, root_obj=self.root_obj)
@@ -872,6 +913,7 @@ class KinematicBridgeExecutor:
         self._last_frame = None
         self.last_multi_contact = None
         self.last_active_limb_targets = None
+        self._last_dynamics_source = None
         if hasattr(self.kinematics_tracker, "reset"):
             self.kinematics_tracker.reset()
 
@@ -988,10 +1030,115 @@ class KinematicBridgeExecutor:
                         f"{ref_owner} and {owner_name}"
                     )
 
-        # ---------------------------------------------------------------------
-        # Phase 1: Planning / Target Packaging
-        # ---------------------------------------------------------------------
-        wbc_targets = convert_planned_pose_to_wbc_targets(planned)
+        # [INTRODUCED 2026-11-28T21:33:34+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor.execute_frame.admit_dynamics
+        # PURPOSE: Advance the existing dynamics solver from the last committed actual frame and admit its spatial target.
+        # REASON: Keep planned input and world locks intact while remapping only ROOT_LOCAL targets.
+        dynamics_enabled = self.dynamics_config is not None
+        if dynamics_enabled and self._dynamics_requires_reinitialization:
+            raise RuntimeError("Dynamics sequence requires normal production reinitialization")
+
+        telemetry = None
+        motion_target = None
+        source = self._last_dynamics_source
+        effective_planned = planned
+        if dynamics_enabled:
+            from src.motion.framework import validate_root_orientation_quat_world
+
+            for hand in (planned.hand_L, planned.hand_R):
+                if (hand is not None and hand.position_space == "ROOT_LOCAL"
+                        and (hand.is_locked or hand.contact_intent)):
+                    raise ValueError("A ROOT_LOCAL hand target cannot anchor a world contact")
+            q_ref = planned.root_orientation_quat_world
+            if q_ref is None:
+                yaw = planned.root_yaw_deg
+                if isinstance(yaw, bool) or not isinstance(yaw, (int, float)) or not math.isfinite(yaw):
+                    raise ValueError("Dynamics requires finite legacy Root Yaw or a complete quaternion")
+                half_yaw = math.radians(yaw) * 0.5
+                q_ref = (math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw))
+            q_ref = validate_root_orientation_quat_world(q_ref)
+            effective_planned = replace(planned, root_orientation_quat_world=q_ref)
+
+            if source is not None:
+                source_body, source_state, source_constraints = source
+                source_pose = source_body.pose
+                source_contact = self.last_multi_contact
+                if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
+                        or source_state.timestamp != source_pose.time_sec or source_contact is None
+                        or source_contact.frame != source_pose.frame or source_contact.time_sec != source_pose.time_sec):
+                    raise ValueError("Dynamics source pose, state and contacts must match the last committed frame")
+                if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
+                    raise ValueError("Dynamics effective_dt must equal target time minus the actual source time")
+
+                source_rotation = Quaternion(source_state.orientation_quat_world)
+                source_offset = Vector(source_state.com_position_world) - Vector(source_pose.root_position)
+                local_offset = source_rotation.conjugated() @ source_offset
+                ref_rotation = Quaternion(q_ref)
+                ref_com = Vector(planned.root_position) + ref_rotation @ local_offset
+                reference = DesiredMotionReference(
+                    target_com_position_world=tuple(ref_com),
+                    target_orientation_quat_world=q_ref,
+                )
+                telemetry = step_closed_loop_dynamics(
+                    state_curr=source_state,
+                    reference=reference,
+                    contacts=source_constraints,
+                    config=replace(self.dynamics_config, dt=effective_dt),
+                    frame_index=source_pose.frame,
+                )
+                motion_target = convert_dynamics_result_to_motion_target(
+                    body_motion=source_body,
+                    source_state=source_state,
+                    dynamics_result=telemetry,
+                    target_frame=planned.frame,
+                    target_time_sec=time_sec_f,
+                    dt=effective_dt,
+                )
+
+                new_root = Vector(motion_target.root_position_world)
+                old_root = Vector(planned.root_position)
+                remap_rotation = Quaternion(motion_target.root_orientation_quat_world) @ ref_rotation.conjugated()
+                remapped_hands = {}
+                for name, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
+                    if hand is not None and hand.position_space == "ROOT_LOCAL":
+                        wrist = new_root + remap_rotation @ (Vector(hand.world_xyz) - old_root)
+                        pole = hand.pole_hint_world_xyz
+                        if pole is not None:
+                            pole = tuple(new_root + remap_rotation @ (Vector(pole) - old_root))
+                        remapped_hands[name] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
+                effective_planned = replace(
+                    effective_planned,
+                    root_position=motion_target.root_position_world,
+                    root_orientation_quat_world=motion_target.root_orientation_quat_world,
+                    **remapped_hands,
+                )
+            elif self._last_frame is not None:
+                raise ValueError("Dynamics source missing for a previously committed frame")
+
+        quaternion_mode = effective_planned.root_orientation_quat_world is not None
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor.execute_frame.root_encoding
+        # PURPOSE: Check the current rotation mode and any previously keyed Root rotation channels before dispatch.
+        # REASON: Reject sequence mixing even if the Root rotation mode was changed externally.
+        if self._last_frame is not None and root is not None:
+            if (root.rotation_mode == "QUATERNION") != quaternion_mode:
+                raise ValueError("Root rotation encoding changed; initialize a new sequence")
+            animation = root.animation_data
+            if animation is not None and animation.action is not None and animation.action_slot is not None:
+                incompatible_path = "rotation_euler" if quaternion_mode else "rotation_quaternion"
+                for layer in animation.action.layers:
+                    for strip in layer.strips:
+                        channelbag = strip.channelbag(animation.action_slot)
+                        if channelbag is not None and any(
+                            curve.data_path == incompatible_path
+                            and any(point.co.x <= self._last_frame for point in curve.keyframe_points)
+                            for curve in channelbag.fcurves
+                        ):
+                            raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
+
+        wbc_targets = convert_planned_pose_to_wbc_targets(effective_planned)
 
         # ---------------------------------------------------------------------
         # Phase 2: Contact Coordination & Stance Locking
@@ -1003,12 +1150,221 @@ class KinematicBridgeExecutor:
         # ---------------------------------------------------------------------
         # Phase 3: WBC Pose Solve (FK & IK Dispatch)
         # ---------------------------------------------------------------------
-        wbc_res = self.controller.execute_frame(
-            targets=wbc_targets,
-            update_scene=True,
-            enforce_rom_clamping=enforce_rom_clamping,
-        )
+        prepared = None
 
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: prepare_before_commit()
+        # PURPOSE: Prepare actual feedback before the sole WBC transaction commits.
+        # REASON: Keep contact and conversion failures inside existing pose compensation.
+        def prepare_before_commit(wbc_result: WholeBodyControlResult) -> None:
+            nonlocal prepared
+            prepared = self._prepare_frame_result(
+                effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target
+            )
+
+        if dynamics_enabled:
+            try:
+                self.controller.execute_frame(
+                    targets=wbc_targets,
+                    update_scene=True,
+                    enforce_rom_clamping=enforce_rom_clamping,
+                    precommit_validate=prepare_before_commit,
+                )
+            except BaseException as exc:
+                evidence = str(exc)
+                if (prepared is not None or "WBC_FRAME_ROLLBACK_FAILED" in evidence
+                        or "rollback verification failed" in evidence):
+                    self._dynamics_requires_reinitialization = True
+                raise
+        else:
+            wbc_res = self.controller.execute_frame(
+                targets=wbc_targets, update_scene=True, enforce_rom_clamping=enforce_rom_clamping
+            )
+            prepared = self._prepare_frame_result(
+                effective_planned, planned, wbc_res, time_sec_f, effective_dt, telemetry, motion_target
+            )
+        if prepared is None:
+            self._dynamics_requires_reinitialization = True
+            raise RuntimeError("WBC returned without preparing the frame")
+        execution_result, kin_result, active_limb_targets, next_source = prepared
+        multi_contact = execution_result.multi_contact
+        overall_success = execution_result.success
+
+        # [INTRODUCED 2026-11-27T20:57:40+08:00]
+        # FUNCTION: KinematicBridgeExecutor.execute_frame.gated_commit_boundary
+        # PURPOSE: Execute Blender keyframing and formally commit BodyKinematicsTracker and Bridge cross-frame state (_last_time_sec, _last_frame, last_multi_contact, last_active_limb_targets) strictly when overall_success=True, reusing precomputed kin_result without re-running differential kinematics.
+        # REASON: TASK 12-B BUG-01 & BUG-02
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor.execute_frame.publish_frame
+        # PURPOSE: Keyframe Root using the selected encoding and publish Tracker before Bridge state.
+        # REASON: A frame that fails after WBC commit must stop consuming the old dynamics source.
+        try:
+            if overall_success:
+                if keyframe:
+                    # [INTRODUCED 2026-11-27T21:05:30+08:00]
+                    # FUNCTION: KinematicBridgeExecutor.execute_frame.keyframe_return_checks
+                    # PURPOSE: Enforce strict return-value checks on every Root, PoseBone, Leg controller, and Upper-limb controller keyframe_insert() call so any False return aborts frame commit with frame, target identity, and data_path before updating Tracker or Bridge state.
+                    # REASON: TASK 12-B BUG-05
+                    # Keyframe root object
+                    if root is not None:
+                        rotation_path = "rotation_quaternion" if quaternion_mode else "rotation_euler"
+                        for data_path in ("location", rotation_path):
+                            if not root.keyframe_insert(data_path, frame=frame):
+                                raise RuntimeError(
+                                    f"Failed to insert keyframe for object {root.name!r}.{data_path} at frame {frame}"
+                                )
+
+                    # Keyframe armature pose bones
+                    for pb in arm.pose.bones:
+                        for data_path in ("location", "rotation_euler"):
+                            if not pb.keyframe_insert(data_path, frame=frame):
+                                raise RuntimeError(
+                                    f"Failed to insert keyframe for pose bone {arm.name!r}.{pb.name}.{data_path} at frame {frame}"
+                                )
+
+                    # [INTRODUCED 2026-11-26T17:52:00+08:00]
+                    # TASK: TASK 10-d-4
+                    # BLOCK: Phase 6 leg & upper-limb controller rotation-mode-preserving keyframing + arm constraint influence keyframing
+                    # PURPOSE: Preserve rotation_mode on HandIK/ElbowPole empties when inserting location/rotation keyframes, and record true post-solve ArmIK/HandRotation constraint influences with CONSTANT FCurve interpolation via Blender 5.1.1 Action Slot/Channelbag.
+                    # REASON: Resolve P02 (missing ArmIK/HandRotation influence persistence and controller rotation channel mismatch) without changing legacy Root/bone/leg controller contracts, fabricating weights, mutating rotation modes, or altering unrelated FCurves.
+                    for name in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
+                        obj = bpy.data.objects.get(name)
+                        if obj is not None:
+                            for data_path in ("location", "rotation_euler"):
+                                if not obj.keyframe_insert(data_path, frame=frame):
+                                    raise RuntimeError(
+                                        f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
+                                    )
+
+                    for name in ("HandIK.L", "HandIK.R", "ElbowPole.L", "ElbowPole.R"):
+                        obj = bpy.data.objects.get(name)
+                        if obj is not None:
+                            rot_mode = str(obj.rotation_mode)
+                            if rot_mode == "QUATERNION":
+                                rot_path = "rotation_quaternion"
+                            elif rot_mode == "AXIS_ANGLE":
+                                rot_path = "rotation_axis_angle"
+                            elif rot_mode in ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"):
+                                rot_path = "rotation_euler"
+                            else:
+                                raise ValueError(
+                                    f"Unsupported rotation_mode {rot_mode!r} on upper-limb controller {name!r} at frame {frame}"
+                                )
+                            for data_path in ("location", rot_path):
+                                if not obj.keyframe_insert(data_path, frame=frame):
+                                    raise RuntimeError(
+                                        f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
+                                    )
+
+                    expected_influence_paths = set()
+                    for side in ("L", "R"):
+                        for bone_name, con_name in (
+                            (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]),
+                            (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]),
+                        ):
+                            pbone = arm.pose.bones.get(bone_name)
+                            if pbone is None:
+                                raise RuntimeError(
+                                    f"Missing required pose bone {bone_name!r} on {arm.name!r} for Phase 6 influence keyframing"
+                                )
+                            con = pbone.constraints.get(con_name)
+                            if con is None:
+                                raise RuntimeError(
+                                    f"Missing required constraint {con_name!r} on {bone_name!r} for Phase 6 influence keyframing"
+                                )
+                            _ = float(con.influence)
+                            if not con.keyframe_insert("influence", frame=frame):
+                                raise RuntimeError(
+                                    f"Failed to insert influence keyframe for {bone_name!r}/{con_name!r} at frame {frame}"
+                                )
+                            expected_influence_paths.add(con.path_from_id("influence"))
+
+                    adt = arm.animation_data
+                    action = adt.action if adt is not None else None
+                    if action is None:
+                        raise RuntimeError(
+                            f"Armature {arm.name!r} has no Action after Phase 6 constraint influence keyframing"
+                        )
+                    fcurve_groups = []
+                    slot = getattr(adt, "action_slot", None)
+                    if hasattr(action, "layers"):
+                        if slot is None:
+                            raise RuntimeError(
+                                f"Armature {arm.name!r} Action {action.name!r} has no assigned action_slot"
+                            )
+                        for layer in action.layers:
+                            for strip in layer.strips:
+                                cb = strip.channelbag(slot)
+                                if cb is not None:
+                                    fcurve_groups.append(cb.fcurves)
+                    elif hasattr(action, "fcurves"):
+                        fcurve_groups.append(action.fcurves)
+
+                    matched_paths = set()
+                    for fcurves in fcurve_groups:
+                        for fc in fcurves:
+                            if fc.data_path not in expected_influence_paths:
+                                continue
+                            key_found = False
+                            for kp in fc.keyframe_points:
+                                if abs(float(kp.co[0]) - float(frame)) < 1e-4:
+                                    kp.interpolation = "CONSTANT"
+                                    key_found = True
+                            if key_found:
+                                matched_paths.add(fc.data_path)
+
+                    if matched_paths != expected_influence_paths:
+                        missing_paths = sorted(expected_influence_paths - matched_paths)
+                        raise RuntimeError(
+                            f"Failed to locate Phase 6 influence FCurves/keyframes on {arm.name!r} at frame {frame}: {missing_paths}"
+                        )
+
+                # Publish precomputed causal kinematics and cross-frame state after successful solve & keyframing
+                self.kinematics_tracker.update(
+                    kin_result.pose,
+                    dt=effective_dt,
+                    commit=True,
+                    precomputed_state=kin_result,
+                )
+                self._last_time_sec = time_sec_f
+                self._last_frame = frame
+                self.last_multi_contact = multi_contact
+                self.last_active_limb_targets = active_limb_targets
+                self._last_dynamics_source = next_source
+        except BaseException:
+            if dynamics_enabled:
+                self._dynamics_requires_reinitialization = True
+            raise
+
+        return execution_result
+
+
+    # [INTRODUCED 2026-11-28T21:59:56+08:00]
+    # TASK: 7C-4
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result()
+    # PURPOSE: Prepare actual WBC, contact, kinematics and inertia data and convert the next measured dynamics source.
+    # REASON: Share preparation across legacy and transactional dynamics frames without publishing state.
+    def _prepare_frame_result(
+        self,
+        planned: KinematicPlannedPose,
+        reference_planned: KinematicPlannedPose,
+        wbc_res: WholeBodyControlResult,
+        time_sec_f: float,
+        effective_dt: float,
+        telemetry: Optional[ClosedLoopFrameTelemetry],
+        motion_target: Optional[DynamicsMotionTarget],
+    ) -> Tuple[
+        BridgeExecutionResult,
+        BodyMotionState,
+        Dict[str, Dict[str, Any]],
+        Optional[Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]]],
+    ]:
+        arm = self.armature_obj
+        root = self.root_obj
+        frame = planned.frame
+        dynamics_enabled = self.dynamics_config is not None
         # ---------------------------------------------------------------------
         # Phase 4: Truthful Validation (ROM, Reach, Contacts)
         # ---------------------------------------------------------------------
@@ -1019,14 +1375,24 @@ class KinematicBridgeExecutor:
         # ---------------------------------------------------------------------
         # Phase 5: Read-Only Physics Telemetry
         # ---------------------------------------------------------------------
-        bpy.context.view_layer.update()
+        if not dynamics_enabled:
+            bpy.context.view_layer.update()
 
         # Telemetry A: Authoritative Whole-Body CoM from WBC result
+        if dynamics_enabled and (not wbc_res.success or unmet):
+            raise RuntimeError(f"WBC frame {frame} failed before dynamics source preparation: {unmet!r}")
         com_res = wbc_res.com_result
         com_world = com_res.com_world
 
         # Telemetry B: Multi-Limb Contact State & Geometric Compliance Validation
         surfaces: List[EnvironmentalSurface] = list(self.surfaces) if self.surfaces else []
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.whitebox_surfaces
+        # PURPOSE: Build frame-local surface metadata with explicit whitebox zero friction.
+        # REASON: Preserve caller-owned surfaces and avoid consuming material or adapter-default friction.
+        if dynamics_enabled:
+            surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
         active_limb_targets: Dict[str, Dict[str, Any]] = {}
 
         # Foot contact intent & locking
@@ -1037,7 +1403,18 @@ class KinematicBridgeExecutor:
 
             if ft.is_locked:
                 # Query ground support at the evaluated foot sole XY (or planned XY if bone missing)
-                if p_foot is not None:
+                # [INTRODUCED 2026-11-28T21:59:56+08:00]
+                # TASK: 7C-4
+                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.locked_foot_surface
+                # PURPOSE: Query the real surface at the fixed world lock, separately from measured sole geometry.
+                # REASON: Preserve tangential drift diagnostics and reject fallback ground for dynamics.
+                if dynamics_enabled:
+                    lock = get_foot_support_state(arm, side)
+                    if not lock["is_locked"]:
+                        raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
+                    lock_position = lock["contact_world"]
+                    query_x, query_y = lock_position.x, lock_position.y
+                elif p_foot is not None:
                     foot_mat_world = arm.matrix_world @ p_foot.matrix
                     sole_world_p = foot_mat_world @ Vector(local_anchor)
                     query_x, query_y = sole_world_p.x, sole_world_p.y
@@ -1045,12 +1422,13 @@ class KinematicBridgeExecutor:
                     query_x, query_y = ft.world_xyz[0], ft.world_xyz[1]
 
                 query_res = self.environment.query_ground_support_at(query_x, query_y)
-                if query_res.success and query_res.allows_regular_support:
+                real_surface = query_res.surface_id not in ("", "none", "default_ground")
+                if query_res.success and query_res.allows_regular_support and (real_surface or not dynamics_enabled):
                     target_pos = query_res.contact_point_world
                     target_normal = query_res.surface_normal_world
                     surf_id = query_res.surface_id if query_res.surface_id not in ("none", "") else ft.surface_id
-                    friction_s = getattr(query_res, "friction_coeff", 0.60)
-                    friction_d = max(0.0, friction_s - 0.10)
+                    friction_s = 0.0 if dynamics_enabled else getattr(query_res, "friction_coeff", 0.60)
+                    friction_d = 0.0 if dynamics_enabled else max(0.0, friction_s - 0.10)
 
                     # Ensure environmental surface is registered in surfaces list
                     if not any(s.surface_id == surf_id for s in surfaces):
@@ -1075,6 +1453,8 @@ class KinematicBridgeExecutor:
                         "friction_static": friction_s,
                         "friction_dynamic": friction_d,
                     }
+                    if dynamics_enabled:
+                        active_limb_targets[limb_key]["allows_regular_support"] = query_res.allows_regular_support
                 else:
                     # Query failed or surface does not allow regular support (never fake Z=0.0m ground)
                     err_reason = query_res.error_reason or (
@@ -1111,7 +1491,7 @@ class KinematicBridgeExecutor:
                 }
 
         # Ensure at least a fallback analytical ground surface exists in surfaces list if empty
-        if not surfaces:
+        if not surfaces and not dynamics_enabled:
             default_gz = self.environment.ground_z if hasattr(self.environment, "ground_z") else 0.0
             surfaces.append(
                 EnvironmentalSurface(
@@ -1122,10 +1502,95 @@ class KinematicBridgeExecutor:
                 )
             )
 
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.measured_contact_anchors
+        # PURPOSE: Sample sole and palm anchors from final solved bone matrices once for contact admission and compliance.
+        # REASON: Preserve separate measured and commanded points when contacts are locked.
+        actual_positions: Dict[str, Tuple[float, float, float]] = {}
+        for side in ("L", "R"):
+            limb_key = f"foot_{side}"
+            p_foot = arm.pose.bones.get(f"foot.{side}")
+            if p_foot is not None:
+                foot_mat_world = arm.matrix_world @ p_foot.matrix
+                anchor_local = active_limb_targets.get(limb_key, {}).get("local_anchor", DEFAULT_LIMB_LOCAL_ANCHORS.get(limb_key, (0.0, 0.0, 0.0)))
+                sole_world = foot_mat_world @ Vector(anchor_local)
+                actual_positions[limb_key] = (sole_world.x, sole_world.y, sole_world.z)
+            elif not dynamics_enabled:
+                p_shin = arm.pose.bones.get(f"shin.{side}")
+                if p_shin is not None:
+                    ankle_world = arm.matrix_world @ p_shin.tail
+                    actual_positions[limb_key] = (ankle_world.x, ankle_world.y, ankle_world.z - ANKLE_REST_Z)
+            p_hand = arm.pose.bones.get(f"hand.{side}")
+            if p_hand is not None:
+                if dynamics_enabled:
+                    anchor = Vector(DEFAULT_LIMB_LOCAL_ANCHORS[f"hand_{side}"])
+                    palm_world = (arm.matrix_world @ p_hand.matrix) @ anchor
+                    actual_positions[f"hand_{side}"] = tuple(palm_world)
+                else:
+                    wrist_world = arm.matrix_world @ p_hand.head
+                    actual_positions[f"hand_{side}"] = (wrist_world.x, wrist_world.y, wrist_world.z)
+
         # Hand contact intent & locking: clean separation between IK enablement and contact intent
         for side, ht in [("L", planned.hand_L), ("R", planned.hand_R)]:
             limb_key = f"hand_{side}"
-            if ht is not None and ht.enabled:
+            # [INTRODUCED 2026-11-28T21:59:56+08:00]
+            # TASK: 7C-4
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.hand_surface
+            # PURPOSE: Query the target palm from the requested world wrist transform and separately sample actual palm geometry.
+            # REASON: Anchor forces at a verified surface and keep free IK out of the dynamics constraints.
+            if dynamics_enabled and ht is not None and (ht.is_locked or ht.contact_intent):
+                local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
+                if (not ht.enabled or ht.weight <= 0.0 or limb_key not in actual_positions
+                        or ht.surface_id in (None, "", "none", "default_ground") or ht.rotation_deg is None):
+                    raise ValueError(f"{limb_key} contact requires enabled IK, an actual hand, a surface ID and target rotation")
+
+                target_rotation = Euler(tuple(math.radians(a) for a in ht.rotation_deg), "XYZ")
+                target_palm = Vector(ht.world_xyz) + target_rotation.to_quaternion() @ Vector(local_anchor)
+                actual_palm = actual_positions[limb_key]
+                query_res = self.environment.query_surface_at_point(tuple(target_palm), max_distance=0.015)
+                same_surface = query_res.success and query_res.surface_id == ht.surface_id
+                surface_valid = (
+                    same_surface and math.isfinite(query_res.signed_distance)
+                    and abs(query_res.signed_distance) <= 0.015
+                    and math.dist(tuple(target_palm), query_res.contact_point_world) <= 0.015
+                )
+                contact_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
+                if surface_valid:
+                    if not any(surface.surface_id == query_res.surface_id for surface in surfaces):
+                        surfaces.append(EnvironmentalSurface(
+                            surface_id=query_res.surface_id,
+                            surface_type=query_res.surface_type,
+                            center_world=query_res.contact_point_world,
+                            normal_world=query_res.surface_normal_world,
+                            friction_static=0.0,
+                            friction_dynamic=0.0,
+                        ))
+                    lifecycle = (
+                        ContactLifecycle.ESTABLISHED
+                        if ht.is_locked or math.dist(actual_palm, query_res.contact_point_world) <= 0.015
+                        else ContactLifecycle.CANDIDATE
+                    )
+                    active_limb_targets[limb_key] = {
+                        "surface_id": query_res.surface_id,
+                        "target_world": query_res.contact_point_world,
+                        "normal_world": query_res.surface_normal_world,
+                        "contact_type": contact_type,
+                        "lifecycle": lifecycle,
+                        "local_anchor": local_anchor,
+                        "allows_regular_support": query_res.allows_regular_support,
+                    }
+                else:
+                    active_limb_targets[limb_key] = {
+                        "surface_id": ht.surface_id,
+                        "target_world": tuple(target_palm),
+                        "normal_world": ht.normal_world,
+                        "contact_type": contact_type,
+                        "lifecycle": ContactLifecycle.BROKEN if ht.is_locked else ContactLifecycle.CANDIDATE,
+                        "local_anchor": local_anchor,
+                        "error_reason": query_res.error_reason or "No matching hand contact surface within tolerance",
+                    }
+            elif ht is not None and ht.enabled:
                 if ht.is_locked:
                     c_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
                     active_limb_targets[limb_key] = {
@@ -1166,33 +1631,34 @@ class KinematicBridgeExecutor:
                     "lifecycle": ContactLifecycle.RELEASED,
                 }
 
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_record_contract
+        # PURPOSE: Supply explicit zero friction to ContactRecord construction and set frame identity before geometry checks.
+        # REASON: Retain verified contact provenance for the frozen 7C-2 conversion without consuming environmental friction.
+        if dynamics_enabled:
+            for target in active_limb_targets.values():
+                target["friction_static"] = 0.0
+                target["friction_dynamic"] = 0.0
+
         multi_contact = evaluate_limb_contacts_from_armature(
             armature_obj=arm,
             surfaces=surfaces,
             active_limb_targets=active_limb_targets,
         )
 
+        multi_contact.frame = frame
+        multi_contact.time_sec = time_sec_f
+        if dynamics_enabled:
+            for limb, record in multi_contact.contacts.items():
+                record.metadata["allows_regular_support"] = active_limb_targets[limb].get("allows_regular_support", False)
+
         # Contact Geometric Compliance Checking
         contact_geom_errors: Dict[str, GeometricConstraintResult] = {}
-        actual_positions: Dict[str, Tuple[float, float, float]] = {}
-        for side in ("L", "R"):
-            limb_key = f"foot_{side}"
-            p_foot = arm.pose.bones.get(f"foot.{side}")
-            if p_foot is not None:
-                foot_mat_world = arm.matrix_world @ p_foot.matrix
-                anchor_local = active_limb_targets.get(limb_key, {}).get("local_anchor", DEFAULT_LIMB_LOCAL_ANCHORS.get(limb_key, (0.0, 0.0, 0.0)))
-                sole_world = foot_mat_world @ Vector(anchor_local)
-                actual_positions[limb_key] = (sole_world.x, sole_world.y, sole_world.z)
-            else:
-                p_shin = arm.pose.bones.get(f"shin.{side}")
-                if p_shin is not None:
-                    ankle_world = arm.matrix_world @ p_shin.tail
-                    actual_positions[limb_key] = (ankle_world.x, ankle_world.y, ankle_world.z - ANKLE_REST_Z)
-            p_hand = arm.pose.bones.get(f"hand.{side}")
-            if p_hand is not None:
-                wrist_world = arm.matrix_world @ p_hand.head
-                actual_positions[f"hand_{side}"] = (wrist_world.x, wrist_world.y, wrist_world.z)
-
+        if dynamics_enabled and not all(
+            math.isfinite(component) for position in actual_positions.values() for component in position
+        ):
+            raise ValueError(f"Non-finite contact anchor measurement at frame {frame}")
         geom_compliance = multi_contact.check_all_contacts(actual_positions)
         for limb, geom_res in geom_compliance.items():
             rec = multi_contact.contacts.get(limb)
@@ -1236,6 +1702,9 @@ class KinematicBridgeExecutor:
                     )
                 )
 
+        if dynamics_enabled and unmet:
+            raise RuntimeError(f"CONTACT_GEOMETRY failed at frame {frame}: {unmet!r}")
+
         # [INTRODUCED 2026-11-27T21:22:20+08:00]
         # FUNCTION: KinematicBridgeExecutor.execute_frame.effective_contact_and_com_telemetry
         # PURPOSE: Derive effective contact booleans from MultiContactState.effective_contacts after ContactModel validation and forward them together with authoritative wbc_res.com_result into BodyKinematicsTracker and BodyInertia without duplicate CoM computation or overwritten contact_states loops.
@@ -1268,19 +1737,68 @@ class KinematicBridgeExecutor:
         )
 
         # ---------------------------------------------------------------------
-        # Phase 6: MotionState Assembly, Gated Keyframing & State Commit
+        # Phase 6: Prepare MotionState without issuing writes or publishing across frames
         # ---------------------------------------------------------------------
-        root_world = root.location.to_tuple() if root is not None else (0.0, 0.0, 0.0)
-        fx, fy, _ = forward_unit_vector_from_yaw(planned.root_yaw_deg)
-        planned_vel = (fx * planned.speed_mps, fy * planned.speed_mps, 0.0)
-        planned_acc = (fx * planned.accel_mps2, fy * planned.accel_mps2, 0.0)
+        # [INTRODUCED 2026-11-28T21:59:56+08:00]
+        # TASK: 7C-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.actual_feedback
+        # PURPOSE: Build the next source from measured posture, differential velocity and effective contacts, and report error against the predicted target.
+        # REASON: Keep planning, dynamics prediction, and achieved whole-body feedback independently observable.
+        pose = kin_result.pose
+        velocity = kin_result.velocity
+        feedback_state = None
+        next_source = None
+        feedback_error = None
+        if dynamics_enabled:
+            for evidence in (pose.root_position, pose.root_orientation_euler_deg,
+                             velocity.root_linear_velocity, velocity.root_linear_acceleration):
+                if not all(math.isfinite(component) for component in evidence):
+                    raise ValueError(f"Non-finite Root measurement at frame {frame}")
+            feedback_state = convert_body_motion_to_dynamics_state(kin_result, inertia_state)
+            constraints = convert_effective_contacts_to_force_constraints(multi_contact)
+            next_source = (kin_result, feedback_state, constraints)
+            if motion_target is not None:
+                feedback_error = {}
+                for name, actual, predicted in (
+                    ("root_position", pose.root_position, motion_target.root_position_world),
+                    ("com_position", feedback_state.com_position_world, motion_target.predicted_com_position_world),
+                    ("com_velocity", feedback_state.com_velocity_world, motion_target.predicted_com_velocity_world),
+                    ("angular_momentum", feedback_state.angular_momentum_about_com_world,
+                     motion_target.predicted_angular_momentum_about_com_world),
+                ):
+                    error = tuple(a - b for a, b in zip(actual, predicted))
+                    norm = math.hypot(*error)
+                    if not math.isfinite(norm):
+                        raise ValueError(f"Non-finite {name} feedback error at frame {frame}")
+                    feedback_error[name] = {"vector": error, "norm": norm}
+                dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
+                                                      motion_target.root_orientation_quat_world))
+                feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
+
+        if reference_planned.root_orientation_quat_world is None:
+            fx, fy, _ = forward_unit_vector_from_yaw(reference_planned.root_yaw_deg)
+            planned_vel = (fx * reference_planned.speed_mps, fy * reference_planned.speed_mps, 0.0)
+            planned_acc = (fx * reference_planned.accel_mps2, fy * reference_planned.accel_mps2, 0.0)
+        else:
+            from src.motion.framework import validate_root_orientation_quat_world
+
+            ref_quat = validate_root_orientation_quat_world(reference_planned.root_orientation_quat_world)
+            forward = Quaternion(ref_quat) @ Vector((0.0, 1.0, 0.0))
+            planned_vel = tuple(component * reference_planned.speed_mps for component in forward)
+            planned_acc = tuple(component * reference_planned.accel_mps2 for component in forward)
+
+        full_orientation = planned.root_orientation_quat_world is not None
+        root_world = pose.root_position if dynamics_enabled else (
+            root.location.to_tuple() if root is not None else (0.0, 0.0, 0.0)
+        )
         motion_state = MotionState(
             frame=frame,
             time_sec=time_sec_f,
             position=root_world,
-            orientation_deg=(0.0, 0.0, planned.root_yaw_deg),
-            velocity=planned_vel,
-            acceleration=planned_acc,
+            orientation_deg=pose.root_orientation_euler_deg if full_orientation else (0.0, 0.0, planned.root_yaw_deg),
+            velocity=velocity.root_linear_velocity if dynamics_enabled else planned_vel,
+            acceleration=velocity.root_linear_acceleration if dynamics_enabled else planned_acc,
+            root_orientation_quat_world=pose.root_orientation_quat if full_orientation else None,
             mode=planned.motion_mode,
             gait_phase=planned.gait_phase,
             is_airborne=planned.is_flight,
@@ -1294,6 +1812,12 @@ class KinematicBridgeExecutor:
                 "planned_linear_velocity": planned_vel,
             },
         )
+
+        if dynamics_enabled:
+            motion_state.params["planned_speed_mps"] = reference_planned.speed_mps
+            motion_state.params["planned_linear_acceleration"] = planned_acc
+            if feedback_error is not None:
+                motion_state.params["dynamics_feedback_error"] = feedback_error
 
         motion_state = enrich_motion_state_with_kinematics(motion_state, kin_result)
         motion_state = enrich_motion_state_with_contacts(motion_state, multi_contact)
@@ -1314,141 +1838,10 @@ class KinematicBridgeExecutor:
             inertia_state=inertia_state,
             contact_geometry_errors=contact_geom_errors,
             multi_contact=multi_contact,
+            body_motion_state=kin_result,
+            dynamics_telemetry=telemetry,
+            dynamics_motion_target=motion_target,
+            dynamics_feedback_state=feedback_state,
+            dynamics_bootstrap=dynamics_enabled and telemetry is None,
         )
-
-        # [INTRODUCED 2026-11-27T20:57:40+08:00]
-        # FUNCTION: KinematicBridgeExecutor.execute_frame.gated_commit_boundary
-        # PURPOSE: Execute Blender keyframing and formally commit BodyKinematicsTracker and Bridge cross-frame state (_last_time_sec, _last_frame, last_multi_contact, last_active_limb_targets) strictly when overall_success=True, reusing precomputed kin_result without re-running differential kinematics.
-        # REASON: TASK 12-B BUG-01 & BUG-02
-        if overall_success:
-            if keyframe:
-                # [INTRODUCED 2026-11-27T21:05:30+08:00]
-                # FUNCTION: KinematicBridgeExecutor.execute_frame.keyframe_return_checks
-                # PURPOSE: Enforce strict return-value checks on every Root, PoseBone, Leg controller, and Upper-limb controller keyframe_insert() call so any False return aborts frame commit with frame, target identity, and data_path before updating Tracker or Bridge state.
-                # REASON: TASK 12-B BUG-05
-                # Keyframe root object
-                if root is not None:
-                    for data_path in ("location", "rotation_euler"):
-                        if not root.keyframe_insert(data_path, frame=frame):
-                            raise RuntimeError(
-                                f"Failed to insert keyframe for object {root.name!r}.{data_path} at frame {frame}"
-                            )
-
-                # Keyframe armature pose bones
-                for pb in arm.pose.bones:
-                    for data_path in ("location", "rotation_euler"):
-                        if not pb.keyframe_insert(data_path, frame=frame):
-                            raise RuntimeError(
-                                f"Failed to insert keyframe for pose bone {arm.name!r}.{pb.name}.{data_path} at frame {frame}"
-                            )
-
-                # [INTRODUCED 2026-11-26T17:52:00+08:00]
-                # TASK: TASK 10-d-4
-                # BLOCK: Phase 6 leg & upper-limb controller rotation-mode-preserving keyframing + arm constraint influence keyframing
-                # PURPOSE: Preserve rotation_mode on HandIK/ElbowPole empties when inserting location/rotation keyframes, and record true post-solve ArmIK/HandRotation constraint influences with CONSTANT FCurve interpolation via Blender 5.1.1 Action Slot/Channelbag.
-                # REASON: Resolve P02 (missing ArmIK/HandRotation influence persistence and controller rotation channel mismatch) without changing legacy Root/bone/leg controller contracts, fabricating weights, mutating rotation modes, or altering unrelated FCurves.
-                for name in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
-                    obj = bpy.data.objects.get(name)
-                    if obj is not None:
-                        for data_path in ("location", "rotation_euler"):
-                            if not obj.keyframe_insert(data_path, frame=frame):
-                                raise RuntimeError(
-                                    f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
-                                )
-
-                for name in ("HandIK.L", "HandIK.R", "ElbowPole.L", "ElbowPole.R"):
-                    obj = bpy.data.objects.get(name)
-                    if obj is not None:
-                        rot_mode = str(obj.rotation_mode)
-                        if rot_mode == "QUATERNION":
-                            rot_path = "rotation_quaternion"
-                        elif rot_mode == "AXIS_ANGLE":
-                            rot_path = "rotation_axis_angle"
-                        elif rot_mode in ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"):
-                            rot_path = "rotation_euler"
-                        else:
-                            raise ValueError(
-                                f"Unsupported rotation_mode {rot_mode!r} on upper-limb controller {name!r} at frame {frame}"
-                            )
-                        for data_path in ("location", rot_path):
-                            if not obj.keyframe_insert(data_path, frame=frame):
-                                raise RuntimeError(
-                                    f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
-                                )
-
-                expected_influence_paths = set()
-                for side in ("L", "R"):
-                    for bone_name, con_name in (
-                        (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]),
-                        (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]),
-                    ):
-                        pbone = arm.pose.bones.get(bone_name)
-                        if pbone is None:
-                            raise RuntimeError(
-                                f"Missing required pose bone {bone_name!r} on {arm.name!r} for Phase 6 influence keyframing"
-                            )
-                        con = pbone.constraints.get(con_name)
-                        if con is None:
-                            raise RuntimeError(
-                                f"Missing required constraint {con_name!r} on {bone_name!r} for Phase 6 influence keyframing"
-                            )
-                        _ = float(con.influence)
-                        if not con.keyframe_insert("influence", frame=frame):
-                            raise RuntimeError(
-                                f"Failed to insert influence keyframe for {bone_name!r}/{con_name!r} at frame {frame}"
-                            )
-                        expected_influence_paths.add(con.path_from_id("influence"))
-
-                adt = arm.animation_data
-                action = adt.action if adt is not None else None
-                if action is None:
-                    raise RuntimeError(
-                        f"Armature {arm.name!r} has no Action after Phase 6 constraint influence keyframing"
-                    )
-                fcurve_groups = []
-                slot = getattr(adt, "action_slot", None)
-                if hasattr(action, "layers"):
-                    if slot is None:
-                        raise RuntimeError(
-                            f"Armature {arm.name!r} Action {action.name!r} has no assigned action_slot"
-                        )
-                    for layer in action.layers:
-                        for strip in layer.strips:
-                            cb = strip.channelbag(slot)
-                            if cb is not None:
-                                fcurve_groups.append(cb.fcurves)
-                elif hasattr(action, "fcurves"):
-                    fcurve_groups.append(action.fcurves)
-
-                matched_paths = set()
-                for fcurves in fcurve_groups:
-                    for fc in fcurves:
-                        if fc.data_path not in expected_influence_paths:
-                            continue
-                        key_found = False
-                        for kp in fc.keyframe_points:
-                            if abs(float(kp.co[0]) - float(frame)) < 1e-4:
-                                kp.interpolation = "CONSTANT"
-                                key_found = True
-                        if key_found:
-                            matched_paths.add(fc.data_path)
-
-                if matched_paths != expected_influence_paths:
-                    missing_paths = sorted(expected_influence_paths - matched_paths)
-                    raise RuntimeError(
-                        f"Failed to locate Phase 6 influence FCurves/keyframes on {arm.name!r} at frame {frame}: {missing_paths}"
-                    )
-
-            # Publish precomputed causal kinematics and cross-frame state after successful solve & keyframing
-            self.kinematics_tracker.update(
-                kin_result.pose,
-                dt=effective_dt,
-                commit=True,
-                precomputed_state=kin_result,
-            )
-            self._last_time_sec = time_sec_f
-            self._last_frame = frame
-            self.last_multi_contact = multi_contact
-            self.last_active_limb_targets = active_limb_targets
-
-        return execution_result
+        return execution_result, kin_result, active_limb_targets, next_source
