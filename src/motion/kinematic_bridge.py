@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 import math
+from numbers import Real
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
@@ -890,6 +891,12 @@ class KinematicBridgeExecutor:
             Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]]
         ] = None
         self._dynamics_requires_reinitialization = False
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # FUNCTION: BUG-02 KinematicBridgeExecutor.__init__.committed_root_rotation_encoding
+        # PURPOSE: Record which Root rotation representation the frame commit published.
+        # REASON: Keep sequence identity independent of mutable scene properties and animation data.
+        self._committed_root_rotation_encoding: Optional[str] = None
         self.armature_obj = armature_obj
         self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
         self.controller = controller or WholeBodyController(armature_obj=self.armature_obj, root_obj=self.root_obj)
@@ -913,7 +920,13 @@ class KinematicBridgeExecutor:
         self._last_frame = None
         self.last_multi_contact = None
         self.last_active_limb_targets = None
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # FUNCTION: BUG-02 KinematicBridgeExecutor.reset.root_rotation_encoding
+        # PURPOSE: Clear the committed encoding when the frame sequence is reset.
+        # REASON: Start a new encoding history while retaining the dynamics recovery gate.
         self._last_dynamics_source = None
+        self._committed_root_rotation_encoding = None
         if hasattr(self.kinematics_tracker, "reset"):
             self.kinematics_tracker.reset()
 
@@ -1117,6 +1130,15 @@ class KinematicBridgeExecutor:
                 raise ValueError("Dynamics source missing for a previously committed frame")
 
         quaternion_mode = effective_planned.root_orientation_quat_world is not None
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.root_encoding_admission
+        # PURPOSE: Reject a different rotation encoding against the last successful frame before dispatch.
+        # REASON: Enforce sequence encoding even for unkeyed frames and externally edited Root state.
+        root_encoding = "QUATERNION" if quaternion_mode else "EULER"
+        if (self._committed_root_rotation_encoding is not None
+                and root_encoding != self._committed_root_rotation_encoding):
+            raise ValueError("Root rotation encoding changed; initialize a new sequence")
         # [INTRODUCED 2026-11-28T21:59:56+08:00]
         # TASK: 7C-4
         # FUNCTION: KinematicBridgeExecutor.execute_frame.root_encoding
@@ -1333,6 +1355,12 @@ class KinematicBridgeExecutor:
                 self.last_multi_contact = multi_contact
                 self.last_active_limb_targets = active_limb_targets
                 self._last_dynamics_source = next_source
+                # [INTRODUCED 2026-11-28T22:19:49+08:00]
+                # TASK: 7C-4 FIX-1 / BUG-02
+                # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.publish_root_rotation_encoding
+                # PURPOSE: Publish the encoding with the other Bridge frame metadata after keyframes and Tracker commit.
+                # REASON: Preserve the previous encoding across failures.
+                self._committed_root_rotation_encoding = root_encoding
         except BaseException:
             if dynamics_enabled:
                 self._dynamics_requires_reinitialization = True
@@ -1422,6 +1450,40 @@ class KinematicBridgeExecutor:
                     query_x, query_y = ft.world_xyz[0], ft.world_xyz[1]
 
                 query_res = self.environment.query_ground_support_at(query_x, query_y)
+                # [INTRODUCED 2026-11-28T22:19:49+08:00]
+                # TASK: 7C-4 FIX-1 / BUG-03
+                # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.foot_query_admission
+                # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
+                # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
+                if dynamics_enabled and query_res.success:
+                    for field in ("contact_point_world", "surface_normal_world"):
+                        vector = getattr(query_res, field)
+                        if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
+                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
+                        if not all(isinstance(value, Real) and not isinstance(value, bool) for value in vector):
+                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
+                        try:
+                            finite = all(math.isfinite(value) for value in vector)
+                        except OverflowError:
+                            finite = False
+                        if not finite:
+                            raise ValueError(f"{limb_key} environment {field} must be finite")
+                    if abs(math.hypot(*query_res.surface_normal_world) - 1.0) > 1e-6:
+                        raise ValueError(f"{limb_key} environment surface_normal_world must be unit length")
+                    distance = query_res.signed_distance
+                    if not isinstance(distance, Real) or isinstance(distance, bool):
+                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
+                    try:
+                        finite_distance = math.isfinite(distance)
+                    except OverflowError:
+                        finite_distance = False
+                    if not finite_distance:
+                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
+                    identity = query_res.surface_id
+                    if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
+                        raise ValueError(f"{limb_key} environment surface_id must identify a surface")
+                    if type(query_res.allows_regular_support) is not bool:
+                        raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
                 real_surface = query_res.surface_id not in ("", "none", "default_ground")
                 if query_res.success and query_res.allows_regular_support and (real_surface or not dynamics_enabled):
                     target_pos = query_res.contact_point_world
@@ -1549,6 +1611,40 @@ class KinematicBridgeExecutor:
                 target_palm = Vector(ht.world_xyz) + target_rotation.to_quaternion() @ Vector(local_anchor)
                 actual_palm = actual_positions[limb_key]
                 query_res = self.environment.query_surface_at_point(tuple(target_palm), max_distance=0.015)
+                # [INTRODUCED 2026-11-28T22:19:49+08:00]
+                # TASK: 7C-4 FIX-1 / BUG-03
+                # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.hand_query_admission
+                # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
+                # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
+                if dynamics_enabled and query_res.success:
+                    for field in ("contact_point_world", "surface_normal_world"):
+                        vector = getattr(query_res, field)
+                        if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
+                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
+                        if not all(isinstance(value, Real) and not isinstance(value, bool) for value in vector):
+                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
+                        try:
+                            finite = all(math.isfinite(value) for value in vector)
+                        except OverflowError:
+                            finite = False
+                        if not finite:
+                            raise ValueError(f"{limb_key} environment {field} must be finite")
+                    if abs(math.hypot(*query_res.surface_normal_world) - 1.0) > 1e-6:
+                        raise ValueError(f"{limb_key} environment surface_normal_world must be unit length")
+                    distance = query_res.signed_distance
+                    if not isinstance(distance, Real) or isinstance(distance, bool):
+                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
+                    try:
+                        finite_distance = math.isfinite(distance)
+                    except OverflowError:
+                        finite_distance = False
+                    if not finite_distance:
+                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
+                    identity = query_res.surface_id
+                    if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
+                        raise ValueError(f"{limb_key} environment surface_id must identify a surface")
+                    if type(query_res.allows_regular_support) is not bool:
+                        raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
                 same_surface = query_res.success and query_res.surface_id == ht.surface_id
                 surface_valid = (
                     same_surface and math.isfinite(query_res.signed_distance)

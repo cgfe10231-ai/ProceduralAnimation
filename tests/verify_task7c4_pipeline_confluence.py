@@ -52,6 +52,7 @@ from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET
 from tests.verify_task7b3_environment_hand_integration import (
     PLAYGROUND_BLEND,
+    _compute_ready_start_pose_from_shoulder,
     _make_standing_route,
     _prepare_controlled_playground_scene,
     _sha256_file,
@@ -176,6 +177,23 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "encoding|sequence"):
             bridge.execute_frame(following)
         self.assertEqual(bridge._last_frame, first.frame)
+
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # PURPOSE: Exercise an unkeyed sequence after an external rotation-mode edit.
+        # REASON: The committed encoding must remain authoritative without an Action or F-Curve.
+        rig, bridge = self._scene()
+        root = rig["root"]
+        _clear_existing_animation_data(rig["armature"])
+        first = bridge.execute_frame(self._planned(rig), keyframe=False)
+        self.assertTrue(first.success, first.unmet_constraints)
+        self.assertIsNone(root.animation_data)
+        self.assertEqual(bridge._committed_root_rotation_encoding, "EULER")
+        root.rotation_mode = "QUATERNION"
+        with self.assertRaisesRegex(ValueError, "rotation encoding"):
+            bridge.execute_frame(self._planned(rig, frame=2, root_orientation_quat_world=IDENTITY), keyframe=False)
+        self.assertEqual(bridge._last_frame, first.frame)
+        self.assertEqual(bridge._committed_root_rotation_encoding, "EULER")
 
     def test_t07_reject_unsupported_root_transforms(self):
         for unsupported in ("parent", "constraint", "delta", "scale"):
@@ -370,6 +388,74 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
         self.assertIsNotNone(first.dynamics_feedback_state)
         self.assertEqual([event for event, _ in calls[:4]], ["bridge", "WBC", "7C-1", "7C-2"])
 
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-01
+        # PURPOSE: Observe first-frame targets and solved Root from the real planner, Bridge and WBC.
+        # REASON: Cover explicit spatial initialization and Euler compatibility before ROOT_LOCAL evaluation.
+        angles = (0.3, -0.4, 0.5)
+        rotation = Euler(tuple(math.radians(angle) for angle in angles), "XYZ").to_quaternion()
+        for spatial_input in (True, False):
+            with self.subTest(spatial_input=spatial_input):
+                rig, _ = self._scene()
+                arm = rig["armature"]
+                start = (0.0, -8.0, 0.0)
+                scene_rotation = rig["root"].matrix_world.to_quaternion()
+                shoulder = arm.matrix_world @ arm.pose.bones["upper_arm.L"].head
+                wrist, hand_rotation, pole = _compute_ready_start_pose_from_shoulder(
+                    "L", tuple(shoulder), start_pitch_deg=10.0,
+                )
+                local_wrist = tuple(scene_rotation.conjugated() @ (Vector(wrist) - Vector(start)))
+                local_pole = tuple(scene_rotation.conjugated() @ (Vector(pole) - Vector(start)))
+                duration = 3.0 / rig["config"].fps
+                segment = UpperLimbSegment(
+                    mode="IK", start_time_sec=0.0, duration_sec=duration, position_space="ROOT_LOCAL",
+                    wrist_start_xyz=local_wrist, wrist_end_xyz=local_wrist,
+                    rotation_start_deg=hand_rotation, rotation_end_deg=hand_rotation,
+                    pole_start_xyz=local_pole, pole_end_xyz=local_pole,
+                )
+                planner, initial = self._standing_planner(rig, ClosedLoopControllerConfig())
+                planner.upper_limb_L = (segment,)  # Supply the same validated central track used by production.
+                planner.sequence_duration_sec = duration
+                initial = initial.clone_with(
+                    orientation_deg=(9.0, 8.0, 7.0) if spatial_input else angles,
+                    root_orientation_quat_world=tuple(rotation) if spatial_input else None,
+                )
+                frames = []
+                goals = []
+                run_bridge = KinematicBridgeExecutor.execute_frame
+                run_wbc = WholeBodyController.execute_frame
+
+                class FirstFrameObserved(Exception):
+                    pass
+
+                def observe_bridge(bridge, planned, *args, **kwargs):
+                    if frames:
+                        raise FirstFrameObserved
+                    result = run_bridge(bridge, planned, *args, **kwargs)
+                    frames.append(result)
+                    return result
+
+                def observe_wbc(controller, targets, *args, **kwargs):
+                    goals.append(targets)
+                    return run_wbc(controller, targets, *args, **kwargs)
+
+                with patch.object(KinematicBridgeExecutor, "execute_frame", observe_bridge), \
+                        patch.object(WholeBodyController, "execute_frame", observe_wbc), \
+                        self.assertRaises(FirstFrameObserved):
+                    planner.execute(initial_state=initial)
+
+                self.assertEqual(len(goals), 1)
+                goal = goals[0]
+                first = frames[0]
+                self.assertTrue(first.dynamics_bootstrap)
+                self.assertIsNone(first.dynamics_telemetry)
+                self.assertIsNone(first.dynamics_motion_target)
+                self.assertIsNone(goal.root_yaw_deg)
+                self._assert_rotation(goal.root_orientation_quat_world, rotation)
+                self._assert_rotation(first.body_motion_state.pose.root_orientation_quat, rotation)
+                self.assertLess(math.dist(goal.hand_L.target_world_xyz, Vector(start) + rotation @ Vector(local_wrist)), 1e-5)
+                self.assertLess(math.dist(goal.hand_L.pole_hint_world_xyz, Vector(start) + rotation @ Vector(local_pole)), 1e-5)
+
     def test_t13_planner_passes_config_to_one_production_bridge(self):
         rig, _ = self._scene()
         config = ClosedLoopControllerConfig(dt=0.1)
@@ -560,6 +646,49 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
                 bridge.execute_frame(next_pose, keyframe=False)
         self.assertEqual(bridge._last_frame, result.frame)
 
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-03
+        # PURPOSE: Inject malformed successful queries on both support paths using the real frame pipeline.
+        # REASON: Verify rejection before the frozen 7C-2 conversion or any publication of the rejected frame.
+        committed = bridge._last_dynamics_source
+        history_count = len(bridge.kinematics_tracker._history)
+        invalid_cases = (
+            ("surface_normal_world", (0.0, 0.0, 0.0)),
+            ("surface_normal_world", (1e-9, 0.0, 0.0)),
+            ("surface_normal_world", (0.0, 0.0, 2.0)),
+            ("surface_normal_world", (math.nan, 0.0, 1.0)),
+            ("surface_normal_world", (math.inf, 0.0, 1.0)),
+            ("surface_normal_world", (0.0, 1.0)),
+            ("contact_point_world", (True, 0.0, 1.0)),
+            ("contact_point_world", ("0", 0.0, 1.0)),
+            ("contact_point_world", (0.0, math.inf, 1.0)),
+            ("contact_point_world", (0.0, 1.0)),
+            ("signed_distance", math.nan),
+            ("surface_id", " "),
+            ("allows_regular_support", 1),
+        )
+        for query_name in ("query_ground_support_at", "query_surface_at_point"):
+            for field, value in invalid_cases:
+                with self.subTest(query=query_name, field=field, value=value):
+                    query = rig["query"]
+                    real_query = getattr(query, query_name)
+
+                    def inject_query(*args, **kwargs):
+                        queried = real_query(*args, **kwargs)
+                        self.assertTrue(queried.success, queried.error_reason)
+                        return replace(queried, **{field: value})
+
+                    with patch.object(query, query_name, side_effect=inject_query), \
+                            patch.object(bridge_module, "convert_effective_contacts_to_force_constraints",
+                                         wraps=bridge_module.convert_effective_contacts_to_force_constraints) as converter:
+                        with self.assertRaisesRegex(ValueError, field):
+                            bridge.execute_frame(next_pose, keyframe=False)
+                        converter.assert_not_called()
+                    self.assertEqual(bridge._last_frame, result.frame)
+                    self.assertIs(bridge.last_multi_contact, result.multi_contact)
+                    self.assertIs(bridge._last_dynamics_source, committed)
+                    self.assertEqual(len(bridge.kinematics_tracker._history), history_count)
+
     def test_t21_free_ik_preserves_hand_ownership_without_contact_force(self):
         rig, bridge, previous, _ = self._bootstrap()
         hand, _ = self._hand_contact(rig)
@@ -680,17 +809,44 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
             self.assertIs(bridge.kinematics_tracker._history[-1], frames[-1][2].body_motion_state)
 
     def test_t29_action_telemetry_separates_actual_and_planned_values(self):
-        for action_type in (StartStopWalkAction, RunAction, SprintStartAction, SprintBrakeAction, TerrainWalkAction):
-            with self.subTest(action=action_type.__name__):
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-01 and BUG-03 / T29
+        # PURPOSE: Exercise successful measured telemetry on short native action profiles.
+        # REASON: A stationary or low-travel whitebox fixture can validate reporting without demanding unsupported traction.
+        profiles = (
+            (StartStopWalkAction, dict(
+                start_stop_stand_start_frames=3, start_stop_accel_frames=0, start_stop_steady_frames=0,
+                start_stop_decel_frames=0, start_stop_stand_end_frames=0,
+            )),
+            (RunAction, dict(
+                run_cycles=1, run_cycle_frames=4, run_stance_frames=2, run_step_length=0.02,
+                run_pelvis_sway_amp=0.001, run_pelvis_yaw_deg=1.0, run_pelvis_roll_deg=1.0,
+                run_torso_yaw_deg=1.0, run_arm_swing_deg=2.0, run_elbow_swing_deg=2.0,
+            )),
+            (SprintStartAction, dict(
+                sprint_prep_frames=3, sprint_accel_frames=1, sprint_steady_frames=0,
+                sprint_target_speed=0.04, sprint_crouch_start=-0.015, sprint_lean_start_deg=1.0,
+            )),
+            (SprintBrakeAction, dict(sprint_brake_frames=2, sprint_settle_frames=0)),
+            (TerrainWalkAction, {}),
+        )
+        for action_type, profile in profiles:
+            with self.subTest(action=action_type.__name__, scenario="short telemetry"):
                 rig, _ = self._scene()
                 start = (0.0, -8.0, 0.0)
-                config = ClosedLoopControllerConfig()
-                planner = MotionPlanner(rig["config"], rig["armature"], rig["query"], dynamics_config=config)
-                initial = create_initial_motion_state(rig["config"], position=start)
+                pipeline_config = replace(rig["config"], fps=120, **profile)
+                planner = MotionPlanner(
+                    pipeline_config, rig["armature"], rig["query"],
+                    dynamics_config=ClosedLoopControllerConfig(),
+                )
+                initial = create_initial_motion_state(pipeline_config, position=start)
                 if action_type is TerrainWalkAction:
-                    action = action_type(route=_make_standing_route(start), environment=rig["query"])
+                    action = action_type(
+                        route=_make_standing_route(start, stand_start_frames=2, stand_stop_frames=2),
+                        environment=rig["query"],
+                    )
                 elif action_type is SprintBrakeAction:
-                    initial = initial.clone_with(mode=MotionMode.SPRINT, velocity=(0.0, 1.0, 0.0))
+                    initial = initial.clone_with(mode=MotionMode.SPRINT, velocity=(0.0, 0.51, 0.0))
                     action = action_type()
                 else:
                     action = action_type()
@@ -707,6 +863,9 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
                     aggregate = planner.execute(initial_state=initial)
 
                 self.assertTrue(aggregate["success"])
+                self.assertGreaterEqual(len(outputs), 2)
+                self.assertTrue(outputs[0][1].dynamics_bootstrap)
+                self.assertTrue(all(result.dynamics_motion_target is not None for _, result in outputs[1:]))
                 self.assertEqual(len(outputs), len(aggregate["frame_records"]))
                 for row, (planned, result) in zip(aggregate["frame_records"], outputs, strict=True):
                     self.assertAlmostEqual(row["root_y"], result.motion_state.position[1], delta=1e-4)
@@ -725,6 +884,7 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
                     self.assertEqual(result.dynamics_feedback_state.com_position_world, result.body_motion_state.pose.com_world)
                     if result.dynamics_motion_target is not None:
                         predicted = result.dynamics_motion_target
+                        self.assertEqual(row["predicted_root_position_world"], predicted.root_position_world)
                         actual = result.dynamics_feedback_state
                         errors = result.motion_state.params["dynamics_feedback_error"]
                         for key, current, target in (
@@ -745,15 +905,96 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
                 self.assertAlmostEqual(aggregate["peak_speed_mps"], max(row["speed_mps"] for row in rows), delta=1e-5)
                 self.assertAlmostEqual(aggregate["total_root_displacement"], rows[-1]["root_y"] - rows[0]["root_y"], delta=1e-5)
 
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-01 and BUG-03 / T29
+        # PURPOSE: Observe a stock run's real zero-friction wrench rejection under strict admission.
+        # REASON: Failed controls must stop at the last successful frame without publishing a new pose source.
+        with self.subTest(action="RunAction", scenario="default plan and strict zero-friction admission"):
+            rig, _ = self._scene()
+            config = ClosedLoopControllerConfig(admissibility_policy=ClosedLoopAdmissibilityPolicy(
+                strict_freeze_on_infeasible=True, strict_solved_only=True,
+            ))
+            planner = MotionPlanner(rig["config"], rig["armature"], rig["query"], dynamics_config=config)
+            planner.add_action(RunAction())
+            initial = create_initial_motion_state(rig["config"], position=(0.0, -8.0, 0.0))
+            accepted = []
+            attempted = []
+            steps = []
+            wbc_calls = []
+            execute_bridge = KinematicBridgeExecutor.execute_frame
+            execute_wbc = WholeBodyController.execute_frame
+            advance = bridge_module.step_closed_loop_dynamics
+
+            def observe_attempt(bridge, planned, *args, **kwargs):
+                attempted.append((bridge, planned.frame))
+                result = execute_bridge(bridge, planned, *args, **kwargs)
+                self.assertTrue(result.success, result.unmet_constraints)
+                accepted.append(result)
+                return result
+
+            def observe_step(*args, **kwargs):
+                result = advance(*args, **kwargs)
+                steps.append((result, kwargs["contacts"]))
+                return result
+
+            def observe_solve(controller, targets, *args, **kwargs):
+                wbc_calls.append(targets)
+                return execute_wbc(controller, targets, *args, **kwargs)
+
+            with patch.object(KinematicBridgeExecutor, "execute_frame", observe_attempt), \
+                    patch.object(WholeBodyController, "execute_frame", observe_solve), \
+                    patch.object(bridge_module, "step_closed_loop_dynamics", observe_step):
+                with self.assertRaisesRegex(ValueError, "step did not admit physical advancement"):
+                    planner.execute(initial_state=initial)
+            self.assertTrue(accepted)
+            self.assertEqual(len(attempted), len(accepted) + 1)
+            self.assertEqual(len(wbc_calls), len(accepted))
+            bridge, rejected_frame = attempted[-1]
+            last_good = accepted[-1]
+            rejected_step, contacts = steps[-1]
+            self.assertFalse(rejected_step.state_advanced)
+            self.assertFalse(rejected_step.is_control_feasible)
+            self.assertTrue(all(constraint.friction_coeff == 0.0 for constraint in contacts))
+            solver = config.solver_config
+            self.assertTrue(rejected_step.solver_force_residual_n > solver.force_tolerance_n
+                            or rejected_step.solver_torque_residual_nm > solver.torque_tolerance_nm)
+            self.assertEqual(rejected_frame, last_good.frame + 1)
+            self.assertEqual(bridge._last_frame, last_good.frame)
+            self.assertIs(bridge.last_multi_contact, last_good.multi_contact)
+            self.assertIs(bridge._last_dynamics_source[0], last_good.body_motion_state)
+            self.assertIs(bridge.kinematics_tracker._history[-1], last_good.body_motion_state)
+
     def test_t30_reset_and_new_sequences_drop_actual_source(self):
         rig, bridge, previous, accepted = self._bootstrap()
         bridge.reset()
         self.assertIsNone(bridge._last_dynamics_source)
         self.assertIsNone(bridge._last_frame)
+        self.assertIsNone(bridge._committed_root_rotation_encoding)
         self.assertEqual(bridge.kinematics_tracker._history, [])
         initialized = bridge.execute_frame(previous, keyframe=False)
         self.assertTrue(initialized.dynamics_bootstrap)
         self.assertIsNot(initialized.body_motion_state, accepted.body_motion_state)
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # PURPOSE: Observe reset after rejection of a frame beyond WBC commit.
+        # REASON: Dropping sequence history must retain the recovery requirement.
+        update = bridge.kinematics_tracker.update
+
+        def reject_commit(*args, **kwargs):
+            if kwargs.get("commit", True):
+                raise RuntimeError("injected Tracker publication failure")
+            return update(*args, **kwargs)
+
+        with patch.object(bridge.kinematics_tracker, "update", side_effect=reject_commit):
+            with self.assertRaisesRegex(RuntimeError, "injected Tracker publication failure"):
+                bridge.execute_frame(self._next_pose(previous), keyframe=False)
+        self.assertEqual(bridge._committed_root_rotation_encoding, "QUATERNION")
+        bridge.reset()
+        self.assertIsNone(bridge._committed_root_rotation_encoding)
+        self.assertTrue(bridge._dynamics_requires_reinitialization)
+        with self.assertRaisesRegex(RuntimeError, "reinitialization"):
+            bridge.execute_frame(previous, keyframe=False)
+
         for config, mode in ((None, "XYZ"), (ClosedLoopControllerConfig(), "QUATERNION")):
             _, frames, _ = self._observe_standing(rig, config)
             self.assertIs(frames[0][2].dynamics_bootstrap, config is not None)

@@ -29,7 +29,7 @@ import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import bpy
-from mathutils import Quaternion, Vector
+from mathutils import Euler, Quaternion, Vector
 
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
@@ -575,6 +575,12 @@ class MotionRuntimeContext:
     upper_limb_R: Optional[Tuple[UpperLimbSegment, ...]] = None
     sequence_start_frame: Optional[int] = None
     sequence_duration_sec: Optional[float] = None
+    # [INTRODUCED 2026-11-28T22:19:49+08:00]
+    # TASK: 7C-4 FIX-1 / BUG-01
+    # FUNCTION: BUG-01 MotionRuntimeContext.initial_root_orientation_quat_world
+    # PURPOSE: Carry admitted sequence initialization into the existing goal composer.
+    # REASON: Keep the initial Root pose available before ROOT_LOCAL trajectory mapping.
+    initial_root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
 
     # [INTRODUCED 2026-11-27T13:55:00+08:00]
     # [UPDATED 2026-11-27T14:26:00+08:00] TASK 10-d-5 (BUG-01; revert unsafe validate_segments bypass)
@@ -605,6 +611,24 @@ class MotionRuntimeContext:
                 f"MotionRuntimeContext.config.fps must be finite and positive, got {self.config.fps!r}"
             )
         fps = float(self.config.fps)
+
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-01
+        # FUNCTION: BUG-01 MotionRuntimeContext.compose_planned_pose.root_orientation
+        # PURPOSE: Give the explicit plan precedence and attach the admitted initial orientation only to the sequence's first plan.
+        # REASON: Keep initial ROOT_LOCAL wrist and pole conversion aligned and continued legacy plans encoded consistently.
+        if planned_pose.root_orientation_quat_world is None and self.initial_root_orientation_quat_world is not None:
+            if planned_pose.frame == self.sequence_start_frame:
+                planned_pose = replace(planned_pose, root_orientation_quat_world=self.initial_root_orientation_quat_world)
+            elif getattr(self.bridge_executor, "dynamics_config", None) is None:
+                yaw = planned_pose.root_yaw_deg
+                if isinstance(yaw, bool) or not isinstance(yaw, (int, float)) or not math.isfinite(yaw):
+                    raise ValueError("Quaternion sequence requires a finite planned Root Yaw")
+                half_yaw = math.radians(yaw) * 0.5
+                planned_pose = replace(
+                    planned_pose,
+                    root_orientation_quat_world=(math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw)),
+                )
 
         uses_central = (self.upper_limb_L is not None) or (self.upper_limb_R is not None)
         sequence_time_sec: Optional[float] = None
@@ -1785,9 +1809,21 @@ class MotionPlanner:
         # PURPOSE: Initialize Root rotation encoding explicitly for the new sequence.
         # REASON: Prevent the preceding sequence's rotation mode from leaking.
         initial_quat = current_state.root_orientation_quat_world
+        preserve_initial_quat = initial_quat is not None
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-01
+        # FUNCTION: BUG-01 MotionPlanner.execute.initial_orientation
+        # PURPOSE: Convert the entire admitted legacy Euler initializer for a dynamics sequence.
+        # REASON: Preserve initial roll and pitch before handing the initial Root target to the composer.
         if initial_quat is None and self.dynamics_config is not None:
-            half_yaw = math.radians(current_state.yaw_deg) * 0.5
-            initial_quat = (math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw))
+            euler = current_state.orientation_deg
+            if len(euler) != 3 or not all(
+                isinstance(angle, (int, float)) and not isinstance(angle, bool) and math.isfinite(angle)
+                for angle in euler
+            ):
+                raise ValueError("Dynamics initialization requires three finite Root Euler angles")
+            preserve_initial_quat = euler[0] != 0.0 or euler[1] != 0.0
+            initial_quat = tuple(Euler(tuple(math.radians(angle) for angle in euler), "XYZ").to_quaternion())
         if initial_quat is not None:
             initial_quat = validate_root_orientation_quat_world(initial_quat)
             _clear_existing_animation_data(arm)
@@ -1893,6 +1929,7 @@ class MotionPlanner:
             upper_limb_R=resolved_R,
             sequence_start_frame=sequence_start_frame,
             sequence_duration_sec=resolved_seq_dur,
+            initial_root_orientation_quat_world=initial_quat if preserve_initial_quat else None,
         )
 
         all_states: List[MotionState] = []
