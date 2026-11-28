@@ -155,7 +155,18 @@ class TestTask7C4PipelineConfluence(unittest.TestCase):
         rig, bridge = self._scene()
         root = rig["root"]
         q = Euler((0.02, -0.03, 0.04), "XYZ").to_quaternion()
-        result = bridge.execute_frame(self._planned(rig, root_orientation_quat_world=tuple(q)))
+        # [UPDATED 2026-11-28T23:43:26+08:00]
+        # TASK: 7C-5 FIX-1 / BUG-01
+        # FUNCTION: test_t05_quaternion_fcurves_evaluate_all_four_components()
+        # PURPOSE: Give the three-axis Root rotation a reachable leg starting pose.
+        # REASON: Preserve reach margin so the fixture can reach the quaternion keyframe assertions.
+        result = bridge.execute_frame(
+            self._planned(
+                rig,
+                root_orientation_quat_world=tuple(q),
+                pelvis_location=(0.0, -0.03, 0.0),
+            )
+        )
         self.assertTrue(result.success, result.unmet_constraints)
         animation = root.animation_data
         channelbag = animation.action.layers[0].strips[0].channelbag(animation.action_slot)
