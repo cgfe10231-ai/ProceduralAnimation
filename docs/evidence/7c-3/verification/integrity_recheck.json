@@ -1,0 +1,1543 @@
+{
+  "status": "PASS",
+  "checked_at": "2026-11-28T21:01:48.414073+08:00",
+  "frozen_head": "51aa68f5ad53d09efa202e207509cffe141b7831",
+  "original_and_isolated_tracked_files_unchanged": true,
+  "isolated_status": [
+    "?? docs/evidence/7c-3/verification/execution.txt",
+    "?? docs/evidence/7c-3/verification/exit_code.txt",
+    "?? docs/evidence/7c-3/verification/result.json",
+    "!! docs/evidence/7c-3/verification/stderr.log",
+    "!! docs/evidence/7c-3/verification/stdout.log",
+    "!! output/dynamics_playground.blend",
+    "!! src/__pycache__/__init__.cpython-313.pyc",
+    "!! src/__pycache__/config.cpython-313.pyc",
+    "!! src/character/__pycache__/__init__.cpython-313.pyc",
+    "!! src/character/__pycache__/builder.cpython-313.pyc",
+    "!! src/motion/__pycache__/__init__.cpython-313.pyc",
+    "!! src/motion/__pycache__/body_inertia.cpython-313.pyc",
+    "!! src/motion/__pycache__/body_kinematics.cpython-313.pyc",
+    "!! src/motion/__pycache__/closed_loop_dynamics.cpython-313.pyc",
+    "!! src/motion/__pycache__/contact_dynamics.cpython-313.pyc",
+    "!! src/motion/__pycache__/contact_force_solver.cpython-313.pyc",
+    "!! src/motion/__pycache__/contact_model.cpython-313.pyc",
+    "!! src/motion/__pycache__/forward_dynamics.cpython-313.pyc",
+    "!! src/motion/__pycache__/forward_walk.cpython-313.pyc",
+    "!! src/motion/__pycache__/framework.cpython-313.pyc",
+    "!! src/motion/__pycache__/joint_limits.cpython-313.pyc",
+    "!! src/motion/__pycache__/kinematic_bridge.cpython-313.pyc",
+    "!! src/motion/__pycache__/rigid_link.cpython-313.pyc",
+    "!! src/motion/__pycache__/run_cycle.cpython-313.pyc",
+    "!! src/motion/__pycache__/sprint_brake.cpython-313.pyc",
+    "!! src/motion/__pycache__/sprint_start.cpython-313.pyc",
+    "!! src/motion/__pycache__/start_stop_walk.cpython-313.pyc",
+    "!! src/motion/__pycache__/terrain_walk.cpython-313.pyc",
+    "!! src/motion/__pycache__/upper_limb_trajectory.cpython-313.pyc",
+    "!! src/motion/__pycache__/walk_cycle.cpython-313.pyc",
+    "!! src/motion/__pycache__/whole_body_controller.cpython-313.pyc",
+    "!! src/rig/__pycache__/__init__.cpython-313.pyc",
+    "!! src/rig/__pycache__/arm_ik.cpython-313.pyc",
+    "!! src/rig/__pycache__/builder.cpython-313.pyc",
+    "!! src/rig/__pycache__/foot_contact.cpython-313.pyc",
+    "!! src/rig/__pycache__/ik.cpython-313.pyc",
+    "!! src/rig/__pycache__/pose.cpython-313.pyc",
+    "!! src/rig/__pycache__/transform_utils.cpython-313.pyc",
+    "!! src/scene/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene/__pycache__/blender_mesh_query_adapter.cpython-313.pyc",
+    "!! src/scene/__pycache__/builder.cpython-313.pyc",
+    "!! src/scene/__pycache__/dynamics_visual_evidence.cpython-313.pyc",
+    "!! src/scene/__pycache__/dynamics_visualizer.cpython-313.pyc",
+    "!! src/scene/__pycache__/environment_query.cpython-313.pyc",
+    "!! src/scene/__pycache__/layout.cpython-313.pyc",
+    "!! src/scene/__pycache__/playground_asset_preservation.cpython-313.pyc",
+    "!! src/scene/__pycache__/playground_character_assembly.cpython-313.pyc",
+    "!! src/scene/__pycache__/playground_evidence_exporter.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/__pycache__/fault_injection.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/__pycache__/wiring.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/admission_helpers.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/authorization_grants.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/authorization_registry.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/cleanup_validation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/isolation_governance.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/outermost_admission.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/pending_cleanup.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/post_commit_cleanup.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/session_liveness.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/transaction_commit.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/transaction_coordinator.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer1/__pycache__/transaction_establishment.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/admission_query.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/audit_registries.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/collection_link_registry.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/collection_receipts.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/constraint_registration.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/controller_receipts.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/datablock_cleanup_records.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/datablock_creation_receipts.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/identity_helpers.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/isolation_transition.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/pending_cleanup_registry.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/relationship_mutation_prepare.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/relationship_mutation_state_update.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/relationship_states.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/session_identity.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/session_records.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/session_registries.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/session_verification.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/tombstone_registry.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/transaction_context.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/transaction_context_init.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/transaction_stack.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer2/__pycache__/transaction_states.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/character_collection_creation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/collection_child_link.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/collection_child_unlink.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/collection_object_link.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/collection_object_unlink.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/collection_queries.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/constraint_creation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/constraint_removal.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/constraint_target_assignment.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/constraint_target_pair_classifier.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/constraint_target_unit.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/controller_creation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/controller_ownership.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/controller_recovery_authority.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/datablock_creation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/datablock_removal.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/object_parent_assignment.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/relationship_reversal.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/resource_contracts.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/snapshot_relationship_restoration.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer3/__pycache__/stashed_object_removal.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/armature_ops.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/depsgraph.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/hand_target.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/influence.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/preflight.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/reset.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/setup.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/state_query.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer4/__pycache__/validation.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/isolation_evidence.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/rollback_execution.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/rollback_verification.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/snapshot_capture.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer5/__pycache__/value_evidence.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer6/__pycache__/__init__.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer6/__pycache__/cleanup_results.cpython-313.pyc",
+    "!! src/scene_transaction_integrity/layer6/__pycache__/stashed_cleanup.cpython-313.pyc",
+    "!! tests/__pycache__/verify_task7b3_environment_hand_integration.cpython-313.pyc",
+    "!! tests/__pycache__/verify_task7c1_dynamics_state_conversion.cpython-313.pyc"
+  ],
+  "cache_count": 125,
+  "caches": [
+    {
+      "relative_path": "src/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/__init__.py",
+      "bytes": 255,
+      "sha256": "de6929794af1f335544b600a75e0b8ea8da3d89aae3ba9a3a4790718c0afe657",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/__pycache__/config.cpython-313.pyc",
+      "source_path": "src/config.py",
+      "bytes": 21899,
+      "sha256": "7e89f2dd59923c9c43413d1a9c27f0c3d1e0acd2d7838367fe55591a14b91a16",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/character/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/character/__init__.py",
+      "bytes": 397,
+      "sha256": "38b39ef8601f6550fe1f81f02d4a61f2f198d6aef0a0ee2fb2cc5759cce40c70",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/character/__pycache__/builder.cpython-313.pyc",
+      "source_path": "src/character/builder.py",
+      "bytes": 11486,
+      "sha256": "6b30de8356ce7c9219bec3436a147c83384c24f3639209a1fbfe170e2b586abd",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/motion/__init__.py",
+      "bytes": 7182,
+      "sha256": "35a656aee2b892085521d8c67995b0d5381f218765ca1318f75d395dc4660e48",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/body_inertia.cpython-313.pyc",
+      "source_path": "src/motion/body_inertia.py",
+      "bytes": 38810,
+      "sha256": "8ceb5f605acad627054638acc7a0429727f2884e20745ce61136827e7f9ae116",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/body_kinematics.cpython-313.pyc",
+      "source_path": "src/motion/body_kinematics.py",
+      "bytes": 37920,
+      "sha256": "f4f712fbfce13dc0979e9d34e3011d7799f36b4b41d1b69a2261c9c27e3733d5",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/closed_loop_dynamics.cpython-313.pyc",
+      "source_path": "src/motion/closed_loop_dynamics.py",
+      "bytes": 45553,
+      "sha256": "01616822aab0c10ae3a800b3a9d500e3bb10196bdb05863ee9d34532c1cd9e30",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/contact_dynamics.cpython-313.pyc",
+      "source_path": "src/motion/contact_dynamics.py",
+      "bytes": 33876,
+      "sha256": "d7a347ca3fbcaf0893c9a5b0f4b05933ed4b8e79e2f7f3a7bb1767789b9e26c2",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/contact_force_solver.cpython-313.pyc",
+      "source_path": "src/motion/contact_force_solver.py",
+      "bytes": 55681,
+      "sha256": "ab0bf014e27053db474d9c3ccf9fb5d3743f70bbccef6f641d9ee51d3d8392f1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/contact_model.cpython-313.pyc",
+      "source_path": "src/motion/contact_model.py",
+      "bytes": 41292,
+      "sha256": "2a979f2f1804268080d89250fe2c7635ce6c149a56ac04dfa8c257d39463988c",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/forward_dynamics.cpython-313.pyc",
+      "source_path": "src/motion/forward_dynamics.py",
+      "bytes": 54216,
+      "sha256": "465cd9747dcd972493a561fafa064e1bb649ab71cea077b60799200f16c0dcb1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/forward_walk.cpython-313.pyc",
+      "source_path": "src/motion/forward_walk.py",
+      "bytes": 10808,
+      "sha256": "3e8a26b26496388e6764e0da081ff5fe41f5152ff4949f8cd663eac9b8ab1024",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/framework.cpython-313.pyc",
+      "source_path": "src/motion/framework.py",
+      "bytes": 88125,
+      "sha256": "aadd7acabdd496e07d8a86a1589c84fa9420d73d38d95f18047acaec7f23eaac",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/joint_limits.cpython-313.pyc",
+      "source_path": "src/motion/joint_limits.py",
+      "bytes": 36251,
+      "sha256": "7c049573848367cd21d69cef21b2389f29e7ded17f62b93eb6cbfba93d8518fd",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/kinematic_bridge.cpython-313.pyc",
+      "source_path": "src/motion/kinematic_bridge.py",
+      "bytes": 72827,
+      "sha256": "17307ac9384efb662a9ed52dab3ce7830f3f0ebb6bbc2bcf4af320d5f4e6af6a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/rigid_link.cpython-313.pyc",
+      "source_path": "src/motion/rigid_link.py",
+      "bytes": 16918,
+      "sha256": "49c79e61b83c8f2ac19156d95352ab7e28cfd4f23b8bc921ad1eb5d5d75b6080",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/run_cycle.cpython-313.pyc",
+      "source_path": "src/motion/run_cycle.py",
+      "bytes": 24513,
+      "sha256": "e519a37996ffbc911b2cffce3ef8fc950ab3663c575307027f5c49d039a0c506",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/sprint_brake.cpython-313.pyc",
+      "source_path": "src/motion/sprint_brake.py",
+      "bytes": 24156,
+      "sha256": "e23afb1b82ad420df7b93ddb636ced8b2e717c05cbc7ac77ca34dcde91209fe2",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/sprint_start.cpython-313.pyc",
+      "source_path": "src/motion/sprint_start.py",
+      "bytes": 27844,
+      "sha256": "de970ea1114a86c1af6d99b5ae5dd5e4092c0ac4cb6f39ed96ef674e5f6990e3",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/start_stop_walk.cpython-313.pyc",
+      "source_path": "src/motion/start_stop_walk.py",
+      "bytes": 20220,
+      "sha256": "f22afec42688012571d8da5e93f7700a53e6ddbe6a184f807d70926393ec3c9a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/terrain_walk.cpython-313.pyc",
+      "source_path": "src/motion/terrain_walk.py",
+      "bytes": 62984,
+      "sha256": "c8360453e2aa50f2bef2f4457febe53e1281401a8470939c5831493822eb39fa",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/upper_limb_trajectory.cpython-313.pyc",
+      "source_path": "src/motion/upper_limb_trajectory.py",
+      "bytes": 24232,
+      "sha256": "ec695c7df19ea5f0578af09bb873a416f99b90839110dc09fc5b55744d6c4d8e",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/walk_cycle.cpython-313.pyc",
+      "source_path": "src/motion/walk_cycle.py",
+      "bytes": 12051,
+      "sha256": "1fdab9f973691c3b96a14dc0c2604a044bc3e639a4957f77bfbd9edea6e8d6fc",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/motion/__pycache__/whole_body_controller.cpython-313.pyc",
+      "source_path": "src/motion/whole_body_controller.py",
+      "bytes": 48465,
+      "sha256": "09ffa479049216343fb92eb3187bb5bd98d75c119366ecb4ea197d6114265196",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/rig/__init__.py",
+      "bytes": 2410,
+      "sha256": "0ce4ea7231011b43b51cd41cdae0fd77fc8ced0ae40f0e59da78ba0a96adae9a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/arm_ik.cpython-313.pyc",
+      "source_path": "src/rig/arm_ik.py",
+      "bytes": 9905,
+      "sha256": "029083bfc49ec84abeaec8a99f570ed1a38e940fcc16bac7de0327b09e74024d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/builder.cpython-313.pyc",
+      "source_path": "src/rig/builder.py",
+      "bytes": 9445,
+      "sha256": "1a96256b81a004474f1ca35b59019ba0c9a1cdffe53a13d04cea826c86f79305",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/foot_contact.cpython-313.pyc",
+      "source_path": "src/rig/foot_contact.py",
+      "bytes": 26137,
+      "sha256": "9cd3d0d6ef4cc27daa77da5fae9db18e380e6b84a7501faeee77a4de54d9dedb",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/ik.cpython-313.pyc",
+      "source_path": "src/rig/ik.py",
+      "bytes": 51371,
+      "sha256": "c66dc03a932ffcb34f5afd7786816284e51b720669edee16e8c1b61d071ea409",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/pose.cpython-313.pyc",
+      "source_path": "src/rig/pose.py",
+      "bytes": 6712,
+      "sha256": "1285d29ee0f418574d718de28cce29ff5ec03f2685444330a694db0ae7304460",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/rig/__pycache__/transform_utils.cpython-313.pyc",
+      "source_path": "src/rig/transform_utils.py",
+      "bytes": 7905,
+      "sha256": "95c852f9acd81c53d6a91bdf4b5a819521f4aba94b587f8988852b46ea6e30dd",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene/__init__.py",
+      "bytes": 1095,
+      "sha256": "ffc48834c24fac14e40067633e127d70667b5dc59baf0696c1ea9716739dd436",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/blender_mesh_query_adapter.cpython-313.pyc",
+      "source_path": "src/scene/blender_mesh_query_adapter.py",
+      "bytes": 40130,
+      "sha256": "58dbb65d1478bce8586048b722e9d28359c2f106258c53d4d05c731f63eb810c",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/builder.cpython-313.pyc",
+      "source_path": "src/scene/builder.py",
+      "bytes": 22348,
+      "sha256": "af449fda107b285a93d3a3538edddc242eca8c27b5e1563489f188935dc352b3",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/dynamics_visual_evidence.cpython-313.pyc",
+      "source_path": "src/scene/dynamics_visual_evidence.py",
+      "bytes": 54895,
+      "sha256": "61353ddbcd8be36009eb5c5813e4a320b987358e5b13e6f34b228f27fbe523d7",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/dynamics_visualizer.cpython-313.pyc",
+      "source_path": "src/scene/dynamics_visualizer.py",
+      "bytes": 26644,
+      "sha256": "eba5d580d2f871e2646a84c24359401f0b59e4ce278fa6c8c9edaf0384c7adb4",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/environment_query.cpython-313.pyc",
+      "source_path": "src/scene/environment_query.py",
+      "bytes": 40987,
+      "sha256": "d01611bd964e03e7aead601ccba4f16e70d6c584ca489145609f4b887d0cbc30",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/layout.cpython-313.pyc",
+      "source_path": "src/scene/layout.py",
+      "bytes": 7800,
+      "sha256": "ef4758264ddde59af5e1581508d5cb151375ff049c40155f337251863504d65f",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/playground_asset_preservation.cpython-313.pyc",
+      "source_path": "src/scene/playground_asset_preservation.py",
+      "bytes": 29723,
+      "sha256": "49e0b98d3faa340ce0b17250f852986d1f874032c91762550833202d480ba611",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/playground_character_assembly.cpython-313.pyc",
+      "source_path": "src/scene/playground_character_assembly.py",
+      "bytes": 71705,
+      "sha256": "f5408731dd3346c085661e71b8dc063460d33113dee266ecf9a9b5f17a344192",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene/__pycache__/playground_evidence_exporter.cpython-313.pyc",
+      "source_path": "src/scene/playground_evidence_exporter.py",
+      "bytes": 10969,
+      "sha256": "a3bb511b4f3ffe1e70324e26a6134b1271af296d3f040db7732e0d66dbc99164",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/__init__.py",
+      "bytes": 1466,
+      "sha256": "ce69fb08b9fbd57e741ed6cec517e30660d66f91ea04e413a9b5c8592220bc35",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/__pycache__/fault_injection.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/fault_injection.py",
+      "bytes": 1398,
+      "sha256": "c8c1583e6d9fe318fa8c387522a228828d03bfe363b03905ec2c6a29f3ce46ca",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/__pycache__/wiring.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/wiring.py",
+      "bytes": 36161,
+      "sha256": "78b920faac8f716440d40bf1a8e404260e57fb847e3a34a245ec6f94fe3b90b6",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/__init__.py",
+      "bytes": 2756,
+      "sha256": "3a16e85e91d9115edfdf5466f8c438a58cfb8be46d956748639bfac9a875b37d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/admission_helpers.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/admission_helpers.py",
+      "bytes": 2690,
+      "sha256": "d5a2bf844c92453aee5a76285479ae4395a99629cb2c6d07076b1977c66bc262",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/authorization_grants.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/authorization_grants.py",
+      "bytes": 11330,
+      "sha256": "ab82f754ebfe38108f5971f372af6ee105c146b4da0f038c389169b7251381e8",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/authorization_registry.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/authorization_registry.py",
+      "bytes": 610,
+      "sha256": "35b0dffad787a9725456bca988999442ae7c7b60d899549b6154bbe0332ba088",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/cleanup_validation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/cleanup_validation.py",
+      "bytes": 13964,
+      "sha256": "cef432d042a5343e244c66f764787ceeaad4c640eaf98fccec0e28e32bbbc9c5",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/isolation_governance.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/isolation_governance.py",
+      "bytes": 7013,
+      "sha256": "7bde5e31d17105869123e3ab1eeecea618baf3f8a99e68429d9b7c36d5d1427c",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/outermost_admission.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/outermost_admission.py",
+      "bytes": 8040,
+      "sha256": "c37336dc61709008f58f6ffea7e9a94cd43621dd1e3b2f8ad481d305c3de359a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/pending_cleanup.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/pending_cleanup.py",
+      "bytes": 5561,
+      "sha256": "ab52e07b17140dbe4d093122a0cefd3ee9f13785cc8f00e6ab2a3a4a7f25b20d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/post_commit_cleanup.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/post_commit_cleanup.py",
+      "bytes": 9611,
+      "sha256": "2f1a6fc74338965fb8398a8b9f8a473fe939516907928f22e35133e2e4d6bb12",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/session_liveness.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/session_liveness.py",
+      "bytes": 5490,
+      "sha256": "43b2ad206fea99d388fca539d60efe84f3edb417e667aee019fe543b9d17448d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/transaction_commit.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/transaction_commit.py",
+      "bytes": 2250,
+      "sha256": "9964ace565269fd54e8755eaa254f25d56a105c6a4eba7aa404865396d450a13",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/transaction_coordinator.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/transaction_coordinator.py",
+      "bytes": 9033,
+      "sha256": "3518deaa59cbcd3ad75076f23d4d794d936c5828b956539c185da9c98025b9a4",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer1/__pycache__/transaction_establishment.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer1/transaction_establishment.py",
+      "bytes": 2940,
+      "sha256": "026dfc467b2119f86cb13765da2e29ac0e8ad4f402cd9450369e955e53ac43cb",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/__init__.py",
+      "bytes": 3837,
+      "sha256": "ab868121bb55b7c4ae453a520f872c4b5617447a2ab4fbeddebca5e979ca1536",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/admission_query.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/admission_query.py",
+      "bytes": 3776,
+      "sha256": "7315e48291a410903a5b681b6168fe7946d2bb7319627ef5f6a45bf06af9ac79",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/audit_registries.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/audit_registries.py",
+      "bytes": 2389,
+      "sha256": "6463870d67d6643e8cc9a23789bbf510eb41be8786f964815f43e59b8bdc2181",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/collection_link_registry.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/collection_link_registry.py",
+      "bytes": 1459,
+      "sha256": "b27aefbc8d76bccc623c251d0512f7f93d5b8a6d3ece20369758ede711873c36",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/collection_receipts.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/collection_receipts.py",
+      "bytes": 9563,
+      "sha256": "b6abb472b4e63c9f40760f713410f05cc59996da60c90de28d6e21156e679ef1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/constraint_registration.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/constraint_registration.py",
+      "bytes": 8627,
+      "sha256": "c3c89e05847389d6d08187d0a84283f1b375538de685eff7358f4e09c58f4ce9",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/controller_receipts.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/controller_receipts.py",
+      "bytes": 4610,
+      "sha256": "a04d4539e0661a30fac1b8d41b874dc2f9ca18bceb5f258b0c01e26593c26507",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/datablock_cleanup_records.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/datablock_cleanup_records.py",
+      "bytes": 3900,
+      "sha256": "035bfb1a3487d34e7256dcb46cc297c785ed4c792e6021f5ce55c481b599ca63",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/datablock_creation_receipts.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/datablock_creation_receipts.py",
+      "bytes": 1935,
+      "sha256": "c2a7975bbf3778de5289e67019100420b793e92db2616990872ea78c3195a4e3",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/identity_helpers.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/identity_helpers.py",
+      "bytes": 3326,
+      "sha256": "364430aaa3740be3c55d80f2695e93c9cd5f6c3c900a918d657fdbfe7545e0e7",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/isolation_transition.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/isolation_transition.py",
+      "bytes": 10975,
+      "sha256": "267e6030bcf5e086da974fa73f1a1f1305a37e0b6c23e10e8e1ba34d8e6ea92f",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/pending_cleanup_registry.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/pending_cleanup_registry.py",
+      "bytes": 1626,
+      "sha256": "d0e765cedc41fe3dc0ee44473bb0d6ec54d3d6b05c0cfee934c5dd38c82d875f",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/relationship_mutation_prepare.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/relationship_mutation_prepare.py",
+      "bytes": 2233,
+      "sha256": "be92a3a7087d888bbcbf5dd6e87e9416c28287546b3ff79b1b38cc72116d6d03",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/relationship_mutation_state_update.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/relationship_mutation_state_update.py",
+      "bytes": 1432,
+      "sha256": "2107132d2724c04b2c690f0ebd56a7a04b15742f257df291a114d1ade924e6fb",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/relationship_states.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/relationship_states.py",
+      "bytes": 2172,
+      "sha256": "eca553b0db2054e96363d46cc50cd393aecf46ad7ff976d3bb5d712eb6af963d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/session_identity.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/session_identity.py",
+      "bytes": 4819,
+      "sha256": "9606c6faa45ada8ebcee63c5488e407d242aa727cf585cafb364ef7444c4444b",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/session_records.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/session_records.py",
+      "bytes": 4945,
+      "sha256": "20aa062a650d4e4e7344bce1cb4590bd1216d3716bd4abb29db277cdf17b374a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/session_registries.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/session_registries.py",
+      "bytes": 7179,
+      "sha256": "c7d5f460bae6937402e588932abb298b04db1389ae9b15f0001d43411b0f53a4",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/session_verification.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/session_verification.py",
+      "bytes": 8488,
+      "sha256": "57ca3cef4bb9b8ac7c36d314e7c69a1b2a08f80ad65184f06e19f717cec26566",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/tombstone_registry.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/tombstone_registry.py",
+      "bytes": 521,
+      "sha256": "059486830383acb03c85167a8a87edcc679530425612a7b112fc5f12d53b04e0",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/transaction_context.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/transaction_context.py",
+      "bytes": 12539,
+      "sha256": "8d7e404393ca65ead7a644fb765b3e0e9efb5f16dd0e748e22531b3cf0b0a551",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/transaction_context_init.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/transaction_context_init.py",
+      "bytes": 3440,
+      "sha256": "cc6a9839d97d3beaf00ce4b0192603286a8b8957eb0f744ac5a93cf2f47791cd",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/transaction_stack.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/transaction_stack.py",
+      "bytes": 468,
+      "sha256": "f1bec11caf6e94ec4239ac7eae98dc7f15def78d9f285bd445d8c0921be8eedf",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer2/__pycache__/transaction_states.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer2/transaction_states.py",
+      "bytes": 1344,
+      "sha256": "88955ab4af4703523a44f8180e6331f53e8a35b64bc2221b734e0cb20d0dccf5",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/__init__.py",
+      "bytes": 4195,
+      "sha256": "837c9673f0383c3ee94ac9f4bf1652e47122d90f5e7ad50ac62d3770dfbf9f64",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/character_collection_creation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/character_collection_creation.py",
+      "bytes": 12206,
+      "sha256": "a20bceb1820a9c3af77e0f949b4043df2206781a07bda1571c0a43690c06b5f1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/collection_child_link.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/collection_child_link.py",
+      "bytes": 11751,
+      "sha256": "0d76ac036fdff7ceb568a690073d259d3cc8cd65f41c4b7a01eeccefa4dbe7ff",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/collection_child_unlink.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/collection_child_unlink.py",
+      "bytes": 4695,
+      "sha256": "2146c5730187694a78b7764725b0b281f9391ee275096b1578b003aca9e5ef62",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/collection_object_link.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/collection_object_link.py",
+      "bytes": 5325,
+      "sha256": "632b7c8c40239c8a24d28cbbc12f7ed5b2fc4e3ad04273a457161da34797fee0",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/collection_object_unlink.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/collection_object_unlink.py",
+      "bytes": 4880,
+      "sha256": "8a64593c726b92ed0536578f89c8a545b243d8cec1336cb3cdcbc9ffa5ae5375",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/collection_queries.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/collection_queries.py",
+      "bytes": 4470,
+      "sha256": "79a005074ae6a57f938bf174726ec713586b0b30f3abb4a64d7eda3776273628",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/constraint_creation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/constraint_creation.py",
+      "bytes": 16197,
+      "sha256": "53b34378b153de096be1b82141125665481cf0978428f2795feb352b383a78f7",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/constraint_removal.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/constraint_removal.py",
+      "bytes": 12129,
+      "sha256": "0f79b243654bc1bda29b044eb9a31c998b9b3c110f7968b1aa2e5c9453af471d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/constraint_target_assignment.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/constraint_target_assignment.py",
+      "bytes": 3276,
+      "sha256": "254f48c9edacb739318973c9021e036b857d87d24c18affe8e612879c14ac588",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/constraint_target_pair_classifier.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/constraint_target_pair_classifier.py",
+      "bytes": 3188,
+      "sha256": "a2f790c76e9c2dbe8ce4f0a7ba2718a19f391666a23b0d629dbb85556f273ec9",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/constraint_target_unit.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/constraint_target_unit.py",
+      "bytes": 7500,
+      "sha256": "76167b926c725abbfce169fb95db7d287537f14dc308b6bb638bacb48cb58e7c",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/controller_creation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/controller_creation.py",
+      "bytes": 5461,
+      "sha256": "1ceb069c05655eecfa80febfd6f60b155817e72c8ccc22ddfd27cd034e2a9339",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/controller_ownership.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/controller_ownership.py",
+      "bytes": 14162,
+      "sha256": "8b0605faa21782a765ee0d394b916aee0525ed4a3dfb20fd1bfe384c38a25622",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/controller_recovery_authority.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/controller_recovery_authority.py",
+      "bytes": 12532,
+      "sha256": "b9d8805464513e804c76e7ef1d954c7d4d95953cdc5c51e3febc423c8f7bd85e",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/datablock_creation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/datablock_creation.py",
+      "bytes": 6603,
+      "sha256": "f62279397f243a99fae23462b1c7df687dee192e97e7620416c94703024dd04a",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/datablock_removal.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/datablock_removal.py",
+      "bytes": 9623,
+      "sha256": "dbfc69c3367432cb878fa6b32d5fdd2bca5ca6fd0bcbe068898080403e2f4451",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/object_parent_assignment.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/object_parent_assignment.py",
+      "bytes": 9381,
+      "sha256": "c4515cd2032b2497d4c29124abde4b81dab3bb112580c2aeca16b6e4b0182602",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/relationship_reversal.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/relationship_reversal.py",
+      "bytes": 21837,
+      "sha256": "f3ec2da8dc57c37ab50d459dcc27f9474db5e14769b4cb042e9e3aedd3db8dde",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/resource_contracts.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/resource_contracts.py",
+      "bytes": 5007,
+      "sha256": "fcfe9be76944f0bf1051a3e838b7fad63d88a92ddaa3e4f0210ec7cc1724f680",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/snapshot_relationship_restoration.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/snapshot_relationship_restoration.py",
+      "bytes": 18951,
+      "sha256": "3e34e0d41319ec16d30c15a397bdbea11b0941436a955da1e8882d1fefdedfa2",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer3/__pycache__/stashed_object_removal.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer3/stashed_object_removal.py",
+      "bytes": 1683,
+      "sha256": "85987d724a347bf304e259cc1f05fc9f18902a1c3144aab77eda9f5727816b01",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/__init__.py",
+      "bytes": 1451,
+      "sha256": "d7a0976c56e25dd952ffc27cf5f789a7cffe83b8c616366b3469833a509a5f94",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/armature_ops.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/armature_ops.py",
+      "bytes": 2857,
+      "sha256": "f5edf979f0bc50e29e4cea157d7d5965c0a731058451e98ef18fa72d2fcb63e8",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/depsgraph.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/depsgraph.py",
+      "bytes": 2709,
+      "sha256": "bf8d988b4f1282839b9773e0d88964f142cf668c27c440c57e8b896e55a73ab3",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/hand_target.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/hand_target.py",
+      "bytes": 9846,
+      "sha256": "d260cc17d8bbe7fc5c4ddb1357cd14a37e30d5cf0f49cc0414b30b3804cdd949",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/influence.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/influence.py",
+      "bytes": 2806,
+      "sha256": "063acfe509e498046979611f61ab2210e07b221d5b10e94a410ad725683eb7a7",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/preflight.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/preflight.py",
+      "bytes": 4454,
+      "sha256": "7a808c33fece3634dde15dae2b35b82bb5004037799c71fbcd26974e5f07caf6",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/reset.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/reset.py",
+      "bytes": 6425,
+      "sha256": "34d554c7269a1f538b2cece1bc75ddb9c29825c452c4bf9ec1de30f484298c25",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/setup.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/setup.py",
+      "bytes": 9943,
+      "sha256": "c41de94b177969a628539582e8500d72baba0c0210df32d4b57470b0c8374d1d",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/state_query.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/state_query.py",
+      "bytes": 5862,
+      "sha256": "012bba0460eb7c02550a0b798d5dd81193a4bba6a3c095f29c6f7758b2d83015",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer4/__pycache__/validation.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer4/validation.py",
+      "bytes": 4540,
+      "sha256": "ccedc7267b46542f3ca7422b2f3e89d3cd497712a3f74f4f99a0e113aba349b6",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/__init__.py",
+      "bytes": 1102,
+      "sha256": "39f4907e6b858aa4c51d0ef99b1a15599c19afec912d350395010abc2813bedb",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/isolation_evidence.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/isolation_evidence.py",
+      "bytes": 13458,
+      "sha256": "7d5e290a99d50692909dd8d0840cad1c90b9a254c48000122f7815b4cf00c87e",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/rollback_execution.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/rollback_execution.py",
+      "bytes": 44926,
+      "sha256": "ce7fa6026ee28e631612429cbd8113e30ce10fdb43dcde4d4573c290f0a9df01",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/rollback_verification.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/rollback_verification.py",
+      "bytes": 27640,
+      "sha256": "4c0277ee835678f9187574310847e508b17a409da7ac5ca39ca9b8c4256ee1f1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/snapshot_capture.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/snapshot_capture.py",
+      "bytes": 31426,
+      "sha256": "defaa1a4f11027a145fe211bce19df7e08e03831ce9a1361a53dac88d66eb024",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer5/__pycache__/value_evidence.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer5/value_evidence.py",
+      "bytes": 8617,
+      "sha256": "37618304dad702ddbe5ec002711f74bf94783dd2f868e7c94727ddd380a0a844",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer6/__pycache__/__init__.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer6/__init__.py",
+      "bytes": 612,
+      "sha256": "acc012ae2fda243f7b6fd04aca9342d2d9857dfdc1cf54cef11b18f778b6c065",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer6/__pycache__/cleanup_results.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer6/cleanup_results.py",
+      "bytes": 2670,
+      "sha256": "ccf40e8b5f3d07ff34c72c65ca0eaa98288c380084f9ba4585d3a12c4a45cddd",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "src/scene_transaction_integrity/layer6/__pycache__/stashed_cleanup.cpython-313.pyc",
+      "source_path": "src/scene_transaction_integrity/layer6/stashed_cleanup.py",
+      "bytes": 7197,
+      "sha256": "83157a340b347c03ae9ea36023a4fde6f20799df9f43b1b6efa965328acea722",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "tests/__pycache__/verify_task7b3_environment_hand_integration.cpython-313.pyc",
+      "source_path": "tests/verify_task7b3_environment_hand_integration.py",
+      "bytes": 108932,
+      "sha256": "7d5975d05dfb7dda78e96053998e5b7577e6477f2b86d127127c27ad78931ae1",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    },
+    {
+      "relative_path": "tests/__pycache__/verify_task7c1_dynamics_state_conversion.cpython-313.pyc",
+      "source_path": "tests/verify_task7c1_dynamics_state_conversion.py",
+      "bytes": 43927,
+      "sha256": "e5de1649e1c1c9260d0b035218cf141d0943972d566d2a6d5da19fe717c1e474",
+      "ignore_rule": {
+        "source": ".gitignore",
+        "line": 2,
+        "pattern": "__pycache__/"
+      }
+    }
+  ],
+  "original_untracked_count": 15,
+  "original_untracked_unchanged": true,
+  "original_asset_sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "isolated_asset_sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "original_evidence_copy_hashes": {
+    "execution.txt": {
+      "isolated_sha256": "423e538d3d01f2328afe9089c5f4f88f00f3ba7c26465dae8a4a5d339bdf45e9",
+      "copied_sha256": "423e538d3d01f2328afe9089c5f4f88f00f3ba7c26465dae8a4a5d339bdf45e9"
+    },
+    "exit_code.txt": {
+      "isolated_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "copied_sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    "result.json": {
+      "isolated_sha256": "5e4ea85ff7199a9fdb86f9b388be6ee74da216f5beb9abf703b6dc44c38560ff",
+      "copied_sha256": "5e4ea85ff7199a9fdb86f9b388be6ee74da216f5beb9abf703b6dc44c38560ff"
+    },
+    "stderr.log": {
+      "isolated_sha256": "4e358a626d9b7407cd139c4c96fa5c9defda7889b21d88cbf591df739515e1b9",
+      "copied_sha256": "4e358a626d9b7407cd139c4c96fa5c9defda7889b21d88cbf591df739515e1b9"
+    },
+    "stdout.log": {
+      "isolated_sha256": "356da62a5d3d84bbb66f584cb0697eda79033c30abde8ffd815a83393e240050",
+      "copied_sha256": "356da62a5d3d84bbb66f584cb0697eda79033c30abde8ffd815a83393e240050"
+    }
+  }
+}
