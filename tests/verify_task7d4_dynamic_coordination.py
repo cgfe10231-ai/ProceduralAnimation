@@ -487,9 +487,35 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         switch = PlannedHandTarget(body.pose.end_effectors["hand_L"], enabled=True, weight=1.0)
         with self.assertRaisesRegex(ValueError, "control mode transition"):
             self._coordinate(bridge, self._next(plan, hand_L=switch))
-        old, plan, first = self._bootstrap(enabled=False)
-        switch = replace(switch, world_xyz=first.body_motion_state.pose.end_effectors["hand_L"])
-        result = old.execute_frame(self._next(plan, hand_L=switch), keyframe=False)
+        # [INTRODUCED 2026-11-29T17:07:15+08:00]
+        # TASK: 7D-4 FIX-1 BUG-01
+        # FUNCTION: test_t14_unknown_and_switching_control_modes_rejected
+        # PURPOSE: Reuse the validated 7C-4 T21 legacy hand IK fixture.
+        # REASON: Supply the complete world rotation target and preserve the existing wrist ROM.
+        legacy = pipeline_fixture.TestTask7C4PipelineConfluence()
+        rig, old, plan, first = legacy._bootstrap()
+        hand, _ = legacy._hand_contact(rig)
+        switch = replace(
+            hand,
+            contact_intent=False,
+            is_locked=False,
+            surface_id=None,
+            contact_type=bridge_module.ContactType.FREE,
+        )
+        fk_targets = {
+            **plan.fk_joint_rotations_deg,
+            "upper_arm.R": (3.0, 0.0, 0.0),
+        }
+        result = old.execute_frame(
+            legacy._next_pose(
+                plan,
+                hand_L=switch,
+                fk_joint_rotations_deg=fk_targets,
+            ),
+            keyframe=False,
+        )
+        self.assertTrue(result.success)
+        self.assertFalse(old.enable_articulated_coordination)
         self.assertTrue(result.wbc_result.end_effectors["hand_L"].enabled)
         self.assertIsNone(result.articulated_coordination)
 
