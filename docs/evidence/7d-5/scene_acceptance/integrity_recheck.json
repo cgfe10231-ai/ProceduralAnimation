@@ -1,0 +1,113 @@
+{
+  "checked_at": "2026-11-29T20:45:24.641417+08:00",
+  "frozen_head": "34530333f8b0cec6e6462ad5bebb3810a64a8fb9",
+  "source_and_historical_tests_unchanged": true,
+  "isolated_tracked_tree_unchanged": true,
+  "only_new_test_script": "tests/verify_task7d5_continuous_coordination_scene.py",
+  "executed_script_sha256": "b92568082fbe159f11128ffbaeeb91c7a8fe5e3c8c42d09e783cf1453e2375bf",
+  "original_output": {
+    "count": 404,
+    "unchanged": true
+  },
+  "historical_evidence": {
+    "count": 1758,
+    "unchanged": true
+  },
+  "preexisting_untracked": {
+    "count": 15,
+    "unchanged": true
+  },
+  "preexisting_ignored": {
+    "count": 680,
+    "unchanged": true
+  },
+  "isolated_physical_assets": {
+    "count": 442,
+    "unchanged_after_run": true
+  },
+  "playground": {
+    "bytes": 234436,
+    "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+  },
+  "scene_generated": false,
+  "scene_reopen_executed": false,
+  "blender_starts": 1,
+  "observed_blender_build": "b70da489d7f4",
+  "exit_code": 1,
+  "protected_remote_refs_before_push": [
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "HEAD"
+    ],
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "refs/heads/master"
+    ],
+    [
+      "7820fe9aec9d9831ec986ec2e3558777e48c7dc8",
+      "refs/heads/task/7c-1"
+    ],
+    [
+      "ebeb58648807d942cb05c8e67ad4848212ba7a2a",
+      "refs/heads/task/7c-2"
+    ],
+    [
+      "840e6129b94f6e2d5527005b9fedd60980e5f514",
+      "refs/heads/task/7c-3"
+    ],
+    [
+      "0082b3d775cb14b61d724432a71c98f3c02a2f16",
+      "refs/heads/task/7c-4"
+    ],
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "refs/heads/task/7c-5"
+    ],
+    [
+      "71e5e9ad29b6e6e08be42478bc9682214dc34a64",
+      "refs/heads/task/7d-1"
+    ],
+    [
+      "4260a7cfdd405c7a13c76a9377dc25ea92124b31",
+      "refs/heads/task/7d-2"
+    ],
+    [
+      "f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464",
+      "refs/heads/task/7d-3"
+    ],
+    [
+      "34530333f8b0cec6e6462ad5bebb3810a64a8fb9",
+      "refs/heads/task/7d-4"
+    ]
+  ],
+  "evidence_hashes": {
+    "acceptance_results.json": {
+      "bytes": 3969,
+      "sha256": "5056a7d7a957371967842c91fde45bb58bd82593bfaba1838a1ea7db02dc87d7"
+    },
+    "command.json": {
+      "bytes": 858,
+      "sha256": "9398b8367981f907e64c7e443503190a7219a0f5675040d166d94b3bbbc6e8cb"
+    },
+    "exitcode.txt": {
+      "bytes": 3,
+      "sha256": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04"
+    },
+    "frame_telemetry.json": {
+      "bytes": 538323,
+      "sha256": "a47c99257b3c2a9ff46ca16ab6abe3e58cfd7106f5770bbb922ca6f5c8b507e7"
+    },
+    "scene_manifest.json": {
+      "bytes": 1406,
+      "sha256": "d4e8bb9e24434578ba5384267e522ec12061b7156b601d8adc7d4ae5ca806d09"
+    },
+    "stderr.log": {
+      "bytes": 5192,
+      "sha256": "d905c1db5681904a9244660cd96c47f1be97efddefaa8aa11e486d75d719aec5"
+    },
+    "stdout.log": {
+      "bytes": 890,
+      "sha256": "e21b3ad76dede4dc0300ae9d6dc684bb5db063ababc145c03c7f84929ed51616"
+    }
+  }
+}

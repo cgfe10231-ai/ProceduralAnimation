@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\tests\\verify_task7d5_continuous_coordination_scene.py"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo",
+  "frozen_head": "34530333f8b0cec6e6462ad5bebb3810a64a8fb9",
+  "started_at": "2026-11-29T20:44:20.020270+08:00",
+  "blender_starts": 1,
+  "requested_blender_version": "5.1.1",
+  "requested_blender_build": "b70da489d7f4",
+  "script_sha256": "b92568082fbe159f11128ffbaeeb91c7a8fe5e3c8c42d09e783cf1453e2375bf",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  }
+}

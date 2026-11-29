@@ -1,0 +1,50 @@
+{
+  "status": "FAIL",
+  "checks": {
+    "V01": {
+      "status": "FAIL",
+      "reason": "ARTICULATED_TRACKING_FAILURE: frame 6, CoM displacement error 0.000134175645 m, interval angular momentum error 0.144371183 kg*m^2/s (limit 0.138604183)",
+      "frame": 6
+    },
+    "V02": {
+      "status": "NOT_COMPLETED"
+    },
+    "V03": {
+      "status": "NOT_COMPLETED"
+    },
+    "V04": {
+      "status": "NOT_COMPLETED",
+      "partial_measurements": {
+        "local_rotation_spans_deg": {
+          "shin.L": 0.07898347379870103,
+          "shin.R": 0.08445046660012767,
+          "spine": 0.5244569027971415,
+          "upper_arm.L": 0.13468498275476562,
+          "upper_arm.R": 0.09889245506911332
+        },
+        "pelvis_displacement_span_m": 0.006553374257362032,
+        "com_displacement_span_m": 0.00019990244827180093,
+        "com_vertical_span_m": 0.0001671314239501953
+      }
+    },
+    "V05": {
+      "status": "NOT_COMPLETED"
+    },
+    "V06": {
+      "status": "NOT_COMPLETED"
+    }
+  },
+  "attempted_frames": 6,
+  "committed_frames": 5,
+  "last_committed_frame": 5,
+  "failure": {
+    "gate": "V01",
+    "frame": 6,
+    "exception": "ARTICULATED_TRACKING_FAILURE: frame 6, CoM displacement error 0.000134175645 m, interval angular momentum error 0.144371183 kg*m^2/s (limit 0.138604183)",
+    "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\tests\\verify_task7d5_continuous_coordination_scene.py\", line 459, in verify\n    result = bridge.execute_frame(planned, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\src\\motion\\kinematic_bridge.py\", line 1681, in execute_frame\n    self.controller.execute_frame(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        targets=wbc_targets,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        precommit_validate=prepare_before_commit,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1169, in __call__\n    return self._mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1173, in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1234, in _execute_mock_call\n    result = effect(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\tests\\verify_task7d5_continuous_coordination_scene.py\", line 130, in observed\n    result = function(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\src\\motion\\whole_body_controller.py\", line 611, in execute_frame\n    precommit_validate(outcome)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\src\\motion\\kinematic_bridge.py\", line 1674, in prepare_before_commit\n    prepared = self._prepare_frame_result(\n        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,\n        **({\"coordination_evidence\": coordination_evidence} if coordination_evidence is not None else {}),\n    )\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d5-scene-o1lrqzv0\\repo\\src\\motion\\kinematic_bridge.py\", line 2428, in _prepare_frame_result\n    raise ValueError(\n    ...<3 lines>...\n    )\nValueError: ARTICULATED_TRACKING_FAILURE: frame 6, CoM displacement error 0.000134175645 m, interval angular momentum error 0.144371183 kg*m^2/s (limit 0.138604183)\n"
+  },
+  "reopen": {
+    "status": "NOT_RUN",
+    "frames": {}
+  }
+}

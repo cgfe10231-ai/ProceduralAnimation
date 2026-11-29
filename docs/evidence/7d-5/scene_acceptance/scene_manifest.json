@@ -1,0 +1,56 @@
+{
+  "status": "FAIL",
+  "scene_path": null,
+  "isolated_scene_path": null,
+  "size_bytes": null,
+  "sha256": null,
+  "generated": false,
+  "actual_committed_frames": 5,
+  "actual_animation_range": [
+    1.0,
+    5.0
+  ],
+  "committed_frame_range": [
+    1,
+    5
+  ],
+  "saved_scene_frame_range": null,
+  "checks": {
+    "V01": {
+      "status": "FAIL",
+      "reason": "ARTICULATED_TRACKING_FAILURE: frame 6, CoM displacement error 0.000134175645 m, interval angular momentum error 0.144371183 kg*m^2/s (limit 0.138604183)",
+      "frame": 6
+    },
+    "V02": {
+      "status": "NOT_COMPLETED"
+    },
+    "V03": {
+      "status": "NOT_COMPLETED"
+    },
+    "V04": {
+      "status": "NOT_COMPLETED",
+      "partial_measurements": {
+        "local_rotation_spans_deg": {
+          "shin.L": 0.07898347379870103,
+          "shin.R": 0.08445046660012767,
+          "spine": 0.5244569027971415,
+          "upper_arm.L": 0.13468498275476562,
+          "upper_arm.R": 0.09889245506911332
+        },
+        "pelvis_displacement_span_m": 0.006553374257362032,
+        "com_displacement_span_m": 0.00019990244827180093,
+        "com_vertical_span_m": 0.0001671314239501953
+      }
+    },
+    "V05": {
+      "status": "NOT_COMPLETED"
+    },
+    "V06": {
+      "status": "NOT_COMPLETED"
+    }
+  },
+  "reopen": {
+    "status": "NOT_RUN",
+    "frames": {}
+  }
+}
