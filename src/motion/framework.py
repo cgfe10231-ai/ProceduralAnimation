@@ -1559,6 +1559,7 @@ class MotionPlanner:
         upper_limb_R: Optional[Tuple[UpperLimbSegment, ...]] = None,
         sequence_duration_sec: Optional[float] = None,
         dynamics_config: Optional["ClosedLoopControllerConfig"] = None,
+        enable_articulated_coordination: bool = False,
     ) -> None:
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
@@ -1567,6 +1568,16 @@ class MotionPlanner:
         # REASON: Keep the existing bridge as sole frame executor.
         from src.motion.closed_loop_dynamics import ClosedLoopControllerConfig
 
+        # [INTRODUCED 2026-11-29T16:35:01+08:00]
+        # TASK: 7D-4
+        # FUNCTION: enable_articulated_coordination admission
+        # PURPOSE: Require an explicit Boolean and a valid dynamics config for articulated coordination.
+        # REASON: Keep invalid requests out of the existing production scene owner.
+        if type(enable_articulated_coordination) is not bool:
+            raise ValueError("enable_articulated_coordination must be bool")
+        if enable_articulated_coordination and not isinstance(dynamics_config, ClosedLoopControllerConfig):
+            raise ValueError("Articulated coordination requires a valid dynamics_config")
+        self.enable_articulated_coordination = enable_articulated_coordination
         if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
             raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
         self.dynamics_config = dynamics_config
@@ -1852,6 +1863,7 @@ class MotionPlanner:
             environment=self.environment,
             default_fps=self.config.fps,
             dynamics_config=self.dynamics_config,
+            enable_articulated_coordination=self.enable_articulated_coordination,
         )
         # [INTRODUCED 2026-11-26T17:52:00+08:00]
         # [UPDATED 2026-11-26T21:39:00+08:00] TASK 10-d-4 / BUG-01

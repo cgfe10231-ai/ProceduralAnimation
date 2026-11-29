@@ -33,6 +33,7 @@ from src.motion.body_inertia import (
     BodyInertiaModel,
     InertiaTensor,
     WholeBodyInertiaState,
+    compute_body_centroidal_momentum_matrix,
     compute_whole_body_inertia,
     enrich_motion_state_with_inertia,
 )
@@ -41,7 +42,9 @@ from src.motion.body_kinematics import (
     BodyMotionState,
     BodyPoseSnapshot,
     BodyVelocityState,
+    compute_body_geometric_jacobians,
     enrich_motion_state_with_kinematics,
+    relative_angular_velocity,
 )
 from src.motion.closed_loop_dynamics import (
     ClosedLoopControllerConfig,
@@ -80,7 +83,8 @@ from src.motion.framework import (
     WORLD_UP_AXIS,
     forward_unit_vector_from_yaw,
 )
-from src.motion.joint_limits import JointModel
+from src.motion.joint_limits import JointModel, normalize_angle_rad
+from src.motion.rigid_link import BodyMassDistribution
 from src.motion.whole_body_controller import (
     EndEffectorTarget,
     UnmetConstraint,
@@ -838,6 +842,378 @@ def convert_dynamics_result_to_motion_target(
     )
 
 
+# [INTRODUCED 2026-11-29T16:35:01+08:00]
+# TASK: 7D-4
+# FUNCTION: coordinate_articulated_planned_pose
+# PURPOSE: Coordinate a frame-local mathematical candidate before the existing WBC dispatch.
+# REASON: Reuse evaluated geometry, centroidal momentum, ROM and existing control ownership.
+def coordinate_articulated_planned_pose(
+    planned: KinematicPlannedPose,
+    source_body: BodyMotionState,
+    source_inertia: WholeBodyInertiaState,
+    source_contacts: MultiContactState,
+    source_constraints: Sequence[ContactConstraintSpec],
+    motion_target: DynamicsMotionTarget,
+    joint_model: JointModel,
+    mass_distribution: BodyMassDistribution,
+) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
+    """Project an action reference onto the instantaneous articulated constraints."""
+    import numpy as np
+
+    from src.motion.framework import validate_root_orientation_quat_world
+
+    pose = source_body.pose
+    dt = motion_target.dt
+    if (
+        type(pose.frame) is not int or type(planned.frame) is not int
+        or pose.frame != motion_target.source_frame
+        or planned.frame != motion_target.target_frame or planned.frame <= pose.frame
+        or source_contacts.frame != pose.frame
+    ):
+        raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target frame mismatch")
+    times = (pose.time_sec, planned.time_seconds, motion_target.source_time_sec,
+             motion_target.target_time_sec, source_contacts.time_sec, dt)
+    if (
+        any(isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x) for x in times)
+        or dt <= 1e-9
+        or not math.isclose(pose.time_sec, motion_target.source_time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(pose.time_sec, source_contacts.time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(planned.time_seconds, motion_target.target_time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(planned.time_seconds - pose.time_sec, dt, rel_tol=0.0, abs_tol=1e-9)
+    ):
+        raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target time mismatch")
+    columns, _, angular_columns = compute_body_centroidal_momentum_matrix(
+        pose, source_inertia, mass_distribution,
+    )
+    jac_columns, segment_jv, segment_jw, com_columns = compute_body_geometric_jacobians(
+        pose, mass_distribution,
+    )
+    if columns != jac_columns:
+        raise ValueError("ARTICULATED_INFEASIBLE: geometric and momentum columns differ")
+
+    world = pose.bone_world_matrices
+    rest = pose.bone_rest_parent_matrices
+    parents = pose.bone_parent_names
+    dofs = pose.joint_allowed_dofs
+    modes = pose.joint_control_modes
+    influences = pose.limb_constraint_influences
+    if (dofs is None or modes is None or influences is None
+            or set(dofs) != set(parents) or set(modes) != set(parents)
+            or set(influences) != {"hand_L", "hand_R", "foot_L", "foot_R"}):
+        raise ValueError("ARTICULATED_INFEASIBLE: incomplete joint control metadata")
+    if "root" in planned.fk_joint_rotations_deg:
+        raise ValueError("ARTICULATED_INFEASIBLE: internal root cannot receive FK")
+    for bone in parents:
+        spec = joint_model.get_spec(bone)
+        if bone in ("root", "pelvis"):
+            allowed = () if spec is None else None
+        else:
+            allowed = None if spec is None else spec.allowed_dofs
+        if allowed is None or tuple(dofs[bone]) != tuple(allowed):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: ROM axes differ for {bone}")
+        if bone == "root":
+            expected = ("FIXED_ROOT_BONE",)
+        elif bone == "pelvis":
+            expected = ("PELVIS_CANDIDATE",)
+        elif bone in ("spine", "neck", "head"):
+            expected = ("AXIAL_FK_CANDIDATE",)
+        elif bone.startswith(("thigh.", "shin.", "foot.")):
+            expected = ("LEG_IK_RESERVED",)
+        else:
+            expected = ("ARM_FK_CANDIDATE", "ARM_IK_RESERVED")
+        if modes[bone] not in expected:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {bone} control mode {modes[bone]!r}")
+    targets = {"foot_L": planned.foot_L, "foot_R": planned.foot_R,
+               "hand_L": planned.hand_L, "hand_R": planned.hand_R}
+    for limb, target in targets.items():
+        weights = influences[limb]
+        if set(weights) != {"ik", "rotation"} or any(
+            isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x) or not 0.0 <= x <= 1.0
+            for x in weights.values()
+        ):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: missing or invalid {limb} constraints")
+        if limb.startswith("hand"):
+            is_ik = target is not None and target.enabled
+            if is_ik:
+                weight = target.weight
+                if isinstance(weight, bool) or not isinstance(weight, Real) or not math.isfinite(weight) or not 0.0 <= weight <= 1.0:
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target weight")
+                is_ik = weight > 0.0
+            actual_mode = "ARM_IK_RESERVED" if any(weights.values()) else "ARM_FK_CANDIDATE"
+            target_mode = "ARM_IK_RESERVED" if is_ik else "ARM_FK_CANDIDATE"
+            if actual_mode != target_mode or any(
+                modes[f"{name}.{limb[-1]}"] != actual_mode
+                for name in ("shoulder", "upper_arm", "forearm", "hand")
+            ):
+                raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} control mode transition")
+            if target is not None and (
+                target.position_space not in ("WORLD", "ROOT_LOCAL")
+                or (target.position_space == "ROOT_LOCAL" and (target.is_locked or target.contact_intent))
+            ):
+                raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target space or lock")
+
+    # [INTRODUCED 2026-11-29T16:35:01+08:00]
+    # TASK: 7D-4
+    # FUNCTION: coordinate_articulated_planned_pose.basis
+    # PURPOSE: Reconstruct evaluated Euler coordinates and map their increments to local tangent rows.
+    # REASON: Preserve ROM axis selection and distinguish dependent IK motion from directly writable targets.
+    spatial_inputs = {
+        "source Root": (pose.root_position, 3),
+        "planned Root": (planned.root_position, 3),
+        "predicted Root": (motion_target.root_position_world, 3),
+        "predicted CoM": (motion_target.predicted_com_position_world, 3),
+        "predicted CoM velocity": (motion_target.predicted_com_velocity_world, 3),
+        "source angular momentum": (source_inertia.angular_momentum_body_com, 3),
+        "predicted angular momentum": (motion_target.predicted_angular_momentum_about_com_world, 3),
+        "pelvis location": (planned.pelvis_location, 3),
+    }
+    fields = {"pelvis": "pelvis_rotation_deg", "spine": "spine_rotation_deg",
+              "neck": "neck_rotation_deg", "head": "head_rotation_deg"}
+    for bone, attr in fields.items():
+        spatial_inputs[attr] = (getattr(planned, attr), 3)
+    for bone, values in planned.fk_joint_rotations_deg.items():
+        if bone not in modes:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: unknown FK bone {bone}")
+        spatial_inputs[f"FK {bone}"] = (values, 3)
+    for limb, target in targets.items():
+        if target is not None:
+            spatial_inputs[limb] = (target.world_xyz, 3)
+            if limb.startswith("hand") and target.pole_hint_world_xyz is not None:
+                spatial_inputs[f"{limb} pole"] = (target.pole_hint_world_xyz, 3)
+    for name, (values, size) in spatial_inputs.items():
+        if (not isinstance(values, Sequence) or len(values) != size or any(
+            isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x) for x in values
+        )):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {name}")
+    q_source = Quaternion(validate_root_orientation_quat_world(pose.root_orientation_quat))
+    q_motion = Quaternion(validate_root_orientation_quat_world(motion_target.root_orientation_quat_world))
+    if planned.root_orientation_quat_world is None:
+        yaw = planned.root_yaw_deg
+        if isinstance(yaw, bool) or not isinstance(yaw, Real) or not math.isfinite(yaw):
+            raise ValueError("ARTICULATED_INFEASIBLE: invalid planned Root yaw")
+        q_plan = Quaternion((0.0, 0.0, 1.0), math.radians(yaw))
+    else:
+        q_plan = Quaternion(validate_root_orientation_quat_world(planned.root_orientation_quat_world))
+    source_root = np.asarray(pose.root_position, dtype=float)
+    plan_root = np.asarray(planned.root_position, dtype=float)
+    ref = [
+        *(np.asarray(motion_target.root_position_world) - source_root),
+        *(relative_angular_velocity(q_source, q_motion, dt, frame="world") * dt),
+    ]
+    basis_columns = list(np.eye(len(columns), 9, dtype=float).T)
+    angles = {}
+    variable_axes = {}
+    direct = []
+    reserved = []
+    axis_names = ("X", "Y", "Z")
+    linear_pelvis = None
+    for bone, parent in parents.items():
+        if parent is None:
+            continue
+        local = Matrix(rest[bone]).inverted() @ Matrix(world[parent]).inverted() @ Matrix(world[bone])
+        actual = tuple(local.to_euler("XYZ"))
+        angles[bone] = actual
+        if bone == "pelvis":
+            linear_pelvis = np.asarray(tuple(local.translation), dtype=float)
+            ref.extend(np.asarray(planned.pelvis_location) - linear_pelvis)
+        rx_t = Matrix.Rotation(actual[0], 3, "X").transposed()
+        ry_t = Matrix.Rotation(actual[1], 3, "Y").transposed()
+        euler_to_tangent = np.asarray((
+            (1.0, 0.0, 0.0),
+            tuple(rx_t @ Vector((0.0, 1.0, 0.0))),
+            tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
+        ), dtype=float).T
+        allowed = axis_names if bone == "pelvis" else dofs[bone]
+        indices = [axis_names.index(axis) for axis in allowed]
+        selected = euler_to_tangent[:, indices]
+        row = columns.index(("JOINT_ROTATION", bone, "X"))
+        variable_axes[bone] = tuple(zip(indices, range(len(basis_columns), len(basis_columns) + len(indices))))
+        for vector in selected.T:
+            mapping = np.zeros(len(columns))
+            mapping[row:row + 3] = vector
+            basis_columns.append(mapping)
+        if modes[bone].endswith("_RESERVED"):
+            reserved.append(bone)
+            measured = source_body.velocity.joint_angular_velocities.get(bone)
+            if measured is None or len(measured) != 3 or not all(math.isfinite(x) for x in measured):
+                raise ValueError(f"ARTICULATED_INFEASIBLE: invalid measured local rate for {bone}")
+            reference_rates, _, _, _ = np.linalg.lstsq(selected, measured, rcond=1e-10)
+            ref.extend(reference_rates * dt)
+        else:
+            direct.append(bone)
+            target = (getattr(planned, fields[bone]) if bone in fields
+                      else planned.fk_joint_rotations_deg.get(bone))
+            ref.extend(0.0 if target is None else normalize_angle_rad(math.radians(target[i]) - actual[i])
+                       for i in indices)
+
+    # [INTRODUCED 2026-11-29T16:35:01+08:00]
+    # TASK: 7D-4
+    # FUNCTION: coordinate_articulated_planned_pose.constraints
+    # PURPOSE: Assemble the measured CoM, momentum, endpoint and locked-anchor equations.
+    # REASON: Preserve world contact anchors and apply ROOT_LOCAL targets in the source Root frame.
+    basis = np.column_stack(basis_columns)
+    reference = np.asarray(ref, dtype=float)
+    jc = np.asarray(com_columns, dtype=float).T
+    ah = np.asarray(angular_columns, dtype=float).T
+    delta_c = np.asarray(motion_target.predicted_com_position_world) - np.asarray(pose.com_world)
+    h_mid = (np.asarray(source_inertia.angular_momentum_body_com)
+             + np.asarray(motion_target.predicted_angular_momentum_about_com_world)) * 0.5
+    inertia_scale = source_inertia.inertia_tensor_body_com.trace() / 3.0
+    if not math.isfinite(inertia_scale) or inertia_scale <= 0.0:
+        raise ValueError("ARTICULATED_INFEASIBLE: invalid momentum scaling")
+    equations = [("com_displacement", jc @ basis, delta_c, 1e-6, 1.0),
+                 ("angular_momentum_integral", ah @ basis, h_mid * dt, 1e-5, inertia_scale)]
+    active_contacts = source_contacts.effective_contacts
+    force_by_id = {constraint.contact_id: constraint for constraint in source_constraints}
+    if (len(force_by_id) != len(source_constraints)
+            or len(active_contacts) != len(force_by_id)
+            or {record.contact_id for record in active_contacts.values()} != set(force_by_id)
+            or set(active_contacts) - set(targets)):
+        raise ValueError("ARTICULATED_INFEASIBLE: source contact and force constraint identities differ")
+    for limb, record in active_contacts.items():
+        constraint = force_by_id[record.contact_id]
+        if (record.limb != limb or not constraint.is_in_contact or constraint.surface_id != record.surface_id
+                or constraint.contact_point_world != record.world_position):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: mismatched committed contact {limb}")
+
+    segment_bones = {spec.segment_id: spec.bone_name for spec in mass_distribution.segments}
+    for limb, target in targets.items():
+        is_hand = limb.startswith("hand")
+        if is_hand and (target is None or not target.enabled or target.weight <= 0.0):
+            continue
+        record = active_contacts.get(limb)
+        anchored = record is not None and target.is_locked
+        if target.is_locked and not anchored:
+            continue  # A new contact is established only by the existing production chain.
+        bone = LIMB_TO_BONE_NAME[limb]
+        if segment_bones.get(limb) != bone:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: missing segment {limb} on {bone}")
+        if anchored:
+            point = np.asarray(tuple(Matrix(world[bone]) @ Vector(record.body_local_anchor)))
+            goal = np.asarray(record.world_position, dtype=float)
+            equation_name = f"{limb}_anchor"
+        else:
+            point = np.asarray(pose.end_effectors.get(limb, ()), dtype=float)
+            goal = np.asarray(target.world_xyz, dtype=float)
+            equation_name = f"{limb}_endpoint"
+        if point.shape != (3,) or goal.shape != (3,) or not np.isfinite(point).all() or not np.isfinite(goal).all():
+            raise ValueError(f"ARTICULATED_INFEASIBLE: invalid measured or target point for {limb}")
+        lever = point - np.asarray(pose.segment_positions[limb])
+        point_map = (np.asarray(segment_jv[limb]) + np.cross(segment_jw[limb], lever)).T
+        if is_hand and target.position_space == "ROOT_LOCAL":
+            grip_local = q_plan.conjugated() @ Vector(goal - plan_root)
+            lever_from_root = np.asarray(tuple(q_source @ grip_local))
+            goal = source_root + lever_from_root
+            point_map[:, :3] -= np.eye(3)
+            point_map[:, 3:6] -= np.cross(np.eye(3), lever_from_root).T
+        equations.append((equation_name, point_map @ basis, goal - point, 1e-5, 1.0))
+
+    # [INTRODUCED 2026-11-29T16:35:01+08:00]
+    # TASK: 7D-4
+    # FUNCTION: coordinate_articulated_planned_pose.projection
+    # PURPOSE: Project the reference in the authorized variables and verify each original-unit residual.
+    # REASON: Support redundant equalities while rejecting unsatisfied constraints before WBC runs.
+    c = np.concatenate([matrix / scale for _, matrix, _, _, scale in equations])
+    b = np.concatenate([goal / scale for _, _, goal, _, scale in equations])
+    if not all(np.isfinite(array).all() for array in (c, b, reference)):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite equality inputs")
+    try:
+        correction, _, rank, singular_values = np.linalg.lstsq(c, b - c @ reference, rcond=1e-10)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("ARTICULATED_INFEASIBLE: equality projection failed") from exc
+    u = reference + correction
+    geometric = basis @ u
+    geometric_reference = basis @ reference
+    if not all(np.isfinite(array).all() for array in (u, geometric, geometric_reference, singular_values)):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite solution")
+    residuals = {}
+    failures = {}
+    for name, matrix, goal, tolerance, _ in equations:
+        residual = float(np.linalg.norm(matrix @ u - goal))
+        residuals[name] = residual
+        if not math.isfinite(residual) or residual > tolerance:
+            failures[name] = residual
+    if failures:
+        raise ValueError(f"ARTICULATED_INFEASIBLE: constraint residuals {failures!r}")
+
+    # [INTRODUCED 2026-11-29T16:35:01+08:00]
+    # TASK: 7D-4
+    # FUNCTION: coordinate_articulated_planned_pose.targets
+    # PURPOSE: Construct the finite Root and admitted Euler candidates before producing WBC targets.
+    # REASON: Apply existing ROM validation and keep dependent IK and contact commands unchanged.
+    eulers = {}
+    for bone, actual in angles.items():
+        candidate = list(actual)
+        for axis_index, variable_index in variable_axes[bone]:
+            candidate[axis_index] += float(u[variable_index])
+        eulers[bone] = tuple(candidate)
+    if not all(math.isfinite(x) for values in eulers.values() for x in values):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite candidate Euler rotation")
+    validation = joint_model.validate_rotations(
+        {bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False,
+    )
+    if not validation.is_valid:
+        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+
+    root_position = tuple(float(x) for x in source_root + u[:3])
+    rotation_vector = u[3:6]
+    theta = math.hypot(*rotation_vector)
+    delta_q = Quaternion(tuple(rotation_vector / theta), theta) if theta != 0.0 else Quaternion()
+    q_new = (delta_q @ q_source).normalized()
+    if q_new.dot(q_source) < 0.0:
+        q_new.negate()
+    orientation = tuple(q_new)
+    pelvis_location = tuple(float(x) for x in linear_pelvis + u[6:9])
+    if not all(math.isfinite(x) for x in (*root_position, *orientation, *pelvis_location)):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite Root or pelvis target")
+    candidate_degrees = {bone: tuple(math.degrees(x) for x in values) for bone, values in eulers.items()}
+    if not all(math.isfinite(x) for values in candidate_degrees.values() for x in values):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite Euler target")
+    fk = {bone: values for bone, values in planned.fk_joint_rotations_deg.items() if bone not in fields}
+    for bone in direct:
+        if modes[bone] == "ARM_FK_CANDIDATE":
+            fk[bone] = candidate_degrees[bone]
+    remapped = {}
+    root_remap = q_new @ q_plan.conjugated()
+    for limb in ("hand_L", "hand_R"):
+        hand = targets[limb]
+        if hand is not None and hand.position_space == "ROOT_LOCAL":
+            wrist = Vector(root_position) + root_remap @ (Vector(hand.world_xyz) - Vector(plan_root))
+            pole = hand.pole_hint_world_xyz
+            if pole is not None:
+                pole = tuple(Vector(root_position) + root_remap @ (Vector(pole) - Vector(plan_root)))
+            if not all(math.isfinite(x) for x in (*wrist, *(pole or ()))):
+                raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite remapped {limb} target")
+            remapped[limb] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
+    effective = replace(
+        planned, root_position=root_position, root_orientation_quat_world=orientation,
+        pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
+        **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
+    )
+    candidate_displacement = jc @ geometric
+    candidate_h = (ah @ geometric) / dt
+    if not all(np.isfinite(array).all() for array in (candidate_displacement, candidate_h)):
+        raise ValueError("ARTICULATED_INFEASIBLE: non-finite candidate feedback")
+    return effective, {
+        "source_frame": pose.frame,
+        "target_frame": planned.frame,
+        "columns": columns,
+        "geometric_increment": tuple(float(x) for x in geometric),
+        "reference_generalized_increment": tuple(float(x) for x in geometric_reference),
+        "direct_control_bones": ("CharacterRoot", *direct),
+        "ik_reserved_bones": tuple(reserved),
+        "constraint_rank": int(rank),
+        "constraint_residuals": residuals,
+        "candidate_root_position": root_position,
+        "candidate_root_orientation": orientation,
+        "candidate_com_displacement": tuple(float(x) for x in candidate_displacement),
+        "target_com_displacement": tuple(float(x) for x in delta_c),
+        "candidate_average_angular_momentum": tuple(float(x) for x in candidate_h),
+        "target_average_angular_momentum": tuple(float(x) for x in h_mid),
+        "candidate_rom_valid": True,
+    }
+
+
 # =============================================================================
 # 3. Unified Single-Frame 6-Phase Pipeline Executor
 # =============================================================================
@@ -862,6 +1238,12 @@ class BridgeExecutionResult:
     dynamics_motion_target: Optional[DynamicsMotionTarget] = None
     dynamics_feedback_state: Optional[ForwardDynamicsState] = None
     dynamics_bootstrap: bool = False
+    # [INTRODUCED 2026-11-29T16:35:01+08:00]
+    # TASK: 7D-4
+    # FUNCTION: BridgeExecutionResult.articulated_coordination
+    # PURPOSE: Expose frame-local candidate and actual evidence for admitted coordination.
+    # REASON: Omit coordination evidence from legacy and bootstrap frames.
+    articulated_coordination: Optional[Dict[str, Any]] = None
 
 
 class KinematicBridgeExecutor:
@@ -878,17 +1260,31 @@ class KinematicBridgeExecutor:
         surfaces: Optional[Sequence[Any]] = None,
         default_fps: float = 24.0,
         dynamics_config: Optional[ClosedLoopControllerConfig] = None,
+        enable_articulated_coordination: bool = False,
     ) -> None:
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
         # FUNCTION: KinematicBridgeExecutor.__init__.dynamics_config
         # PURPOSE: Validate the optional controller config and initialize causal source admission.
         # REASON: Keep the last measured source local to this executor.
+        # [INTRODUCED 2026-11-29T16:35:01+08:00]
+        # TASK: 7D-4
+        # FUNCTION: enable_articulated_coordination admission
+        # PURPOSE: Require an explicit Boolean and a valid dynamics config for articulated coordination.
+        # REASON: Keep invalid requests out of the existing production scene owner.
+        if type(enable_articulated_coordination) is not bool:
+            raise ValueError("enable_articulated_coordination must be bool")
+        if enable_articulated_coordination and not isinstance(dynamics_config, ClosedLoopControllerConfig):
+            raise ValueError("Articulated coordination requires a valid dynamics_config")
+        self.enable_articulated_coordination = enable_articulated_coordination
         if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
             raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
         self.dynamics_config = dynamics_config
         self._last_dynamics_source: Optional[
-            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]]
+            Union[
+                Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
+                Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...], WholeBodyInertiaState],
+            ]
         ] = None
         self._dynamics_requires_reinitialization = False
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
@@ -900,10 +1296,25 @@ class KinematicBridgeExecutor:
         self.armature_obj = armature_obj
         self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
         self.controller = controller or WholeBodyController(armature_obj=self.armature_obj, root_obj=self.root_obj)
+        # [INTRODUCED 2026-11-29T16:35:01+08:00]
+        # TASK: 7D-4
+        # FUNCTION: KinematicBridgeExecutor.__init__.articulated_tracker
+        # PURPOSE: Bind the single authoritative Tracker to the current controller's rig and ROM model.
+        # REASON: Preserve the historical constructor arguments outside the opt-in path.
+        if enable_articulated_coordination and (
+            self.controller.armature_obj != self.armature_obj or self.controller.root_obj != self.root_obj
+            or (kinematics_tracker is not None and (
+                kinematics_tracker.armature_obj != self.armature_obj
+                or kinematics_tracker.root_obj != self.root_obj
+                or kinematics_tracker.joint_model != self.controller.joint_model
+            ))
+        ):
+            raise ValueError("Articulated coordination requires the same controller and Tracker rig and joint model")
         self.kinematics_tracker = kinematics_tracker or BodyKinematicsTracker(
             armature_obj=self.armature_obj,
             root_obj=self.root_obj,
             mass_distribution=self.controller.mass_distribution,
+            **({"joint_model": self.controller.joint_model} if enable_articulated_coordination else {}),
         )
         self.inertia_model = inertia_model or DEFAULT_15_SEGMENT_INERTIA_MODEL
         self.environment = environment or EnvironmentQuery()
@@ -1054,6 +1465,7 @@ class KinematicBridgeExecutor:
 
         telemetry = None
         motion_target = None
+        coordination_evidence = None
         source = self._last_dynamics_source
         effective_planned = planned
         if dynamics_enabled:
@@ -1074,7 +1486,7 @@ class KinematicBridgeExecutor:
             effective_planned = replace(planned, root_orientation_quat_world=q_ref)
 
             if source is not None:
-                source_body, source_state, source_constraints = source
+                source_body, source_state, source_constraints = source[:3]
                 source_pose = source_body.pose
                 source_contact = self.last_multi_contact
                 if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
@@ -1109,23 +1521,36 @@ class KinematicBridgeExecutor:
                     dt=effective_dt,
                 )
 
-                new_root = Vector(motion_target.root_position_world)
-                old_root = Vector(planned.root_position)
-                remap_rotation = Quaternion(motion_target.root_orientation_quat_world) @ ref_rotation.conjugated()
-                remapped_hands = {}
-                for name, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
-                    if hand is not None and hand.position_space == "ROOT_LOCAL":
-                        wrist = new_root + remap_rotation @ (Vector(hand.world_xyz) - old_root)
-                        pole = hand.pole_hint_world_xyz
-                        if pole is not None:
-                            pole = tuple(new_root + remap_rotation @ (Vector(pole) - old_root))
-                        remapped_hands[name] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
-                effective_planned = replace(
-                    effective_planned,
-                    root_position=motion_target.root_position_world,
-                    root_orientation_quat_world=motion_target.root_orientation_quat_world,
-                    **remapped_hands,
-                )
+                # [INTRODUCED 2026-11-29T16:35:01+08:00]
+                # TASK: 7D-4
+                # FUNCTION: KinematicBridgeExecutor.execute_frame.articulated_dispatch
+                # PURPOSE: Coordinate the original untouched action targets after the single 7C dynamics step.
+                # REASON: Run the old Root remapping only when articulation is off.
+                if self.enable_articulated_coordination:
+                    if len(source) != 4:
+                        raise ValueError("ARTICULATED_INFEASIBLE: committed source has no measured inertia")
+                    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                        planned, source_body, source[3], source_contact, source_constraints,
+                        motion_target, self.controller.joint_model, ref_dist,
+                    )
+                else:
+                    new_root = Vector(motion_target.root_position_world)
+                    old_root = Vector(planned.root_position)
+                    remap_rotation = Quaternion(motion_target.root_orientation_quat_world) @ ref_rotation.conjugated()
+                    remapped_hands = {}
+                    for name, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
+                        if hand is not None and hand.position_space == "ROOT_LOCAL":
+                            wrist = new_root + remap_rotation @ (Vector(hand.world_xyz) - old_root)
+                            pole = hand.pole_hint_world_xyz
+                            if pole is not None:
+                                pole = tuple(new_root + remap_rotation @ (Vector(pole) - old_root))
+                            remapped_hands[name] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
+                    effective_planned = replace(
+                        effective_planned,
+                        root_position=motion_target.root_position_world,
+                        root_orientation_quat_world=motion_target.root_orientation_quat_world,
+                        **remapped_hands,
+                    )
             elif self._last_frame is not None:
                 raise ValueError("Dynamics source missing for a previously committed frame")
 
@@ -1182,7 +1607,8 @@ class KinematicBridgeExecutor:
         def prepare_before_commit(wbc_result: WholeBodyControlResult) -> None:
             nonlocal prepared
             prepared = self._prepare_frame_result(
-                effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target
+                effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
+                **({"coordination_evidence": coordination_evidence} if coordination_evidence is not None else {}),
             )
 
         if dynamics_enabled:
@@ -1383,11 +1809,16 @@ class KinematicBridgeExecutor:
         effective_dt: float,
         telemetry: Optional[ClosedLoopFrameTelemetry],
         motion_target: Optional[DynamicsMotionTarget],
+        *,
+        coordination_evidence: Optional[Dict[str, Any]] = None,
     ) -> Tuple[
         BridgeExecutionResult,
         BodyMotionState,
         Dict[str, Dict[str, Any]],
-        Optional[Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]]],
+        Optional[Union[
+            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
+            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...], WholeBodyInertiaState],
+        ]],
     ]:
         arm = self.armature_obj
         root = self.root_obj
@@ -1819,6 +2250,7 @@ class KinematicBridgeExecutor:
             commit=False,
             com_result=com_res,
             contacts_override=contacts_override,
+            **({"include_joint_space": True} if self.enable_articulated_coordination else {}),
         )
 
         # Telemetry D: Rigid Link Inertia Tensor & Whole-Body Angular Momentum
@@ -1853,6 +2285,60 @@ class KinematicBridgeExecutor:
             feedback_state = convert_body_motion_to_dynamics_state(kin_result, inertia_state)
             constraints = convert_effective_contacts_to_force_constraints(multi_contact)
             next_source = (kin_result, feedback_state, constraints)
+            # [INTRODUCED 2026-11-29T16:35:01+08:00]
+            # TASK: 7D-4
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_source
+            # PURPOSE: Append the existing measured inertia to the same committed source for opt-in frames.
+            # REASON: Reuse precommit measurements without resampling or adding history.
+            if self.enable_articulated_coordination:
+                next_source += (inertia_state,)
+            # [INTRODUCED 2026-11-29T16:35:01+08:00]
+            # TASK: 7D-4
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_tracking
+            # PURPOSE: Validate measured tracking in the existing precommit callback.
+            # REASON: Keep failed articulation out of animation and cross-frame state publication.
+            if coordination_evidence is not None:
+                source_pose = self._last_dynamics_source[0].pose
+                actual_displacement = tuple(a - b for a, b in zip(pose.com_world, source_pose.com_world))
+                actual_velocity = tuple(velocity.com_linear_velocity)
+                actual_momentum = tuple(inertia_state.angular_momentum_body_com)
+                actual_omega = tuple(velocity.root_angular_velocity)
+                actual_local_rates = {bone: tuple(rate) for bone, rate in velocity.joint_angular_velocities.items()}
+                target_displacement = coordination_evidence["target_com_displacement"]
+                target_average_velocity = tuple(x / motion_target.dt for x in target_displacement)
+                target_average_momentum = coordination_evidence["target_average_angular_momentum"]
+                displacement_error = math.dist(actual_displacement, target_displacement)
+                average_velocity_error = math.dist(actual_velocity, target_average_velocity)
+                interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
+                endpoint_velocity_error = math.dist(actual_velocity, motion_target.predicted_com_velocity_world)
+                endpoint_momentum_error = math.dist(actual_momentum, motion_target.predicted_angular_momentum_about_com_world)
+                momentum_limit = max(0.1, 0.1 * math.hypot(*target_average_momentum))
+                if not all(math.isfinite(x) for x in (
+                    *actual_displacement, *actual_velocity, *actual_momentum, *actual_omega,
+                    *(x for rate in actual_local_rates.values() for x in rate),
+                    displacement_error, average_velocity_error, interval_momentum_error,
+                    endpoint_velocity_error, endpoint_momentum_error, momentum_limit,
+                )):
+                    raise ValueError("ARTICULATED_TRACKING_FAILURE: non-finite feedback")
+                if displacement_error > 0.005 or interval_momentum_error > momentum_limit:
+                    raise ValueError(
+                        f"ARTICULATED_TRACKING_FAILURE: frame {frame}, CoM displacement error "
+                        f"{displacement_error:.9g} m, interval angular momentum error "
+                        f"{interval_momentum_error:.9g} kg*m^2/s (limit {momentum_limit:.9g})"
+                    )
+                coordination_evidence.update(
+                    actual_com_displacement=actual_displacement,
+                    actual_com_velocity_world=actual_velocity,
+                    actual_angular_momentum_world=actual_momentum,
+                    actual_root_angular_velocity_world=actual_omega,
+                    actual_joint_angular_velocities_local_rad_per_sec=actual_local_rates,
+                    actual_com_displacement_error=displacement_error,
+                    actual_average_velocity_error=average_velocity_error,
+                    actual_angular_momentum_interval_error=interval_momentum_error,
+                    actual_endpoint_velocity_error=endpoint_velocity_error,
+                    actual_endpoint_angular_momentum_error=endpoint_momentum_error,
+                    actual_tracking_satisfied=True,
+                )
             if motion_target is not None:
                 feedback_error = {}
                 for name, actual, predicted in (
@@ -1939,5 +2425,6 @@ class KinematicBridgeExecutor:
             dynamics_motion_target=motion_target,
             dynamics_feedback_state=feedback_state,
             dynamics_bootstrap=dynamics_enabled and telemetry is None,
+            articulated_coordination=coordination_evidence,
         )
         return execution_result, kin_result, active_limb_targets, next_source

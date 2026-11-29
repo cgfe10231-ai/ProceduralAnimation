@@ -1,0 +1,713 @@
+"""Task 7D-4 articulated coordination checks for Blender Headless."""
+from __future__ import annotations
+
+from contextlib import ExitStack
+from dataclasses import replace
+import math
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import bpy
+from mathutils import Euler, Matrix, Quaternion, Vector
+
+from src.motion import kinematic_bridge as bridge_module
+from src.motion import whole_body_controller as wbc_module
+from src.motion.body_inertia import compute_whole_body_inertia
+from src.motion.body_kinematics import sample_body_pose_snapshot
+from src.motion.closed_loop_dynamics import ClosedLoopControllerConfig, ClosedLoopStepStatus
+from src.motion.framework import MotionPlanner, create_initial_motion_state
+from src.motion.kinematic_bridge import (
+    DynamicsMotionTarget,
+    KinematicBridgeExecutor,
+    PlannedHandTarget,
+    coordinate_articulated_planned_pose,
+)
+from src.motion.terrain_walk import TerrainWalkAction
+from src.rig.arm_ik import set_arm_ik_influence
+from src.rig.foot_contact import get_foot_support_state
+from tests import verify_task7c4_pipeline_confluence as pipeline_fixture
+from tests import verify_task7d1_joint_space_contract as joint_fixture
+from tests.verify_task7d1_joint_space_contract import (
+    PLAYGROUND_BLEND,
+    _prepare_controlled_playground_scene,
+    _sha256_file,
+)
+
+ZERO = (0.0, 0.0, 0.0)
+JOINT_FIELDS = (
+    "bone_world_matrices", "bone_rest_parent_matrices", "bone_parent_names",
+    "joint_allowed_dofs", "limb_constraint_influences", "joint_control_modes",
+)
+
+
+# [INTRODUCED 2026-11-29T16:39:03+08:00]
+# TASK: 7D-4
+# FUNCTION: TestTask7D4DynamicCoordination
+# PURPOSE: Exercise coordination and its single production dispatch on the existing training rig.
+# REASON: Prepare the twenty authorized tests without creating a separate production or scene path.
+class TestTask7D4DynamicCoordination(unittest.TestCase):
+    def setUp(self):
+        self.source_hash = _sha256_file(PLAYGROUND_BLEND)
+        self.addCleanup(self._check_source_asset)
+
+    def _check_source_asset(self):
+        self.assertEqual(_sha256_file(PLAYGROUND_BLEND), self.source_hash)
+
+    def _scene(self):
+        rig = _prepare_controlled_playground_scene()
+        self.arm, self.root = rig["armature"], rig["root"]
+        self.root.location = (0.0, -8.0, 0.0)
+        bpy.context.view_layer.update()
+        self.rig_config = rig["config"]
+        return rig
+
+    def _bootstrap(self, *, enabled=True, locked=True, **overrides):
+        """Use the accepted 7C target geometry and crouch to obtain a real source frame."""
+        rig = self._scene()
+        bridge = KinematicBridgeExecutor(
+            self.arm, self.root, environment=rig["query"], default_fps=self.rig_config.fps,
+            dynamics_config=ClosedLoopControllerConfig(gravity_acceleration_world=ZERO),
+            enable_articulated_coordination=enabled,
+        )
+        planned = pipeline_fixture.TestTask7C4PipelineConfluence._planned(
+            self, rig, pelvis_location=(0.0, -0.03, 0.0), **overrides,
+        )
+        planned = replace(
+            planned, foot_L=replace(planned.foot_L, is_locked=locked, contact_intent=locked),
+            foot_R=replace(planned.foot_R, is_locked=locked, contact_intent=locked),
+        )
+        result = bridge.execute_frame(planned, keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        return bridge, planned, result
+
+    def _next(self, plan, **changes):
+        """Advance frame and time using the existing 7C one-frame fixture."""
+        return pipeline_fixture.TestTask7C4PipelineConfluence._next_pose(self, plan, **changes)
+
+    def _math_target(self, planned, body, *, displacement=ZERO, endpoint_v=ZERO, endpoint_h=ZERO, acceleration=ZERO):
+        """Build a controlled prediction around a real measured source."""
+        pose = body.pose
+        return DynamicsMotionTarget(
+            source_frame=pose.frame, target_frame=planned.frame, source_time_sec=pose.time_sec,
+            target_time_sec=planned.time_seconds, dt=planned.time_seconds - pose.time_sec,
+            root_position_world=pose.root_position, root_orientation_quat_world=pose.root_orientation_quat,
+            predicted_com_position_world=tuple(x + d for x, d in zip(pose.com_world, displacement)),
+            predicted_com_velocity_world=endpoint_v, predicted_angular_momentum_about_com_world=endpoint_h,
+            actual_linear_acceleration_world=acceleration, actual_angular_momentum_rate_world=ZERO,
+            step_status=ClosedLoopStepStatus.SUCCESS_EXACT, solver_status=bridge_module.ContactSolverStatus.SOLVED,
+            is_control_feasible=True, is_target_satisfied=True,
+        )
+
+    def _coordinate(self, bridge, planned, **changes):
+        """Call the pure coordination entry using the production owners' same-frame data."""
+        body, _, constraints, inertia = bridge._last_dynamics_source
+        inputs = dict(
+            planned=planned, source_body=body, source_inertia=inertia,
+            source_contacts=bridge.last_multi_contact, source_constraints=constraints,
+            motion_target=self._math_target(planned, body),
+            joint_model=bridge.controller.joint_model, mass_distribution=bridge.controller.mass_distribution,
+        )
+        inputs.update(changes)
+        return coordinate_articulated_planned_pose(**inputs)
+
+    def _local_angles(self, pose, bone):
+        parent = pose.bone_parent_names[bone]
+        return (Matrix(pose.bone_rest_parent_matrices[bone]).inverted()
+                @ Matrix(pose.bone_world_matrices[parent]).inverted()
+                @ Matrix(pose.bone_world_matrices[bone])).to_euler("XYZ")
+
+    def _angular_derivative(self, base, direction):
+        """Measure a local tangent using independent centered Euler-to-quaternion evaluation."""
+        step = 1e-2
+        minus = Euler(tuple(a - step * v for a, v in zip(base, direction)), "XYZ").to_quaternion()
+        plus = Euler(tuple(a + step * v for a, v in zip(base, direction)), "XYZ").to_quaternion()
+        increment = minus.inverted() @ plus
+        if increment.w < 0.0:
+            increment.negate()
+        v = Vector((increment.x, increment.y, increment.z))
+        return v * (math.atan2(v.length, increment.w) / (step * v.length)) if v.length else v
+
+    def _rotation_rows(self, evidence, field, bone):
+        row = evidence["columns"].index(("JOINT_ROTATION", bone, "X"))
+        return evidence[field][row:row + 3]
+
+    def _sample_arm_modes(self, bridge, left, right):
+        """Measure an isolated real Rig state after setting allowed existing IK influences."""
+        set_arm_ik_influence(self.arm, "L", left)
+        set_arm_ik_influence(self.arm, "R", right)
+        body = bridge._last_dynamics_source[0]
+        pose = sample_body_pose_snapshot(
+            self.arm, self.root, time_sec=body.pose.time_sec, frame=body.pose.frame, include_joint_space=True,
+        )
+        inertia = compute_whole_body_inertia(
+            armature_obj=self.arm, update_scene=False, time_sec=pose.time_sec, frame=pose.frame,
+        )
+        return replace(body, pose=pose), inertia
+
+    def _assert_residuals(self, evidence):
+        for label, residual in evidence["constraint_residuals"].items():
+            self.assertTrue(math.isfinite(residual))
+            self.assertLessEqual(residual, 1e-6 if label == "com_displacement" else 1e-5, label)
+
+    def _assert_vector(self, actual, expected, tolerance=1e-6):
+        self.assertLessEqual(math.dist(actual, expected), tolerance, (actual, expected))
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t01_default_off_preserves_7c_source_and_dispatch
+    # PURPOSE: Verify unchanged default and 7C dynamics paths.
+    # REASON: Cover T01 in the frozen articulated coordination suite.
+    def test_t01_default_off_preserves_7c_source_and_dispatch(self):
+        with patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordinate:
+            bridge, plan, first = self._bootstrap(enabled=False)
+            implicit = KinematicBridgeExecutor(self.arm, self.root)
+            self.assertIs(implicit.enable_articulated_coordination, False)
+            second = bridge.execute_frame(self._next(plan), keyframe=False)
+            coordinate.assert_not_called()
+        for result in (first, second):
+            self.assertIsNone(result.articulated_coordination)
+            self.assertIsNone(result.body_motion_state.pose.bone_world_matrices)
+        self.assertEqual(len(bridge._last_dynamics_source), 3)
+        self.assertIs(second.dynamics_telemetry.state_current, first.dynamics_feedback_state)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t02_option_validation_precedes_scene_writes
+    # PURPOSE: Reject invalid opt-in arguments before Blender mutations.
+    # REASON: Cover T02 in the frozen articulated coordination suite.
+    def test_t02_option_validation_precedes_scene_writes(self):
+        rig = self._scene()
+        before = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
+        for flag, config in ((1, None), ("True", None), (True, None), (True, object())):
+            with self.subTest(flag=flag, config=type(config).__name__):
+                with self.assertRaises(ValueError):
+                    MotionPlanner(self.rig_config, self.arm, rig["query"],
+                                  dynamics_config=config, enable_articulated_coordination=flag)
+                with self.assertRaises(ValueError):
+                    KinematicBridgeExecutor(self.arm, self.root, environment=rig["query"],
+                                            dynamics_config=config, enable_articulated_coordination=flag)
+                self.assertEqual(joint_fixture.TestTask7D1JointSpaceContract._scene_state(self), before)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t03_planner_constructs_one_bridge_and_forwards_flag
+    # PURPOSE: Observe one Bridge owner at the actual Planner dispatch boundary.
+    # REASON: Cover T03 in the frozen articulated coordination suite.
+    def test_t03_planner_constructs_one_bridge_and_forwards_flag(self):
+        rig = self._scene()
+        config = ClosedLoopControllerConfig(gravity_acceleration_world=ZERO)
+        planner = MotionPlanner(self.rig_config, self.arm, rig["query"], dynamics_config=config,
+                                enable_articulated_coordination=True)
+        route = pipeline_fixture._make_standing_route(tuple(self.root.location), stand_start_frames=2, stand_stop_frames=2)
+        planner.add_action(TerrainWalkAction(route=route, environment=rig["query"]))
+        owners = []
+        real_bridge = KinematicBridgeExecutor
+
+        def observe(*args, **kwargs):
+            executor = real_bridge(*args, **kwargs)
+            owners.append(executor)
+            return executor
+
+        initial = create_initial_motion_state(self.rig_config, position=tuple(self.root.location))
+        # Stop at action dispatch so this check isolates Planner construction.
+        with (
+            patch.object(bridge_module, "KinematicBridgeExecutor", side_effect=observe) as factory,
+            patch.object(TerrainWalkAction, "execute", side_effect=RuntimeError("construction probe complete")) as dispatch,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "construction probe complete"):
+                planner.execute(initial)
+        factory.assert_called_once()
+        dispatch.assert_called_once()
+        self.assertIs(factory.call_args.kwargs["dynamics_config"], config)
+        self.assertIs(factory.call_args.kwargs["enable_articulated_coordination"], True)
+        self.assertTrue(owners[0].enable_articulated_coordination)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t04_measured_joint_space_bootstrap_does_not_coordinate
+    # PURPOSE: Verify the initial committed snapshot and measured inertia without a coordination call.
+    # REASON: Cover T04 in the frozen articulated coordination suite.
+    def test_t04_measured_joint_space_bootstrap_does_not_coordinate(self):
+        with patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordination:
+            bridge, _, first = self._bootstrap()
+            coordination.assert_not_called()
+        self.assertTrue(first.dynamics_bootstrap)
+        self.assertIsNone(first.articulated_coordination)
+        self.assertIsNone(first.dynamics_telemetry)
+        for field in JOINT_FIELDS:
+            self.assertIsNotNone(getattr(first.body_motion_state.pose, field))
+        source_body, state, _, inertia = bridge._last_dynamics_source
+        self.assertIs(source_body, first.body_motion_state)
+        self.assertIs(state, first.dynamics_feedback_state)
+        self.assertIs(inertia, first.inertia_state)
+        self.assertEqual(inertia.frame, first.frame)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t05_second_frame_reuses_actual_state_inertia_and_contacts
+    # PURPOSE: Verify exact source object identity on the first coordinated frame.
+    # REASON: Cover T05 in the frozen articulated coordination suite.
+    def test_t05_second_frame_reuses_actual_state_inertia_and_contacts(self):
+        bridge, plan, first = self._bootstrap()
+        body, state, constraints, inertia = bridge._last_dynamics_source
+        with patch.object(bridge_module, "coordinate_articulated_planned_pose",
+                          wraps=coordinate_articulated_planned_pose) as coordination:
+            second = bridge.execute_frame(self._next(plan), keyframe=False)
+        coordination.assert_called_once()
+        _, supplied_body, supplied_inertia, supplied_contacts, supplied_constraints, *_ = coordination.call_args.args
+        self.assertIs(supplied_body, body)
+        self.assertIs(supplied_body.pose, first.body_motion_state.pose)
+        self.assertIs(supplied_inertia, inertia)
+        self.assertIs(supplied_contacts, first.multi_contact)
+        self.assertIs(supplied_constraints, constraints)
+        self.assertTrue(supplied_contacts.effective_contacts)
+        self.assertIs(second.dynamics_telemetry.state_current, state)
+        self.assertIs(state, first.dynamics_feedback_state)
+        self.assertIsNot(bridge._last_dynamics_source[1], second.dynamics_telemetry.state_next)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t06_verlet_displacement_and_interval_momentum
+    # PURPOSE: Distinguish integrated position and momentum from the interval endpoint values.
+    # REASON: Cover T06 in the frozen articulated coordination suite.
+    def test_t06_verlet_displacement_and_interval_momentum(self):
+        bridge, plan, first = self._bootstrap()
+        planned = self._next(plan)
+        dt = planned.time_seconds - plan.time_seconds
+        acceleration = (0.3, -0.2, 0.1)
+        displacement = tuple(0.5 * a * dt**2 for a in acceleration)
+        endpoint = tuple(a * dt for a in acceleration)
+        endpoint_h = (0.03, 0.02, -0.01)
+        motion = self._math_target(planned, first.body_motion_state, displacement=displacement,
+                                   endpoint_v=endpoint, endpoint_h=endpoint_h, acceleration=acceleration)
+        _, evidence = self._coordinate(bridge, planned, motion_target=motion)
+        self._assert_vector(evidence["candidate_com_displacement"], displacement)
+        self.assertGreater(math.dist(tuple(x / dt for x in evidence["target_com_displacement"]), endpoint), 1e-4)
+        midpoint = tuple((a + b) / 2 for a, b in zip(first.inertia_state.angular_momentum_body_com, endpoint_h))
+        self._assert_vector(evidence["candidate_average_angular_momentum"], midpoint)
+        self.assertGreater(math.dist(evidence["target_average_angular_momentum"], endpoint_h), 1e-4)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t07_xyz_euler_tangent_matches_quaternion_centered_difference
+    # PURPOSE: Compare the geometric reference to independent Euler perturbations.
+    # REASON: Cover T07 in the frozen articulated coordination suite.
+    def test_t07_xyz_euler_tangent_matches_quaternion_centered_difference(self):
+        bridge, plan, first = self._bootstrap(spine_rotation_deg=(6.0, -4.0, 7.0))
+        bone = "spine"
+        source = self._local_angles(first.body_motion_state.pose, bone)
+        delta = (0.0007, -0.0005, 0.0009)
+        desired = tuple(math.degrees(a + d) for a, d in zip(source, delta))
+        _, evidence = self._coordinate(bridge, self._next(plan, spine_rotation_deg=desired))
+        tangent = self._rotation_rows(evidence, "reference_generalized_increment", bone)
+        derivative = self._angular_derivative(source, delta)
+        self._assert_vector(tangent, derivative, 6e-5)
+        self.assertGreater(math.dist(tangent, delta), 4e-5)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent
+    # PURPOSE: Verify the frozen anatomical axes and dependent knee rate conversion.
+    # REASON: Cover T08 in the frozen articulated coordination suite.
+    def test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent(self):
+        bridge, plan, first = self._bootstrap(fk_joint_rotations_deg={"forearm.L": (15.0, 4.0, 0.0)})
+        body = first.body_motion_state
+        elbow = self._local_angles(body.pose, "forearm.L")
+        knee = self._local_angles(body.pose, "shin.L")
+        measured = dict(body.velocity.joint_angular_velocities)
+        measured["shin.L"] = (0.03, -0.05, 0.07)
+        body = replace(body, velocity=replace(body.velocity, joint_angular_velocities=measured))
+        self.assertEqual(body.pose.joint_allowed_dofs["forearm.L"], ("X", "Y"))
+        self.assertEqual(body.pose.joint_allowed_dofs["shin.L"], ("X",))
+        delta = (0.001, 0.002, 0.0)
+        desired = tuple(math.degrees(a + d) for a, d in zip(elbow, delta))
+        next_pose = self._next(plan, fk_joint_rotations_deg={"forearm.L": desired})
+        _, evidence = self._coordinate(bridge, next_pose, source_body=body)
+        elbow_tangent = self._rotation_rows(evidence, "reference_generalized_increment", "forearm.L")
+        self._assert_vector(elbow_tangent, self._angular_derivative(elbow, delta), 4e-5)
+        self.assertGreater(abs(elbow_tangent[2]), 1e-4)
+        knee_delta = (measured["shin.L"][0] * (next_pose.time_seconds - plan.time_seconds), 0.0, 0.0)
+        knee_tangent = self._rotation_rows(evidence, "reference_generalized_increment", "shin.L")
+        self.assertGreater(abs(knee[0]), 1e-3)
+        self._assert_vector(knee_tangent, self._angular_derivative(knee, knee_delta), 5e-5)
+        self.assertEqual(knee_tangent[1:], (0.0, 0.0))
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t09_nonzero_targets_coordinate_multiple_body_regions
+    # PURPOSE: Exercise the projection with nonzero CoM and angular momentum in multiple regions.
+    # REASON: Cover T09 in the frozen articulated coordination suite.
+    def test_t09_nonzero_targets_coordinate_multiple_body_regions(self):
+        bridge, plan, first = self._bootstrap()
+        planned = self._next(plan)
+        motion = self._math_target(planned, first.body_motion_state,
+                                   displacement=(0.0004, -0.0003, 0.0002), endpoint_h=(0.02, 0.01, -0.03))
+        effective, evidence = self._coordinate(bridge, planned, motion_target=motion)
+        self._assert_residuals(evidence)
+        self.assertTrue(evidence["candidate_rom_valid"])
+        changed = {
+            region for region, bones in (
+                ("torso", ("pelvis", "spine", "neck", "head")),
+                ("arms", ("upper_arm.L", "upper_arm.R", "forearm.L", "forearm.R")),
+                ("legs", ("thigh.L", "thigh.R", "shin.L", "shin.R")),
+            )
+            if any(math.dist(self._rotation_rows(evidence, "geometric_increment", bone),
+                             self._rotation_rows(evidence, "reference_generalized_increment", bone)) > 1e-8
+                   for bone in bones)
+        }
+        self.assertGreaterEqual(len(changed), 2)
+        self.assertIsNot(effective, planned)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t10_redundant_and_repeated_constraints_are_finite
+    # PURPOSE: Exercise repeated equalities and the Root and pelvis redundancy.
+    # REASON: Cover T10 in the frozen articulated coordination suite.
+    def test_t10_redundant_and_repeated_constraints_are_finite(self):
+        import numpy as np
+
+        bridge, plan, _ = self._bootstrap()
+        planned = self._next(plan)
+        _, reference = self._coordinate(bridge, planned)
+        original_lstsq = np.linalg.lstsq
+        repeated_ranks = []
+
+        def repeat_constraint(matrix, rhs, *args, **kwargs):
+            if matrix.shape[1] > 3:
+                self.assertLess(np.linalg.matrix_rank(matrix), matrix.shape[1])
+                matrix = np.vstack((matrix, matrix[0]))
+                rhs = np.append(rhs, rhs[0])
+                solution = original_lstsq(matrix, rhs, *args, **kwargs)
+                repeated_ranks.append(solution[2])
+                self.assertLess(solution[2], matrix.shape[0])
+                return solution
+            return original_lstsq(matrix, rhs, *args, **kwargs)
+
+        with patch.object(np.linalg, "lstsq", side_effect=repeat_constraint):
+            _, redundant = self._coordinate(bridge, planned)
+        self.assertEqual(repeated_ranks, [redundant["constraint_rank"]])
+        self.assertTrue(all(math.isfinite(v) for v in redundant["geometric_increment"]))
+        self._assert_vector(redundant["geometric_increment"], reference["geometric_increment"])
+        self._assert_residuals(redundant)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence
+    # PURPOSE: Verify fixed lock targets with separate physical compliance evidence.
+    # REASON: Cover T11 in the frozen articulated coordination suite.
+    def test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence(self):
+        bridge, plan, first = self._bootstrap()
+        planned = self._next(plan)
+        effective, math_evidence = self._coordinate(bridge, planned)
+        self.assertIs(effective.foot_L, planned.foot_L)
+        self.assertIs(effective.foot_R, planned.foot_R)
+        self.assertNotIn("actual_tracking_satisfied", math_evidence)
+        for limb in ("foot_L", "foot_R"):
+            self.assertIn(f"{limb}_anchor", math_evidence["constraint_residuals"])
+            self.assertNotIn(f"{limb}_endpoint", math_evidence["constraint_residuals"])
+        second = bridge.execute_frame(planned, keyframe=False)
+        for limb in ("foot_L", "foot_R"):
+            source = first.multi_contact.effective_contacts[limb]
+            observed = second.multi_contact.effective_contacts[limb]
+            self.assertEqual(observed.world_position, source.world_position)
+            self.assertTrue(observed.last_compliance_result.is_valid)
+            self.assertTrue(get_foot_support_state(self.arm, limb[-1])["is_locked"])
+        self.assertTrue(second.articulated_coordination["actual_tracking_satisfied"])
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t12_world_and_root_local_hands_use_final_root_once
+    # PURPOSE: Verify the position mapping of both wrist coordinate spaces and the Root-local pole.
+    # REASON: Cover T12 in the frozen articulated coordination suite.
+    def test_t12_world_and_root_local_hands_use_final_root_once(self):
+        bridge, plan, _ = self._bootstrap()
+        body, inertia = self._sample_arm_modes(bridge, 1.0, 1.0)
+        wrist_l = body.pose.end_effectors["hand_L"]
+        wrist_r = body.pose.end_effectors["hand_R"]
+        pole = tuple(Vector(wrist_l) + Vector((0.03, 0.08, 0.15)))
+        left = PlannedHandTarget(wrist_l, enabled=True, position_space="ROOT_LOCAL", pole_hint_world_xyz=pole)
+        right = PlannedHandTarget(wrist_r, enabled=True, position_space="WORLD")
+        planned = self._next(plan, hand_L=left, hand_R=right)
+        motion = self._math_target(planned, body, displacement=(0.0004, 0.0001, 0.0), endpoint_h=(0.01, 0.0, 0.02))
+        effective, evidence = self._coordinate(
+            bridge, planned, source_body=body, source_inertia=inertia, motion_target=motion,
+        )
+        self.assertIs(effective.hand_R, right)
+        self.assertIs(planned.hand_L, left)
+        original = Quaternion((0.0, 0.0, 1.0), math.radians(planned.root_yaw_deg))
+        rotation = Quaternion(effective.root_orientation_quat_world) @ original.conjugated()
+        for actual, previous in ((effective.hand_L.world_xyz, wrist_l), (effective.hand_L.pole_hint_world_xyz, pole)):
+            expected = Vector(effective.root_position) + rotation @ (Vector(previous) - Vector(planned.root_position))
+            self._assert_vector(actual, expected)
+        self._assert_residuals(evidence)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t13_fk_outputs_and_mixed_ik_reservation
+    # PURPOSE: Check that only FK candidates receive new FK targets.
+    # REASON: Cover T13 in the frozen articulated coordination suite.
+    def test_t13_fk_outputs_and_mixed_ik_reservation(self):
+        bridge, plan, _ = self._bootstrap()
+        body, inertia = self._sample_arm_modes(bridge, 0.4, 0.0)
+        left = PlannedHandTarget(body.pose.end_effectors["hand_L"], enabled=True, weight=0.4)
+        planned = self._next(plan, hand_L=left, fk_joint_rotations_deg={"upper_arm.R": (0.3, 0.1, 0.0)})
+        effective, evidence = self._coordinate(
+            bridge, planned, source_body=body, source_inertia=inertia, motion_target=self._math_target(planned, body),
+        )
+        self.assertIn("upper_arm.R", evidence["direct_control_bones"])
+        self.assertIn("upper_arm.L", evidence["ik_reserved_bones"])
+        self.assertIn("shin.L", evidence["ik_reserved_bones"])
+        self.assertIsNot(effective.fk_joint_rotations_deg, planned.fk_joint_rotations_deg)
+        self.assertIn("forearm.R", effective.fk_joint_rotations_deg)
+        self.assertFalse(any(name.endswith(".L") for name in effective.fk_joint_rotations_deg))
+        self.assertIs(effective.hand_L, left)
+        self.assertEqual(effective.hand_L.weight, 0.4)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t14_unknown_and_switching_control_modes_rejected
+    # PURPOSE: Reject ambiguous modes and switching only in the opt-in path.
+    # REASON: Cover T14 in the frozen articulated coordination suite.
+    def test_t14_unknown_and_switching_control_modes_rejected(self):
+        bridge, plan, first = self._bootstrap()
+        body = first.body_motion_state
+        modes = {**body.pose.joint_control_modes, "spine": "UNRESOLVED"}
+        neither = self._next(plan)
+        with self.assertRaisesRegex(ValueError, "UNRESOLVED"):
+            self._coordinate(bridge, neither, source_body=replace(body, pose=replace(body.pose, joint_control_modes=modes)))
+        weights = {**body.pose.limb_constraint_influences, "hand_L": {"ik": None, "rotation": 0.0}}
+        with self.assertRaisesRegex(ValueError, "constraints"):
+            self._coordinate(bridge, neither, source_body=replace(body, pose=replace(body.pose, limb_constraint_influences=weights)))
+        switch = PlannedHandTarget(body.pose.end_effectors["hand_L"], enabled=True, weight=1.0)
+        with self.assertRaisesRegex(ValueError, "control mode transition"):
+            self._coordinate(bridge, self._next(plan, hand_L=switch))
+        old, plan, first = self._bootstrap(enabled=False)
+        switch = replace(switch, world_xyz=first.body_motion_state.pose.end_effectors["hand_L"])
+        result = old.execute_frame(self._next(plan, hand_L=switch), keyframe=False)
+        self.assertTrue(result.wbc_result.end_effectors["hand_L"].enabled)
+        self.assertIsNone(result.articulated_coordination)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t15_infeasible_rom_uses_existing_joint_validation
+    # PURPOSE: Verify that the candidate is rejected by the frozen ROM model.
+    # REASON: Cover T15 in the frozen articulated coordination suite.
+    def test_t15_infeasible_rom_uses_existing_joint_validation(self):
+        bridge, plan, _ = self._bootstrap()
+        model = bridge.controller.joint_model
+        for bone, target in (("forearm.L", (160.0, 0.0, 0.0)), ("upper_arm.L", (150.0, 80.0, 100.0))):
+            with self.subTest(bone=bone):
+                self.assertFalse(model.validate_rotations({bone: target}, in_degrees=True).is_valid)
+                planned = self._next(plan, fk_joint_rotations_deg={bone: target})
+                with self.assertRaisesRegex(ValueError, "candidate ROM violations"):
+                    self._coordinate(bridge, planned)
+                self.assertEqual(planned.fk_joint_rotations_deg[bone], target)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc
+    # PURPOSE: Reject a rank-deficient inconsistent constraint before WBC invocation.
+    # REASON: Cover T16 in the frozen articulated coordination suite.
+    def test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc(self):
+        bridge, plan, _ = self._bootstrap(locked=False)
+        original = bridge_module.compute_body_geometric_jacobians
+
+        def unresponsive_ankle(*args, **kwargs):
+            cols, jv, jw, jc = original(*args, **kwargs)
+            zeros = (ZERO,) * len(cols)
+            return cols, {**jv, "foot_L": zeros}, {**jw, "foot_L": zeros}, jc
+
+        with patch.object(bridge.controller, "execute_frame", wraps=bridge.controller.execute_frame) as wbc:
+            invalid = self._next(plan, pelvis_location=(math.inf, 0.0, 0.0))
+            with self.assertRaisesRegex(ValueError, "ARTICULATED_INFEASIBLE"):
+                bridge.execute_frame(invalid, keyframe=False)
+            left = replace(plan.foot_L, world_xyz=(plan.foot_L.world_xyz[0] + 0.01, *plan.foot_L.world_xyz[1:]))
+            with patch.object(bridge_module, "compute_body_geometric_jacobians", side_effect=unresponsive_ankle):
+                with self.assertRaisesRegex(ValueError, "constraint residuals.*foot_L_endpoint"):
+                    bridge.execute_frame(self._next(plan, foot_L=left), keyframe=False)
+            wbc.assert_not_called()
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t17_one_dynamics_wbc_com_and_inertia_per_frame
+    # PURPOSE: Count existing dynamics, pose dispatch and measurements.
+    # REASON: Cover T17 in the frozen articulated coordination suite.
+    def test_t17_one_dynamics_wbc_com_and_inertia_per_frame(self):
+        bridge, plan, first = self._bootstrap()
+        with (
+            patch.object(bridge_module, "step_closed_loop_dynamics", wraps=bridge_module.step_closed_loop_dynamics) as step,
+            patch.object(bridge.controller, "execute_frame", wraps=bridge.controller.execute_frame) as wbc,
+            patch.object(wbc_module, "compute_whole_body_com", wraps=wbc_module.compute_whole_body_com) as com,
+            patch.object(bridge_module, "compute_whole_body_inertia", wraps=compute_whole_body_inertia) as inertia,
+        ):
+            second = bridge.execute_frame(self._next(plan), keyframe=False)
+        for operation in (step, wbc, com, inertia):
+            operation.assert_called_once()
+        self.assertIs(step.call_args.kwargs["state_curr"], first.dynamics_feedback_state)
+        self.assertIs(inertia.call_args.kwargs["com_result"], second.wbc_result.com_result)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t18_actual_feedback_uses_tracker_and_interval_not_predictions
+    # PURPOSE: Trace each feedback field to actual measured data and its intended time semantics.
+    # REASON: Cover T18 in the frozen articulated coordination suite.
+    def test_t18_actual_feedback_uses_tracker_and_interval_not_predictions(self):
+        bridge, plan, first = self._bootstrap()
+        actual = bridge.execute_frame(self._next(plan, spine_rotation_deg=(0.04, 0.02, -0.02)), keyframe=False)
+        evidence = actual.articulated_coordination
+        measured = actual.body_motion_state
+        target = actual.dynamics_motion_target
+        displacement = tuple(a - b for a, b in zip(measured.pose.com_world, first.body_motion_state.pose.com_world))
+        self.assertEqual(evidence["actual_com_displacement"], displacement)
+        self.assertEqual(evidence["actual_com_velocity_world"], measured.velocity.com_linear_velocity)
+        self.assertEqual(evidence["actual_root_angular_velocity_world"], measured.velocity.root_angular_velocity)
+        self.assertEqual(evidence["actual_angular_momentum_world"], actual.inertia_state.angular_momentum_body_com)
+        self.assertEqual(evidence["actual_joint_angular_velocities_local_rad_per_sec"], measured.velocity.joint_angular_velocities)
+        self.assertIn("geometric_increment", evidence)
+        self.assertEqual(len(evidence["geometric_increment"]), 63)
+        average = tuple(d / target.dt for d in evidence["target_com_displacement"])
+        velocity = evidence["actual_com_velocity_world"]
+        momentum = evidence["actual_angular_momentum_world"]
+        self.assertAlmostEqual(evidence["actual_com_displacement_error"],
+                               math.dist(displacement, evidence["target_com_displacement"]))
+        self.assertAlmostEqual(evidence["actual_average_velocity_error"], math.dist(velocity, average))
+        self.assertAlmostEqual(evidence["actual_endpoint_velocity_error"],
+                               math.dist(velocity, target.predicted_com_velocity_world))
+        self.assertAlmostEqual(evidence["actual_angular_momentum_interval_error"],
+                               math.dist(momentum, evidence["target_average_angular_momentum"]))
+        self.assertAlmostEqual(evidence["actual_endpoint_angular_momentum_error"],
+                               math.dist(momentum, target.predicted_angular_momentum_about_com_world))
+        self.assertTrue(evidence["actual_tracking_satisfied"])
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t19_precommit_rollback_and_post_commit_lockout
+    # PURPOSE: Exercise precommit reversal and downstream commit failure without state publication.
+    # REASON: Cover T19 in the frozen articulated coordination suite.
+    def test_t19_precommit_rollback_and_post_commit_lockout(self):
+        for failure in ("tracking", "ROM", "contact", "keyframe", "Tracker"):
+            with self.subTest(failure=failure):
+                bridge, plan, first = self._bootstrap()
+                source = bridge._last_dynamics_source
+                baseline_scene = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
+                baseline_root = self.root.matrix_world.copy()
+                real_dispatch = bridge.controller._execute_frame_dispatch
+                real_update = bridge.kinematics_tracker.update
+                root = self.root
+
+                class FailedKeyframeRoot:
+                    def __getattr__(self, name):
+                        return getattr(root, name)
+
+                    def keyframe_insert(self, data_path, **kwargs):
+                        return False if data_path == "rotation_quaternion" else root.keyframe_insert(data_path, **kwargs)
+
+                def reject_tracker_commit(*args, **kwargs):
+                    if kwargs.get("commit", True):
+                        raise RuntimeError("injected Tracker commit failure")
+                    return real_update(*args, **kwargs)
+
+                def excessive_measurement(*args, **kwargs):
+                    state = compute_whole_body_inertia(*args, **kwargs)
+                    return replace(state, angular_momentum_body_com=(5.0, 0.0, 0.0))
+
+                def reject_actual_rom(*args, **kwargs):
+                    result = real_dispatch(*args, **kwargs)
+                    return replace(result, success=False, has_rom_violation=True)
+
+                with ExitStack() as stack:
+                    if failure == "tracking":
+                        stack.enter_context(patch.object(bridge_module, "compute_whole_body_inertia", side_effect=excessive_measurement))
+                        expected = "ARTICULATED_TRACKING_FAILURE"
+                    elif failure == "ROM":
+                        stack.enter_context(patch.object(bridge.controller, "_execute_frame_dispatch", side_effect=reject_actual_rom))
+                        expected = "WBC frame"
+                    elif failure == "contact":
+                        stack.enter_context(patch.object(bridge.environment, "query_ground_support_at",
+                                                         side_effect=RuntimeError("injected contact query failure")))
+                        expected = "contact query failure"
+                    elif failure == "keyframe":
+                        bridge.root_obj = FailedKeyframeRoot()
+                        expected = "keyframe"
+                    else:
+                        stack.enter_context(patch.object(bridge.kinematics_tracker, "update", side_effect=reject_tracker_commit))
+                        expected = "Tracker commit failure"
+                    with self.assertRaisesRegex((ValueError, RuntimeError), expected):
+                        bridge.execute_frame(self._next(plan), keyframe=failure == "keyframe")
+
+                self.assertIs(bridge._last_dynamics_source, source)
+                self.assertEqual(bridge._last_frame, first.frame)
+                self.assertIs(bridge.last_multi_contact, first.multi_contact)
+                self.assertEqual(len(bridge.kinematics_tracker._history), 1)
+                self.assertIs(bridge.kinematics_tracker._history[0], first.body_motion_state)
+                if failure in ("keyframe", "Tracker"):
+                    self.assertTrue(bridge._dynamics_requires_reinitialization)
+                    with self.assertRaisesRegex(RuntimeError, "reinitialization"):
+                        bridge.execute_frame(self._next(plan), keyframe=False)
+                else:
+                    for measured, previous in zip(self.root.matrix_world, baseline_root):
+                        self._assert_vector(measured, previous)
+                    after = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
+                    self.assertEqual(after[0:2], baseline_scene[0:2])
+                    self.assertEqual(after[4], baseline_scene[4])
+                    for name, attributes in baseline_scene[2].items():
+                        self.assertEqual(after[2][name][2:], attributes[2:])
+                        for row, previous in zip(after[2][name][1], attributes[1]):
+                            self._assert_vector(row, previous)
+                    for name, (_, matrix, basis, constraints) in baseline_scene[3].items():
+                        _, actual_matrix, actual_basis, actual_constraints = after[3][name]
+                        self.assertEqual(actual_constraints, constraints)
+                        for actual_rows, expected_rows in ((actual_matrix, matrix), (actual_basis, basis)):
+                            for row, previous in zip(actual_rows, expected_rows):
+                                self._assert_vector(row, previous)
+
+    # [INTRODUCED 2026-11-29T16:39:03+08:00]
+    # TASK: 7D-4
+    # FUNCTION: test_t20_three_continuous_real_coordinated_production_frames
+    # PURPOSE: Verify three consecutive coordinated frames through the actual production path.
+    # REASON: Cover T20 in the frozen articulated coordination suite.
+    def test_t20_three_continuous_real_coordinated_production_frames(self):
+        bridge, plan, previous = self._bootstrap()
+        joint_motions = []
+        last_candidate = []
+        for index in range(1, 4):
+            sign = 1.0 if index % 2 else -1.0
+            plan = self._next(
+                plan, spine_rotation_deg=(0.04 * sign, 0.025 * index, -0.025 * sign),
+                fk_joint_rotations_deg={"upper_arm.R": (0.05 * index, -0.03 * sign, 0.025)},
+                foot_L=replace(plan.foot_L, world_xyz=(
+                    plan.foot_L.world_xyz[0], plan.foot_L.world_xyz[1] + 0.0004, plan.foot_L.world_xyz[2],
+                ), is_locked=False, contact_intent=False),
+            )
+            result = bridge.execute_frame(plan, keyframe=False)
+            evidence = result.articulated_coordination
+            self.assertTrue(result.success, result.unmet_constraints)
+            self.assertFalse(result.dynamics_bootstrap)
+            self.assertIs(result.dynamics_telemetry.state_current, previous.dynamics_feedback_state)
+            self.assertEqual(evidence["source_frame"], previous.frame)
+            self.assertIs(bridge._last_dynamics_source[0], result.body_motion_state)
+            self.assertIs(bridge._last_dynamics_source[3], result.inertia_state)
+            self.assertTrue(evidence["actual_tracking_satisfied"])
+            self.assertFalse(result.wbc_result.rom_validation.violations)
+            self.assertTrue(result.multi_contact.effective_contacts["foot_R"].last_compliance_result.is_valid)
+            for limb in ("foot_L", "foot_R"):
+                self.assertTrue(result.wbc_result.end_effectors[limb].enabled)
+                self.assertLessEqual(result.wbc_result.end_effectors[limb].position_error_m, 0.005)
+            joint_motions.append(result.body_motion_state.velocity.joint_angular_velocities)
+            last_candidate.append(evidence["geometric_increment"])
+            previous = result
+        self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["shin.L"]) for rates in joint_motions))
+        self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["spine"]) for rates in joint_motions))
+        self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["upper_arm.R"]) for rates in joint_motions))
+        self.assertTrue(any(any(abs(v) > 1e-6 for v in row[9:]) for row in last_candidate))
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    unittest.main(argv=[sys.argv[0], *argv], verbosity=2)
