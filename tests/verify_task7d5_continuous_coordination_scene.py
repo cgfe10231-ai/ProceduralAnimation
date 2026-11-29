@@ -246,9 +246,15 @@ def validate_progress(bridge, result, planned, previous, observations):
         previous is not None and frame == previous.frame + 1
         and math.isclose(time - previous.body_motion_state.pose.time_sec, DT, rel_tol=0, abs_tol=1e-9)
     )), f"Frame {frame} violated the fixed timestep or commit order")
-    body, state, _, inertia = bridge._last_dynamics_source
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: validate_progress
+    # PURPOSE: Verify that the committed source retains its original interval telemetry.
+    # REASON: Keep the scene acceptance check aligned with the existing source owner.
+    body, state, _, inertia, interval = bridge._last_dynamics_source
     require("V01", body is result.body_motion_state and state is result.dynamics_feedback_state
-            and inertia is result.inertia_state and bridge.kinematics_tracker._history[-1] is body
+            and inertia is result.inertia_state and interval is result.dynamics_telemetry
+            and bridge.kinematics_tracker._history[-1] is body
             and state.timestamp == time,
             f"Frame {frame} did not publish the same actual Tracker, inertia and dynamics source")
     bootstrap = previous is None

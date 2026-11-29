@@ -632,6 +632,8 @@ def convert_dynamics_result_to_motion_target(
     target_frame: int,
     target_time_sec: float,
     dt: float,
+    source_interval_telemetry: Optional[ClosedLoopFrameTelemetry] = None,
+    source_interval_inertia: Optional[WholeBodyInertiaState] = None,
 ) -> DynamicsMotionTarget:
     """Map admitted telemetry without advancing either pipeline or solving the rig."""
     for name, value, expected in (
@@ -775,7 +777,99 @@ def convert_dynamics_result_to_motion_target(
         raise ValueError("The dynamics step must preserve body-fixed inertia")
 
     vectors = {name: tuple(float(component) for component in vector) for name, vector in vectors.items()}
-    for left, right in (("pose_com", "source_com"), ("pose_velocity", "source_velocity")):
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: convert_dynamics_result_to_motion_target.source_endpoint
+    # PURPOSE: Reconstruct the admitted source endpoint from measured and previous interval data.
+    # REASON: Maintain source-state consistency for both the legacy and articulated time contracts.
+    source_comparison = [("pose_com", "source_com"), ("pose_velocity", "source_velocity")]
+    if source_interval_inertia is not None or source_interval_telemetry is not None:
+        if not isinstance(source_interval_inertia, WholeBodyInertiaState):
+            raise TypeError("source_interval_inertia must be a WholeBodyInertiaState")
+        inertia_time = source_interval_inertia.time_sec
+        if (
+            type(source_interval_inertia.frame) is not int
+            or source_interval_inertia.frame != pose.frame
+            or isinstance(inertia_time, bool)
+            or not isinstance(inertia_time, Real)
+            or not math.isfinite(inertia_time)
+            or not math.isclose(inertia_time, pose.time_sec, rel_tol=0.0, abs_tol=1e-9)
+        ):
+            raise ValueError("Source interval inertia must belong to the measured source frame and time")
+
+        expected_source_endpoint_velocity = vectors["pose_velocity"]
+        expected_source_endpoint_momentum = source_interval_inertia.angular_momentum_body_com
+        if len(expected_source_endpoint_momentum) != 3 or not all(
+            isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+            for value in expected_source_endpoint_momentum
+        ):
+            raise ValueError("Source interval inertia must contain finite measured angular momentum")
+
+        if source_interval_telemetry is not None:
+            if not isinstance(source_interval_telemetry, ClosedLoopFrameTelemetry):
+                raise TypeError("source_interval_telemetry must be a ClosedLoopFrameTelemetry")
+            interval = source_interval_telemetry
+            if not all(flag is True for flag in (
+                interval.state_advanced, interval.is_physically_valid, interval.is_policy_admitted,
+            )):
+                raise ValueError("Source interval telemetry must describe an admitted physical step")
+            if type(interval.frame_index) is not int or interval.frame_index >= pose.frame:
+                raise ValueError("Source interval telemetry must start before the measured source frame")
+            if not all(isinstance(state, ForwardDynamicsState) for state in (
+                interval.state_current, interval.state_next,
+            )):
+                raise TypeError("Source interval telemetry must contain two ForwardDynamicsState objects")
+            previous_dt = interval.state_next.timestamp - interval.state_current.timestamp
+            if (
+                not math.isclose(interval.state_next.timestamp, pose.time_sec, rel_tol=0.0, abs_tol=1e-9)
+                or not isinstance(velocity.dt, Real) or isinstance(velocity.dt, bool)
+                or not math.isfinite(velocity.dt) or velocity.dt <= 1e-9
+                or not math.isfinite(previous_dt) or previous_dt <= 1e-9
+                or not math.isclose(previous_dt, velocity.dt, rel_tol=0.0, abs_tol=1e-9)
+            ):
+                raise ValueError("Source interval telemetry must end at the measured time and span the Tracker interval")
+
+            predicted_interval_velocity = tuple(
+                (b - a) / velocity.dt
+                for a, b in zip(
+                    interval.state_current.com_position_world, interval.state_next.com_position_world,
+                )
+            )
+            velocity_correction = tuple(
+                endpoint - average for endpoint, average in zip(
+                    interval.state_next.com_velocity_world, predicted_interval_velocity,
+                )
+            )
+            momentum_correction = tuple(
+                0.5 * (b - a) for a, b in zip(
+                    interval.state_current.angular_momentum_about_com_world,
+                    interval.state_next.angular_momentum_about_com_world,
+                )
+            )
+            expected_source_endpoint_velocity = tuple(
+                measured + correction for measured, correction in zip(
+                    expected_source_endpoint_velocity, velocity_correction,
+                )
+            )
+            expected_source_endpoint_momentum = tuple(
+                measured + correction for measured, correction in zip(
+                    expected_source_endpoint_momentum, momentum_correction,
+                )
+            )
+            if not all(math.isfinite(value) for values in (
+                predicted_interval_velocity, velocity_correction, momentum_correction,
+                expected_source_endpoint_velocity, expected_source_endpoint_momentum,
+            ) for value in values):
+                raise ValueError("Source endpoint reconstruction must be finite")
+
+        vectors["expected_source_endpoint_velocity"] = expected_source_endpoint_velocity
+        vectors["expected_source_endpoint_momentum"] = expected_source_endpoint_momentum
+        source_comparison = [
+            ("pose_com", "source_com"),
+            ("expected_source_endpoint_velocity", "source_velocity"),
+            ("expected_source_endpoint_momentum", "source_momentum"),
+        ]
+    for left, right in source_comparison:
         if not all(math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6)
                    for a, b in zip(vectors[left], vectors[right])):
             raise ValueError(f"{left} must agree with {right}")
@@ -856,6 +950,8 @@ def coordinate_articulated_planned_pose(
     motion_target: DynamicsMotionTarget,
     joint_model: JointModel,
     mass_distribution: BodyMassDistribution,
+    *,
+    source_endpoint_state: ForwardDynamicsState,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Project an action reference onto the instantaneous articulated constraints."""
     import numpy as np
@@ -882,6 +978,20 @@ def coordinate_articulated_planned_pose(
         or not math.isclose(planned.time_seconds - pose.time_sec, dt, rel_tol=0.0, abs_tol=1e-9)
     ):
         raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target time mismatch")
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: coordinate_articulated_planned_pose.source_endpoint
+    # PURPOSE: Admit the committed endpoint back into the centroidal coordination interval.
+    # REASON: Use endpoint momentum for the target while retaining evaluated inertia for the CMM.
+    if not isinstance(source_endpoint_state, ForwardDynamicsState):
+        raise TypeError("source_endpoint_state must be a ForwardDynamicsState")
+    if (
+        not math.isclose(source_endpoint_state.timestamp, pose.time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isfinite(source_endpoint_state.mass)
+        or source_endpoint_state.mass <= 0.0
+        or not math.isclose(source_endpoint_state.mass, mass_distribution.total_mass_kg, rel_tol=1e-9, abs_tol=1e-9)
+    ):
+        raise ValueError("ARTICULATED_INFEASIBLE: inconsistent source endpoint timestamp or mass")
     columns, _, angular_columns = compute_body_centroidal_momentum_matrix(
         pose, source_inertia, mass_distribution,
     )
@@ -963,7 +1073,7 @@ def coordinate_articulated_planned_pose(
         "predicted Root": (motion_target.root_position_world, 3),
         "predicted CoM": (motion_target.predicted_com_position_world, 3),
         "predicted CoM velocity": (motion_target.predicted_com_velocity_world, 3),
-        "source angular momentum": (source_inertia.angular_momentum_body_com, 3),
+        "source angular momentum": (source_endpoint_state.angular_momentum_about_com_world, 3),
         "predicted angular momentum": (motion_target.predicted_angular_momentum_about_com_world, 3),
         "pelvis location": (planned.pelvis_location, 3),
     }
@@ -1056,7 +1166,7 @@ def coordinate_articulated_planned_pose(
     jc = np.asarray(com_columns, dtype=float).T
     ah = np.asarray(angular_columns, dtype=float).T
     delta_c = np.asarray(motion_target.predicted_com_position_world) - np.asarray(pose.com_world)
-    h_mid = (np.asarray(source_inertia.angular_momentum_body_com)
+    h_mid = (np.asarray(source_endpoint_state.angular_momentum_about_com_world)
              + np.asarray(motion_target.predicted_angular_momentum_about_com_world)) * 0.5
     inertia_scale = source_inertia.inertia_tensor_body_com.trace() / 3.0
     if not math.isfinite(inertia_scale) or inertia_scale <= 0.0:
@@ -1283,7 +1393,15 @@ class KinematicBridgeExecutor:
         self._last_dynamics_source: Optional[
             Union[
                 Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
-                Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...], WholeBodyInertiaState],
+                # [INTRODUCED 2026-11-29T21:44:58+08:00]
+                # TASK: 7D-5 FIX-1
+                # FUNCTION: KinematicBridgeExecutor.__init__.committed_source
+                # PURPOSE: Keep the admitted interval with the established feedback source tuple.
+                # REASON: Use the existing publication and reset paths for temporal provenance.
+                Tuple[
+                    BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...],
+                    WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+                ],
             ]
         ] = None
         self._dynamics_requires_reinitialization = False
@@ -1486,6 +1604,13 @@ class KinematicBridgeExecutor:
             effective_planned = replace(planned, root_orientation_quat_world=q_ref)
 
             if source is not None:
+                # [INTRODUCED 2026-11-29T21:44:58+08:00]
+                # TASK: 7D-5 FIX-1
+                # FUNCTION: KinematicBridgeExecutor.execute_frame.source_interval
+                # PURPOSE: Admit only the existing five-item articulated source contract.
+                # REASON: Forward its original interval to the existing motion-target gate.
+                if self.enable_articulated_coordination and len(source) != 5:
+                    raise ValueError("ARTICULATED_INFEASIBLE: committed source has no inertia or interval provenance")
                 source_body, source_state, source_constraints = source[:3]
                 source_pose = source_body.pose
                 source_contact = self.last_multi_contact
@@ -1519,6 +1644,8 @@ class KinematicBridgeExecutor:
                     target_frame=planned.frame,
                     target_time_sec=time_sec_f,
                     dt=effective_dt,
+                    **({"source_interval_telemetry": source[4], "source_interval_inertia": source[3]}
+                       if self.enable_articulated_coordination else {}),
                 )
 
                 # [INTRODUCED 2026-11-29T16:35:01+08:00]
@@ -1527,8 +1654,6 @@ class KinematicBridgeExecutor:
                 # PURPOSE: Coordinate the original untouched action targets after the single 7C dynamics step.
                 # REASON: Run the old Root remapping only when articulation is off.
                 if self.enable_articulated_coordination:
-                    if len(source) != 4:
-                        raise ValueError("ARTICULATED_INFEASIBLE: committed source has no measured inertia")
                     # [INTRODUCED 2026-11-29T18:16:00+08:00]
                     # TASK: 7D-4 FIX-2 BUG-03
                     # FUNCTION: execute_frame
@@ -1597,6 +1722,7 @@ class KinematicBridgeExecutor:
                     effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
                         planned, source_body, source[3], source_contact, source_constraints,
                         motion_target, self.controller.joint_model, ref_dist,
+                        source_endpoint_state=source_state,
                     )
                 else:
                     new_root = Vector(motion_target.root_position_world)
@@ -1882,7 +2008,10 @@ class KinematicBridgeExecutor:
         Dict[str, Dict[str, Any]],
         Optional[Union[
             Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
-            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...], WholeBodyInertiaState],
+            Tuple[
+                BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...],
+                WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+            ],
         ]],
     ]:
         arm = self.armature_obj
@@ -2388,14 +2517,6 @@ class KinematicBridgeExecutor:
                     raise ValueError(f"Non-finite Root measurement at frame {frame}")
             feedback_state = convert_body_motion_to_dynamics_state(kin_result, inertia_state)
             constraints = convert_effective_contacts_to_force_constraints(multi_contact)
-            next_source = (kin_result, feedback_state, constraints)
-            # [INTRODUCED 2026-11-29T16:35:01+08:00]
-            # TASK: 7D-4
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_source
-            # PURPOSE: Append the existing measured inertia to the same committed source for opt-in frames.
-            # REASON: Reuse precommit measurements without resampling or adding history.
-            if self.enable_articulated_coordination:
-                next_source += (inertia_state,)
             # [INTRODUCED 2026-11-29T16:35:01+08:00]
             # TASK: 7D-4
             # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_tracking
@@ -2414,12 +2535,52 @@ class KinematicBridgeExecutor:
                 displacement_error = math.dist(actual_displacement, target_displacement)
                 average_velocity_error = math.dist(actual_velocity, target_average_velocity)
                 interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
-                endpoint_velocity_error = math.dist(actual_velocity, motion_target.predicted_com_velocity_world)
-                endpoint_momentum_error = math.dist(actual_momentum, motion_target.predicted_angular_momentum_about_com_world)
+                # [INTRODUCED 2026-11-29T21:44:58+08:00]
+                # TASK: 7D-5 FIX-1
+                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
+                # PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
+                # REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
+                predicted_interval_velocity = tuple(
+                    (b - a) / effective_dt
+                    for a, b in zip(
+                        telemetry.state_current.com_position_world,
+                        telemetry.state_next.com_position_world,
+                    )
+                )
+                velocity_correction = tuple(
+                    endpoint - average
+                    for endpoint, average in zip(
+                        telemetry.state_next.com_velocity_world,
+                        predicted_interval_velocity,
+                    )
+                )
+                momentum_correction = tuple(
+                    0.5 * (b - a)
+                    for a, b in zip(
+                        telemetry.state_current.angular_momentum_about_com_world,
+                        telemetry.state_next.angular_momentum_about_com_world,
+                    )
+                )
+                estimated_endpoint_velocity = tuple(
+                    measured + correction
+                    for measured, correction in zip(actual_velocity, velocity_correction)
+                )
+                estimated_endpoint_momentum = tuple(
+                    measured + correction
+                    for measured, correction in zip(actual_momentum, momentum_correction)
+                )
+                endpoint_velocity_error = math.dist(
+                    estimated_endpoint_velocity, motion_target.predicted_com_velocity_world,
+                )
+                endpoint_momentum_error = math.dist(
+                    estimated_endpoint_momentum, motion_target.predicted_angular_momentum_about_com_world,
+                )
                 momentum_limit = max(0.1, 0.1 * math.hypot(*target_average_momentum))
                 if not all(math.isfinite(x) for x in (
                     *actual_displacement, *actual_velocity, *actual_momentum, *actual_omega,
                     *(x for rate in actual_local_rates.values() for x in rate),
+                    *predicted_interval_velocity, *velocity_correction, *momentum_correction,
+                    *estimated_endpoint_velocity, *estimated_endpoint_momentum,
                     displacement_error, average_velocity_error, interval_momentum_error,
                     endpoint_velocity_error, endpoint_momentum_error, momentum_limit,
                 )):
@@ -2430,6 +2591,26 @@ class KinematicBridgeExecutor:
                         f"{displacement_error:.9g} m, interval angular momentum error "
                         f"{interval_momentum_error:.9g} kg*m^2/s (limit {momentum_limit:.9g})"
                     )
+                feedback_state = replace(
+                    feedback_state,
+                    com_velocity_world=estimated_endpoint_velocity,
+                    angular_momentum_about_com_world=estimated_endpoint_momentum,
+                )
+                # [INTRODUCED 2026-11-29T21:44:58+08:00]
+                # TASK: 7D-5 FIX-1
+                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_transition
+                # PURPOSE: Record contact identity changes at the committed frame boundary.
+                # REASON: Keep source-interval forces and unmodeled onset impulses distinct.
+                source_contact_ids = {
+                    record.contact_id for record in self.last_multi_contact.effective_contacts.values()
+                }
+                target_contact_ids = {
+                    record.contact_id for record in multi_contact.effective_contacts.values()
+                }
+                added = tuple(sorted(target_contact_ids - source_contact_ids))
+                removed = tuple(sorted(source_contact_ids - target_contact_ids))
+                if added:
+                    coordination_evidence["contact_transition_note"] = "CONTACT_ONSET_NO_IMPULSE_MODEL"
                 coordination_evidence.update(
                     actual_com_displacement=actual_displacement,
                     actual_com_velocity_world=actual_velocity,
@@ -2441,8 +2622,26 @@ class KinematicBridgeExecutor:
                     actual_angular_momentum_interval_error=interval_momentum_error,
                     actual_endpoint_velocity_error=endpoint_velocity_error,
                     actual_endpoint_angular_momentum_error=endpoint_momentum_error,
+                    estimated_endpoint_com_velocity_world=estimated_endpoint_velocity,
+                    estimated_endpoint_angular_momentum_world=estimated_endpoint_momentum,
+                    endpoint_velocity_correction_world=velocity_correction,
+                    endpoint_momentum_correction_world=momentum_correction,
+                    predicted_interval_com_velocity_world=predicted_interval_velocity,
+                    feedback_time_semantics="MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE",
+                    contact_ids_added=added,
+                    contact_ids_removed=removed,
+                    contact_transition=bool(added or removed),
+                    impact_resolved=False,
                     actual_tracking_satisfied=True,
                 )
+            # [INTRODUCED 2026-11-29T21:44:58+08:00]
+            # TASK: 7D-5 FIX-1
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.temporal_source
+            # PURPOSE: Publish the prepared feedback and original interval together.
+            # REASON: Build the single source tuple after any endpoint correction succeeds.
+            next_source = (kin_result, feedback_state, constraints)
+            if self.enable_articulated_coordination:
+                next_source += (inertia_state, telemetry)
             if motion_target is not None:
                 feedback_error = {}
                 for name, actual, predicted in (

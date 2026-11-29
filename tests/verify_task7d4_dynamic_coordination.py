@@ -106,9 +106,9 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
 
     def _coordinate(self, bridge, planned, **changes):
         """Call the pure coordination entry using the production owners' same-frame data."""
-        body, _, constraints, inertia = bridge._last_dynamics_source
+        body, endpoint, constraints, inertia, _ = bridge._last_dynamics_source
         inputs = dict(
-            planned=planned, source_body=body, source_inertia=inertia,
+            planned=planned, source_body=body, source_inertia=inertia, source_endpoint_state=endpoint,
             source_contacts=bridge.last_multi_contact, source_constraints=constraints,
             motion_target=self._math_target(planned, body),
             joint_model=bridge.controller.joint_model, mass_distribution=bridge.controller.mass_distribution,
@@ -242,11 +242,12 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         self.assertIsNone(first.dynamics_telemetry)
         for field in JOINT_FIELDS:
             self.assertIsNotNone(getattr(first.body_motion_state.pose, field))
-        source_body, state, _, inertia = bridge._last_dynamics_source
+        source_body, state, _, inertia, interval = bridge._last_dynamics_source
         self.assertIs(source_body, first.body_motion_state)
         self.assertIs(state, first.dynamics_feedback_state)
         self.assertIs(inertia, first.inertia_state)
         self.assertEqual(inertia.frame, first.frame)
+        self.assertIsNone(interval)
 
     # [INTRODUCED 2026-11-29T16:39:03+08:00]
     # TASK: 7D-4
@@ -255,7 +256,8 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     # REASON: Cover T05 in the frozen articulated coordination suite.
     def test_t05_second_frame_reuses_actual_state_inertia_and_contacts(self):
         bridge, plan, first = self._bootstrap()
-        body, state, constraints, inertia = bridge._last_dynamics_source
+        body, state, constraints, inertia, interval = bridge._last_dynamics_source
+        self.assertIsNone(interval)
         with patch.object(bridge_module, "coordinate_articulated_planned_pose",
                           wraps=coordinate_articulated_planned_pose) as coordination:
             second = bridge.execute_frame(self._next(plan), keyframe=False)
@@ -266,10 +268,12 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         self.assertIs(supplied_inertia, inertia)
         self.assertIs(supplied_contacts, first.multi_contact)
         self.assertIs(supplied_constraints, constraints)
+        self.assertIs(coordination.call_args.kwargs["source_endpoint_state"], state)
         self.assertTrue(supplied_contacts.effective_contacts)
         self.assertIs(second.dynamics_telemetry.state_current, state)
         self.assertIs(state, first.dynamics_feedback_state)
         self.assertIsNot(bridge._last_dynamics_source[1], second.dynamics_telemetry.state_next)
+        self.assertIs(bridge._last_dynamics_source[4], second.dynamics_telemetry)
 
     # [INTRODUCED 2026-11-29T16:39:03+08:00]
     # TASK: 7D-4
@@ -680,12 +684,45 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         self.assertAlmostEqual(evidence["actual_com_displacement_error"],
                                math.dist(displacement, evidence["target_com_displacement"]))
         self.assertAlmostEqual(evidence["actual_average_velocity_error"], math.dist(velocity, average))
+        # [INTRODUCED 2026-11-29T21:44:58+08:00]
+        # TASK: 7D-5 FIX-1
+        # FUNCTION: test_t18_actual_feedback_uses_tracker_and_interval_not_predictions
+        # PURPOSE: Verify endpoint feedback independently from the admitted predicted interval.
+        # REASON: Preserve all assertions on measured interval state and the corrected published source.
+        telemetry = actual.dynamics_telemetry
+        predicted_interval_v = tuple(
+            (end - start) / target.dt for start, end in zip(
+                telemetry.state_current.com_position_world, telemetry.state_next.com_position_world,
+            )
+        )
+        dv = tuple(end - avg for end, avg in zip(telemetry.state_next.com_velocity_world, predicted_interval_v))
+        dh = tuple(
+            (end - start) * 0.5 for start, end in zip(
+                telemetry.state_current.angular_momentum_about_com_world,
+                telemetry.state_next.angular_momentum_about_com_world,
+            )
+        )
+        expected_v = tuple(raw + correction for raw, correction in zip(measured.velocity.com_linear_velocity, dv))
+        expected_h = tuple(raw + correction for raw, correction in zip(actual.inertia_state.angular_momentum_body_com, dh))
+        estimated_v = evidence["estimated_endpoint_com_velocity_world"]
+        estimated_h = evidence["estimated_endpoint_angular_momentum_world"]
+        self._assert_vector(estimated_v, expected_v)
+        self._assert_vector(estimated_h, expected_h)
+        self._assert_vector(evidence["predicted_interval_com_velocity_world"], predicted_interval_v)
+        self._assert_vector(evidence["endpoint_velocity_correction_world"], dv)
+        self._assert_vector(evidence["endpoint_momentum_correction_world"], dh)
+        self.assertEqual(evidence["feedback_time_semantics"], "MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE")
+        feedback = actual.dynamics_feedback_state
+        self.assertEqual(feedback.com_velocity_world, estimated_v)
+        self.assertEqual(feedback.angular_momentum_about_com_world, estimated_h)
+        self.assertIsNot(feedback, telemetry.state_next)
+        self.assertIs(bridge._last_dynamics_source[4], telemetry)
         self.assertAlmostEqual(evidence["actual_endpoint_velocity_error"],
-                               math.dist(velocity, target.predicted_com_velocity_world))
+                               math.dist(estimated_v, target.predicted_com_velocity_world))
         self.assertAlmostEqual(evidence["actual_angular_momentum_interval_error"],
                                math.dist(momentum, evidence["target_average_angular_momentum"]))
         self.assertAlmostEqual(evidence["actual_endpoint_angular_momentum_error"],
-                               math.dist(momentum, target.predicted_angular_momentum_about_com_world))
+                               math.dist(estimated_h, target.predicted_angular_momentum_about_com_world))
         self.assertTrue(evidence["actual_tracking_satisfied"])
 
     # [INTRODUCED 2026-11-29T16:39:03+08:00]
@@ -809,6 +846,107 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["spine"]) for rates in joint_motions))
         self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["upper_arm.R"]) for rates in joint_motions))
         self.assertTrue(any(any(abs(v) > 1e-6 for v in row[9:]) for row in last_candidate))
+
+
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: test_t21_corrected_endpoint_is_next_dynamics_source
+    # PURPOSE: Exercise three real production frames with locked feet and default gravity.
+    # REASON: Verify corrected feedback causality and the upstream endpoint consistency gate.
+    def test_t21_corrected_endpoint_is_next_dynamics_source(self):
+        rig = self._scene()
+        config = ClosedLoopControllerConfig()
+        bridge = KinematicBridgeExecutor(
+            self.arm, self.root, environment=rig["query"], default_fps=self.rig_config.fps,
+            dynamics_config=config, enable_articulated_coordination=True,
+        )
+        plan = pipeline_fixture.TestTask7C4PipelineConfluence._planned(
+            self, rig, pelvis_location=(0.0, -0.03, 0.0),
+        )
+        plan = replace(
+            plan,
+            foot_L=replace(plan.foot_L, is_locked=True, contact_intent=True),
+            foot_R=replace(plan.foot_R, is_locked=True, contact_intent=True),
+        )
+        first = bridge.execute_frame(plan, keyframe=False)
+        self.assertTrue(first.success, first.unmet_constraints)
+        self.assertTrue(first.dynamics_bootstrap)
+        self.assertIsNone(first.articulated_coordination)
+        self.assertIsNone(bridge._last_dynamics_source[4])
+        self.assertEqual(first.dynamics_feedback_state.com_velocity_world,
+                         first.body_motion_state.velocity.com_linear_velocity)
+        self.assertEqual(first.dynamics_feedback_state.angular_momentum_about_com_world,
+                         first.inertia_state.angular_momentum_body_com)
+
+        results = []
+        for _ in range(2):
+            time_sec = plan.time_seconds + 1.0 / self.rig_config.fps
+            u = time_sec / 4.0
+            a = math.sin(math.pi * u) ** 2
+            b = a * math.sin(2.0 * math.pi * u)
+            plan = self._next(
+                plan, root_position=(0.0, -8.0, -0.04 * a),
+                pelvis_location=(0.0, -0.03 - 0.04 * a, 0.0),
+                spine_rotation_deg=(4.0 * a, 3.0 * b, 2.0 * b),
+                fk_joint_rotations_deg={
+                    "upper_arm.L": (8.0 * a + 4.0 * b, 0.0, 0.0),
+                    "upper_arm.R": (8.0 * a - 4.0 * b, 0.0, 0.0),
+                },
+            )
+            result = bridge.execute_frame(plan, keyframe=False)
+            self.assertTrue(result.success, result.unmet_constraints)
+            self.assertEqual(set(result.multi_contact.effective_contacts), {"foot_L", "foot_R"})
+            results.append(result)
+
+        second, third = results
+        previous = second.dynamics_telemetry
+        self.assertIs(previous.state_current, first.dynamics_feedback_state)
+        previous_dt = previous.state_next.timestamp - previous.state_current.timestamp
+        raw_velocity = second.body_motion_state.velocity.com_linear_velocity
+        raw_momentum = second.inertia_state.angular_momentum_body_com
+        expected_velocity = tuple(
+            measured + end_v - (end_c - start_c) / previous_dt
+            for measured, end_v, start_c, end_c in zip(
+                raw_velocity, previous.state_next.com_velocity_world,
+                previous.state_current.com_position_world, previous.state_next.com_position_world,
+            )
+        )
+        correction_h = tuple(
+            (end - start) / 2.0 for start, end in zip(
+                previous.state_current.angular_momentum_about_com_world,
+                previous.state_next.angular_momentum_about_com_world,
+            )
+        )
+        self.assertGreater(math.hypot(*correction_h), 1e-8)
+        expected_momentum = tuple(measured + delta for measured, delta in zip(raw_momentum, correction_h))
+        self._assert_vector(second.dynamics_feedback_state.com_velocity_world, expected_velocity)
+        self._assert_vector(second.dynamics_feedback_state.angular_momentum_about_com_world, expected_momentum)
+        self.assertIsNot(second.dynamics_feedback_state, previous.state_next)
+        self.assertIs(third.dynamics_telemetry.state_current, second.dynamics_feedback_state)
+        endpoint = third.dynamics_telemetry.state_next.angular_momentum_about_com_world
+        expected_mid = tuple((a + b) / 2.0 for a, b in zip(expected_momentum, endpoint))
+        raw_mid = tuple((a + b) / 2.0 for a, b in zip(raw_momentum, endpoint))
+        observed_mid = third.articulated_coordination["target_average_angular_momentum"]
+        self._assert_vector(observed_mid, expected_mid)
+        self.assertGreater(math.dist(observed_mid, raw_mid), 1e-9)
+
+        source = second.dynamics_feedback_state
+        for field, mismatch in (
+            ("com_velocity_world", "source_velocity"),
+            ("angular_momentum_about_com_world", "source_momentum"),
+        ):
+            with self.subTest(field=field):
+                value = getattr(source, field)
+                rejected = replace(source, **{field: (value[0] + 0.25, *value[1:])})
+                trial_telemetry = replace(third.dynamics_telemetry, state_current=rejected)
+                with self.assertRaisesRegex(ValueError, f"expected_source_endpoint_.* must agree with {mismatch}"):
+                    bridge_module.convert_dynamics_result_to_motion_target(
+                        body_motion=second.body_motion_state, source_state=rejected,
+                        dynamics_result=trial_telemetry, target_frame=third.frame,
+                        target_time_sec=third.body_motion_state.pose.time_sec,
+                        dt=third.dynamics_motion_target.dt, source_interval_telemetry=previous,
+                        source_interval_inertia=second.inertia_state,
+                    )
 
 
 if __name__ == "__main__":
