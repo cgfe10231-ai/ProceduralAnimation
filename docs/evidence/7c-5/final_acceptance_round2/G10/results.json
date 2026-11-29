@@ -1,0 +1,34 @@
+{
+  "id": "G10",
+  "unit": "unittest_method",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:52:10.748369+08:00",
+  "finished_at": "2026-11-28T23:52:13.679829+08:00",
+  "launched": true,
+  "planned": 10,
+  "executed": 10,
+  "counts": {
+    "PASS": 10,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "test_01_two_normal_actions_success": "PASS",
+    "test_02_first_action_fails_with_result_blocks_subsequent": "PASS",
+    "test_03_action_raises_runtime_error_propagates": "PASS",
+    "test_04_action_claims_success_but_empty_trajectory_rejected": "PASS",
+    "test_05_action_final_state_mismatch_rejected": "PASS",
+    "test_06_unmet_constraints_fatal_vs_warning_distinction": "PASS",
+    "test_07_start_stop_walk_action_compatibility": "PASS",
+    "test_08_terrain_walk_action_compatibility": "PASS",
+    "test_09_is_fatal_constraint_severity_priority_matrix": "PASS",
+    "test_10_conflicting_severity_in_planner_execution": "PASS"
+  },
+  "stdout": "G10/stdout.log",
+  "stderr": "G10/stderr.log",
+  "unittest_ran": 10,
+  "fixture_errors": []
+}

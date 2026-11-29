@@ -1,0 +1,16 @@
+{
+  "sides": {
+    "L": {
+      "expected_locked": false,
+      "expected_metadata": {},
+      "expected_unrelated_props": {
+        "custom_reopen_tag": "unlocked_asset"
+      }
+    },
+    "R": {
+      "expected_locked": false,
+      "expected_metadata": {},
+      "expected_unrelated_props": {}
+    }
+  }
+}

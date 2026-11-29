@@ -1,0 +1,48 @@
+{
+  "sides": {
+    "L": {
+      "expected_locked": true,
+      "expected_metadata": {
+        "contact_world_xyz": [
+          -0.11999999731779099,
+          -7.960000038146973,
+          0.0
+        ],
+        "locked_ankle_world_xyz": [
+          -0.11999999731779099,
+          -7.960000038146973,
+          0.07000000029802322
+        ],
+        "target_rotation_deg": [
+          8.0,
+          -10.0,
+          15.0
+        ],
+        "locked_foot_head_xyz": [
+          -0.11998733878135681,
+          -7.960050106048584,
+          0.07103714346885681
+        ],
+        "locked_foot_tail_xyz": [
+          -0.16306066513061523,
+          -7.8127121925354,
+          0.05833648517727852
+        ],
+        "locked_foot_center_xyz": [
+          -0.1298532336950302,
+          -7.9163641929626465,
+          0.042414791882038116
+        ],
+        "locked_foot_min_z": -0.013478409498929977
+      },
+      "expected_unrelated_props": {
+        "custom_reopen_tag": "locked_asset"
+      }
+    },
+    "R": {
+      "expected_locked": false,
+      "expected_metadata": {},
+      "expected_unrelated_props": {}
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "G06",
+  "unit": "unittest_method",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:51:21.271249+08:00",
+  "finished_at": "2026-11-28T23:51:22.800509+08:00",
+  "launched": true,
+  "planned": 14,
+  "executed": 14,
+  "counts": {
+    "PASS": 14,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "test_t01_real_wall_target_conversion": "PASS",
+    "test_t02_real_vault_box_top_target_conversion": "PASS",
+    "test_t03_real_ledge_bar_bottom_target_conversion": "PASS",
+    "test_t04_bilateral_hand_local_anchor_contract": "PASS",
+    "test_t05_non_axis_aligned_tilted_surface": "PASS",
+    "test_t06_same_surface_different_tangents": "PASS",
+    "test_t07_so3_orthogonality_and_right_handedness": "PASS",
+    "test_t08_xyz_euler_roundtrip_via_rotation_matrix": "PASS",
+    "test_t09_forward_contact_anchor_reconstruction": "PASS",
+    "test_t10_environment_translation_covariance": "PASS",
+    "test_t11_environment_rotation_covariance": "PASS",
+    "test_t12_invalid_inputs_and_failed_query_rejection": "PASS",
+    "test_t13_zero_parallel_and_near_degenerate_tangent_rejection": "PASS",
+    "test_t14_repeat_consistency_and_zero_state_side_effects": "PASS"
+  },
+  "stdout": "G06/stdout.log",
+  "stderr": "G06/stderr.log",
+  "unittest_ran": 14,
+  "fixture_errors": []
+}

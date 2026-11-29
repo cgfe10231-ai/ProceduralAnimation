@@ -1,0 +1,26 @@
+{
+  "id": "G18",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:53:50.884386+08:00",
+  "finished_at": "2026-11-28T23:53:56.080817+08:00",
+  "launched": true,
+  "planned": 3,
+  "executed": 3,
+  "counts": {
+    "PASS": 3,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "chained_walk_plus_terrain": "PASS",
+    "run_and_sprint_chain": "PASS",
+    "reset_unequal_dt_retry": "PASS"
+  },
+  "stdout": "G18/stdout.log",
+  "stderr": "G18/stderr.log",
+  "raw_report": "G18/continuous_results.json"
+}

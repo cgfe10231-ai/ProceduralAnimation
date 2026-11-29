@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'main'
+
+Error: script failed, expr: 'import runpy,sys; a=sys.argv[sys.argv.index('--')+1:]; d=runpy.run_path(a[0]); main=d['main']; main.__globals__['SCRATCH_REOPEN_DIR']=a[1]; sys.exit(main())', exiting.

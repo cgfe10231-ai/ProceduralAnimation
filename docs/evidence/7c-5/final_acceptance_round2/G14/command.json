@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python-expr",
+    "import runpy,sys; a=sys.argv[sys.argv.index('--')+1:]; d=runpy.run_path(a[0]); main=d['main']; main.__globals__['SCRATCH_REOPEN_DIR']=a[1]; sys.exit(main())",
+    "--",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\repo\\docs\\evidence\\11\\unified_verification\\verify_footlock_contract.py",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\G14_reopen"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\repo",
+  "verification_head": "5f6792b099c801a26f225ce347e4d8262aa8431c",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null
+  },
+  "started_at": "2026-11-28T23:53:25.796185+08:00"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "G09",
+  "unit": "unittest_method",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:52:08.342607+08:00",
+  "finished_at": "2026-11-28T23:52:10.649634+08:00",
+  "launched": true,
+  "planned": 6,
+  "executed": 6,
+  "counts": {
+    "PASS": 6,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "test_case_a_normal_walk_contact_state_ownership": "PASS",
+    "test_case_b_planned_vs_actual_contact_position_discrepancy": "PASS",
+    "test_case_c_contact_failure_broken_stance_preserved": "PASS",
+    "test_case_d_upper_limb_contact_preservation": "PASS",
+    "test_case_e_action_chain_final_state_preservation": "PASS",
+    "test_original_boundary_condition_failure_exposure": "PASS"
+  },
+  "stdout": "G09/stdout.log",
+  "stderr": "G09/stderr.log",
+  "unittest_ran": 6,
+  "fixture_errors": []
+}

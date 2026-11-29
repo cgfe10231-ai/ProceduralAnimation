@@ -1,0 +1,40 @@
+{
+  "id": "G17",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:53:44.541117+08:00",
+  "finished_at": "2026-11-28T23:53:50.780338+08:00",
+  "launched": true,
+  "planned": 17,
+  "executed": 17,
+  "counts": {
+    "PASS": 17,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "C01": "PASS",
+    "C02": "PASS",
+    "C03": "PASS",
+    "C04": "PASS",
+    "C05": "PASS",
+    "C06": "PASS",
+    "C07": "PASS",
+    "C08": "PASS",
+    "C09": "PASS",
+    "C10": "PASS",
+    "C11": "PASS",
+    "C12": "PASS",
+    "C13": "PASS",
+    "C14": "PASS",
+    "C15": "PASS",
+    "C16": "PASS",
+    "10C_RETIREMENT_C4_T07_T09": "PASS"
+  },
+  "stdout": "G17/stdout.log",
+  "stderr": "G17/stderr.log",
+  "raw_report": "G17/telemetry_results.json"
+}

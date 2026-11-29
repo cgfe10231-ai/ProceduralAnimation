@@ -1,0 +1,42 @@
+{
+  "id": "G16",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:53:39.953785+08:00",
+  "finished_at": "2026-11-28T23:53:44.444409+08:00",
+  "launched": true,
+  "planned": 19,
+  "executed": 19,
+  "counts": {
+    "PASS": 19,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "B01": "PASS",
+    "B02": "PASS",
+    "B03": "PASS",
+    "B04": "PASS",
+    "B05": "PASS",
+    "B06": "PASS",
+    "B07": "PASS",
+    "B08": "PASS",
+    "B09": "PASS",
+    "B10": "PASS",
+    "B11": "PASS",
+    "B12": "PASS",
+    "B13": "PASS",
+    "B14": "PASS",
+    "B15": "PASS",
+    "B16": "PASS",
+    "B17": "PASS",
+    "B18": "PASS",
+    "B19": "PASS"
+  },
+  "stdout": "G16/stdout.log",
+  "stderr": "G16/stderr.log",
+  "raw_report": "G16/bridge_results.json"
+}

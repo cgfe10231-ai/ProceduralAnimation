@@ -1,0 +1,85 @@
+{
+  "id": "G14",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:53:25.796185+08:00",
+  "finished_at": "2026-11-28T23:53:36.874630+08:00",
+  "launched": true,
+  "planned": 38,
+  "executed": 38,
+  "counts": {
+    "PASS": 38,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "A01": "PASS",
+    "A02": "PASS",
+    "A03": "PASS",
+    "A04": "PASS",
+    "A05": "PASS",
+    "A06": "PASS",
+    "A07": "PASS",
+    "A08": "PASS",
+    "A09": "PASS",
+    "A10": "PASS",
+    "A11": "PASS",
+    "A12": "PASS",
+    "A13": "PASS",
+    "A14": "PASS",
+    "A15": "PASS",
+    "A16": "PASS",
+    "A17": "PASS",
+    "A18": "PASS",
+    "B01": "PASS",
+    "B02": "PASS",
+    "B03": "PASS",
+    "B04": "PASS",
+    "B05": "PASS",
+    "B06": "PASS",
+    "B07": "PASS",
+    "B08": "PASS",
+    "B09": "PASS",
+    "B10": "PASS",
+    "B11": "PASS",
+    "B12": "PASS",
+    "B13": "PASS",
+    "B14": "PASS",
+    "B15": "PASS",
+    "B16": "PASS",
+    "B17": "PASS",
+    "B18": "PASS",
+    "B20": "PASS",
+    "CHAIN": "PASS"
+  },
+  "stdout": "G14/stdout.log",
+  "stderr": "G14/stderr.log",
+  "raw_report": "G14/contract_results.json",
+  "historical_generated_artifacts": [
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\G14_reopen\\task11_a16_locked.blend",
+      "bytes": 101097,
+      "sha256": "2efba5fc590f84296e1b3f5ca201d7c5bfadffd3d1dea1f400e641bb54d2ad0b"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\G14_reopen\\task11_a16_locked_spec.json",
+      "bytes": 1170,
+      "sha256": "1bfa816667d375e9d78c4e6655157dd2d3d97d0e61770e94534c353831c0073d",
+      "evidence_copy": "G14/raw_task11_a16_locked_spec.json"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\G14_reopen\\task11_a16_unlocked.blend",
+      "bytes": 100628,
+      "sha256": "29dd6ca668216e92326a8fe29634558a2ddd240aef403773a1e149c8b544dde3"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\G14_reopen\\task11_a16_unlocked_spec.json",
+      "bytes": 323,
+      "sha256": "473ee6f65b6f3fc36c2c8fe6cbd62287b10370ed5609192944e084d0b5aa20b6",
+      "evidence_copy": "G14/raw_task11_a16_unlocked_spec.json"
+    }
+  ]
+}

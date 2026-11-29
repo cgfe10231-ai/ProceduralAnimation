@@ -1,0 +1,29 @@
+{
+  "id": "G08",
+  "unit": "unittest_method",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:51:27.174657+08:00",
+  "finished_at": "2026-11-28T23:51:28.941350+08:00",
+  "launched": true,
+  "planned": 4,
+  "executed": 4,
+  "counts": {
+    "PASS": 4,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "test_case_a_hand_reaching_no_contact_intent": "PASS",
+    "test_case_b_hand_contact_candidate": "PASS",
+    "test_case_c_hand_contact_established_within_threshold": "PASS",
+    "test_case_d_hand_contact_explicit_lock": "PASS"
+  },
+  "stdout": "G08/stdout.log",
+  "stderr": "G08/stderr.log",
+  "unittest_ran": 4,
+  "fixture_errors": [],
+  "parsing_note": "The initial collector missed unittest's two-line verbose descriptions. All four method results were recovered from the original stderr without relaunching the test."
+}

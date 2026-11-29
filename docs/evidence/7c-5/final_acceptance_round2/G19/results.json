@@ -1,0 +1,28 @@
+{
+  "id": "G19",
+  "unit": "historical_case",
+  "status": "FAILED",
+  "exit_code": 1,
+  "started_at": "2026-11-28T23:53:56.185810+08:00",
+  "finished_at": "2026-11-28T23:53:57.613251+08:00",
+  "launched": true,
+  "planned": 2,
+  "executed": 0,
+  "counts": {
+    "PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 2
+  },
+  "cases": {
+    "scene1_bridge_mixed_retry": "NOT_RUN",
+    "scene2_terrain_bilateral": "NOT_RUN"
+  },
+  "stdout": "G19/stdout.log",
+  "stderr": "G19/stderr.log",
+  "problem": "The verification launcher attempted to call main, which the frozen verify_reopen.py does not expose. The Blender process exited 1 before either reopen case ran. No rerun was performed.",
+  "failure_stage": "launcher_entry_point",
+  "exception": "KeyError: 'main'",
+  "frozen_entry_point": "_run_orchestrator"
+}

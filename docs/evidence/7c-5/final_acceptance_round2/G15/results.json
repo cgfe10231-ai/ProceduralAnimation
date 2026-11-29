@@ -1,0 +1,43 @@
+{
+  "id": "G15",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:53:36.976825+08:00",
+  "finished_at": "2026-11-28T23:53:39.849450+08:00",
+  "launched": true,
+  "planned": 20,
+  "executed": 20,
+  "counts": {
+    "PASS": 20,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "A01": "PASS",
+    "A02": "PASS",
+    "A03": "PASS",
+    "A04": "PASS",
+    "A05": "PASS",
+    "A06": "PASS",
+    "A07": "PASS",
+    "A08": "PASS",
+    "A09": "PASS",
+    "A10": "PASS",
+    "A11": "PASS",
+    "A12": "PASS",
+    "A13": "PASS",
+    "A14": "PASS",
+    "A15": "PASS",
+    "A16": "PASS",
+    "A17": "PASS",
+    "A18": "PASS",
+    "A19": "PASS",
+    "A20": "PASS"
+  },
+  "stdout": "G15/stdout.log",
+  "stderr": "G15/stderr.log",
+  "raw_report": "G15/wbc_results.json"
+}

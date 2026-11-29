@@ -1,0 +1,36 @@
+{
+  "id": "G05",
+  "unit": "unittest_method",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:51:19.495257+08:00",
+  "finished_at": "2026-11-28T23:51:21.165608+08:00",
+  "launched": true,
+  "planned": 12,
+  "executed": 12,
+  "counts": {
+    "PASS": 12,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "test_t01_vertical_wall_directional_ray": "PASS",
+    "test_t02_vault_box_top_directional_ray": "PASS",
+    "test_t03_ledge_bar_directional_ray": "PASS",
+    "test_t04_nearest_surface_3d_queries": "PASS",
+    "test_t05_identity_provenance_and_normal_contract": "PASS",
+    "test_t06_insufficient_max_distance_fails": "PASS",
+    "test_t07_ray_miss_fails_honestly": "PASS",
+    "test_t08_occlusion_returns_first_hit_no_penetration": "PASS",
+    "test_t09_environment_translation_updates_target": "PASS",
+    "test_t10_environment_rotation_updates_position_and_normal": "PASS",
+    "test_t11_unlinked_object_evicted_from_cache": "PASS",
+    "test_t12_source_blend_integrity_and_repeat_consistency": "PASS"
+  },
+  "stdout": "G05/stdout.log",
+  "stderr": "G05/stderr.log",
+  "unittest_ran": 12,
+  "fixture_errors": []
+}

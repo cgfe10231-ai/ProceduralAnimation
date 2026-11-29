@@ -1,0 +1,58 @@
+{
+  "id": "G13",
+  "unit": "historical_case",
+  "status": "PASS",
+  "exit_code": 0,
+  "started_at": "2026-11-28T23:52:17.740140+08:00",
+  "finished_at": "2026-11-28T23:53:25.667923+08:00",
+  "launched": true,
+  "planned": 15,
+  "executed": 15,
+  "counts": {
+    "PASS": 15,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "T01": "PASS",
+    "T02": "PASS",
+    "T03": "PASS",
+    "T04": "PASS",
+    "T05": "PASS",
+    "T06": "PASS",
+    "T07": "PASS",
+    "T08": "PASS",
+    "T09": "PASS",
+    "T10": "PASS",
+    "T11": "PASS",
+    "T12": "PASS",
+    "T13": "PASS",
+    "T14": "PASS",
+    "T15": "PASS"
+  },
+  "stdout": "G13/stdout.log",
+  "stderr": "G13/stderr.log",
+  "raw_report": "G13/t01_t15_results.json",
+  "historical_generated_artifacts": [
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\historical_scratch\\t01_t15_cur.json",
+      "bytes": 16728,
+      "sha256": "da20e307723f412ce7cdbf5350571a262080fde41e3ac1576d6755a6c418e269",
+      "evidence_copy": "G13/raw_t01_t15_cur.json"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\historical_scratch\\t02_t03_cur.json",
+      "bytes": 2189761,
+      "sha256": "35506b18adba5ff0fc5dcfddde1dafa691dacbaaf2c2b2867a599659ca482a8f",
+      "evidence_copy": "G13/raw_t02_t03_cur.json"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r2-l0jr8kfu\\historical_scratch\\t02_t03_hist.json",
+      "bytes": 2189725,
+      "sha256": "88ff548a930bc2aeb4d736b11024690bf706d585b655870e45be23bbaa4693db",
+      "evidence_copy": "G13/raw_t02_t03_hist.json"
+    }
+  ]
+}
