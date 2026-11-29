@@ -32,6 +32,10 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 
 from src.config import PipelineConfig
 from src.motion.framework import ContactPointState, MotionMode, MotionState
+from src.motion.forward_dynamics import (
+    quat_normalize,
+    quat_multiply,
+)
 from src.motion.joint_limits import (
     DEFAULT_HUMANOID_ROM_MODEL,
     JointLimitSpec,
@@ -99,32 +103,47 @@ def relative_angular_velocity(
     if dt <= 1e-9:
         return Vector((0.0, 0.0, 0.0))
 
-    q0_n = q0.normalized()
-    q1_n = q1.normalized()
+    # [INTRODUCED 2026-11-29T20:08:20+08:00]
+    # TASK: 7D-4 FIX-3 BUG-01
+    # FUNCTION: relative_angular_velocity
+    # PURPOSE: Preserve small-angle angular velocity.
+    # REASON: Avoid precision loss in mathutils axis-angle
+    #         conversion by using existing float64 helpers.
+    a = quat_normalize(tuple(q0))
+    b = quat_normalize(tuple(q1))
 
-    # Shortest geodesic path: flip sign if in opposite quaternion hemispheres
-    if q0_n.dot(q1_n) < 0.0:
-        q1_n = -q1_n
+    if math.fsum(x * y for x, y in zip(a, b)) < 0.0:
+        b = tuple(-v for v in b)
+
+    a_inv = (a[0], -a[1], -a[2], -a[3])
 
     if frame == "world":
-        diff = q1_n @ q0_n.inverted()
+        diff = quat_multiply(b, a_inv)
     elif frame == "local":
-        diff = q0_n.inverted() @ q1_n
+        diff = quat_multiply(a_inv, b)
     else:
-        raise ValueError(f"Unknown frame '{frame}', expected 'world' or 'local'")
+        raise ValueError(
+            f"Unknown frame '{frame}', expected 'world' or 'local'"
+        )
 
-    axis, angle = diff.to_axis_angle()
+    w, x, y, z = diff
 
-    # Normalize angle to (-pi, pi] to guarantee minimal angular displacement
-    if angle > math.pi:
-        angle -= 2.0 * math.pi
-    elif angle < -math.pi:
-        angle += 2.0 * math.pi
+    if w < 0.0:
+        w, x, y, z = -w, -x, -y, -z
 
-    if abs(angle) < 1e-8:
+    s = math.hypot(x, y, z)
+    angle = 2.0 * math.atan2(s, w)
+
+    if s == 0.0 or angle < 1e-8:
         return Vector((0.0, 0.0, 0.0))
 
-    return (axis * angle) / dt
+    scale = angle / (s * dt)
+
+    return Vector((
+        x * scale,
+        y * scale,
+        z * scale,
+    ))
 
 
 def relative_rotation_vector(
@@ -132,19 +151,14 @@ def relative_rotation_vector(
     q1: Quaternion,
 ) -> Vector:
     """Compute the minimal 3D rotation displacement vector theta * n in radians from q0 to q1."""
-    q0_n = q0.normalized()
-    q1_n = q1.normalized()
-    if q0_n.dot(q1_n) < 0.0:
-        q1_n = -q1_n
-    diff = q0_n.rotation_difference(q1_n)
-    axis, angle = diff.to_axis_angle()
-    if angle > math.pi:
-        angle -= 2.0 * math.pi
-    elif angle < -math.pi:
-        angle += 2.0 * math.pi
-    if abs(angle) < 1e-8:
-        return Vector((0.0, 0.0, 0.0))
-    return axis * angle
+    # [INTRODUCED 2026-11-29T20:08:20+08:00]
+    # TASK: 7D-4 FIX-3 BUG-01
+    # FUNCTION: relative_rotation_vector
+    # PURPOSE: Reuse stable relative rotation extraction.
+    # REASON: Keep one shortest-arc rotation kernel.
+    return relative_angular_velocity(
+        q0, q1, 1.0, frame="local"
+    )
 
 
 def linear_velocity(

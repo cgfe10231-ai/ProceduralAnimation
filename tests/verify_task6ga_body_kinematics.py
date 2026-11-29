@@ -249,6 +249,110 @@ def verify_body_kinematics() -> None:
 
     print("  -> PASSED: Geodesic SO(3) formulation guarantees zero +/-180 deg velocity spikes.")
 
+    # [INTRODUCED 2026-11-29T20:08:20+08:00]
+    # TASK: 7D-4 FIX-3 BUG-01
+    # FUNCTION: verify_body_kinematics
+    # PURPOSE: Verify small-angle quaternion precision,
+    #          reference frames and shortest-arc behavior.
+    # REASON: Cover the actual T20 measurement defect.
+
+    print("\n[BUG-01] Small-angle rotation precision...")
+
+    dt_small = 1.0 / 24.0
+    identity = Quaternion((1.0, 0.0, 0.0, 0.0))
+    base = Quaternion((
+        math.sqrt(0.5), 0.0, 0.0, math.sqrt(0.5)
+    ))
+
+    for theta in (
+        1e-6,
+        1e-5,
+        1e-4,
+        0.0001844081713,
+        0.0002963714893,
+        0.0004030064727,
+        0.001,
+        0.01,
+        0.1,
+        math.pi - 1e-4,
+        math.pi + 1e-4,
+    ):
+        c = math.cos(theta / 2.0)
+        s = math.sin(theta / 2.0)
+        h = math.sqrt(0.5)
+
+        q_identity_target = Quaternion((c, s, 0.0, 0.0))
+        q_target = Quaternion((h*c, h*s, h*s, h*c))
+
+        shortest = (
+            theta if theta <= math.pi
+            else theta - 2.0 * math.pi
+        )
+
+        expected = shortest / dt_small
+        tolerance = max(3e-7, abs(expected) * 2e-6)
+
+        for sign in (1.0, -1.0):
+            target_identity = Quaternion(
+                tuple(sign * v for v in q_identity_target)
+            )
+            target = Quaternion(
+                tuple(sign * v for v in q_target)
+            )
+
+            cases = (
+                (
+                    relative_angular_velocity(
+                        identity, target_identity, dt_small
+                    ),
+                    (expected, 0.0, 0.0),
+                ),
+                (
+                    relative_angular_velocity(
+                        base, target, dt_small, frame="local"
+                    ),
+                    (expected, 0.0, 0.0),
+                ),
+                (
+                    relative_angular_velocity(
+                        base, target, dt_small, frame="world"
+                    ),
+                    (0.0, expected, 0.0),
+                ),
+                (
+                    relative_rotation_vector(base, target),
+                    (shortest, 0.0, 0.0),
+                ),
+            )
+
+            for actual, reference in cases:
+                if not all(math.isfinite(v) for v in actual):
+                    _fail("BUG-01 non-finite rotation result")
+
+                if math.dist(actual, reference) > tolerance:
+                    _fail(
+                        f"BUG-01 theta={theta}, sign={sign}, "
+                        f"actual={tuple(actual)}, "
+                        f"expected={reference}"
+                    )
+
+    for frame_name in ("world", "local"):
+        for same in (base, -base):
+            actual = relative_angular_velocity(
+                base, same, dt_small, frame=frame_name
+            )
+            if actual.length > 1e-7:
+                _fail("BUG-01 static or antipodal rotation")
+
+        for invalid_dt in (0.0, -1.0, 1e-10):
+            actual = relative_angular_velocity(
+                identity, base, invalid_dt, frame=frame_name
+            )
+            if actual.length != 0.0:
+                _fail("BUG-01 timestep compatibility")
+
+    print("  -> PASSED: BUG-01 rotation precision regression.")
+
     # -------------------------------------------------------------------------
     # Test 6: Variable dt Scaling
     # -------------------------------------------------------------------------
