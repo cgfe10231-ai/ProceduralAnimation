@@ -24,6 +24,7 @@ Key Capabilities:
 
 from dataclasses import dataclass, field
 import math
+from numbers import Real
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import bpy
@@ -42,6 +43,14 @@ from src.motion.body_kinematics import (
     BodyPoseSnapshot,
     BodyVelocityState,
     BodyMotionState,
+    compute_body_geometric_jacobians,
+)
+from src.motion.forward_dynamics import (
+    InertiaTensor3x3,
+    vec3_add,
+    vec3_sub,
+    vec3_scale,
+    vec3_cross,
 )
 
 
@@ -901,3 +910,505 @@ def enrich_motion_state_with_inertia(
     motion_state.params["spin_angular_momentum"] = inertia_state.spin_angular_momentum_total
     motion_state.params["orbital_angular_momentum"] = inertia_state.orbital_angular_momentum_total
     return motion_state
+
+
+# [INTRODUCED 2026-11-29T16:05:33+08:00]
+# TASK: 7D-3
+# FUNCTION: compute_body_centroidal_momentum_matrix
+# PURPOSE: Map existing generalized velocities to world linear
+#          and whole-body-CoM angular momentum.
+# REASON: Reuse measured inertia and 7D-2 geometric Jacobians.
+def compute_body_centroidal_momentum_matrix(
+    snapshot: BodyPoseSnapshot,
+    inertia: WholeBodyInertiaState,
+    mass_distribution: Optional[BodyMassDistribution] = None,
+):
+    """Return (columns, linear_columns, angular_columns).
+
+    All three outputs preserve the exact 7D-2 column order.
+    Each momentum column is a world-space three-vector.
+
+    Angular momentum is about the whole-body CoM.
+
+    Consumes existing evaluated inertia; never samples Blender
+    or substitutes nominal-length segment inertia.
+
+    This is an instantaneous geometric mapping, not an
+    actuation, contact-feasibility or torque solver.
+    """
+    if not isinstance(snapshot, BodyPoseSnapshot):
+        raise TypeError("Expected BodyPoseSnapshot")
+
+    if not isinstance(inertia, WholeBodyInertiaState):
+        raise TypeError("Expected WholeBodyInertiaState")
+
+    dist = (
+        DEMPSTER_WINTER_15_SEGMENT_MODEL
+        if mass_distribution is None
+        else mass_distribution
+    )
+
+    if not isinstance(dist, BodyMassDistribution):
+        raise TypeError("Expected BodyMassDistribution")
+
+    if (
+        type(snapshot.frame) is not int
+        or type(inertia.frame) is not int
+        or snapshot.frame != inertia.frame
+    ):
+        raise ValueError("Snapshot and inertia frame mismatch")
+
+    for value in (snapshot.time_sec, inertia.time_sec):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+            or value < 0.0
+        ):
+            raise ValueError("Invalid momentum source timestamp")
+
+    if abs(snapshot.time_sec - inertia.time_sec) > 1e-9:
+        raise ValueError("Snapshot and inertia timestamp mismatch")
+
+    if (
+        inertia.reference_frame != "WORLD_Z_UP"
+        or inertia.reference_point != "WHOLE_BODY_COM"
+    ):
+        raise ValueError("Invalid inertia reference convention")
+
+    columns, jv, jw, jc = compute_body_geometric_jacobians(
+        snapshot, dist
+    )
+
+    mass = dist.total_mass_kg
+
+    if (
+        isinstance(inertia.total_mass_kg, bool)
+        or not isinstance(inertia.total_mass_kg, Real)
+        or not math.isfinite(inertia.total_mass_kg)
+        or not math.isclose(
+            inertia.total_mass_kg, mass,
+            rel_tol=1e-9, abs_tol=1e-9,
+        )
+    ):
+        raise ValueError("Whole-body inertia mass mismatch")
+
+    ids = {s.segment_id for s in dist.segments}
+
+    if (
+        set(inertia.segments) != ids
+        or set(snapshot.segment_orientations) != ids
+    ):
+        raise ValueError("Momentum source segment identity mismatch")
+
+    if (
+        len(inertia.com_world) != 3
+        or not all(math.isfinite(v) for v in inertia.com_world)
+        or math.dist(inertia.com_world, snapshot.com_world) > 1e-5
+    ):
+        raise ValueError("Momentum source CoM mismatch")
+
+    locked = inertia.inertia_tensor_body_com
+
+    if not isinstance(locked, InertiaTensor):
+        raise TypeError("Expected whole-body InertiaTensor")
+
+    if (
+        not all(
+            math.isfinite(v)
+            for row in locked.to_tuple()
+            for v in row
+        )
+        or not locked.is_positive_definite(tol=0.0)
+    ):
+        raise ValueError("Invalid locked inertia tensor")
+
+    accumulated = InertiaTensor.zero()
+    validated_segments = {}
+
+    for spec in dist.segments:
+        sid = spec.segment_id
+        segment = inertia.segments[sid]
+        expected_mass = spec.mass_ratio * mass
+
+        if not isinstance(segment, SegmentInertiaState):
+            raise TypeError(f"Invalid inertia segment: {sid}")
+
+        if (
+            segment.segment_id != sid
+            or segment.bone_name != spec.bone_name
+        ):
+            raise ValueError(f"Inertia segment identity mismatch: {sid}")
+
+        if (
+            isinstance(segment.mass_kg, bool)
+            or not isinstance(segment.mass_kg, Real)
+            or not math.isfinite(segment.mass_kg)
+            or segment.mass_kg <= 0.0
+            or not math.isclose(
+                segment.mass_kg, expected_mass,
+                rel_tol=1e-9, abs_tol=1e-9,
+            )
+        ):
+            raise ValueError(f"Inertia segment mass mismatch: {sid}")
+
+        for values in (
+            segment.world_com,
+            segment.displacement_from_body_com,
+        ):
+            if (
+                len(values) != 3
+                or not all(math.isfinite(v) for v in values)
+            ):
+                raise ValueError(f"Invalid inertia geometry: {sid}")
+
+        position = snapshot.segment_positions[sid]
+        offset = vec3_sub(position, snapshot.com_world)
+
+        if (
+            math.dist(segment.world_com, position) > 1e-5
+            or math.dist(
+                segment.displacement_from_body_com, offset
+            ) > 1e-5
+        ):
+            raise ValueError(f"Inertia segment geometry mismatch: {sid}")
+
+        local_tensor = segment.local_inertia
+        world_tensor = segment.world_inertia_com
+        shifted_tensor = segment.world_inertia_body_com
+
+        for tensor in (
+            local_tensor, world_tensor, shifted_tensor
+        ):
+            if not isinstance(tensor, InertiaTensor):
+                raise TypeError(f"Invalid segment tensor type: {sid}")
+
+            if (
+                not all(
+                    math.isfinite(v)
+                    for row in tensor.to_tuple()
+                    for v in row
+                )
+                or not tensor.is_positive_definite(tol=0.0)
+            ):
+                raise ValueError(f"Invalid segment inertia tensor: {sid}")
+
+        # Check the existing inertia result against the
+        # current evaluated orientation, without regenerating
+        # segment mass, dimensions or local inertia.
+        rotation = Matrix(
+            snapshot.bone_world_matrices[spec.bone_name]
+        ).to_3x3().to_quaternion().normalized()
+
+        q = snapshot.segment_orientations[sid]
+
+        if (
+            len(q) != 4
+            or not all(math.isfinite(v) for v in q)
+            or abs(math.hypot(*q) - 1.0) > 1e-6
+        ):
+            raise ValueError(f"Invalid segment orientation: {sid}")
+
+        if min(
+            math.dist(q, tuple(rotation)),
+            math.dist(q, tuple(-v for v in rotation)),
+        ) > 1e-5:
+            raise ValueError(f"Segment orientation mismatch: {sid}")
+
+        expected_world = local_tensor.rotate(
+            rotation.to_matrix()
+        )
+
+        expected_shifted = world_tensor.parallel_axis(
+            segment.mass_kg,
+            segment.displacement_from_body_com,
+        )
+
+        for actual, expected in (
+            (world_tensor, expected_world),
+            (shifted_tensor, expected_shifted),
+        ):
+            if not all(
+                math.isclose(
+                    a, b,
+                    rel_tol=1e-5, abs_tol=1e-6,
+                )
+                for row_a, row_b in zip(
+                    actual.to_tuple(), expected.to_tuple()
+                )
+                for a, b in zip(row_a, row_b)
+            ):
+                raise ValueError(f"Inertia tensor geometry mismatch: {sid}")
+
+        accumulated = accumulated + shifted_tensor
+
+        validated_segments[sid] = (
+            segment.mass_kg,
+            offset,
+            InertiaTensor3x3.from_matrix(
+                world_tensor.to_tuple()
+            ),
+        )
+
+    if not all(
+        math.isclose(a, b, rel_tol=1e-5, abs_tol=1e-6)
+        for row_a, row_b in zip(
+            accumulated.to_tuple(), locked.to_tuple()
+        )
+        for a, b in zip(row_a, row_b)
+    ):
+        raise ValueError("Whole-body inertia aggregate mismatch")
+
+    linear_columns = tuple(
+        vec3_scale(column, mass)
+        for column in jc
+    )
+
+    angular_columns = []
+
+    for j in range(len(columns)):
+        contributions = []
+
+        for sid, (m, offset, tensor) in validated_segments.items():
+            spin = tensor.multiply_vec(jw[sid][j])
+
+            relative_linear = vec3_sub(
+                jv[sid][j], jc[j]
+            )
+
+            orbital = vec3_cross(
+                offset,
+                vec3_scale(relative_linear, m),
+            )
+
+            contributions.append(
+                vec3_add(spin, orbital)
+            )
+
+        angular_columns.append(tuple(
+            math.fsum(v[i] for v in contributions)
+            for i in range(3)
+        ))
+
+    angular_columns = tuple(angular_columns)
+
+    if not all(
+        math.isfinite(v)
+        for column in (*linear_columns, *angular_columns)
+        for v in column
+    ):
+        raise ValueError("Non-finite centroidal momentum matrix")
+
+    # Check the geometric base block against the existing
+    # locked inertia. Do not replace computed columns with
+    # analytical values merely to satisfy the assertion.
+    axes = (
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 1.0),
+    )
+    d = vec3_sub(
+        snapshot.com_world, snapshot.root_position
+    )
+
+    locked_solver = InertiaTensor3x3.from_matrix(
+        locked.to_tuple()
+    )
+
+    for k, axis in enumerate(axes):
+        comparisons = (
+            (linear_columns[k], vec3_scale(axis, mass)),
+            (angular_columns[k], (0.0, 0.0, 0.0)),
+            (
+                linear_columns[k + 3],
+                vec3_scale(vec3_cross(axis, d), mass),
+            ),
+            (
+                angular_columns[k + 3],
+                locked_solver.multiply_vec(axis),
+            ),
+        )
+
+        for actual, expected in comparisons:
+            if not all(
+                math.isclose(
+                    a, b,
+                    rel_tol=1e-5, abs_tol=1e-4,
+                )
+                for a, b in zip(actual, expected)
+            ):
+                raise ValueError(
+                    "Centroidal floating-base block mismatch"
+                )
+
+    return columns, linear_columns, angular_columns
+
+
+# [INTRODUCED 2026-11-29T16:05:33+08:00]
+# TASK: 7D-3
+# FUNCTION: resolve_root_velocity_for_centroidal_momentum
+# PURPOSE: Resolve candidate floating-base velocities for
+#          prescribed internal rates and centroidal momentum.
+# REASON: Separate rigid-base and articulated contributions
+#         without adding another dynamics solver.
+def resolve_root_velocity_for_centroidal_momentum(
+    snapshot: BodyPoseSnapshot,
+    inertia: WholeBodyInertiaState,
+    internal_rates: Sequence[float],
+    target_com_velocity_world: Sequence[float],
+    target_angular_momentum_world: Sequence[float],
+    mass_distribution: Optional[BodyMassDistribution] = None,
+):
+    """Resolve a geometric candidate, not an executed pose.
+
+    internal_rates follows CMM columns[6:] exactly:
+    pelvis translation followed by all internal tangent rates.
+
+    The returned generalized velocity has 63 components.
+    No ROM, IK, contact or actuator feasibility is asserted.
+    """
+    for name, values, length in (
+        ("internal_rates", internal_rates, 57),
+        ("target_com_velocity_world",
+         target_com_velocity_world, 3),
+        ("target_angular_momentum_world",
+         target_angular_momentum_world, 3),
+    ):
+        if (
+            not isinstance(values, Sequence)
+            or isinstance(values, (str, bytes, bytearray))
+            or len(values) != length
+        ):
+            raise ValueError(f"Invalid {name} dimensions")
+
+        if any(
+            isinstance(v, bool)
+            or not isinstance(v, Real)
+            or not math.isfinite(v)
+            for v in values
+        ):
+            raise ValueError(f"Invalid {name} components")
+
+    columns, linear, angular = (
+        compute_body_centroidal_momentum_matrix(
+            snapshot, inertia, mass_distribution
+        )
+    )
+
+    rates = tuple(float(v) for v in internal_rates)
+
+    mass = inertia.total_mass_kg
+
+    target_p = vec3_scale(
+        target_com_velocity_world, mass
+    )
+    target_h = tuple(
+        float(v) for v in target_angular_momentum_world
+    )
+
+    p_internal = tuple(
+        math.fsum(
+            linear[j + 6][i] * rate
+            for j, rate in enumerate(rates)
+        )
+        for i in range(3)
+    )
+
+    h_internal = tuple(
+        math.fsum(
+            angular[j + 6][i] * rate
+            for j, rate in enumerate(rates)
+        )
+        for i in range(3)
+    )
+
+    if not all(
+        math.isfinite(v)
+        for v in (
+            *target_p, *target_h,
+            *p_internal, *h_internal,
+        )
+    ):
+        raise ValueError("Non-finite momentum decomposition")
+
+    locked = InertiaTensor3x3.from_matrix(
+        inertia.inertia_tensor_body_com.to_tuple()
+    )
+
+    # Existing solver: do not implement a second inverse.
+    root_omega = locked.solve_angular_velocity(
+        vec3_sub(target_h, h_internal)
+    )
+
+    equivalent_omega = locked.solve_angular_velocity(
+        target_h
+    )
+
+    root_rotational_p = tuple(
+        math.fsum(
+            linear[j + 3][i] * root_omega[j]
+            for j in range(3)
+        )
+        for i in range(3)
+    )
+
+    root_v = tuple(
+        (
+            target_p[i]
+            - p_internal[i]
+            - root_rotational_p[i]
+        ) / mass
+        for i in range(3)
+    )
+
+    nu = (*root_v, *root_omega, *rates)
+
+    achieved_p = tuple(
+        math.fsum(
+            column[i] * rate
+            for column, rate in zip(linear, nu)
+        )
+        for i in range(3)
+    )
+
+    achieved_h = tuple(
+        math.fsum(
+            column[i] * rate
+            for column, rate in zip(angular, nu)
+        )
+        for i in range(3)
+    )
+
+    if not all(
+        math.isfinite(v)
+        for v in (
+            *nu, *equivalent_omega,
+            *achieved_p, *achieved_h,
+        )
+    ):
+        raise ValueError("Non-finite resolved root velocity")
+
+    for actual, expected in (
+        (achieved_p, target_p),
+        (achieved_h, target_h),
+    ):
+        if not all(
+            math.isclose(
+                a, b,
+                rel_tol=1e-5, abs_tol=1e-4,
+            )
+            for a, b in zip(actual, expected)
+        ):
+            raise ValueError(
+                "Centroidal momentum resolution residual"
+            )
+
+    return {
+        "columns": columns,
+        "generalized_velocity": nu,
+        "internal_linear_momentum": p_internal,
+        "internal_angular_momentum": h_internal,
+        "equivalent_angular_velocity_world": equivalent_omega,
+        "achieved_linear_momentum": achieved_p,
+        "achieved_angular_momentum": achieved_h,
+    }
