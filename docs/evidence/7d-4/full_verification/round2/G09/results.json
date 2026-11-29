@@ -1,0 +1,29 @@
+{
+  "id": "G09",
+  "unit": "unittest_method",
+  "planned": 6,
+  "planned_round2": 6,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_case_a_normal_walk_contact_state_ownership": "NOT_RUN",
+    "test_case_b_planned_vs_actual_contact_position_discrepancy": "NOT_RUN",
+    "test_case_c_contact_failure_broken_stance_preserved": "NOT_RUN",
+    "test_case_d_upper_limb_contact_preservation": "NOT_RUN",
+    "test_case_e_action_chain_final_state_preservation": "NOT_RUN",
+    "test_original_boundary_condition_failure_exposure": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 6,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

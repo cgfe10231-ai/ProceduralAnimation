@@ -1,0 +1,40 @@
+{
+  "id": "G17",
+  "unit": "historical_case",
+  "planned": 17,
+  "planned_round2": 17,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "C01": "NOT_RUN",
+    "C02": "NOT_RUN",
+    "C03": "NOT_RUN",
+    "C04": "NOT_RUN",
+    "C05": "NOT_RUN",
+    "C06": "NOT_RUN",
+    "C07": "NOT_RUN",
+    "C08": "NOT_RUN",
+    "C09": "NOT_RUN",
+    "C10": "NOT_RUN",
+    "C11": "NOT_RUN",
+    "C12": "NOT_RUN",
+    "C13": "NOT_RUN",
+    "C14": "NOT_RUN",
+    "C15": "NOT_RUN",
+    "C16": "NOT_RUN",
+    "10C_RETIREMENT_C4_T07_T09": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 17,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

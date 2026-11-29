@@ -1,0 +1,36 @@
+{
+  "id": "F04",
+  "unit": "historical_case",
+  "planned": 13,
+  "planned_round2": 13,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "Test 01": "NOT_RUN",
+    "Test 02": "NOT_RUN",
+    "Test 03": "NOT_RUN",
+    "Test 04": "NOT_RUN",
+    "Test 05": "NOT_RUN",
+    "Test 06": "NOT_RUN",
+    "Test 07": "NOT_RUN",
+    "Test 08": "NOT_RUN",
+    "Test 09": "NOT_RUN",
+    "Test 10": "NOT_RUN",
+    "Test 11": "NOT_RUN",
+    "Test 12": "NOT_RUN",
+    "Test 13": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 13,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

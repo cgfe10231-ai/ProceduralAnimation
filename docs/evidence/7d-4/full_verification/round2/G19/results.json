@@ -1,0 +1,25 @@
+{
+  "id": "G19",
+  "unit": "historical_case",
+  "planned": 2,
+  "planned_round2": 2,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "scene1_bridge_mixed_retry": "NOT_RUN",
+    "scene2_terrain_bilateral": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 2,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

@@ -1,0 +1,39 @@
+{
+  "id": "G02",
+  "unit": "unittest_method",
+  "planned": 16,
+  "planned_round2": 16,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_t01_real_standing_double_support": "NOT_RUN",
+    "test_t02_real_independent_arm_ik_creates_no_force_contact": "NOT_RUN",
+    "test_t03_lifecycle_exclusion_matrix": "NOT_RUN",
+    "test_t04_excludes_unverified_and_geometrically_invalid_contacts": "NOT_RUN",
+    "test_t05_airborne_and_empty_contact_sets": "NOT_RUN",
+    "test_t06_synthetic_unilateral_hand_contact": "NOT_RUN",
+    "test_t07_floor_slope_and_wall_keep_distinct_world_geometry": "NOT_RUN",
+    "test_t08_static_friction_surface_identity_and_support_flag": "NOT_RUN",
+    "test_t09_signed_distance_with_asymmetric_limits": "NOT_RUN",
+    "test_t10_world_translation_changes_only_constraint_positions": "NOT_RUN",
+    "test_t11_world_rotation_preserves_constraint_covariance": "NOT_RUN",
+    "test_t12_rejects_invalid_structure_and_contact_identity": "NOT_RUN",
+    "test_t13_rejects_non_finite_and_nonphysical_input_values": "NOT_RUN",
+    "test_t14_effective_grasp_is_rejected_without_partial_results": "NOT_RUN",
+    "test_t15_sorted_constraints_feed_existing_wrench_mapping": "NOT_RUN",
+    "test_t16_deterministic_immutable_and_read_only": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 16,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

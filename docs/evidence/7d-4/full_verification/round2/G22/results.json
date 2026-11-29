@@ -1,0 +1,35 @@
+{
+  "id": "G22",
+  "unit": "runner_suite",
+  "planned": 12,
+  "planned_round2": 12,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "motion_walk_r3b2": "NOT_RUN",
+    "motion_run_r3b2": "NOT_RUN",
+    "motion_sprint_start_r3b2": "NOT_RUN",
+    "motion_sprint_brake_r3b2": "NOT_RUN",
+    "integration_unified_motion": "NOT_RUN",
+    "task7a1_character_playground": "NOT_RUN",
+    "task7a2_p0_teleport_regression": "NOT_RUN",
+    "task7a2_terrain_traversal": "NOT_RUN",
+    "environment_gate01_unit3": "NOT_RUN",
+    "environment_gate01_u3_s1": "NOT_RUN",
+    "environment_gate01_u3_s2": "NOT_RUN",
+    "terrain_planning_contract": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 12,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

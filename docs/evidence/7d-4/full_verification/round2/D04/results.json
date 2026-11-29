@@ -1,0 +1,57 @@
+{
+  "id": "D04",
+  "unit": "unittest_method",
+  "planned": 20,
+  "planned_round2": 7,
+  "launched": true,
+  "status": "FAIL",
+  "exit_code": 1,
+  "reason": null,
+  "cases": {
+    "test_t01_default_off_preserves_7c_source_and_dispatch": "INHERITED_PASS",
+    "test_t02_option_validation_precedes_scene_writes": "INHERITED_PASS",
+    "test_t03_planner_constructs_one_bridge_and_forwards_flag": "INHERITED_PASS",
+    "test_t04_measured_joint_space_bootstrap_does_not_coordinate": "INHERITED_PASS",
+    "test_t05_second_frame_reuses_actual_state_inertia_and_contacts": "INHERITED_PASS",
+    "test_t06_verlet_displacement_and_interval_momentum": "INHERITED_PASS",
+    "test_t07_xyz_euler_tangent_matches_quaternion_centered_difference": "INHERITED_PASS",
+    "test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent": "INHERITED_PASS",
+    "test_t09_nonzero_targets_coordinate_multiple_body_regions": "INHERITED_PASS",
+    "test_t10_redundant_and_repeated_constraints_are_finite": "INHERITED_PASS",
+    "test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence": "INHERITED_PASS",
+    "test_t12_world_and_root_local_hands_use_final_root_once": "INHERITED_PASS",
+    "test_t13_fk_outputs_and_mixed_ik_reservation": "INHERITED_PASS",
+    "test_t14_unknown_and_switching_control_modes_rejected": "PASS",
+    "test_t15_infeasible_rom_uses_existing_joint_validation": "PASS",
+    "test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc": "PASS",
+    "test_t17_one_dynamics_wbc_com_and_inertia_per_frame": "PASS",
+    "test_t18_actual_feedback_uses_tracker_and_interval_not_predictions": "PASS",
+    "test_t19_precommit_rollback_and_post_commit_lockout": "PASS",
+    "test_t20_three_continuous_real_coordinated_production_frames": "FAIL"
+  },
+  "inherited_evidence": {
+    "executed_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+    "evidence_commit": "ddd2df18cab50bab4c32b8e200e693a8cd4e2c1e",
+    "results": "docs/evidence/7d-4/full_verification/round1/D04/results.json",
+    "command": "docs/evidence/7d-4/full_verification/round1/D04/command.json",
+    "stdout": "docs/evidence/7d-4/full_verification/round1/D04/stdout.log",
+    "stderr": "docs/evidence/7d-4/full_verification/round1/D04/stderr.log"
+  },
+  "started_at": "2026-11-29T17:08:40.417899+08:00",
+  "finished_at": "2026-11-29T17:08:45.796478+08:00",
+  "details": {
+    "unittest_reported_tests_run": 7,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "INHERITED_PASS": 13,
+    "PASS": 6,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 1,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 7
+}

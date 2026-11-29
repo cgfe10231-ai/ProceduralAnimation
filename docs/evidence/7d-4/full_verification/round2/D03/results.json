@@ -1,0 +1,43 @@
+{
+  "id": "D03",
+  "unit": "unittest_method",
+  "planned": 12,
+  "planned_round2": 0,
+  "launched": false,
+  "status": "INHERITED_PASS",
+  "exit_code": null,
+  "reason": null,
+  "cases": {
+    "test_t01_matrix_layout": "INHERITED_PASS",
+    "test_t02_locked_body_base_block": "INHERITED_PASS",
+    "test_t03_against_existing_inertia_evaluator": "INHERITED_PASS",
+    "test_t04_actual_fk_motion_difference": "INHERITED_PASS",
+    "test_t05_zero_internal_rates": "INHERITED_PASS",
+    "test_t06_mixed_rate_roundtrip": "INHERITED_PASS",
+    "test_t07_internal_momentum_cancellation": "INHERITED_PASS",
+    "test_t08_pelvis_translation_redundancy": "INHERITED_PASS",
+    "test_t09_invalid_inertia_source": "INHERITED_PASS",
+    "test_t10_invalid_momentum_requests": "INHERITED_PASS",
+    "test_t11_reuse_and_read_only": "INHERITED_PASS",
+    "test_t12_mass_scaling": "INHERITED_PASS"
+  },
+  "inherited_evidence": {
+    "executed_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+    "evidence_commit": "ddd2df18cab50bab4c32b8e200e693a8cd4e2c1e",
+    "results": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "command": "docs/evidence/7d-4/full_verification/round1/D03/command.json",
+    "stdout": "docs/evidence/7d-4/full_verification/round1/D03/stdout.log",
+    "stderr": "docs/evidence/7d-4/full_verification/round1/D03/stderr.log"
+  },
+  "counts": {
+    "INHERITED_PASS": 12,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

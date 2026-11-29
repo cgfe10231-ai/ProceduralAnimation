@@ -1,0 +1,27 @@
+{
+  "id": "G08",
+  "unit": "unittest_method",
+  "planned": 4,
+  "planned_round2": 4,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_case_a_hand_reaching_no_contact_intent": "NOT_RUN",
+    "test_case_b_hand_contact_candidate": "NOT_RUN",
+    "test_case_c_hand_contact_established_within_threshold": "NOT_RUN",
+    "test_case_d_hand_contact_explicit_lock": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 4,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

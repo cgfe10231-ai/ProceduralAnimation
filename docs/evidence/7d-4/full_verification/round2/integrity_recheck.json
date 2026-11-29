@@ -1,0 +1,110 @@
+{
+  "checked_at": "2026-11-29T17:09:21.724357+08:00",
+  "frozen_head": "2354ed53cde56eded627c56c4e42654ed55c0c02",
+  "isolated_checkout": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo",
+  "production_source_unchanged": true,
+  "test_source_unchanged_from_fix_commit": true,
+  "status_markdown_unchanged": true,
+  "isolated_production_and_test_source_unchanged": true,
+  "output": {
+    "count": 404,
+    "all_match": true
+  },
+  "tracked_historical_evidence": {
+    "count": 1324,
+    "all_match": true
+  },
+  "preexisting_untracked": {
+    "count": 15,
+    "all_match": true
+  },
+  "preexisting_ignored": {
+    "count": 680,
+    "all_match": true
+  },
+  "playground": {
+    "source": {
+      "bytes": 234436,
+      "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+    },
+    "isolated_after_execution": {
+      "bytes": 234436,
+      "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+    }
+  },
+  "unchanged_local_heads": [
+    "c7b323833fbe1d34374660b3a70a15f0860f5031 refs/heads/audit/task-10-b-6",
+    "445f0e0ebc6459a69527bab329548a6ad182493d refs/heads/audit/task-10-b-7",
+    "6d9fd089c4a42600c397889e4e5449f9034975d9 refs/heads/audit/task-10-b-8",
+    "f1c5fa231d3f27a9588c5fca6008116c44eafda0 refs/heads/audit/task-10-b-9",
+    "f94532f4cc11295130d116d613f5bc1cf973409a refs/heads/master",
+    "64b2e7978644dc6f144c8ae3511ddf0900b0969f refs/heads/task/10-c-child2",
+    "9f7ad1af04c4a542df0e73843be49eb5f8c55136 refs/heads/task/10-c-child3",
+    "d3d7f135975ac5a2a9b01e2706434d0463a563cd refs/heads/task/10-c-child4",
+    "f2501ddc7d610d554d1e813b13564ea56ce2b51a refs/heads/task/10-c-integration",
+    "d213f00ff552eed755656b264a75e88d94b990c0 refs/heads/task/10-d",
+    "d1e0ef00c92b52c73b5049c59bc729541d6a880c refs/heads/task/11",
+    "c93ca0df4a42224e69c74dd8127d64975eb8b99b refs/heads/task/12",
+    "fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946 refs/heads/task/7b-1",
+    "a92280bbcb2243f0b43edd10b61bbadb39c72869 refs/heads/task/7b-2",
+    "d9862ada5c392080a03efb38ea7f2e90201580d2 refs/heads/task/7b-3",
+    "1cc2a4b18a309723dc5a0cae2a4e981e2e263f82 refs/heads/task/7b-4",
+    "7820fe9aec9d9831ec986ec2e3558777e48c7dc8 refs/heads/task/7c-1",
+    "ebeb58648807d942cb05c8e67ad4848212ba7a2a refs/heads/task/7c-2",
+    "840e6129b94f6e2d5527005b9fedd60980e5f514 refs/heads/task/7c-3",
+    "0082b3d775cb14b61d724432a71c98f3c02a2f16 refs/heads/task/7c-4",
+    "f94532f4cc11295130d116d613f5bc1cf973409a refs/heads/task/7c-5",
+    "71e5e9ad29b6e6e08be42478bc9682214dc34a64 refs/heads/task/7d-1",
+    "4260a7cfdd405c7a13c76a9377dc25ea92124b31 refs/heads/task/7d-2",
+    "f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464 refs/heads/task/7d-3",
+    "2354ed53cde56eded627c56c4e42654ed55c0c02 refs/heads/task/7d-4",
+    "dcf305738aa9191daeab0f002f97cf4975c12498 refs/heads/waiting-split"
+  ],
+  "unchanged_remote_refs_before_evidence_push": [
+    [
+      "0082b3d775cb14b61d724432a71c98f3c02a2f16",
+      "refs/heads/task/7c-4"
+    ],
+    [
+      "4260a7cfdd405c7a13c76a9377dc25ea92124b31",
+      "refs/heads/task/7d-2"
+    ],
+    [
+      "71e5e9ad29b6e6e08be42478bc9682214dc34a64",
+      "refs/heads/task/7d-1"
+    ],
+    [
+      "7820fe9aec9d9831ec986ec2e3558777e48c7dc8",
+      "refs/heads/task/7c-1"
+    ],
+    [
+      "840e6129b94f6e2d5527005b9fedd60980e5f514",
+      "refs/heads/task/7c-3"
+    ],
+    [
+      "ddd2df18cab50bab4c32b8e200e693a8cd4e2c1e",
+      "refs/heads/task/7d-4"
+    ],
+    [
+      "ebeb58648807d942cb05c8e67ad4848212ba7a2a",
+      "refs/heads/task/7c-2"
+    ],
+    [
+      "f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464",
+      "refs/heads/task/7d-3"
+    ],
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "HEAD"
+    ],
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "refs/heads/master"
+    ],
+    [
+      "f94532f4cc11295130d116d613f5bc1cf973409a",
+      "refs/heads/task/7c-5"
+    ]
+  ],
+  "planned_new_evidence_root": "docs/evidence/7d-4/full_verification/round2/"
+}

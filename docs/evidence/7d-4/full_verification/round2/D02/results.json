@@ -1,0 +1,43 @@
+{
+  "id": "D02",
+  "unit": "unittest_method",
+  "planned": 12,
+  "planned_round2": 0,
+  "launched": false,
+  "status": "INHERITED_PASS",
+  "exit_code": null,
+  "reason": null,
+  "cases": {
+    "test_t01_column_order_and_segment_layout": "INHERITED_PASS",
+    "test_t02_root_translation_is_world_basis": "INHERITED_PASS",
+    "test_t03_root_rotation_with_full_spatial_pose": "INHERITED_PASS",
+    "test_t04_pelvis_translation_uses_parent_rest_axes": "INHERITED_PASS",
+    "test_t05_arm_rotation_stays_in_its_branch": "INHERITED_PASS",
+    "test_t06_spine_rotation_affects_upper_body_only": "INHERITED_PASS",
+    "test_t07_leg_rotations_include_own_segment_and_descendants": "INHERITED_PASS",
+    "test_t08_centered_differences_for_all_63_columns": "INHERITED_PASS",
+    "test_t09_centered_differences_on_real_fk_arm": "INHERITED_PASS",
+    "test_t10_com_mass_weighting_and_total_mass_invariance": "INHERITED_PASS",
+    "test_t11_invalid_snapshot_contracts_are_rejected": "INHERITED_PASS",
+    "test_t12_read_only_geometry_with_reserved_ik": "INHERITED_PASS"
+  },
+  "inherited_evidence": {
+    "executed_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+    "evidence_commit": "ddd2df18cab50bab4c32b8e200e693a8cd4e2c1e",
+    "results": "docs/evidence/7d-4/full_verification/round1/D02/results.json",
+    "command": "docs/evidence/7d-4/full_verification/round1/D02/command.json",
+    "stdout": "docs/evidence/7d-4/full_verification/round1/D02/stdout.log",
+    "stderr": "docs/evidence/7d-4/full_verification/round1/D02/stderr.log"
+  },
+  "counts": {
+    "INHERITED_PASS": 12,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

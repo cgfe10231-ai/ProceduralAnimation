@@ -1,0 +1,23 @@
+test_t14_unknown_and_switching_control_modes_rejected (__main__.TestTask7D4DynamicCoordination.test_t14_unknown_and_switching_control_modes_rejected) ... C:\Users\64701\AppData\Local\Temp\procedural-7d4-round2-dnd0efjw\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t15_infeasible_rom_uses_existing_joint_validation (__main__.TestTask7D4DynamicCoordination.test_t15_infeasible_rom_uses_existing_joint_validation) ... ok
+test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc (__main__.TestTask7D4DynamicCoordination.test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc) ... ok
+test_t17_one_dynamics_wbc_com_and_inertia_per_frame (__main__.TestTask7D4DynamicCoordination.test_t17_one_dynamics_wbc_com_and_inertia_per_frame) ... ok
+test_t18_actual_feedback_uses_tracker_and_interval_not_predictions (__main__.TestTask7D4DynamicCoordination.test_t18_actual_feedback_uses_tracker_and_interval_not_predictions) ... ok
+test_t19_precommit_rollback_and_post_commit_lockout (__main__.TestTask7D4DynamicCoordination.test_t19_precommit_rollback_and_post_commit_lockout) ... ok
+test_t20_three_continuous_real_coordinated_production_frames (__main__.TestTask7D4DynamicCoordination.test_t20_three_continuous_real_coordinated_production_frames) ... FAIL
+
+======================================================================
+FAIL: test_t20_three_continuous_real_coordinated_production_frames (__main__.TestTask7D4DynamicCoordination.test_t20_three_continuous_real_coordinated_production_frames)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round2-dnd0efjw\repo\tests\verify_task7d4_dynamic_coordination.py", line 731, in test_t20_three_continuous_real_coordinated_production_frames
+    self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["shin.L"]) for rates in joint_motions))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.324s
+
+FAILED (failures=1)

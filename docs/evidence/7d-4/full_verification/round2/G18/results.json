@@ -1,0 +1,26 @@
+{
+  "id": "G18",
+  "unit": "historical_case",
+  "planned": 3,
+  "planned_round2": 3,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "chained_walk_plus_terrain": "NOT_RUN",
+    "run_and_sprint_chain": "NOT_RUN",
+    "reset_unequal_dt_retry": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 3,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

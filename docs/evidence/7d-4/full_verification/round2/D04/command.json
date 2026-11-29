@@ -1,0 +1,28 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo\\tests\\verify_task7d4_dynamic_coordination.py",
+    "--",
+    "--failfast",
+    "TestTask7D4DynamicCoordination.test_t14_unknown_and_switching_control_modes_rejected",
+    "TestTask7D4DynamicCoordination.test_t15_infeasible_rom_uses_existing_joint_validation",
+    "TestTask7D4DynamicCoordination.test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc",
+    "TestTask7D4DynamicCoordination.test_t17_one_dynamics_wbc_com_and_inertia_per_frame",
+    "TestTask7D4DynamicCoordination.test_t18_actual_feedback_uses_tracker_and_interval_not_predictions",
+    "TestTask7D4DynamicCoordination.test_t19_precommit_rollback_and_post_commit_lockout",
+    "TestTask7D4DynamicCoordination.test_t20_three_continuous_real_coordinated_production_frames"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "executed_head": "2354ed53cde56eded627c56c4e42654ed55c0c02",
+  "started_at": "2026-11-29T17:08:40.417899+08:00"
+}

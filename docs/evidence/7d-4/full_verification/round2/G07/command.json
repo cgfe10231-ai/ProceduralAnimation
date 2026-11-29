@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo\\tests\\verify_task7b3_environment_hand_integration.py",
+    "--",
+    "--failfast"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "frozen_head": "2354ed53cde56eded627c56c4e42654ed55c0c02",
+  "started_at": null,
+  "planned_only": true,
+  "round1_command": "docs/evidence/7d-4/full_verification/round1/G07/command.json",
+  "not_launched_for_inherited_cases": false
+}

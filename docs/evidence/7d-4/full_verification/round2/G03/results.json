@@ -1,0 +1,43 @@
+{
+  "id": "G03",
+  "unit": "unittest_method",
+  "planned": 20,
+  "planned_round2": 20,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_t01_real_stationary_body_zero_change_mapping": "NOT_RUN",
+    "test_t02_real_body_with_existing_dynamics_single_step": "NOT_RUN",
+    "test_t03_three_dimensional_pure_translation": "NOT_RUN",
+    "test_t04_non_axis_aligned_full_rotation": "NOT_RUN",
+    "test_t05_preserves_independent_roll_pitch_and_yaw": "NOT_RUN",
+    "test_t06_large_angles_and_near_singular_pitch": "NOT_RUN",
+    "test_t07_quaternion_double_cover": "NOT_RUN",
+    "test_t08_world_translation_covariance": "NOT_RUN",
+    "test_t09_world_rotation_covariance": "NOT_RUN",
+    "test_t10_root_com_reconstruction_invariant": "NOT_RUN",
+    "test_t11_actual_acceleration_is_separate_from_command": "NOT_RUN",
+    "test_t12_rejects_inconsistent_force_torque_velocity_and_momentum": "NOT_RUN",
+    "test_t13_admits_matching_exact_and_approximate_statuses": "NOT_RUN",
+    "test_t14_infeasible_hover_retains_actual_free_fall_step": "NOT_RUN",
+    "test_t15_rejects_nonadvancement_and_status_contradictions": "NOT_RUN",
+    "test_t16_same_source_identity_pose_and_frame_gate": "NOT_RUN",
+    "test_t17_explicit_step_is_independent_of_historical_dt": "NOT_RUN",
+    "test_t18_rejects_raw_bad_numeric_values_and_mass_inertia_changes": "NOT_RUN",
+    "test_t19_real_arm_motion_preserves_equivalent_prediction_boundary": "NOT_RUN",
+    "test_t20_immutable_repeatable_and_no_scene_side_effects": "NOT_RUN"
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 20,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}
