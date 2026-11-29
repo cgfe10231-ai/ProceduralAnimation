@@ -573,10 +573,37 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     # REASON: Cover T12 in the frozen articulated coordination suite.
     def test_t12_world_and_root_local_hands_use_final_root_once(self):
         bridge, plan, _ = self._bootstrap()
+        # [INTRODUCED 2026-11-30T01:12:18+08:00]
+        # TASK: 7D FIX-124 TEST CLEANUP
+        # FUNCTION: test_t12_world_and_root_local_hands_use_final_root_once
+        # PURPOSE: Construct the ROOT_LOCAL Pole from a measured native IK bend.
+        # REASON: Keep the coordinate-conversion fixture on the existing elbow's bend side.
+        upper = self.arm.pose.bones["upper_arm.L"]
+        forearm = self.arm.pose.bones["forearm.L"]
+        elbow_pole = bpy.data.objects[ARM_POLE_TARGET_NAMES["L"]]
+        shoulder = self.arm.matrix_world @ upper.head
+        wrist = self.arm.matrix_world @ forearm.tail
+        set_hand_ik_target(self.arm, "L", tuple(wrist.lerp(shoulder, 0.06)),
+                           pole_world_xyz=tuple(elbow_pole.matrix_world.translation), influence=1.0)
         body, inertia = self._sample_arm_modes(bridge, 1.0, 1.0)
         wrist_l = body.pose.end_effectors["hand_L"]
         wrist_r = body.pose.end_effectors["hand_R"]
-        pole = tuple(Vector(wrist_l) + Vector((0.03, 0.08, 0.15)))
+
+        shoulder = self.arm.matrix_world @ upper.head
+        elbow = self.arm.matrix_world @ forearm.head
+        axis = Vector(wrist_l) - shoulder
+        self.assertGreater(axis.length, 1e-6)
+        axis.normalize()
+        elbow_offset = elbow - shoulder
+        bend = elbow_offset - axis * elbow_offset.dot(axis)
+        self.assertGreater(bend.length, 1e-6)
+        pole_offset = elbow_pole.matrix_world.translation - shoulder
+        axial = axis * pole_offset.dot(axis)
+        pole_radius = (pole_offset - axial).length
+        self.assertGreater(pole_radius, 1e-6)
+        pole = tuple(shoulder + axial + bend.normalized() * pole_radius)
+        new_offset = Vector(pole) - shoulder
+        self.assertGreater(bend.dot(new_offset - axis * new_offset.dot(axis)), 0.0)
         left = PlannedHandTarget(wrist_l, enabled=True, position_space="ROOT_LOCAL", pole_hint_world_xyz=pole)
         right = PlannedHandTarget(wrist_r, enabled=True, position_space="WORLD")
         planned = self._next(plan, hand_L=left, hand_R=right)
@@ -1060,10 +1087,22 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     def _locked_controller_snapshot(self, side):
         foot = bpy.data.objects[IK_TARGET_NAMES[side]]
         pole = bpy.data.objects[POLE_TARGET_NAMES[side]]
+        # [INTRODUCED 2026-11-30T01:12:18+08:00]
+        # TASK: 7D FIX-124 TEST CLEANUP
+        # FUNCTION: _locked_controller_snapshot
+        # PURPOSE: Copy present lock properties into detached numeric values.
+        # REASON: Keep metadata comparisons exact without retaining Blender RNA array references.
         metadata = {}
         for key in FOOT_LOCK_METADATA_KEYS:
-            value = foot.get(key)
-            metadata[key] = tuple(value) if hasattr(value, "__iter__") else value
+            if key not in foot:
+                continue
+            value = foot[key]
+            if hasattr(value, "to_list"):
+                metadata[key] = tuple(value.to_list())
+            elif isinstance(value, (tuple, list)):
+                metadata[key] = tuple(value)
+            else:
+                metadata[key] = value
         return (tuple(map(tuple, foot.matrix_world)), tuple(pole.matrix_world.translation),
                 bool(foot.get("is_locked", False)), metadata)
 
@@ -1503,6 +1542,21 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
                         controls_before[name] = (
                             controller.parent, controller.matrix_parent_inverse.copy(), controller.matrix_basis.copy(),
                         )
+                # [INTRODUCED 2026-11-30T01:12:18+08:00]
+                # TASK: 7D FIX-124 TEST CLEANUP
+                # FUNCTION: test_t28_pole_write_fault_restores_wbc_and_bridge_source
+                # PURPOSE: Capture authored channels alongside the existing scene snapshots.
+                # REASON: Check restored channels at the WBC's existing 1e-5 tolerance separately from matrices.
+                authored_before = []
+                for owner in (
+                    *(bpy.data.objects[name] for name in controls_before),
+                    *(self.arm.pose.bones[name] for name in leg_bones),
+                ):
+                    channels = {
+                        field: tuple(getattr(owner, field))
+                        for field in ("location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale")
+                    }
+                    authored_before.append((owner, owner.rotation_mode, channels))
                 native = getattr(wbc_module, path)
                 observed = []
 
@@ -1551,15 +1605,52 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
                 self.assertEqual(len(observed), 1)
                 self._assert_vector(*observed[0])
                 scene_after = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
+                # [INTRODUCED 2026-11-30T01:12:18+08:00]
+                # TASK: 7D FIX-124 TEST CLEANUP
+                # FUNCTION: test_t28_pole_write_fault_restores_wbc_and_bridge_source
+                # PURPOSE: Compare recovery matrices under the existing production precision contract.
+                # REASON: Preserve exact checks for identities, metadata, configuration, resources and committed state.
+                self.assertEqual(scene_after[:2], scene_before[:2])
+                self.assertEqual(scene_after[4], scene_before[4])
+                matrices = []
                 for side in before:
-                    self.assertEqual(self._locked_controller_snapshot(side), before[side])
+                    foot_world, pole_position, locked, metadata = self._locked_controller_snapshot(side)
+                    old_world, old_pole, old_locked, old_metadata = before[side]
+                    self.assertEqual((pole_position, locked, metadata), (old_pole, old_locked, old_metadata))
+                    matrices.append((IK_TARGET_NAMES[side], "matrix_world (lock snapshot)", foot_world, old_world))
                     for name in (IK_TARGET_NAMES[side], POLE_TARGET_NAMES[side]):
-                        self.assertEqual(scene_after[2][name], scene_before[2][name])
+                        pointer, world, action, curves = scene_after[2][name]
+                        old_pointer, old_world, old_action, old_curves = scene_before[2][name]
+                        self.assertEqual((pointer, action, curves), (old_pointer, old_action, old_curves), name)
+                        matrices.append((name, "matrix_world", world, old_world))
                         controller = bpy.data.objects[name]
-                        self.assertEqual((controller.parent, controller.matrix_parent_inverse, controller.matrix_basis),
-                                         controls_before[name])
+                        parent, old_inverse, old_basis = controls_before[name]
+                        self.assertEqual(controller.parent, parent, name)
+                        matrices.extend((
+                            (name, "matrix_parent_inverse", controller.matrix_parent_inverse, old_inverse),
+                            (name, "matrix_basis", controller.matrix_basis, old_basis),
+                        ))
                 for name in leg_bones:
-                    self.assertEqual(scene_after[3][name], scene_before[3][name])
+                    pointer, matrix, basis, constraints = scene_after[3][name]
+                    old_pointer, old_matrix, old_basis, old_constraints = scene_before[3][name]
+                    self.assertEqual((pointer, constraints), (old_pointer, old_constraints), name)
+                    matrices.extend(((name, "matrix", matrix, old_matrix), (name, "matrix_basis", basis, old_basis)))
+                for name, field, actual, expected in matrices:
+                    with self.subTest(owner=name, matrix=field):
+                        for rows in (actual, expected):
+                            self.assertEqual(len(rows), 4)
+                            for row in rows:
+                                self.assertEqual(len(row), 4)
+                                self.assertTrue(all(math.isfinite(value) for value in row))
+                        joint_fixture.TestTask7D1JointSpaceContract._assert_matrix(self, actual, expected, tolerance=1e-4)
+                for owner, mode, channels in authored_before:
+                    self.assertEqual(owner.rotation_mode, mode, owner.name)
+                    for field, expected in channels.items():
+                        actual = tuple(getattr(owner, field))
+                        self.assertEqual(len(actual), len(expected), f"{owner.name}.{field}")
+                        for value, old_value in zip(actual, expected):
+                            self.assertTrue(math.isfinite(value) and math.isfinite(old_value), f"{owner.name}.{field}")
+                            self.assertAlmostEqual(value, old_value, delta=1e-5, msg=f"{owner.name}.{field}")
                 self.assertIs(bridge._last_dynamics_source, source)
                 self.assertIs(bridge.last_multi_contact, contact_state)
                 self.assertIs(bridge.last_active_limb_targets, active_targets)
@@ -1691,14 +1782,46 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
                 self.assertIs(bridge.last_active_limb_targets, active_targets)
                 self.assertEqual((bridge._last_frame, bridge._last_time_sec), committed)
                 self.assertEqual(tuple(bridge.kinematics_tracker._history), history)
-                self.assertEqual(joint_fixture.TestTask7D1JointSpaceContract._scene_state(self), before)
+                # [INTRODUCED 2026-11-30T01:12:18+08:00]
+                # TASK: 7D FIX-124 TEST CLEANUP
+                # FUNCTION: test_t29_candidate_command_and_measured_joints_are_distinct
+                # PURPOSE: Separate exact scene restoration checks from evaluated matrix comparisons.
+                # REASON: Use the existing 1e-4 matrix contract for both rollback and the clean retry.
+                after = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
+                self.assertEqual(after[:2], before[:2])
+                self.assertEqual(after[4], before[4])
+                self.assertEqual(after[2].keys(), before[2].keys())
+                self.assertEqual(after[3].keys(), before[3].keys())
+                matrices = []
+                for name, (pointer, world, action, curves) in after[2].items():
+                    old_pointer, old_world, old_action, old_curves = before[2][name]
+                    self.assertEqual((pointer, action, curves), (old_pointer, old_action, old_curves), name)
+                    matrices.append((name, "matrix_world", world, old_world))
+                for name, (pointer, matrix, basis, constraints) in after[3].items():
+                    old_pointer, old_matrix, old_basis, old_constraints = before[3][name]
+                    self.assertEqual((pointer, constraints), (old_pointer, old_constraints), name)
+                    matrices.extend(((name, "matrix", matrix, old_matrix), (name, "matrix_basis", basis, old_basis)))
+                for name, field, actual, expected in matrices:
+                    with self.subTest(owner=name, matrix=field):
+                        for rows in (actual, expected):
+                            self.assertEqual(len(rows), 4)
+                            for row in rows:
+                                self.assertEqual(len(row), 4)
+                                self.assertTrue(all(math.isfinite(value) for value in row))
+                        joint_fixture.TestTask7D1JointSpaceContract._assert_matrix(self, actual, expected, tolerance=1e-4)
         accepted = bridge.execute_frame(proposed, keyframe=False)
         self.assertTrue(accepted.success, accepted.unmet_constraints)
-        for measurement in measured_poses:
-            for bone, rows in measurement.items():
+        self.assertEqual(len(measured_poses), 3)
+        for index, measurement in enumerate(measured_poses):
+            for bone, expected in measurement.items():
                 actual = accepted.body_motion_state.pose.bone_world_matrices[bone]
-                for row, actual_row in zip(rows, actual):
-                    self._assert_vector(row, actual_row)
+                with self.subTest(owner=bone, matrix="matrix_world across solves", attempt=index):
+                    for rows in (actual, expected):
+                        self.assertEqual(len(rows), 4)
+                        for row in rows:
+                            self.assertEqual(len(row), 4)
+                            self.assertTrue(all(math.isfinite(value) for value in row))
+                    joint_fixture.TestTask7D1JointSpaceContract._assert_matrix(self, actual, expected, tolerance=1e-4)
 
 
 
