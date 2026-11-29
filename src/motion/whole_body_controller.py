@@ -115,6 +115,13 @@ class WholeBodyControlTargets:
 
     root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
 
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: WholeBodyControlTargets.leg_ik_seed_rotations_deg
+    # PURPOSE: Carry optional candidate thigh and shin Euler seeds in degrees.
+    # REASON: Keep native IK input separate from generic FK and preserve positional construction.
+    leg_ik_seed_rotations_deg: Optional[Dict[str, Tuple[float, float, float]]] = None
+
     # Fluent Builder Helpers
     def set_hand(
         self,
@@ -769,6 +776,21 @@ class WholeBodyController:
         # ---------------------------------------------------------------------
         # 3. Leg IK Dispatch (Left and Right)
         # ---------------------------------------------------------------------
+        # [INTRODUCED 2026-11-30T00:34:12+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: WholeBodyController._execute_frame_dispatch
+        # PURPOSE: Seed both native leg chains before either leg dispatches.
+        # REASON: Prevent per-leg fixed prebend from overwriting the coordinated inputs.
+        prebend_kwargs = {}
+        seeds = targets.leg_ik_seed_rotations_deg
+        if seeds is not None:
+            for side in ("L", "R"):
+                for bone in (f"thigh.{side}", f"shin.{side}"):
+                    pose_bone = arm.pose.bones[bone]
+                    pose_bone.rotation_mode = "XYZ"
+                    pose_bone.rotation_euler = Euler(tuple(math.radians(v) for v in seeds[bone]), "XYZ")
+            prebend_kwargs["use_legacy_prebend"] = False
+
         leg_targets = [("L", targets.foot_L), ("R", targets.foot_R)]
         for side, foot_tgt in leg_targets:
             if foot_tgt is not None and foot_tgt.enabled and foot_tgt.weight > 0.0:
@@ -781,7 +803,7 @@ class WholeBodyController:
                 # FUNCTION: WholeBodyController._execute_frame_dispatch
                 # PURPOSE: Forward the world Pole through all leg paths.
                 # REASON: Use the existing WBC transaction and keep legacy calls unchanged when omitted.
-                pole_kwargs = {}
+                pole_kwargs = dict(prebend_kwargs)
                 if foot_tgt.pole_hint_world_xyz is not None:
                     pole_kwargs["pole_world_xyz"] = foot_tgt.pole_hint_world_xyz
 
@@ -835,7 +857,7 @@ class WholeBodyController:
                         evaluate_foot_support(arm, side, **pole_kwargs)
                 else:
                     if was_locked:
-                        unlock_foot_contact(arm, side, reparent_to_root=False)
+                        unlock_foot_contact(arm, side, reparent_to_root=False, **prebend_kwargs)
                     set_foot_ik_target(
                         arm,
                         side,

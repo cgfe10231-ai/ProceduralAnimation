@@ -30,6 +30,8 @@ from src.motion.kinematic_bridge import (
     coordinate_articulated_planned_pose,
 )
 from src.motion.terrain_walk import TerrainWalkAction
+from src.rig import foot_contact as foot_contact_module
+from src.rig import ik as leg_ik_module
 from src.rig.arm_ik import (
     ARM_IK_TARGET_NAMES, ARM_POLE_TARGET_NAMES, set_arm_ik_influence, set_hand_ik_target,
 )
@@ -168,12 +170,26 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     # PURPOSE: Verify unchanged default and 7C dynamics paths.
     # REASON: Cover T01 in the frozen articulated coordination suite.
     def test_t01_default_off_preserves_7c_source_and_dispatch(self):
-        with patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordinate:
+        # [INTRODUCED 2026-11-30T00:35:35+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t01_default_off_preserves_7c_source_and_dispatch
+        # PURPOSE: Observe real legacy fixed prebend while coordination is disabled.
+        # REASON: Verify the new seed path does not replace the historical bilateral defaults.
+        with (
+            patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordinate,
+            patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                         wraps=foot_contact_module._apply_ik_prebend_hint) as prebend,
+        ):
             bridge, plan, first = self._bootstrap(enabled=False)
             implicit = KinematicBridgeExecutor(self.arm, self.root)
             self.assertIs(implicit.enable_articulated_coordination, False)
             second = bridge.execute_frame(self._next(plan), keyframe=False)
             coordinate.assert_not_called()
+            prebend.assert_called()
+        for side in ("L", "R"):
+            for bone, angle in (("thigh", 2.0), ("shin", -4.0), ("foot", 0.0)):
+                self._assert_vector(self.arm.pose.bones[f"{bone}.{side}"].rotation_euler,
+                                    (math.radians(angle), 0.0, 0.0))
         for result in (first, second):
             self.assertIsNone(result.articulated_coordination)
             self.assertIsNone(result.body_motion_state.pose.bone_world_matrices)
@@ -238,9 +254,23 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     # PURPOSE: Verify the initial committed snapshot and measured inertia without a coordination call.
     # REASON: Cover T04 in the frozen articulated coordination suite.
     def test_t04_measured_joint_space_bootstrap_does_not_coordinate(self):
-        with patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordination:
+        # [INTRODUCED 2026-11-30T00:35:35+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t04_measured_joint_space_bootstrap_does_not_coordinate
+        # PURPOSE: Trace the first real WBC dispatch and legacy initialization.
+        # REASON: Verify that bootstrap does not consume nonexistent coordination outputs.
+        with (
+            patch.object(bridge_module, "coordinate_articulated_planned_pose") as coordination,
+            patch.object(wbc_module.WholeBodyController, "_execute_frame_dispatch", autospec=True,
+                         side_effect=wbc_module.WholeBodyController._execute_frame_dispatch) as dispatch,
+            patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                         wraps=foot_contact_module._apply_ik_prebend_hint) as prebend,
+        ):
             bridge, _, first = self._bootstrap()
             coordination.assert_not_called()
+            dispatch.assert_called_once()
+            self.assertIsNone(dispatch.call_args.args[1].leg_ik_seed_rotations_deg)
+            prebend.assert_called()
         self.assertTrue(first.dynamics_bootstrap)
         self.assertIsNone(first.articulated_coordination)
         self.assertIsNone(first.dynamics_telemetry)
@@ -427,7 +457,30 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         for limb in ("foot_L", "foot_R"):
             self.assertIn(f"{limb}_anchor", math_evidence["constraint_residuals"])
             self.assertNotIn(f"{limb}_endpoint", math_evidence["constraint_residuals"])
-        second = bridge.execute_frame(planned, keyframe=False)
+        # [INTRODUCED 2026-11-30T00:35:35+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence
+        # PURPOSE: Compare all four WBC seeds with the actual production coordination result.
+        # REASON: Verify retained native inputs together with unchanged world anchors.
+        with (
+            patch.object(bridge.controller, "_execute_frame_dispatch",
+                         wraps=bridge.controller._execute_frame_dispatch) as dispatch,
+            patch.object(wbc_module, "evaluate_foot_support",
+                         wraps=wbc_module.evaluate_foot_support) as support,
+        ):
+            second = bridge.execute_frame(planned, keyframe=False)
+        dispatch.assert_called_once()
+        self.assertEqual([call.args[1] for call in support.call_args_list], ["L", "R"])
+        seeds = dispatch.call_args.args[0].leg_ik_seed_rotations_deg
+        self.assertEqual(set(seeds), {"thigh.L", "shin.L", "thigh.R", "shin.R"})
+        for call in support.call_args_list:
+            side = call.args[1]
+            self.assertIs(call.kwargs["use_legacy_prebend"], False)
+            command = second.articulated_coordination["ik_controller_targets"][f"foot_{side}"]
+            for bone in (f"thigh.{side}", f"shin.{side}"):
+                expected = command["candidate_joint_rotations_rad"][bone]
+                self._assert_vector(seeds[bone], tuple(math.degrees(value) for value in expected))
+                self._assert_vector(self.arm.pose.bones[bone].rotation_euler, expected)
         for limb in ("foot_L", "foot_R"):
             source = first.multi_contact.effective_contacts[limb]
             observed = second.multi_contact.effective_contacts[limb]
@@ -1058,6 +1111,51 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
             self._assert_vector(returned_poles[side], poles[side])
             self._assert_vector(bpy.data.objects[POLE_TARGET_NAMES[side]].matrix_world.translation, poles[side])
 
+        # [INTRODUCED 2026-11-30T00:35:35+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t22_bilateral_world_pole_reaches_native_new_lock
+        # PURPOSE: Observe both nested support routes after WBC enters a first lock with seeds.
+        # REASON: The final support call must preserve both chains for explicit and default Pole placement.
+        for explicit_pole in (True, False):
+            with self.subTest(explicit_pole=explicit_pole):
+                bridge, plan, _ = self._bootstrap(locked=False)
+                planned = self._next(plan, foot_L=replace(plan.foot_L, is_locked=True, contact_intent=True),
+                                     foot_R=replace(plan.foot_R, is_locked=True, contact_intent=True))
+                effective, evidence = self._coordinate(bridge, planned)
+                with (
+                    patch.object(wbc_module, "lock_foot_contact", wraps=wbc_module.lock_foot_contact) as lock,
+                    patch.object(foot_contact_module, "evaluate_foot_support",
+                                 wraps=foot_contact_module.evaluate_foot_support) as final_support,
+                    patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                                 wraps=foot_contact_module._apply_ik_prebend_hint) as prebend,
+                ):
+                    if explicit_pole:
+                        result = bridge.execute_frame(planned, keyframe=False)
+                        evidence = result.articulated_coordination
+                    else:
+                        targets = bridge_module.convert_planned_pose_to_wbc_targets(replace(
+                            effective, foot_L=planned.foot_L, foot_R=planned.foot_R,
+                        ))
+                        targets.leg_ik_seed_rotations_deg = {
+                            bone: tuple(math.degrees(value) for value in angles)
+                            for limb in ("foot_L", "foot_R")
+                            for bone, angles in evidence["ik_controller_targets"][limb]["candidate_joint_rotations_rad"].items()
+                            if bone.startswith(("thigh.", "shin."))
+                        }
+                        result = bridge.controller.execute_frame(targets=targets)
+                self.assertTrue(result.success, result.unmet_constraints)
+                prebend.assert_not_called()
+                for calls in (lock.call_args_list, final_support.call_args_list):
+                    self.assertEqual([call.args[1] for call in calls], ["L", "R"])
+                    for call in calls:
+                        self.assertIs(call.kwargs["use_legacy_prebend"], False)
+                        self.assertEqual("pole_world_xyz" in call.kwargs, explicit_pole)
+                for side in ("L", "R"):
+                    command = evidence["ik_controller_targets"][f"foot_{side}"]
+                    for bone in (f"thigh.{side}", f"shin.{side}"):
+                        self._assert_vector(self.arm.pose.bones[bone].rotation_euler,
+                                            command["candidate_joint_rotations_rad"][bone])
+
 
     # [INTRODUCED 2026-11-29T22:07:08+08:00]
     # TASK: 7D-5 FIX-2
@@ -1084,6 +1182,45 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
             self._assert_vector(current[1], poles[side])
             actual_knee = self.arm.matrix_world @ self.arm.pose.bones[f"shin.{side}"].head
             self.assertGreater(math.dist(actual_knee, knees[side]), 1e-5)
+
+        # [INTRODUCED 2026-11-30T00:36:46+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t23_persistent_double_support_changes_bend_planes_without_relocking
+        # PURPOSE: Verify knee-plane motion through the opt-in production bridge.
+        # REASON: Both locked anchors must remain valid while native IK consumes each upstream seed and Pole.
+        bridge, plan, first = self._bootstrap()
+        before = {side: self._locked_controller_snapshot(side) for side in ("L", "R")}
+        poles = self._knee_poles(0.006)
+        planned = self._next(plan, **{
+            f"foot_{side}": replace(getattr(plan, f"foot_{side}"), pole_hint_world_xyz=pole)
+            for side, pole in poles.items()
+        })
+        with (
+            patch.object(wbc_module, "lock_foot_contact", wraps=wbc_module.lock_foot_contact) as relock,
+            patch.object(wbc_module, "evaluate_foot_support", wraps=wbc_module.evaluate_foot_support) as support,
+            patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                         wraps=foot_contact_module._apply_ik_prebend_hint) as prebend,
+        ):
+            result = bridge.execute_frame(planned, keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        relock.assert_not_called()
+        prebend.assert_not_called()
+        self.assertEqual([call.args[1] for call in support.call_args_list], ["L", "R"])
+        for call in support.call_args_list:
+            side = call.args[1]
+            limb = f"foot_{side}"
+            hinge = f"shin.{side}"
+            self.assertIs(call.kwargs["use_legacy_prebend"], False)
+            self._assert_vector(call.kwargs["pole_world_xyz"], poles[side])
+            current = self._locked_controller_snapshot(side)
+            self.assertEqual((current[0], *current[2:]), (before[side][0], *before[side][2:]))
+            self._assert_vector(current[1], poles[side])
+            contact = result.multi_contact.effective_contacts[limb]
+            self.assertEqual(contact.world_position, first.multi_contact.effective_contacts[limb].world_position)
+            source_knee = Matrix(first.body_motion_state.pose.bone_world_matrices[hinge]).translation
+            actual_knee = self.arm.matrix_world @ self.arm.pose.bones[hinge].head
+            self.assertGreater(math.dist(actual_knee, source_knee), 1e-5)
+            self._assert_vector(actual_knee, result.articulated_coordination["actual_ik_controls"][limb]["actual_hinge_world_xyz"])
 
 
     # [INTRODUCED 2026-11-29T22:07:08+08:00]
@@ -1114,6 +1251,49 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         self._assert_vector(bpy.data.objects[IK_TARGET_NAMES["L"]].matrix_world.translation, world)
         self._assert_vector(bpy.data.objects[POLE_TARGET_NAMES["L"]].matrix_world.translation, pole)
         self.assertGreater(math.dist(original, world), 1e-3)
+
+        # [INTRODUCED 2026-11-30T00:36:46+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t24_released_foot_consumes_current_ankle_rotation_and_pole
+        # PURPOSE: Trace unlock and swing alongside persistent support in both side orders.
+        # REASON: Neither leg's release or placement may reseed the other leg.
+        for swing, stance in (("L", "R"), ("R", "L")):
+            with self.subTest(swing=swing):
+                bridge, plan, first = self._bootstrap()
+                limb = f"foot_{swing}"
+                original = getattr(plan, limb)
+                world = tuple(Vector(original.world_xyz) + Vector((0.0, 0.0004, 0.0)))
+                target = replace(original, world_xyz=world, is_locked=False, contact_intent=False,
+                                 clamp_reach=False, clamp_ground=False)
+                with (
+                    patch.object(wbc_module, "unlock_foot_contact", wraps=wbc_module.unlock_foot_contact) as unlock,
+                    patch.object(wbc_module, "set_foot_ik_target", wraps=wbc_module.set_foot_ik_target) as set_foot,
+                    patch.object(wbc_module, "evaluate_foot_support", wraps=wbc_module.evaluate_foot_support) as support,
+                    patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                                 wraps=foot_contact_module._apply_ik_prebend_hint) as contact_prebend,
+                    patch.object(leg_ik_module, "_apply_ik_prebend_hint",
+                                 wraps=leg_ik_module._apply_ik_prebend_hint) as ik_prebend,
+                ):
+                    result = bridge.execute_frame(self._next(plan, **{limb: target}), keyframe=False)
+                self.assertTrue(result.success, result.unmet_constraints)
+                for native, side in ((unlock, swing), (set_foot, swing), (support, stance)):
+                    native.assert_called_once()
+                    self.assertEqual(native.call_args.args[1], side)
+                    self.assertIs(native.call_args.kwargs["use_legacy_prebend"], False)
+                contact_prebend.assert_not_called()
+                ik_prebend.assert_not_called()
+                self.assertEqual(set_foot.call_args.kwargs["world_xyz"], world)
+                self.assertFalse(get_foot_support_state(self.arm, swing)["is_locked"])
+                self.assertNotIn(limb, result.multi_contact.effective_contacts)
+                stance_limb = f"foot_{stance}"
+                self.assertEqual(result.multi_contact.effective_contacts[stance_limb].world_position,
+                                 first.multi_contact.effective_contacts[stance_limb].world_position)
+                self._assert_vector(bpy.data.objects[IK_TARGET_NAMES[swing]].matrix_world.translation, world)
+                for side in (swing, stance):
+                    command = result.articulated_coordination["ik_controller_targets"][f"foot_{side}"]
+                    for bone in (f"thigh.{side}", f"shin.{side}"):
+                        self._assert_vector(self.arm.pose.bones[bone].rotation_euler,
+                                            command["candidate_joint_rotations_rad"][bone])
 
 
     # [INTRODUCED 2026-11-29T22:07:08+08:00]
@@ -1338,13 +1518,36 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
                         observed.append((tuple(bpy.data.objects[POLE_TARGET_NAMES[side]].matrix_world.translation),
                                          kwargs["pole_world_xyz"]))
                         self.assertTrue(support["is_locked"])
+                        # [INTRODUCED 2026-11-30T00:36:46+08:00]
+                        # TASK: 7D-5 FIX-4
+                        # FUNCTION: test_t28_pole_write_fault_restores_wbc_and_bridge_source.fail_after_pole
+                        # PURPOSE: Observe all four seed writes before the existing injected fault.
+                        # REASON: Prove compensation restores a scene whose leg seeds actually changed.
+                        self.assertIs(kwargs["use_legacy_prebend"], False)
+                        seeds = dispatch.call_args.args[0].leg_ik_seed_rotations_deg
+                        self.assertEqual(set(seeds), {"thigh.L", "shin.L", "thigh.R", "shin.R"})
+                        self.assertTrue(any(
+                            self.arm.pose.bones[bone].matrix_basis != Matrix(scene_before[3][bone][2])
+                            for bone in seeds
+                        ))
+                        for bone, degrees in seeds.items():
+                            self._assert_vector(self.arm.pose.bones[bone].rotation_euler,
+                                                tuple(math.radians(value) for value in degrees))
                         raise RuntimeError("T28 injected after KneePole write")
                     return support
 
                 proposed = self._next(plan, foot_L=replace(plan.foot_L, is_locked=True, contact_intent=True))
-                with patch.object(wbc_module, path, side_effect=fail_after_pole):
+                with (
+                    patch.object(wbc_module, path, side_effect=fail_after_pole),
+                    patch.object(bridge.controller, "_execute_frame_dispatch",
+                                 wraps=bridge.controller._execute_frame_dispatch) as dispatch,
+                    patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                                 wraps=foot_contact_module._apply_ik_prebend_hint) as prebend,
+                ):
                     with self.assertRaisesRegex(RuntimeError, "T28 injected after KneePole write"):
                         bridge.execute_frame(proposed, keyframe=False)
+                dispatch.assert_called_once()
+                prebend.assert_not_called()
                 self.assertEqual(len(observed), 1)
                 self._assert_vector(*observed[0])
                 scene_after = joint_fixture.TestTask7D1JointSpaceContract._scene_state(self)
@@ -1508,15 +1711,48 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
     def test_t30_three_production_frames_feed_measured_articulation_forward(self):
         bridge, plan, previous = self._bootstrap()
         motion = []
+        # [INTRODUCED 2026-11-30T00:36:46+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: test_t30_three_production_frames_feed_measured_articulation_forward
+        # PURPOSE: Track the same native IK constraints across every coordinated frame.
+        # REASON: Verify actual movement and continued ownership after the seed write.
+        native_constraints = {
+            side: self.arm.pose.bones[f"shin.{side}"].constraints[leg_ik_module.IK_CONSTRAINT_NAMES[side]].as_pointer()
+            for side in ("L", "R")
+        }
         for index in range(1, 4):
             foot = replace(plan.foot_L, is_locked=False, contact_intent=False,
                            world_xyz=tuple(Vector(plan.foot_L.world_xyz) + Vector((0.0, 0.0004, 0.0))))
             plan = self._next(plan, foot_L=foot, spine_rotation_deg=(0.03 * index, -0.01, 0.02))
-            with patch.object(bridge.controller, "_execute_frame_dispatch",
-                              wraps=bridge.controller._execute_frame_dispatch) as dispatch:
+            with (
+                patch.object(bridge.controller, "_execute_frame_dispatch",
+                             wraps=bridge.controller._execute_frame_dispatch) as dispatch,
+                patch.object(foot_contact_module, "_apply_ik_prebend_hint",
+                             wraps=foot_contact_module._apply_ik_prebend_hint) as contact_prebend,
+                patch.object(leg_ik_module, "_apply_ik_prebend_hint",
+                             wraps=leg_ik_module._apply_ik_prebend_hint) as ik_prebend,
+            ):
                 result = bridge.execute_frame(plan, keyframe=False)
             self.assertTrue(result.success, result.unmet_constraints)
             dispatch.assert_called_once()
+            contact_prebend.assert_not_called()
+            ik_prebend.assert_not_called()
+            incoming = dispatch.call_args.args[0]
+            self.assertEqual(set(incoming.leg_ik_seed_rotations_deg), {"thigh.L", "shin.L", "thigh.R", "shin.R"})
+            self.assertFalse(incoming.leg_ik_seed_rotations_deg.keys() & incoming.fk_joint_rotations_deg.keys())
+            for side, pointer in native_constraints.items():
+                constraint = self.arm.pose.bones[f"shin.{side}"].constraints[leg_ik_module.IK_CONSTRAINT_NAMES[side]]
+                self.assertEqual(constraint.as_pointer(), pointer)
+                self.assertEqual((constraint.type, constraint.chain_count, constraint.mute, constraint.influence),
+                                 ("IK", 2, False, 1.0))
+                self.assertEqual(constraint.target, bpy.data.objects[IK_TARGET_NAMES[side]])
+                self.assertEqual(constraint.pole_target, bpy.data.objects[POLE_TARGET_NAMES[side]])
+                command = result.articulated_coordination["ik_controller_targets"][f"foot_{side}"]
+                for bone in (f"thigh.{side}", f"shin.{side}"):
+                    expected = command["candidate_joint_rotations_rad"][bone]
+                    self._assert_vector(incoming.leg_ik_seed_rotations_deg[bone],
+                                        tuple(math.degrees(value) for value in expected))
+                    self._assert_vector(self.arm.pose.bones[bone].rotation_euler, expected)
             self.assertIs(result.dynamics_telemetry.state_current, previous.dynamics_feedback_state)
             self.assertIs(bridge._last_dynamics_source[1], result.dynamics_feedback_state)
             evidence = result.articulated_coordination

@@ -82,6 +82,12 @@ def lock_foot_contact(
     target_rotation_deg: Optional[Tuple[float, float, float]] = None,
     *,
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: lock_foot_contact.use_legacy_prebend
+    # PURPOSE: Allow preservation of a supplied native leg IK seed.
+    # REASON: Skip the fixed bilateral pose when coordination supplied initial rotations.
+    use_legacy_prebend: bool = True,
 ) -> dict:
     """Lock the specified foot ('L' or 'R') to a fixed world-space ground contact point on Z=0.
 
@@ -148,7 +154,13 @@ def lock_foot_contact(
     pole_obj.matrix_parent_inverse = Matrix.Identity(4)
     pole_obj.location = pole_world if explicit_pole is None else explicit_pole
 
-    _apply_ik_prebend_hint(arm)
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Keep the existing dependency update and conditionally apply fixed prebend.
+    # REASON: Preserve both legs' seeds during a new lock.
+    if use_legacy_prebend:
+        _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
 
     if explicit_pole is not None and math.dist(pole_obj.matrix_world.translation, explicit_pole) > 1e-5:
@@ -185,13 +197,19 @@ def lock_foot_contact(
     # FUNCTION: lock_foot_contact
     # PURPOSE: Forward the explicit Pole during final support evaluation.
     # REASON: Preserve the same world command through new lock completion.
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Propagate the same prebend choice to final support evaluation.
+    # REASON: Prevent the nested call from restoring fixed prebend after a new lock.
     if pole_world_xyz is None:
-        return evaluate_foot_support(arm, side)
+        return evaluate_foot_support(arm, side, use_legacy_prebend=use_legacy_prebend)
 
     return evaluate_foot_support(
         arm,
         side,
         pole_world_xyz=pole_world_xyz,
+        use_legacy_prebend=use_legacy_prebend,
     )
 
 
@@ -199,6 +217,13 @@ def unlock_foot_contact(
     armature_obj: Optional[bpy.types.Object],
     side: str,
     reparent_to_root: bool = False,
+    *,
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: unlock_foot_contact.use_legacy_prebend
+    # PURPOSE: Allow release to preserve the coordinated native IK seed.
+    # REASON: Avoid overwriting either leg during the transition to swing.
+    use_legacy_prebend: bool = True,
 ) -> dict:
     """Release the support lock on the specified foot ('L' or 'R') and return it to normal IK control.
 
@@ -289,7 +314,13 @@ def unlock_foot_contact(
         # BLOCK: unlock_foot_contact explicit Phase B prebend & scene update
         # PURPOSE: Execute the historical leg IK prebend hint and dependency-graph update explicitly inside the Phase B rollback-protected transaction before the read-only final state query.
         # REASON: TASK 11-B (FIND-R3-04) — preserve unlock_foot_contact's solved pose contract and 09-B-4 rollback semantics after get_foot_support_state() becomes side-effect-free.
-        _apply_ik_prebend_hint(arm)
+        # [INTRODUCED 2026-11-30T00:34:12+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: unlock_foot_contact
+        # PURPOSE: Retain the scene refresh while choosing the seed source.
+        # REASON: Keep upstream leg rotations during contact release.
+        if use_legacy_prebend:
+            _apply_ik_prebend_hint(arm)
         bpy.context.view_layer.update()
 
         return get_foot_support_state(arm, side)
@@ -302,6 +333,12 @@ def evaluate_foot_support(
     side: str,
     *,
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: evaluate_foot_support.use_legacy_prebend
+    # PURPOSE: Allow preservation of a supplied native leg IK seed.
+    # REASON: Skip the fixed bilateral pose when coordination supplied initial rotations.
+    use_legacy_prebend: bool = True,
 ) -> dict:
     """Actively maintain locked support transforms/knee pole alignment, update scene evaluation,
     and return the resulting support state for a foot ('L' or 'R').
@@ -354,7 +391,13 @@ def evaluate_foot_support(
         parent_matrix = compute_effective_parent_matrix(pole_obj)
         ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
         try:
-            _apply_ik_prebend_hint(arm)
+            # [INTRODUCED 2026-11-30T00:34:12+08:00]
+            # TASK: 7D-5 FIX-4
+            # FUNCTION: evaluate_foot_support
+            # PURPOSE: Update the explicit Pole using the admitted leg seed.
+            # REASON: Preserve the coordinated thighs and shins during locked support.
+            if use_legacy_prebend:
+                _apply_ik_prebend_hint(arm)
             pole_obj.location = parent_matrix.inverted() @ pole
             bpy.context.view_layer.update()
             if math.dist(pole_obj.matrix_world.translation, pole) > 1e-5:
@@ -363,7 +406,13 @@ def evaluate_foot_support(
         except Exception as exc:
             _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
-    _apply_ik_prebend_hint(arm)
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: evaluate_foot_support
+    # PURPOSE: Honor the seed choice on the default Pole path.
+    # REASON: Keep the dependency update and avoid overwriting coordinated inputs.
+    if use_legacy_prebend:
+        _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
 
     if is_locked:

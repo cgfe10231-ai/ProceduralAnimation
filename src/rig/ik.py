@@ -680,6 +680,12 @@ def set_foot_ik_target(
     ground_z: Optional[float] = None,
     *,
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
+    # [INTRODUCED 2026-11-30T00:34:12+08:00]
+    # TASK: 7D-5 FIX-4
+    # FUNCTION: set_foot_ik_target.use_legacy_prebend
+    # PURPOSE: Allow callers to retain a supplied native IK seed.
+    # REASON: Avoid replacing coordinated leg inputs with fixed prebend.
+    use_legacy_prebend: bool = True,
 ) -> dict:
     """Set the left ('L') or right ('R') foot IK target in world coordinates.
 
@@ -1035,7 +1041,13 @@ def set_foot_ik_target(
 
     try:
         # Apply prebend hint and write targets only after successful feasibility check and clamping
-        _apply_ik_prebend_hint(arm)
+        # [INTRODUCED 2026-11-30T00:34:12+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: set_foot_ik_target
+        # PURPOSE: Apply the historical seed only when requested.
+        # REASON: Retain precomputed leg seeds and still evaluate native IK normally.
+        if use_legacy_prebend:
+            _apply_ik_prebend_hint(arm)
 
         # Convert applied world position to ik_obj parent space
         if ik_obj.parent is not None:

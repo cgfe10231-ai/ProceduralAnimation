@@ -2032,6 +2032,19 @@ class KinematicBridgeExecutor:
                             raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
 
         wbc_targets = convert_planned_pose_to_wbc_targets(effective_planned)
+        # [INTRODUCED 2026-11-30T00:34:12+08:00]
+        # TASK: 7D-5 FIX-4
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Forward the current thigh and shin candidates as native IK seeds.
+        # REASON: Preserve upstream lower-limb inputs without changing the planned pose or coordination solve.
+        if coordination_evidence is not None:
+            limb_targets = coordination_evidence["ik_controller_targets"]
+            leg_seeds = {}
+            for side in ("L", "R"):
+                candidate = limb_targets[f"foot_{side}"]["candidate_joint_rotations_rad"]
+                for bone in (f"thigh.{side}", f"shin.{side}"):
+                    leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
+            wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
 
         # ---------------------------------------------------------------------
         # Phase 2: Contact Coordination & Stance Locking
