@@ -314,6 +314,18 @@ def validate_tracking(result):
                     and len(joints) == 3
                     and all(math.isfinite(value) for value in actual["candidate_joint_rotation_error_rad"].values()),
                     f"{limb} lacks evaluated candidate-to-actual joint evidence at frame {frame}")
+        # [INTRODUCED 2026-11-29T22:23:51+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: validate_tracking
+        # PURPOSE: Verify finite measured joint and hinge errors meet articulated precommit limits.
+        # REASON: Check every active native IK limb without altering the scene or its trajectory.
+        for limb, actual in evidence["actual_ik_controls"].items():
+            require("V05", all(math.isfinite(error) and error <= math.radians(1.0)
+                               for error in actual["candidate_joint_rotation_error_rad"].values()),
+                    f"{limb} exceeded the joint rotation contract at frame {frame}")
+            hinge_error = actual["candidate_hinge_error_m"]
+            require("V05", math.isfinite(hinge_error) and hinge_error <= 0.005,
+                    f"{limb} exceeded the hinge position contract at frame {frame}")
         displacement = evidence["actual_com_displacement_error"]
         momentum = evidence["actual_angular_momentum_interval_error"]
         limit = max(0.1, 0.1 * math.hypot(*evidence["target_average_angular_momentum"]))

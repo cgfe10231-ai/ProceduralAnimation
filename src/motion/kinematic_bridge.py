@@ -1057,7 +1057,6 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Classify native two-bone controls before creating solver variables.
     # REASON: Exclude intrinsic directions the native controller cannot independently execute.
     chains = {}
-    partial_arms = set()
     for limb, target in targets.items():
         weights = influences[limb]
         if set(weights) != {"ik", "rotation"} or any(
@@ -1089,13 +1088,28 @@ def coordinate_articulated_planned_pose(
                 or (target.position_space == "ROOT_LOCAL" and (target.is_locked or target.contact_intent))
             ):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target space or lock")
+            # [INTRODUCED 2026-11-29T22:21:26+08:00]
+            # TASK: 7D-5 FIX-2
+            # FUNCTION: coordinate_articulated_planned_pose
+            # PURPOSE: Require full influence for modeled native arm IK.
+            # REASON: The evaluated snapshot lacks the unblended FK input needed to model partial influence.
             if is_ik:
-                if target.weight == 1.0 and all(weight == 1.0 for weight in weights.values()):
-                    chains[limb] = (f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}")
-                else:
-                    # The snapshot contains the evaluated blend, not its unblended FK input.
-                    # The two native influence channels cannot be inverted from that blend.
-                    partial_arms.add(limb)
+                if (
+                    target.weight != 1.0
+                    or any(value != 1.0 for value in weights.values())
+                ):
+                    raise ValueError(
+                        f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb}; "
+                        "the evaluated snapshot does not expose "
+                        "the unblended FK input required to model "
+                        "partial native IK influence"
+                    )
+
+                chains[limb] = (
+                    f"upper_arm.{side}",
+                    f"forearm.{side}",
+                    f"hand.{side}",
+                )
     native_axes = {}
     for upper, hinge, endpoint in chains.values():
         native_axes.update({upper: ("X", "Y", "Z"), hinge: ("X",), endpoint: ("X", "Y", "Z")})
@@ -1425,6 +1439,11 @@ def coordinate_articulated_planned_pose(
         @ delta_q.to_matrix().to_4x4()
         @ Matrix.Translation(-Vector(pose.root_position))
     )
+    # [INTRODUCED 2026-11-29T22:21:26+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Reconstruct equivalent evaluated parent-relative rotations.
+    # REASON: These coordinates differ from PoseBone.matrix_basis and native FootRotation inputs.
     candidate_world = {"root": root_delta @ Matrix(world["root"])}
     for bone, parent in parents.items():
         if parent is not None:
@@ -1432,6 +1451,34 @@ def coordinate_articulated_planned_pose(
             candidate_world[bone] = (
                 candidate_world[parent] @ Matrix(rest[bone]) @ Matrix.Translation(translation)
                 @ Euler(eulers[bone], "XYZ").to_matrix().to_4x4()
+            )
+
+    # [INTRODUCED 2026-11-29T22:21:26+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Check finite foot orientation against the native constraint.
+    # REASON: FootRotation copies WORLD to LOCAL with parent rotation inheritance disabled.
+    candidate_arm_world = root_delta @ source_arm_world
+    for limb in ("foot_L", "foot_R"):
+        side = limb[-1]
+        bone = f"foot.{side}"
+        target = targets[limb]
+        command_rotation = Euler(
+            tuple(math.radians(v) for v in target.rotation_deg), "XYZ",
+        ).to_quaternion()
+        expected_rotation = (
+            candidate_arm_world.to_quaternion()
+            @ rest_absolute[bone].to_quaternion()
+            @ command_rotation
+        ).normalized()
+        candidate_rotation = candidate_world[bone].to_quaternion().normalized()
+        rotation_error = relative_angular_velocity(
+            candidate_rotation, expected_rotation, 1.0, frame="world",
+        ).length
+        if not math.isfinite(rotation_error) or rotation_error > math.radians(1.0):
+            raise ValueError(
+                f"ARTICULATED_INFEASIBLE: {limb} finite orientation mismatch "
+                f"{math.degrees(rotation_error):.9g} deg"
             )
 
     controller_targets = {}
@@ -1478,17 +1525,6 @@ def coordinate_articulated_planned_pose(
             "candidate_endpoint_world_xyz": tuple(candidate_endpoint),
             "candidate_hinge_world_xyz": tuple(joint),
             "candidate_joint_rotations_rad": {name: eulers[name] for name in (upper, hinge, endpoint)},
-        }
-    for limb in sorted(partial_arms):
-        target = remapped.get(limb, targets[limb])
-        controller_targets[limb] = {
-            "mode": "PARTIAL_IK_PASSTHROUGH_UNMODELED_INTERNAL_BLEND",
-            "endpoint_world_xyz": tuple(target.world_xyz),
-            "rotation_deg": target.rotation_deg,
-            "pole_world_xyz": target.pole_hint_world_xyz,
-            "weight": target.weight,
-            "candidate_joint_rotations_rad": {},
-            "limitation": "The evaluated pose does not expose the unblended FK input.",
         }
 
     effective = replace(
@@ -1717,6 +1753,28 @@ class KinematicBridgeExecutor:
             raise ValueError(
                 f"Resolved effective_dt={effective_dt!r} (from {dt_source}) must be finite and strictly greater than 1e-9s"
             )
+
+        # [INTRODUCED 2026-11-29T22:21:26+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Reject unsupported articulated hand weights after time admission.
+        # REASON: Apply the same capability boundary to bootstrap and later frames before any dispatch.
+        if self.enable_articulated_coordination:
+            for limb, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
+                if hand is None or not hand.enabled:
+                    continue
+
+                weight = hand.weight
+                if (
+                    isinstance(weight, bool)
+                    or not isinstance(weight, Real)
+                    or not math.isfinite(weight)
+                    or not 0.0 <= weight <= 1.0
+                ):
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target weight")
+
+                if 0.0 < weight < 1.0:
+                    raise ValueError(f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb}")
 
         # [INTRODUCED 2026-11-27T21:22:00+08:00]
         # FUNCTION: KinematicBridgeExecutor.execute_frame.mass_distribution_consistency_gate
@@ -2829,10 +2887,7 @@ class KinematicBridgeExecutor:
                     rotations = {}
                     errors = {}
                     candidates = command["candidate_joint_rotations_rad"]
-                    bones = tuple(candidates) if candidates else tuple(
-                        f"{name}.{side}" for name in ("shoulder", "upper_arm", "forearm", "hand")
-                    )
-                    for bone in bones:
+                    for bone, candidate in candidates.items():
                         parent = pose.bone_parent_names[bone]
                         actual_local = (
                             Matrix(pose.bone_rest_parent_matrices[bone]).inverted()
@@ -2840,11 +2895,33 @@ class KinematicBridgeExecutor:
                         )
                         actual_rotation = actual_local.to_quaternion()
                         rotations[bone] = tuple(actual_rotation)
-                        if bone in candidates:
-                            errors[bone] = relative_angular_velocity(
-                                Euler(candidates[bone], "XYZ").to_quaternion(), actual_rotation,
-                                1.0, frame="world",
-                            ).length
+                        errors[bone] = relative_angular_velocity(
+                            Euler(candidate, "XYZ").to_quaternion(), actual_rotation,
+                            1.0, frame="world",
+                        ).length
+
+                    # [INTRODUCED 2026-11-29T22:21:26+08:00]
+                    # TASK: 7D-5 FIX-2
+                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+                    # PURPOSE: Gate measured IK joint rotations and hinge positions in precommit.
+                    # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
+                    joint_rotation_limit = math.radians(1.0)
+                    for bone, error in errors.items():
+                        if not math.isfinite(error) or error > joint_rotation_limit:
+                            raise ValueError(
+                                f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
+                                f"{math.degrees(error):.9g} deg"
+                            )
+
+                    hinge = f"shin.{side}" if is_foot else f"forearm.{side}"
+                    actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
+                    candidate_hinge = command["candidate_hinge_world_xyz"]
+                    hinge_error = math.dist(actual_hinge, candidate_hinge)
+                    if not math.isfinite(hinge_error) or hinge_error > 0.005:
+                        raise ValueError(
+                            f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
+                        )
+
                     actual_ik_controls[limb] = {
                         "controller_endpoint_world_xyz": tuple(ik_matrix.translation),
                         "controller_orientation_quat_world": tuple(ik_matrix.to_quaternion()),
@@ -2852,6 +2929,8 @@ class KinematicBridgeExecutor:
                         "actual_endpoint_world_xyz": tuple(pose.end_effectors[limb]),
                         "actual_joint_quaternions": rotations,
                         "candidate_joint_rotation_error_rad": errors,
+                        "actual_hinge_world_xyz": actual_hinge,
+                        "candidate_hinge_error_m": hinge_error,
                         "constraint_influences": dict(pose.limb_constraint_influences[limb]),
                     }
                 coordination_evidence.update(

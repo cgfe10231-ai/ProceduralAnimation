@@ -180,7 +180,19 @@ def lock_foot_contact(
         ik_obj[meta_key] = lock_metadata_payload[meta_key]
     ik_obj["is_locked"] = True
 
-    return evaluate_foot_support(arm, side)
+    # [INTRODUCED 2026-11-29T22:21:26+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Forward the explicit Pole during final support evaluation.
+    # REASON: Preserve the same world command through new lock completion.
+    if pole_world_xyz is None:
+        return evaluate_foot_support(arm, side)
+
+    return evaluate_foot_support(
+        arm,
+        side,
+        pole_world_xyz=pole_world_xyz,
+    )
 
 
 def unlock_foot_contact(
