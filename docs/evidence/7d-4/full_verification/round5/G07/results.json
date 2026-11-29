@@ -1,0 +1,51 @@
+{
+  "id": "G07",
+  "unit": "unittest_method",
+  "planned": 20,
+  "planned_round5": 20,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_t01_real_mesh_target_through_full_central_pipeline": "PASS",
+    "test_t02_left_hand_ik_right_hand_preserves_historical_fk": "PASS",
+    "test_t03_right_hand_ik_left_hand_preserves_historical_fk": "PASS",
+    "test_t04_bilateral_distinct_surface_targets_and_independent_trajectories": "PASS",
+    "test_t05_continuous_frame_planned_and_actual_wrist_tracking": "PASS",
+    "test_t06_actual_hand_bone_matrix_reconstructs_palm_anchor": "PASS",
+    "test_t07_actual_3d_orientation_normal_and_tangent_alignment": "PASS",
+    "test_t08_world_target_invariance_under_root_translation_and_yaw": "PASS",
+    "test_t09_environment_translation_requery_replan_and_execute": "PASS",
+    "test_t10_environment_rotation_requery_replan_and_execute": "PASS",
+    "test_t11_failed_mesh_query_refuses_hand_trajectory_generation": "PASS",
+    "test_t12_beyond_max_arm_reach_fails_truthfully": "PASS",
+    "test_t13_below_min_arm_reach_fails_truthfully": "PASS",
+    "test_t14_geometrically_reachable_but_rom_infeasible_reports_truthfully": "PASS",
+    "test_t15_same_side_central_and_local_ownership_conflict_rejected": "PASS",
+    "test_t16_ik_execution_creates_zero_fake_contact_or_support": "PASS",
+    "test_t17_timeline_bounds_endpoint_hold_and_contiguous_frames": "PASS",
+    "test_t18_non_target_limbs_and_historical_standing_preserved": "PASS",
+    "test_t19_single_armature_unique_control_chain_and_exact_call_counts": "PASS",
+    "test_t20_input_immutability_asset_integrity_and_evidence_completeness": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:12.221901+08:00",
+  "finished_at": "2026-11-29T20:13:18.375583+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 20,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 20,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 20
+}

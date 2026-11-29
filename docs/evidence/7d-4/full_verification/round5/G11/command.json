@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python-expr",
+    "import runpy,sys,unittest; p=sys.argv[sys.argv.index('--')+1]; ns=runpy.run_path(p); suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(v) for v in ns.values() if isinstance(v,type) and issubclass(v,unittest.TestCase) and v.__module__==ns['__name__']); sys.exit(0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1)",
+    "--",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round5-b97t86ya\\G11\\repo\\tests\\test_terrain_walk_failure_propagation.py"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round5-b97t86ya\\G11\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "executed_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:57.101114+08:00"
+}

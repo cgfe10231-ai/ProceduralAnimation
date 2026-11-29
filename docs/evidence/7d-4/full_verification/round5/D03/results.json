@@ -1,0 +1,43 @@
+{
+  "id": "D03",
+  "unit": "unittest_method",
+  "planned": 12,
+  "planned_round5": 12,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_t01_matrix_layout": "PASS",
+    "test_t02_locked_body_base_block": "PASS",
+    "test_t03_against_existing_inertia_evaluator": "PASS",
+    "test_t04_actual_fk_motion_difference": "PASS",
+    "test_t05_zero_internal_rates": "PASS",
+    "test_t06_mixed_rate_roundtrip": "PASS",
+    "test_t07_internal_momentum_cancellation": "PASS",
+    "test_t08_pelvis_translation_redundancy": "PASS",
+    "test_t09_invalid_inertia_source": "PASS",
+    "test_t10_invalid_momentum_requests": "PASS",
+    "test_t11_reuse_and_read_only": "PASS",
+    "test_t12_mass_scaling": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:10:52.320128+08:00",
+  "finished_at": "2026-11-29T20:10:57.169347+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 12,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 12,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 12
+}

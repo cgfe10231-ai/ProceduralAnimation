@@ -1,0 +1,48 @@
+{
+  "id": "G13",
+  "unit": "historical_case",
+  "planned": 15,
+  "planned_round5": 15,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "T01": "PASS",
+    "T02": "PASS",
+    "T03": "PASS",
+    "T04": "PASS",
+    "T05": "PASS",
+    "T06": "PASS",
+    "T07": "PASS",
+    "T08": "PASS",
+    "T09": "PASS",
+    "T10": "PASS",
+    "T11": "PASS",
+    "T12": "PASS",
+    "T13": "PASS",
+    "T14": "PASS",
+    "T15": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:14:17.945743+08:00",
+  "finished_at": "2026-11-29T20:15:42.923144+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "raw_artifacts": [
+      "t01_t15_results.json"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "PASS": 15,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 15
+}

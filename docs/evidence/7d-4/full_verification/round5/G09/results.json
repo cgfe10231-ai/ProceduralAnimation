@@ -1,0 +1,37 @@
+{
+  "id": "G09",
+  "unit": "unittest_method",
+  "planned": 6,
+  "planned_round5": 6,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_case_a_normal_walk_contact_state_ownership": "PASS",
+    "test_case_b_planned_vs_actual_contact_position_discrepancy": "PASS",
+    "test_case_c_contact_failure_broken_stance_preserved": "PASS",
+    "test_case_d_upper_limb_contact_preservation": "PASS",
+    "test_case_e_action_chain_final_state_preservation": "PASS",
+    "test_original_boundary_condition_failure_exposure": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:34.776706+08:00",
+  "finished_at": "2026-11-29T20:13:38.822820+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 6,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 6,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 6
+}

@@ -1,0 +1,41 @@
+{
+  "id": "G10",
+  "unit": "unittest_method",
+  "planned": 10,
+  "planned_round5": 10,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_01_two_normal_actions_success": "PASS",
+    "test_02_first_action_fails_with_result_blocks_subsequent": "PASS",
+    "test_03_action_raises_runtime_error_propagates": "PASS",
+    "test_04_action_claims_success_but_empty_trajectory_rejected": "PASS",
+    "test_05_action_final_state_mismatch_rejected": "PASS",
+    "test_06_unmet_constraints_fatal_vs_warning_distinction": "PASS",
+    "test_07_start_stop_walk_action_compatibility": "PASS",
+    "test_08_terrain_walk_action_compatibility": "PASS",
+    "test_09_is_fatal_constraint_severity_priority_matrix": "PASS",
+    "test_10_conflicting_severity_in_planner_execution": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:45.506752+08:00",
+  "finished_at": "2026-11-29T20:13:50.554928+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 10,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 10,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 10
+}

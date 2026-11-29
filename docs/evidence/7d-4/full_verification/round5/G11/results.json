@@ -1,0 +1,37 @@
+{
+  "id": "G11",
+  "unit": "unittest_method",
+  "planned": 6,
+  "planned_round5": 6,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_case_a_bridge_overall_success": "PASS",
+    "test_case_b_wbc_unreachable_failure": "PASS",
+    "test_case_c_contact_geometry_failure_when_wbc_reachable": "PASS",
+    "test_case_d_joint_rom_failure": "PASS",
+    "test_case_e_motion_state_none_contract_exception": "PASS",
+    "test_case_f_normal_continuous_scene_regression": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:57.101114+08:00",
+  "finished_at": "2026-11-29T20:14:00.758924+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 6,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 6,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 6
+}

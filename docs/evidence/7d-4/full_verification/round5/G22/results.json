@@ -1,0 +1,61 @@
+{
+  "id": "G22",
+  "unit": "runner_suite",
+  "planned": 12,
+  "planned_round5": 12,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "motion_walk_r3b2": "PASS",
+    "motion_run_r3b2": "PASS",
+    "motion_sprint_start_r3b2": "PASS",
+    "motion_sprint_brake_r3b2": "PASS",
+    "integration_unified_motion": "AUTOMATED_PASS",
+    "task7a1_character_playground": "AUTOMATED_PASS",
+    "task7a2_p0_teleport_regression": "PASS",
+    "task7a2_terrain_traversal": "AUTOMATED_PASS",
+    "environment_gate01_unit3": "AUTOMATED_PASS",
+    "environment_gate01_u3_s1": "AUTOMATED_PASS",
+    "environment_gate01_u3_s2": "AUTOMATED_PASS",
+    "terrain_planning_contract": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:20:10.606750+08:00",
+  "finished_at": "2026-11-29T20:21:06.855461+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "runner_metadata": {
+      "generated_at": "2026-11-29 20:21:06",
+      "tier": "motion",
+      "total_planned": 12,
+      "total_executed": 12,
+      "passed_count": 12,
+      "automated_pass_count": 6,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "required_skipped_count": 0,
+      "optional_skipped_count": 0,
+      "not_run_count": 0,
+      "total_duration_sec": 55.9,
+      "all_success": true
+    },
+    "raw_artifacts": [
+      "test_report.json",
+      "runner_raw/test_report.md"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "PASS": 6,
+    "AUTOMATED_PASS": 6,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 12
+}

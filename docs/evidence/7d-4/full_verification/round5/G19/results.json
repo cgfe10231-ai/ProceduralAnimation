@@ -1,0 +1,39 @@
+{
+  "id": "G19",
+  "unit": "historical_case",
+  "planned": 2,
+  "planned_round5": 2,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "scene1_bridge_mixed_retry": "PASS",
+    "scene2_terrain_bilateral": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:17:07.629282+08:00",
+  "finished_at": "2026-11-29T20:17:15.380786+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "raw_artifacts": [
+      "reopen_results.json",
+      "scene1_bridge_mixed_retry_spec.json",
+      "scene1_bridge_mixed_retry_reopen_out.json",
+      "scene2_terrain_bilateral_spec.json",
+      "scene2_terrain_bilateral_reopen_out.json"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "PASS": 2,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 2
+}

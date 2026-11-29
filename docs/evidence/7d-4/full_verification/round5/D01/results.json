@@ -1,0 +1,49 @@
+{
+  "id": "D01",
+  "unit": "unittest_method",
+  "planned": 18,
+  "planned_round5": 18,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_t01_historical_snapshot_and_positional_construction": "PASS",
+    "test_t02_ordered_canonical_rig_and_actual_parents": "PASS",
+    "test_t03_world_matrices_match_the_evaluated_rig": "PASS",
+    "test_t04_nonzero_root_roll_pitch_and_yaw_through_wbc": "PASS",
+    "test_t05_rest_parent_matrices_restore_the_rest_hierarchy": "PASS",
+    "test_t06_joint_origin_and_right_handed_world_basis": "PASS",
+    "test_t07_pelvis_location_and_self_rotated_axes_are_distinct": "PASS",
+    "test_t08_current_rom_specs_cover_anatomical_joints": "PASS",
+    "test_t09_bilateral_arm_candidates_follow_real_influences": "PASS",
+    "test_t10_legs_reserved_in_stance_and_swing": "PASS",
+    "test_t11_missing_unknown_and_wrong_type_constraints": "PASS",
+    "test_t12_reject_bad_topology_geometry_root_and_rom": "PASS",
+    "test_t13_reuse_authoritative_wbc_com_and_contacts": "PASS",
+    "test_t14_read_only_scene_and_resource_identity": "PASS",
+    "test_t15_snapshot_matrices_are_detached_from_later_pose": "PASS",
+    "test_t16_tracker_candidate_failure_and_precomputed_commit": "PASS",
+    "test_t17_invalid_time_frame_and_opt_in_flag": "PASS",
+    "test_t18_source_asset_and_authoritative_models_are_unchanged": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:10:24.836554+08:00",
+  "finished_at": "2026-11-29T20:10:31.927759+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 18,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 18,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 18
+}

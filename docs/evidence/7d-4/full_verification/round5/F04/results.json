@@ -1,0 +1,44 @@
+{
+  "id": "F04",
+  "unit": "historical_case",
+  "planned": 13,
+  "planned_round5": 13,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "Test 01": "PASS",
+    "Test 02": "PASS",
+    "Test 03": "PASS",
+    "Test 04": "PASS",
+    "Test 05": "PASS",
+    "Test 06": "PASS",
+    "Test 07": "PASS",
+    "Test 08": "PASS",
+    "Test 09": "PASS",
+    "Test 10": "PASS",
+    "Test 11": "PASS",
+    "Test 12": "PASS",
+    "Test 13": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:11:40.191180+08:00",
+  "finished_at": "2026-11-29T20:11:53.731212+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "success_marker_observed": true,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 13,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 13
+}

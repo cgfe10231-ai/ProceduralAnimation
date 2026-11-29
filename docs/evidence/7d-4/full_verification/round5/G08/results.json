@@ -1,0 +1,35 @@
+{
+  "id": "G08",
+  "unit": "unittest_method",
+  "planned": 4,
+  "planned_round5": 4,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_case_a_hand_reaching_no_contact_intent": "PASS",
+    "test_case_b_hand_contact_candidate": "PASS",
+    "test_case_c_hand_contact_established_within_threshold": "PASS",
+    "test_case_d_hand_contact_explicit_lock": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "c83d050a4212fd8eb6b3c33da81756ce60bc6122",
+  "started_at": "2026-11-29T20:13:25.129472+08:00",
+  "finished_at": "2026-11-29T20:13:28.167131+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 4,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "PASS": 4,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 4
+}

@@ -1,0 +1,25 @@
+test_01_two_normal_actions_success (<run_path>.TestMotionPlannerResultContract.test_01_two_normal_actions_success)
+Test 1: Two normal actions execute sequentially, transfer state, and produce full trajectory. ... ok
+test_02_first_action_fails_with_result_blocks_subsequent (<run_path>.TestMotionPlannerResultContract.test_02_first_action_fails_with_result_blocks_subsequent)
+Test 2: When first action returns a failed result (success=False): ... ok
+test_03_action_raises_runtime_error_propagates (<run_path>.TestMotionPlannerResultContract.test_03_action_raises_runtime_error_propagates)
+Test 3: When action directly raises RuntimeError, Planner does not swallow or generalize it. ... ok
+test_04_action_claims_success_but_empty_trajectory_rejected (<run_path>.TestMotionPlannerResultContract.test_04_action_claims_success_but_empty_trajectory_rejected)
+Test 4: Action claims success but returns empty states trajectory -> rejected as contract violation. ... ok
+test_05_action_final_state_mismatch_rejected (<run_path>.TestMotionPlannerResultContract.test_05_action_final_state_mismatch_rejected)
+Test 5: Action claims success but final_state mismatches last trajectory state: ... ok
+test_06_unmet_constraints_fatal_vs_warning_distinction (<run_path>.TestMotionPlannerResultContract.test_06_unmet_constraints_fatal_vs_warning_distinction)
+Test 6: Distinction between fatal execution constraints and non-fatal warnings: ... ok
+test_07_start_stop_walk_action_compatibility (<run_path>.TestMotionPlannerResultContract.test_07_start_stop_walk_action_compatibility)
+Test 7: StartStopWalkAction historical compatibility through MotionPlanner. ... ok
+test_08_terrain_walk_action_compatibility (<run_path>.TestMotionPlannerResultContract.test_08_terrain_walk_action_compatibility)
+Test 8: TerrainWalkAction historical compatibility and failure propagation under MotionPlanner. ... ok
+test_09_is_fatal_constraint_severity_priority_matrix (<run_path>.TestMotionPlannerResultContract.test_09_is_fatal_constraint_severity_priority_matrix)
+Test 9: Verify is_fatal_constraint severity and category determination priority: ... ok
+test_10_conflicting_severity_in_planner_execution (<run_path>.TestMotionPlannerResultContract.test_10_conflicting_severity_in_planner_execution)
+Test 10: Verify MotionPlanner.execute() and ActionExecutionResult contract with conflicting severities: ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 2.111s
+
+OK
