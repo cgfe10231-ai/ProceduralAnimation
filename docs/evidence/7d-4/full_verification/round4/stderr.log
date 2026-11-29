@@ -1,0 +1,22 @@
+test_t01_default_off_preserves_7c_source_and_dispatch (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t01_default_off_preserves_7c_source_and_dispatch) ... ok
+test_t05_second_frame_reuses_actual_state_inertia_and_contacts (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t05_second_frame_reuses_actual_state_inertia_and_contacts) ... ok
+test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence) ... ok
+test_t17_one_dynamics_wbc_com_and_inertia_per_frame (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t17_one_dynamics_wbc_com_and_inertia_per_frame) ... ok
+test_t19_precommit_rollback_and_post_commit_lockout (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t19_precommit_rollback_and_post_commit_lockout) ... ok
+test_t20_three_continuous_real_coordinated_production_frames (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t20_three_continuous_real_coordinated_production_frames) ... FAIL
+
+======================================================================
+FAIL: test_t20_three_continuous_real_coordinated_production_frames (tests.verify_task7d4_dynamic_coordination.TestTask7D4DynamicCoordination.test_t20_three_continuous_real_coordinated_production_frames)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\64701\.gemini\antigravity\brain\195cba67-abc9-47a3-9c96-4bd0bab568e0\scratch\procedural-7d4-round4\run_d04_round4.py", line 321, in wrapped_t20
+    return orig_t20(self_tc)
+  File "C:\Users\64701\.gemini\antigravity\brain\195cba67-abc9-47a3-9c96-4bd0bab568e0\scratch\procedural-7d4-round4\repo\tests\verify_task7d4_dynamic_coordination.py", line 808, in test_t20_three_continuous_real_coordinated_production_frames
+    self.assertTrue(any(any(abs(v) > 1e-6 for v in rates["shin.L"]) for rates in joint_motions))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.935s
+
+FAILED (failures=1)

@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-11-29T18:21:55.833702+08:00",
+  "frozen_base_head": "3f6b459249d94143b0c143aab638ee5d32626258",
+  "isolated_checkout": "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\repo",
+  "out_of_repo_runner": "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\run_d04_round4.py",
+  "isolated_source_and_tests_unchanged_during_execution": true,
+  "workspace_untouched_during_execution": true,
+  "historical_round1_evidence_unchanged": true,
+  "historical_round2_evidence_unchanged": true,
+  "historical_round3_evidence_unchanged": true,
+  "status_and_governance_markdown_unchanged": true,
+  "workspace_output_asset_count": 404,
+  "workspace_output_assets_unchanged": true,
+  "playground_blend_isolated_after": {
+    "bytes": 234436,
+    "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+  },
+  "playground_blend_workspace_after": {
+    "bytes": 234436,
+    "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+  },
+  "authorized_modified_files": {
+    "src/motion/kinematic_bridge.py": "deb2b6bfb141e6c01e58eefda58b54093046ef04494a5270140c1a2092e4afcb",
+    "tests/verify_task7d4_dynamic_coordination.py": "392e2ea696c8901045ac4ee3fceae203359f89e4da90637887d6dd25f1dec116"
+  }
+}

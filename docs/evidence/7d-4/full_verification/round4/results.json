@@ -1,0 +1,89 @@
+{
+  "round": "round4",
+  "task": "TASK 7D-4 FIX-2 \u2014 Remaining Issue Closure",
+  "frozen_base_head": "3f6b459249d94143b0c143aab638ee5d32626258",
+  "blender_version": "5.1.1",
+  "blender_build_hash": "b70da489d7f4",
+  "single_blender_launch": true,
+  "failfast_used": false,
+  "task_7d5_executed": false,
+  "full_regression_rerun": false,
+  "started_at": "2026-11-29T18:21:49.075487+08:00",
+  "finished_at": "2026-11-29T18:21:53.832316+08:00",
+  "exit_code": 1,
+  "d04_round4_executed": {
+    "id": "D04",
+    "unit": "unittest_method",
+    "planned_in_d04": 20,
+    "planned_round4": 6,
+    "executed_round4": 6,
+    "status": "FAIL",
+    "exit_code": 1,
+    "round4_cases": {
+      "test_t01_default_off_preserves_7c_source_and_dispatch": "PASS",
+      "test_t05_second_frame_reuses_actual_state_inertia_and_contacts": "PASS",
+      "test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence": "PASS",
+      "test_t17_one_dynamics_wbc_com_and_inertia_per_frame": "PASS",
+      "test_t19_precommit_rollback_and_post_commit_lockout": "PASS",
+      "test_t20_three_continuous_real_coordinated_production_frames": "FAIL"
+    },
+    "round4_case_failure_details": {
+      "test_t20_three_continuous_real_coordinated_production_frames": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\run_d04_round4.py\", line 321, in wrapped_t20\n    return orig_t20(self_tc)\n  File \"C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\repo\\tests\\verify_task7d4_dynamic_coordination.py\", line 808, in test_t20_three_continuous_real_coordinated_production_frames\n    self.assertTrue(any(any(abs(v) > 1e-6 for v in rates[\"shin.L\"]) for rates in joint_motions))\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not true\n"
+    },
+    "all_20_d04_cases_with_inheritance": {
+      "test_t01_default_off_preserves_7c_source_and_dispatch": "PASS",
+      "test_t02_option_validation_precedes_scene_writes": "INHERITED_PASS",
+      "test_t03_planner_constructs_one_bridge_and_forwards_flag": "INHERITED_PASS",
+      "test_t04_measured_joint_space_bootstrap_does_not_coordinate": "INHERITED_PASS",
+      "test_t05_second_frame_reuses_actual_state_inertia_and_contacts": "PASS",
+      "test_t06_verlet_displacement_and_interval_momentum": "INHERITED_PASS",
+      "test_t07_xyz_euler_tangent_matches_quaternion_centered_difference": "INHERITED_PASS",
+      "test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent": "INHERITED_PASS",
+      "test_t09_nonzero_targets_coordinate_multiple_body_regions": "INHERITED_PASS",
+      "test_t10_redundant_and_repeated_constraints_are_finite": "INHERITED_PASS",
+      "test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence": "PASS",
+      "test_t12_world_and_root_local_hands_use_final_root_once": "INHERITED_PASS",
+      "test_t13_fk_outputs_and_mixed_ik_reservation": "INHERITED_PASS",
+      "test_t14_unknown_and_switching_control_modes_rejected": "INHERITED_PASS",
+      "test_t15_infeasible_rom_uses_existing_joint_validation": "INHERITED_PASS",
+      "test_t16_inconsistent_equalities_and_nonfinite_inputs_never_dispatch_wbc": "INHERITED_PASS",
+      "test_t17_one_dynamics_wbc_com_and_inertia_per_frame": "PASS",
+      "test_t18_actual_feedback_uses_tracker_and_interval_not_predictions": "INHERITED_PASS",
+      "test_t19_precommit_rollback_and_post_commit_lockout": "PASS",
+      "test_t20_three_continuous_real_coordinated_production_frames": "FAIL"
+    },
+    "counts_round4": {
+      "INHERITED_PASS": 14,
+      "PASS": 5,
+      "FAIL": 1,
+      "ERROR": 0,
+      "SKIP": 0,
+      "NOT_RUN": 0
+    }
+  },
+  "reconciled_inherited_baseline_before_round4": {
+    "PASS": 426,
+    "AUTOMATED_PASS": 21,
+    "FAIL": 1,
+    "NOT_RUN": 0,
+    "reconciliation_file": "evidence_reconciliation.json"
+  },
+  "cumulative_totals_after_round4": {
+    "PASS": 426,
+    "AUTOMATED_PASS": 21,
+    "FAIL": 1,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "artifacts": [
+    "evidence_reconciliation.json",
+    "T20_joint_motion_diagnostic.json",
+    "command.json",
+    "stdout.log",
+    "stderr.log",
+    "exitcode.txt",
+    "results.json",
+    "integrity_recheck.json"
+  ]
+}

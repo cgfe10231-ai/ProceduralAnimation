@@ -1,0 +1,34 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\run_d04_round4.py",
+    "--",
+    "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\repo",
+    "c:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\full_verification\\round4\\T20_joint_motion_diagnostic.json",
+    "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\d04_outcomes.json"
+  ],
+  "cwd": "C:\\Users\\64701\\.gemini\\antigravity\\brain\\195cba67-abc9-47a3-9c96-4bd0bab568e0\\scratch\\procedural-7d4-round4\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "blender_version": "5.1.1",
+  "blender_build_hash": "b70da489d7f4",
+  "frozen_base_head": "3f6b459249d94143b0c143aab638ee5d32626258",
+  "failfast": false,
+  "selected_d04_cases": [
+    "test_t01_default_off_preserves_7c_source_and_dispatch",
+    "test_t05_second_frame_reuses_actual_state_inertia_and_contacts",
+    "test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence",
+    "test_t17_one_dynamics_wbc_com_and_inertia_per_frame",
+    "test_t19_precommit_rollback_and_post_commit_lockout",
+    "test_t20_three_continuous_real_coordinated_production_frames"
+  ],
+  "started_at": "2026-11-29T18:21:49.075487+08:00"
+}

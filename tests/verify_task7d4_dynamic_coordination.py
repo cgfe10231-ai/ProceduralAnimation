@@ -420,6 +420,83 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
             self.assertTrue(get_foot_support_state(self.arm, limb[-1])["is_locked"])
         self.assertTrue(second.articulated_coordination["actual_tracking_satisfied"])
 
+        # [INTRODUCED 2026-11-29T18:16:00+08:00]
+        # TASK: 7D-4 FIX-2 BUG-03
+        # FUNCTION: test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence
+        # PURPOSE: Reject conflicting persistent foot lock targets before WBC dispatch without mutating committed Bridge or Tracker state.
+        # REASON: Cover BUG-03 persistent foot anchor enforcement on both feet.
+        for limb in ("foot_L", "foot_R"):
+            with self.subTest(limb=limb):
+                committed_source = bridge._last_dynamics_source
+                committed_contacts = bridge.last_multi_contact
+                committed_frame = bridge._last_frame
+                history_size = len(
+                    bridge.kinematics_tracker._history
+                )
+
+                original_foot = getattr(planned, limb)
+                xyz = original_foot.world_xyz
+
+                changed_foot = replace(
+                    original_foot,
+                    world_xyz=(
+                        xyz[0], xyz[1] + 0.02, xyz[2]
+                    ),
+                )
+
+                invalid = self._next(
+                    planned,
+                    **{limb: changed_foot},
+                )
+
+                with patch.object(
+                    bridge.controller,
+                    "execute_frame",
+                    wraps=bridge.controller.execute_frame,
+                ) as wbc:
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        "ARTICULATED_LOCK_CONFLICT",
+                    ):
+                        bridge.execute_frame(
+                            invalid, keyframe=False
+                        )
+
+                    wbc.assert_not_called()
+
+                self.assertIs(
+                    bridge._last_dynamics_source,
+                    committed_source,
+                )
+                self.assertIs(
+                    bridge.last_multi_contact,
+                    committed_contacts,
+                )
+                self.assertEqual(
+                    bridge._last_frame,
+                    committed_frame,
+                )
+                self.assertEqual(
+                    len(bridge.kinematics_tracker._history),
+                    history_size,
+                )
+
+                lock = get_foot_support_state(
+                    self.arm, limb[-1]
+                )
+
+                self.assertTrue(lock["is_locked"])
+
+                self._assert_vector(
+                    tuple(lock["contact_world"]),
+                    (
+                        xyz[0],
+                        xyz[1],
+                        xyz[2] - bridge_module.ANKLE_REST_Z,
+                    ),
+                    tolerance=1e-5,
+                )
+
     # [INTRODUCED 2026-11-29T16:39:03+08:00]
     # TASK: 7D-4
     # FUNCTION: test_t12_world_and_root_local_hands_use_final_root_once

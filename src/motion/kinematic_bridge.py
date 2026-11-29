@@ -1529,6 +1529,71 @@ class KinematicBridgeExecutor:
                 if self.enable_articulated_coordination:
                     if len(source) != 4:
                         raise ValueError("ARTICULATED_INFEASIBLE: committed source has no measured inertia")
+                    # [INTRODUCED 2026-11-29T18:16:00+08:00]
+                    # TASK: 7D-4 FIX-2 BUG-03
+                    # FUNCTION: execute_frame
+                    # PURPOSE: Reject conflicting persistent foot lock targets.
+                    # REASON: Prevent coordination against an old anchor
+                    #         while WBC receives a different lock point.
+                    for side, foot in (
+                        ("L", planned.foot_L),
+                        ("R", planned.foot_R),
+                    ):
+                        limb = f"foot_{side}"
+                        if (
+                            not foot.is_locked
+                            or limb not in source_contact.effective_contacts
+                        ):
+                            continue
+
+                        lock = get_foot_support_state(
+                            self.armature_obj, side
+                        )
+
+                        if not lock["is_locked"]:
+                            raise ValueError(
+                                f"ARTICULATED_LOCK_CONFLICT: "
+                                f"{limb} has no persistent physical lock"
+                            )
+
+                        xyz = foot.world_xyz
+
+                        if (
+                            len(xyz) != 3
+                            or not all(
+                                isinstance(v, Real)
+                                and not isinstance(v, bool)
+                                and math.isfinite(v)
+                                for v in xyz
+                            )
+                        ):
+                            raise ValueError(
+                                f"ARTICULATED_LOCK_CONFLICT: "
+                                f"invalid {limb} target"
+                            )
+
+                        requested_anchor = (
+                            xyz[0],
+                            xyz[1],
+                            xyz[2] - ANKLE_REST_Z,
+                        )
+
+                        committed_anchor = tuple(
+                            lock["contact_world"]
+                        )
+
+                        anchor_error = math.dist(
+                            requested_anchor,
+                            committed_anchor,
+                        )
+
+                        if anchor_error > 1e-5:
+                            raise ValueError(
+                                f"ARTICULATED_LOCK_CONFLICT: "
+                                f"{limb} requested anchor differs "
+                                f"from persistent lock by "
+                                f"{anchor_error:.9g} m"
+                            )
                     effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
                         planned, source_body, source[3], source_contact, source_constraints,
                         motion_target, self.controller.joint_model, ref_dist,
@@ -2237,6 +2302,45 @@ class KinematicBridgeExecutor:
         # PURPOSE: Derive effective contact booleans from MultiContactState.effective_contacts after ContactModel validation and forward them together with authoritative wbc_res.com_result into BodyKinematicsTracker and BodyInertia without duplicate CoM computation or overwritten contact_states loops.
         # REASON: TASK 12-C BUG-02, BUG-03 & BUG-04
         effective_contacts = multi_contact.effective_contacts
+        # [INTRODUCED 2026-11-29T18:16:00+08:00]
+        # TASK: 7D-4 FIX-2 BUG-03
+        # FUNCTION: _prepare_frame_result
+        # PURPOSE: Validate persistent measured contact identity
+        #          before publishing a coordinated frame.
+        # REASON: Candidate anchor consistency alone cannot
+        #         prove actual contact preservation.
+        if coordination_evidence is not None:
+            previous_contacts = (
+                self.last_multi_contact.effective_contacts
+            )
+
+            for limb, foot in (
+                ("foot_L", planned.foot_L),
+                ("foot_R", planned.foot_R),
+            ):
+                if not foot.is_locked or limb not in previous_contacts:
+                    continue
+
+                old = previous_contacts[limb]
+                current = effective_contacts.get(limb)
+
+                if (
+                    current is None
+                    or current.surface_id != old.surface_id
+                    or math.dist(
+                        current.world_position,
+                        old.world_position,
+                    ) > 1e-5
+                    or math.dist(
+                        current.body_local_anchor,
+                        old.body_local_anchor,
+                    ) > 1e-5
+                ):
+                    raise ValueError(
+                        f"ARTICULATED_LOCK_CONFLICT: "
+                        f"{limb} persistent contact changed "
+                        f"before commit"
+                    )
         contacts_override = {
             limb_key: (limb_key in effective_contacts)
             for limb_key in ("foot_L", "foot_R", "hand_L", "hand_R")

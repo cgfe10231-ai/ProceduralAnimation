@@ -1,0 +1,68 @@
+{
+  "task": "TASK 7D-4 FIX-2 — BUG-02 Evidence Reconciliation",
+  "reconciled_at": "2026-11-29T18:18:00+08:00",
+  "source_round": "docs/evidence/7d-4/full_verification/round3/",
+  "source_frozen_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "historical_evidence_modified": false,
+  "groups_reexecuted": false,
+  "reconciled_groups": {
+    "G08": {
+      "original_status": "ERROR",
+      "corrected_status": "PASS",
+      "reason": "Multiline unittest result parsing error",
+      "exit_code": 0,
+      "passed_cases": 4,
+      "planned_cases": 4,
+      "stderr_log": "docs/evidence/7d-4/full_verification/round3/G08/stderr.log",
+      "results_json": "docs/evidence/7d-4/full_verification/round3/G08/results.json"
+    },
+    "G09": {
+      "original_status": "ERROR",
+      "corrected_status": "PASS",
+      "reason": "Multiline unittest result parsing error",
+      "exit_code": 0,
+      "passed_cases": 6,
+      "planned_cases": 6,
+      "stderr_log": "docs/evidence/7d-4/full_verification/round3/G09/stderr.log",
+      "results_json": "docs/evidence/7d-4/full_verification/round3/G09/results.json"
+    },
+    "G10": {
+      "original_status": "ERROR",
+      "corrected_status": "PASS",
+      "reason": "Multiline unittest result parsing error",
+      "exit_code": 0,
+      "passed_cases": 10,
+      "planned_cases": 10,
+      "stderr_log": "docs/evidence/7d-4/full_verification/round3/G10/stderr.log",
+      "results_json": "docs/evidence/7d-4/full_verification/round3/G10/results.json"
+    },
+    "G11": {
+      "original_status": "ERROR",
+      "corrected_status": "PASS",
+      "reason": "Multiline unittest result parsing error",
+      "exit_code": 0,
+      "passed_cases": 6,
+      "planned_cases": 6,
+      "stderr_log": "docs/evidence/7d-4/full_verification/round3/G11/stderr.log",
+      "results_json": "docs/evidence/7d-4/full_verification/round3/G11/results.json"
+    },
+    "G12": {
+      "original_status": "ERROR",
+      "corrected_status": "PASS",
+      "reason": "Multiline unittest result parsing error",
+      "exit_code": 0,
+      "passed_cases": 6,
+      "planned_cases": 6,
+      "stderr_log": "docs/evidence/7d-4/full_verification/round3/G12/stderr.log",
+      "results_json": "docs/evidence/7d-4/full_verification/round3/G12/results.json"
+    }
+  },
+  "reconciled_group_count": 5,
+  "reconciled_case_total": 32,
+  "inherited_full_verification_totals": {
+    "PASS": 426,
+    "AUTOMATED_PASS": 21,
+    "FAIL": 1,
+    "NOT_RUN": 0
+  }
+}
