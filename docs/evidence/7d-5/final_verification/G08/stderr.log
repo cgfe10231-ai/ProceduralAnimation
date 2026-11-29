@@ -1,0 +1,13 @@
+test_case_a_hand_reaching_no_contact_intent (<run_path>.TestFindR201HandContactLifecycle.test_case_a_hand_reaching_no_contact_intent)
+Case A: Normal reaching (enabled=True, contact_intent=False). ... ok
+test_case_b_hand_contact_candidate (<run_path>.TestFindR201HandContactLifecycle.test_case_b_hand_contact_candidate)
+Case B: Hand contact candidate (enabled=True, contact_intent=True, is_locked=False, dist > 0.015m). ... ok
+test_case_c_hand_contact_established_within_threshold (<run_path>.TestFindR201HandContactLifecycle.test_case_c_hand_contact_established_within_threshold)
+Case C: Hand reaching within contact surface threshold (dist <= 0.015m). ... ok
+test_case_d_hand_contact_explicit_lock (<run_path>.TestFindR201HandContactLifecycle.test_case_d_hand_contact_explicit_lock)
+Case D: Hand explicitly locked in world space (enabled=True, is_locked=True). ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.325s
+
+OK

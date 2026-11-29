@@ -1,0 +1,50 @@
+{
+  "status": "FAIL",
+  "checks": {
+    "V01": {
+      "status": "FAIL",
+      "reason": "ARTICULATED_TRACKING_FAILURE: frame 8, CoM displacement error 0.000404813195 m, interval angular momentum error 0.376814508 kg*m^2/s (limit 0.37485903)",
+      "frame": 8
+    },
+    "V02": {
+      "status": "NOT_COMPLETED"
+    },
+    "V03": {
+      "status": "NOT_COMPLETED"
+    },
+    "V04": {
+      "status": "NOT_COMPLETED",
+      "partial_measurements": {
+        "local_rotation_spans_deg": {
+          "shin.L": 0.07488021097438943,
+          "shin.R": 0.06825167246745073,
+          "spine": 2.022901631975584,
+          "upper_arm.L": 0.2964213982736456,
+          "upper_arm.R": 0.17891219000284325
+        },
+        "pelvis_displacement_span_m": 0.023876875877343266,
+        "com_displacement_span_m": 0.0010212452850228905,
+        "com_vertical_span_m": 0.0007785558700561523
+      }
+    },
+    "V05": {
+      "status": "NOT_COMPLETED"
+    },
+    "V06": {
+      "status": "NOT_COMPLETED"
+    }
+  },
+  "attempted_frames": 8,
+  "committed_frames": 7,
+  "last_committed_frame": 7,
+  "failure": {
+    "gate": "V01",
+    "frame": 8,
+    "exception": "ARTICULATED_TRACKING_FAILURE: frame 8, CoM displacement error 0.000404813195 m, interval angular momentum error 0.376814508 kg*m^2/s (limit 0.37485903)",
+    "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\tests\\verify_task7d5_continuous_coordination_scene.py\", line 497, in verify\n    result = bridge.execute_frame(planned, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\src\\motion\\kinematic_bridge.py\", line 2075, in execute_frame\n    self.controller.execute_frame(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        targets=wbc_targets,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        precommit_validate=prepare_before_commit,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1169, in __call__\n    return self._mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1173, in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1234, in _execute_mock_call\n    result = effect(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\tests\\verify_task7d5_continuous_coordination_scene.py\", line 130, in observed\n    result = function(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\src\\motion\\whole_body_controller.py\", line 618, in execute_frame\n    precommit_validate(outcome)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\src\\motion\\kinematic_bridge.py\", line 2068, in prepare_before_commit\n    prepared = self._prepare_frame_result(\n        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,\n        **({\"coordination_evidence\": coordination_evidence} if coordination_evidence is not None else {}),\n    )\n  File \"C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\SCENE\\repo\\src\\motion\\kinematic_bridge.py\", line 2857, in _prepare_frame_result\n    raise ValueError(\n    ...<3 lines>...\n    )\nValueError: ARTICULATED_TRACKING_FAILURE: frame 8, CoM displacement error 0.000404813195 m, interval angular momentum error 0.376814508 kg*m^2/s (limit 0.37485903)\n"
+  },
+  "reopen": {
+    "status": "NOT_RUN",
+    "frames": {}
+  }
+}

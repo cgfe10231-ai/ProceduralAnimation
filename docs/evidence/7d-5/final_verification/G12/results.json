@@ -1,0 +1,32 @@
+{
+  "id": "G12",
+  "unit": "unittest_method",
+  "planned": 6,
+  "launched": true,
+  "started_at": "2026-11-30T01:27:40.403909+08:00",
+  "isolated_source_integrity_passed": true,
+  "isolated_authoritative_asset_intact": true,
+  "isolated_inputs_before_execution_verified": true,
+  "cases": {
+    "test_contract10_01_normal_bilateral_feedback": "PASS",
+    "test_contract10_02_cleanup_pending_admission_rejection": "PASS",
+    "test_contract10_03_failed_isolation_propagation_to_wbc": "PASS",
+    "test_contract10_04_arm_ik_rollback_vs_wbc_prior_writes_restoration": "PASS",
+    "test_contract10_05_unreachable_hand_target_feedback": "PASS",
+    "test_contract10_06_second_hand_failure_bilateral_partial_commit": "PASS"
+  },
+  "counts": {
+    "PASS": 6,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "BLOCKED_BY_DEPENDENCY": 0
+  },
+  "reported_run": 6,
+  "exit_code": 0,
+  "finished_at": "2026-11-30T01:27:52.173672+08:00",
+  "stopped_environment": null,
+  "status_reconciliation": "Reconciled against the original same-run logs or fresh chain report without executing any test."
+}

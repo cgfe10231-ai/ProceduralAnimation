@@ -1,0 +1,19 @@
+test_t01_matrix_layout (__main__.TestTask7D3CentroidalMomentum.test_t01_matrix_layout) ... C:\Users\64701\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\AC\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\Temp\7df-dzmlwrr5\D03\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t02_locked_body_base_block (__main__.TestTask7D3CentroidalMomentum.test_t02_locked_body_base_block) ... ok
+test_t03_against_existing_inertia_evaluator (__main__.TestTask7D3CentroidalMomentum.test_t03_against_existing_inertia_evaluator) ... ok
+test_t04_actual_fk_motion_difference (__main__.TestTask7D3CentroidalMomentum.test_t04_actual_fk_motion_difference) ... ok
+test_t05_zero_internal_rates (__main__.TestTask7D3CentroidalMomentum.test_t05_zero_internal_rates) ... ok
+test_t06_mixed_rate_roundtrip (__main__.TestTask7D3CentroidalMomentum.test_t06_mixed_rate_roundtrip) ... ok
+test_t07_internal_momentum_cancellation (__main__.TestTask7D3CentroidalMomentum.test_t07_internal_momentum_cancellation) ... ok
+test_t08_pelvis_translation_redundancy (__main__.TestTask7D3CentroidalMomentum.test_t08_pelvis_translation_redundancy) ... ok
+test_t09_invalid_inertia_source (__main__.TestTask7D3CentroidalMomentum.test_t09_invalid_inertia_source) ... ok
+test_t10_invalid_momentum_requests (__main__.TestTask7D3CentroidalMomentum.test_t10_invalid_momentum_requests) ... ok
+test_t11_reuse_and_read_only (__main__.TestTask7D3CentroidalMomentum.test_t11_reuse_and_read_only) ... ok
+test_t12_mass_scaling (__main__.TestTask7D3CentroidalMomentum.test_t12_mass_scaling) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.561s
+
+OK

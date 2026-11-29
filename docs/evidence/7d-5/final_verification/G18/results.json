@@ -1,0 +1,30 @@
+{
+  "id": "G18",
+  "unit": "historical_case",
+  "planned": 3,
+  "launched": true,
+  "started_at": "2026-11-30T01:30:12.162041+08:00",
+  "isolated_source_integrity_passed": true,
+  "isolated_authoritative_asset_intact": true,
+  "isolated_inputs_before_execution_verified": true,
+  "cases": {
+    "chained_walk_plus_terrain": "PASS",
+    "run_and_sprint_chain": "PASS",
+    "reset_unequal_dt_retry": "PASS"
+  },
+  "counts": {
+    "PASS": 3,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "BLOCKED_BY_DEPENDENCY": 0
+  },
+  "fresh_report_candidates": [
+    "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G18\\repo\\docs\\evidence\\12\\unified_verification\\continuous_results.json"
+  ],
+  "exit_code": 0,
+  "finished_at": "2026-11-30T01:30:25.245243+08:00",
+  "stopped_environment": null
+}

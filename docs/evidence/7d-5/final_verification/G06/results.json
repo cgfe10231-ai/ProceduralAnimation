@@ -1,0 +1,39 @@
+{
+  "id": "G06",
+  "unit": "unittest_method",
+  "planned": 14,
+  "launched": true,
+  "started_at": "2026-11-30T01:26:32.246462+08:00",
+  "isolated_source_integrity_passed": true,
+  "isolated_authoritative_asset_intact": true,
+  "isolated_inputs_before_execution_verified": true,
+  "cases": {
+    "test_t01_real_wall_target_conversion": "PASS",
+    "test_t02_real_vault_box_top_target_conversion": "PASS",
+    "test_t03_real_ledge_bar_bottom_target_conversion": "PASS",
+    "test_t04_bilateral_hand_local_anchor_contract": "PASS",
+    "test_t05_non_axis_aligned_tilted_surface": "PASS",
+    "test_t06_same_surface_different_tangents": "PASS",
+    "test_t07_so3_orthogonality_and_right_handedness": "PASS",
+    "test_t08_xyz_euler_roundtrip_via_rotation_matrix": "PASS",
+    "test_t09_forward_contact_anchor_reconstruction": "PASS",
+    "test_t10_environment_translation_covariance": "PASS",
+    "test_t11_environment_rotation_covariance": "PASS",
+    "test_t12_invalid_inputs_and_failed_query_rejection": "PASS",
+    "test_t13_zero_parallel_and_near_degenerate_tangent_rejection": "PASS",
+    "test_t14_repeat_consistency_and_zero_state_side_effects": "PASS"
+  },
+  "counts": {
+    "PASS": 14,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "BLOCKED_BY_DEPENDENCY": 0
+  },
+  "reported_run": 14,
+  "exit_code": 0,
+  "finished_at": "2026-11-30T01:26:41.179032+08:00",
+  "stopped_environment": null
+}

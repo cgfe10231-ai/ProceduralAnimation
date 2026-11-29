@@ -1,0 +1,11 @@
+test_t01_opposite_pitch_moment_is_provably_infeasible (__main__.TestTask7D5ContactWrenchFeasibility.test_t01_opposite_pitch_moment_is_provably_infeasible) ... ok
+test_t02_consistent_target_reaches_the_original_solver (__main__.TestTask7D5ContactWrenchFeasibility.test_t02_consistent_target_reaches_the_original_solver) ... ok
+test_t03_redistribution_changes_only_the_other_moment (__main__.TestTask7D5ContactWrenchFeasibility.test_t03_redistribution_changes_only_the_other_moment) ... ok
+test_t04_rotated_and_translated_support_line (__main__.TestTask7D5ContactWrenchFeasibility.test_t04_rotated_and_translated_support_line) ... ok
+test_t05_geometry_degeneracies_tolerances_and_scope (__main__.TestTask7D5ContactWrenchFeasibility.test_t05_geometry_degeneracies_tolerances_and_scope) ... ok
+test_t06_closed_loop_advances_once_with_actual_wrench_or_freezes (__main__.TestTask7D5ContactWrenchFeasibility.test_t06_closed_loop_advances_once_with_actual_wrench_or_freezes) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.051s
+
+OK

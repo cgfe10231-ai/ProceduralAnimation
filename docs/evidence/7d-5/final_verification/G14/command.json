@@ -1,0 +1,26 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python-expr",
+    "import runpy,sys; a=sys.argv[sys.argv.index('--')+1:]; d=runpy.run_path(a[0]); main=d['main']; main.__globals__['SCRATCH_REOPEN_DIR']=a[1]; sys.exit(main())",
+    "--",
+    "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G14\\repo\\docs\\evidence\\11\\unified_verification\\verify_footlock_contract.py",
+    "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G14\\G14_reopen"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G14\\repo",
+  "head": "bae99c855ae261a6de2c988fd406d48f10b289c3",
+  "script_blob": "2d28a5cf549e6769d6e3ba11af1a93f3d8ad5093",
+  "started_at": "2026-11-30T01:29:14.353703+08:00",
+  "environment": {
+    "TEMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G14",
+    "TMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\G14",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "historical_command": "docs/evidence/7d-4/full_verification/round5/G14/command.json"
+}

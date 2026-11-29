@@ -1,0 +1,37 @@
+{
+  "id": "F04",
+  "unit": "historical_case",
+  "planned": 13,
+  "launched": true,
+  "started_at": "2026-11-30T01:25:17.030446+08:00",
+  "isolated_source_integrity_passed": true,
+  "isolated_authoritative_asset_intact": true,
+  "isolated_inputs_before_execution_verified": true,
+  "cases": {
+    "Test 01": "PASS",
+    "Test 02": "PASS",
+    "Test 03": "PASS",
+    "Test 04": "PASS",
+    "Test 05": "PASS",
+    "Test 06": "PASS",
+    "Test 07": "PASS",
+    "Test 08": "PASS",
+    "Test 09": "PASS",
+    "Test 10": "PASS",
+    "Test 11": "PASS",
+    "Test 12": "PASS",
+    "Test 13": "PASS"
+  },
+  "counts": {
+    "PASS": 13,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "BLOCKED_BY_DEPENDENCY": 0
+  },
+  "exit_code": 0,
+  "finished_at": "2026-11-30T01:25:35.934489+08:00",
+  "stopped_environment": null
+}

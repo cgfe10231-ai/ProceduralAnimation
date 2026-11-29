@@ -1,0 +1,31 @@
+{
+  "id": "WRENCH",
+  "unit": "unittest_method",
+  "planned": 6,
+  "launched": true,
+  "started_at": "2026-11-30T01:37:09.192968+08:00",
+  "isolated_source_integrity_passed": true,
+  "isolated_authoritative_asset_intact": true,
+  "isolated_inputs_before_execution_verified": true,
+  "cases": {
+    "test_t01_opposite_pitch_moment_is_provably_infeasible": "PASS",
+    "test_t02_consistent_target_reaches_the_original_solver": "PASS",
+    "test_t03_redistribution_changes_only_the_other_moment": "PASS",
+    "test_t04_rotated_and_translated_support_line": "PASS",
+    "test_t05_geometry_degeneracies_tolerances_and_scope": "PASS",
+    "test_t06_closed_loop_advances_once_with_actual_wrench_or_freezes": "PASS"
+  },
+  "counts": {
+    "PASS": 6,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0,
+    "BLOCKED_BY_DEPENDENCY": 0
+  },
+  "reported_run": 6,
+  "exit_code": 0,
+  "finished_at": "2026-11-30T01:37:18.113988+08:00",
+  "stopped_environment": null
+}

@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\F01\\repo\\tests\\verify_task6fb_rigid_link.py"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\F01\\repo",
+  "head": "bae99c855ae261a6de2c988fd406d48f10b289c3",
+  "script_blob": "c2840dfb8fe0b295587e951c690078f8076befd5",
+  "started_at": "2026-11-30T01:24:59.574510+08:00",
+  "environment": {
+    "TEMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\F01",
+    "TMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\\Temp\\7df-dzmlwrr5\\F01",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "historical_command": "docs/evidence/7d-4/full_verification/round5/F01/command.json"
+}

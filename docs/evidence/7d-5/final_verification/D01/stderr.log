@@ -1,0 +1,25 @@
+test_t01_historical_snapshot_and_positional_construction (__main__.TestTask7D1JointSpaceContract.test_t01_historical_snapshot_and_positional_construction) ... C:\Users\64701\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\AC\#!sandbox.{8fdd1728-843d-47d9-b226-18b17205f16e}\Temp\7df-dzmlwrr5\D01\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t02_ordered_canonical_rig_and_actual_parents (__main__.TestTask7D1JointSpaceContract.test_t02_ordered_canonical_rig_and_actual_parents) ... ok
+test_t03_world_matrices_match_the_evaluated_rig (__main__.TestTask7D1JointSpaceContract.test_t03_world_matrices_match_the_evaluated_rig) ... ok
+test_t04_nonzero_root_roll_pitch_and_yaw_through_wbc (__main__.TestTask7D1JointSpaceContract.test_t04_nonzero_root_roll_pitch_and_yaw_through_wbc) ... ok
+test_t05_rest_parent_matrices_restore_the_rest_hierarchy (__main__.TestTask7D1JointSpaceContract.test_t05_rest_parent_matrices_restore_the_rest_hierarchy) ... ok
+test_t06_joint_origin_and_right_handed_world_basis (__main__.TestTask7D1JointSpaceContract.test_t06_joint_origin_and_right_handed_world_basis) ... ok
+test_t07_pelvis_location_and_self_rotated_axes_are_distinct (__main__.TestTask7D1JointSpaceContract.test_t07_pelvis_location_and_self_rotated_axes_are_distinct) ... ok
+test_t08_current_rom_specs_cover_anatomical_joints (__main__.TestTask7D1JointSpaceContract.test_t08_current_rom_specs_cover_anatomical_joints) ... ok
+test_t09_bilateral_arm_candidates_follow_real_influences (__main__.TestTask7D1JointSpaceContract.test_t09_bilateral_arm_candidates_follow_real_influences) ... ok
+test_t10_legs_reserved_in_stance_and_swing (__main__.TestTask7D1JointSpaceContract.test_t10_legs_reserved_in_stance_and_swing) ... ok
+test_t11_missing_unknown_and_wrong_type_constraints (__main__.TestTask7D1JointSpaceContract.test_t11_missing_unknown_and_wrong_type_constraints) ... ok
+test_t12_reject_bad_topology_geometry_root_and_rom (__main__.TestTask7D1JointSpaceContract.test_t12_reject_bad_topology_geometry_root_and_rom) ... ok
+test_t13_reuse_authoritative_wbc_com_and_contacts (__main__.TestTask7D1JointSpaceContract.test_t13_reuse_authoritative_wbc_com_and_contacts) ... ok
+test_t14_read_only_scene_and_resource_identity (__main__.TestTask7D1JointSpaceContract.test_t14_read_only_scene_and_resource_identity) ... ok
+test_t15_snapshot_matrices_are_detached_from_later_pose (__main__.TestTask7D1JointSpaceContract.test_t15_snapshot_matrices_are_detached_from_later_pose) ... ok
+test_t16_tracker_candidate_failure_and_precomputed_commit (__main__.TestTask7D1JointSpaceContract.test_t16_tracker_candidate_failure_and_precomputed_commit) ... ok
+test_t17_invalid_time_frame_and_opt_in_flag (__main__.TestTask7D1JointSpaceContract.test_t17_invalid_time_frame_and_opt_in_flag) ... ok
+test_t18_source_asset_and_authoritative_models_are_unchanged (__main__.TestTask7D1JointSpaceContract.test_t18_source_asset_and_authoritative_models_are_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 2.742s
+
+OK
