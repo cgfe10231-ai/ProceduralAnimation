@@ -411,6 +411,41 @@ class TestTask7D2GeometricJacobians(unittest.TestCase):
             with self.subTest(case=label), self.assertRaisesRegex(ValueError, message):
                 compute_body_geometric_jacobians(candidate)
 
+        # [INTRODUCED 2026-11-29T15:47:47+08:00]
+        # TASK: 7D-2 FIX-1 BUG-01
+        # FUNCTION: test_t11_invalid_snapshot_contracts_are_rejected
+        # PURPOSE: Exercise non-rigid input rejection for both transform maps.
+        # REASON: Cover scaling, reflection, shear, and invalid homogeneous rows.
+        for field_name in (
+            "bone_world_matrices",
+            "bone_rest_parent_matrices",
+        ):
+            for row, col, value in (
+                (0, 0, 1.2),
+                (0, 0, -1.0),
+                (0, 1, 0.2),
+                (3, 0, 0.1),
+            ):
+                with self.subTest(
+                    field=field_name,
+                    entry=(row, col, value),
+                ):
+                    matrix = Matrix.Identity(4)
+                    matrix[row][col] = value
+                    candidate = replace(
+                        snapshot,
+                        **{
+                            field_name: {
+                                **getattr(snapshot, field_name),
+                                "head": tuple(map(tuple, matrix)),
+                            }
+                        },
+                    )
+                    with self.assertRaisesRegex(
+                        ValueError, "Non-rigid joint transform"
+                    ):
+                        compute_body_geometric_jacobians(candidate)
+
     # [INTRODUCED 2026-11-29T15:43:55+08:00]
     # TASK: 7D-2
     # FUNCTION: test_t12_read_only_geometry_with_reserved_ik

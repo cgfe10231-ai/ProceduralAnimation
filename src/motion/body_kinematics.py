@@ -1181,6 +1181,33 @@ def compute_body_geometric_jacobians(
                 )
             ):
                 raise ValueError("Invalid joint transform")
+            # [INTRODUCED 2026-11-29T15:47:47+08:00]
+            # TASK: 7D-2 FIX-1 BUG-01
+            # FUNCTION: compute_body_geometric_jacobians
+            # PURPOSE: Reject non-rigid snapshot transforms.
+            # REASON: Geometric rotation axes require SO(3).
+            if (
+                any(
+                    abs(a - b) > 1e-6
+                    for a, b in zip(
+                        rows[3], (0.0, 0.0, 0.0, 1.0)
+                    )
+                )
+                or any(
+                    abs(
+                        math.fsum(
+                            rows[k][i] * rows[k][j]
+                            for k in range(3)
+                        ) - float(i == j)
+                    ) > 1e-5
+                    for i in range(3)
+                    for j in range(3)
+                )
+                or abs(
+                    Matrix(rows).to_3x3().determinant() - 1.0
+                ) > 1e-5
+            ):
+                raise ValueError("Non-rigid joint transform")
 
     expected_com = tuple(
         math.fsum(
