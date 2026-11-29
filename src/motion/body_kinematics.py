@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from numbers import Real
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
@@ -33,6 +34,7 @@ from src.config import PipelineConfig
 from src.motion.framework import ContactPointState, MotionMode, MotionState
 from src.motion.joint_limits import (
     DEFAULT_HUMANOID_ROM_MODEL,
+    JointLimitSpec,
     JointModel,
     extract_evaluated_bone_rotation_rad,
     normalize_angle_deg,
@@ -46,6 +48,22 @@ from src.motion.rigid_link import (
     compute_whole_body_com,
 )
 from src.motion.whole_body_controller import WholeBodyControlResult
+from src.rig.arm_ik import ARM_IK_CONSTRAINT_NAMES, HAND_ROT_CONSTRAINT_NAMES
+from src.rig.builder import BONE_HIERARCHY
+from src.rig.ik import FOOT_ROT_CONSTRAINT_NAMES, IK_CONSTRAINT_NAMES
+
+
+# [INTRODUCED 2026-11-29T15:26:26+08:00]
+# TASK: 7D-1
+# FUNCTION: Matrix4x4
+# PURPOSE: Express the exact row-major shape of the persisted matrices.
+# REASON: The snapshot must retain plain float values independently of Blender RNA.
+Matrix4x4 = Tuple[
+    Tuple[float, float, float, float],
+    Tuple[float, float, float, float],
+    Tuple[float, float, float, float],
+    Tuple[float, float, float, float],
+]
 
 
 # =============================================================================
@@ -186,6 +204,18 @@ class BodyPoseSnapshot:
     commanded_velocity: Optional[Tuple[float, float, float]] = None # Optional controller goal velocity (m/s)
     source: str = "evaluated_armature"
 
+    # [INTRODUCED 2026-11-29T15:21:32+08:00]
+    # TASK: 7D-1
+    # FUNCTION: BodyPoseSnapshot.joint_space
+    # PURPOSE: Store optional evaluated bone geometry and conservative control metadata as detached values.
+    # REASON: Extend the existing snapshot only for explicitly requested joint-space sampling.
+    bone_world_matrices: Optional[Dict[str, Matrix4x4]] = None
+    bone_rest_parent_matrices: Optional[Dict[str, Matrix4x4]] = None
+    bone_parent_names: Optional[Dict[str, Optional[str]]] = None
+    joint_allowed_dofs: Optional[Dict[str, Tuple[str, ...]]] = None
+    limb_constraint_influences: Optional[Dict[str, Dict[str, Optional[float]]]] = None
+    joint_control_modes: Optional[Dict[str, str]] = None
+
     @property
     def root_yaw_deg(self) -> float:
         return self.root_orientation_euler_deg[2]
@@ -295,6 +325,7 @@ def sample_body_pose_snapshot(
     source: str = "evaluated_armature",
     *,
     com_result: Optional[WholeBodyCoMResult] = None,
+    include_joint_space: bool = False,
 ) -> BodyPoseSnapshot:
     """Sample a complete, evaluated BodyPoseSnapshot from the active Blender scene.
 
@@ -318,6 +349,152 @@ def sample_body_pose_snapshot(
 
     dist = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
     jm = joint_model or DEFAULT_HUMANOID_ROM_MODEL
+
+    # [INTRODUCED 2026-11-29T15:21:32+08:00]
+    # TASK: 7D-1
+    # FUNCTION: sample_body_pose_snapshot.joint_space_admission
+    # PURPOSE: Validate real pose hierarchy, ROM coverage and rigid transforms before reusing historical derived measurements.
+    # REASON: Retain the actual bases and origins for later differential mappings without repairing invalid geometry.
+    if type(include_joint_space) is not bool:
+        raise TypeError("include_joint_space must be bool")
+    joint_space = {}
+    if include_joint_space:
+        if isinstance(time_sec, bool) or not isinstance(time_sec, Real):
+            raise TypeError("joint-space time_sec must be a finite non-negative number")
+        if not math.isfinite(time_sec) or time_sec < 0:
+            raise ValueError("joint-space time_sec must be finite and non-negative")
+        if frame is not None and (isinstance(frame, bool) or not isinstance(frame, int)):
+            raise TypeError("joint-space frame must be an integer or None")
+        if armature_obj.parent != root_obj:
+            raise ValueError("CharacterArmature must belong to the sampled CharacterRoot")
+
+        bones = armature_obj.pose.bones
+        actual_names = {bone.name for bone in bones}
+        if actual_names != set(BONE_HIERARCHY):
+            raise ValueError("Pose bones do not match the canonical BONE_HIERARCHY")
+        if any(segment.bone_name not in actual_names for segment in dist.segments):
+            raise ValueError("Mass segment refers to a bone absent from the sampled rig")
+
+        world_matrices = {}
+        rest_matrices = {}
+        parents = {}
+        dofs = {}
+        world_from_armature = armature_obj.matrix_world
+        if len(world_from_armature) != 4 or any(len(row) != 4 for row in world_from_armature):
+            raise ValueError("Armature world transform must be a 4x4 matrix")
+        transforms = [
+            ("CharacterRoot world", root_obj.matrix_world, None, None),
+            ("Armature world", world_from_armature, None, None),
+        ]
+        for name, expected_parent in BONE_HIERARCHY.items():
+            bone = bones[name]
+            parent = bone.parent
+            parent_name = parent.name if parent is not None else None
+            if parent_name != expected_parent:
+                raise ValueError(f"Unexpected parent for bone {name!r}: {parent_name!r}")
+            parents[name] = parent_name
+            if name in ("root", "pelvis"):
+                dofs[name] = ()
+            else:
+                spec = jm.get_spec(name)
+                if not isinstance(spec, JointLimitSpec) or spec.bone_name != name:
+                    raise ValueError(f"Missing matching ROM specification for {name!r}")
+                dofs[name] = tuple(spec.allowed_dofs)
+            rest = bone.bone.matrix_local
+            if parent is not None:
+                rest = parent.bone.matrix_local.inverted() @ rest
+            transforms.append((f"{name} world", world_from_armature @ bone.matrix, world_matrices, name))
+            transforms.append((f"{name} rest-parent", rest, rest_matrices, name))
+
+        for label, matrix, destination, name in transforms:
+            if len(matrix) != 4 or any(len(row) != 4 for row in matrix):
+                raise ValueError(f"{label} transform must be a 4x4 matrix")
+            rows = tuple(tuple(float(element) for element in row) for row in matrix)
+            if not all(math.isfinite(x) for row in rows for x in row):
+                raise ValueError(f"{label} transform must be finite")
+            if any(abs(a - b) > 1e-6 for a, b in zip(rows[3], (0.0, 0.0, 0.0, 1.0))):
+                raise ValueError(f"{label} transform has an invalid homogeneous row")
+            if any(
+                abs(math.fsum(rows[k][i] * rows[k][j] for k in range(3)) - float(i == j)) > 1e-5
+                for i in range(3) for j in range(3)
+            ) or abs(matrix.to_3x3().determinant() - 1.0) > 1e-5:
+                raise ValueError(f"{label} transform must have a proper orthonormal rotation")
+            if destination is not None:
+                destination[name] = rows
+
+        # [INTRODUCED 2026-11-29T15:21:32+08:00]
+        # TASK: 7D-1
+        # FUNCTION: sample_body_pose_snapshot.joint_control_modes
+        # PURPOSE: Read the authority constraints and classify only conservative existing control candidates.
+        # REASON: Distinguish missing constraints and active IK without creating control rights or writing the rig.
+        influences = {}
+        expected_constraints = {}
+        for limb, ik_bone, rotation_bone, ik_names, rotation_names in (
+            ("hand", "forearm", "hand", ARM_IK_CONSTRAINT_NAMES, HAND_ROT_CONSTRAINT_NAMES),
+            ("foot", "shin", "foot", IK_CONSTRAINT_NAMES, FOOT_ROT_CONSTRAINT_NAMES),
+        ):
+            for side in ("L", "R"):
+                values = {}
+                for channel, placement, constraint_name, constraint_type in (
+                    ("ik", f"{ik_bone}.{side}", ik_names[side], "IK"),
+                    ("rotation", f"{rotation_bone}.{side}", rotation_names[side], "COPY_ROTATION"),
+                ):
+                    expected_constraints[placement] = constraint_name
+                    constraint = bones[placement].constraints.get(constraint_name)
+                    if constraint is None:
+                        values[channel] = None
+                        continue
+                    if constraint.type != constraint_type:
+                        raise ValueError(f"Invalid constraint type for {placement}/{constraint_name}")
+                    weight = constraint.influence
+                    if (isinstance(weight, bool) or not isinstance(weight, Real)
+                            or not math.isfinite(weight) or not 0.0 <= weight <= 1.0):
+                        raise ValueError(f"Invalid influence for {placement}/{constraint_name}")
+                    values[channel] = 0.0 if constraint.mute else float(weight)
+                influences[f"{limb}_{side}"] = values
+
+        modes = {}
+        for name in BONE_HIERARCHY:
+            if name == "root":
+                mode = "FIXED_ROOT_BONE"
+            elif name == "pelvis":
+                mode = "PELVIS_CANDIDATE"
+            elif name in ("spine", "neck", "head"):
+                mode = "AXIAL_FK_CANDIDATE"
+            else:
+                component, side = name.split(".")
+                if component in ("thigh", "shin", "foot"):
+                    mode = "LEG_IK_RESERVED"
+                else:
+                    weights = influences[f"hand_{side}"].values()
+                    if any(weight is not None and weight > 0.0 for weight in weights):
+                        mode = "ARM_IK_RESERVED"
+                    elif all(weight == 0.0 for weight in weights):
+                        mode = "ARM_FK_CANDIDATE"
+                    else:
+                        mode = "UNRESOLVED"
+
+            if mode.endswith("_CANDIDATE"):
+                for constraint in bones[name].constraints:
+                    if constraint.name == expected_constraints.get(name):
+                        continue
+                    weight = constraint.influence
+                    if (isinstance(weight, bool) or not isinstance(weight, Real)
+                            or not math.isfinite(weight) or not 0.0 <= weight <= 1.0):
+                        raise ValueError(f"Invalid influence for {name}/{constraint.name}")
+                    if not constraint.mute and weight > 0.0:
+                        mode = "UNRESOLVED"
+                        break
+            modes[name] = mode
+
+        joint_space = {
+            "bone_world_matrices": world_matrices,
+            "bone_rest_parent_matrices": rest_matrices,
+            "bone_parent_names": parents,
+            "joint_allowed_dofs": dofs,
+            "limb_constraint_influences": influences,
+            "joint_control_modes": modes,
+        }
 
     # 1. Root World Transform
     root_mat = root_obj.matrix_world
@@ -449,6 +626,7 @@ def sample_body_pose_snapshot(
         contacts=contacts,
         commanded_velocity=commanded_velocity,
         source=source,
+        **joint_space,
     )
 
 
@@ -461,9 +639,16 @@ def sample_body_pose_from_controller_result(
     mass_distribution: Optional[BodyMassDistribution] = None,
     joint_model: Optional[JointModel] = None,
     commanded_velocity: Optional[Tuple[float, float, float]] = None,
+    *,
+    include_joint_space: bool = False,
 ) -> BodyPoseSnapshot:
     """Sample a BodyPoseSnapshot directly from a WholeBodyControlResult and its armature."""
-    _ = ctrl_res
+    # [INTRODUCED 2026-11-29T15:21:32+08:00]
+    # TASK: 7D-1
+    # FUNCTION: sample_body_pose_from_controller_result.joint_space
+    # PURPOSE: Forward the opt-in and reuse the WBC CoM result for joint-space snapshots.
+    # REASON: Preserve the historical controller-result wrapper for default callers.
+    com_result = ctrl_res.com_result if include_joint_space is True else None
     return sample_body_pose_snapshot(
         armature_obj=armature_obj,
         root_obj=root_obj,
@@ -473,6 +658,8 @@ def sample_body_pose_from_controller_result(
         joint_model=joint_model,
         commanded_velocity=commanded_velocity,
         source="whole_body_controller",
+        com_result=com_result,
+        include_joint_space=include_joint_space,
     )
 
 
@@ -718,8 +905,14 @@ class BodyKinematicsTracker:
         commit: bool = True,
         com_result: Optional[WholeBodyCoMResult] = None,
         contacts_override: Optional[Mapping[str, bool]] = None,
+        include_joint_space: bool = False,
     ) -> BodyMotionState:
         """Sample current scene state and perform sequential differential update."""
+        # [INTRODUCED 2026-11-29T15:21:32+08:00]
+        # TASK: 7D-1
+        # FUNCTION: BodyKinematicsTracker.sample_and_update.joint_space
+        # PURPOSE: Forward explicit joint-space sampling into the existing snapshot and update path.
+        # REASON: Reuse the same history and candidate commit contract.
         snap = sample_body_pose_snapshot(
             armature_obj=self.armature_obj,
             root_obj=self.root_obj,
@@ -730,6 +923,7 @@ class BodyKinematicsTracker:
             commanded_velocity=commanded_velocity,
             contacts_override=contacts_override,
             com_result=com_result,
+            include_joint_space=include_joint_space,
         )
         return self.update(snap, dt=dt, commit=commit)
 
