@@ -549,6 +549,53 @@ def sample_body_pose_snapshot(
         com_res = com_result
     else:
         com_res = compute_whole_body_com(armature_obj, dist, update_scene=False)
+    # [INTRODUCED 2026-11-29T15:36:22+08:00]
+    # TASK: 7D-1 FIX-1 BUG-01
+    # FUNCTION: sample_body_pose_snapshot
+    # PURPOSE: Validate supplied CoM against sampled joint geometry.
+    # REASON: Reject stale or inconsistent segment measurements.
+    if include_joint_space and com_result is not None:
+        weighted_positions = []
+        for seg_spec in dist.segments:
+            s_res = com_res.segments[seg_spec.segment_id]
+            pb = armature_obj.pose.bones[seg_spec.bone_name]
+            local = seg_spec.get_local_com(actual_length=pb.length)
+            world = Matrix(world_matrices[seg_spec.bone_name]) @ local
+            mass = seg_spec.mass_ratio * dist.total_mass_kg
+
+            if (
+                not all(math.isfinite(v) for vec in (
+                    local, world, s_res.local_com, s_res.world_com
+                ) for v in vec)
+                or not math.isfinite(s_res.mass_kg)
+                or not math.isfinite(mass)
+                or not math.isclose(
+                    s_res.mass_kg, mass,
+                    rel_tol=1e-9, abs_tol=1e-9,
+                )
+                or math.dist(local, s_res.local_com) > 1e-6
+                or math.dist(world, s_res.world_com) > 1e-5
+            ):
+                raise ValueError(
+                    f"Inconsistent CoM geometry for {seg_spec.segment_id}"
+                )
+
+            weighted_positions.append(
+                tuple(mass * v for v in s_res.world_com)
+            )
+
+        expected_com = tuple(
+            math.fsum(p[i] for p in weighted_positions)
+            / dist.total_mass_kg
+            for i in range(3)
+        )
+        if (
+            not all(math.isfinite(v) for v in expected_com)
+            or not all(math.isfinite(v) for v in com_res.com_world)
+            or math.dist(expected_com, com_res.com_world) > 1e-5
+        ):
+            raise ValueError("Inconsistent whole-body CoM geometry")
+
     com_world = (com_res.com_world.x, com_res.com_world.y, com_res.com_world.z)
 
     seg_positions: Dict[str, Tuple[float, float, float]] = {}

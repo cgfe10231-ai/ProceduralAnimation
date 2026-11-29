@@ -437,6 +437,67 @@ class TestTask7D1JointSpaceContract(unittest.TestCase):
         for key in ("com_world", "segment_positions", "segment_orientations", "contacts", "joint_rotations_rad", "joint_quats"):
             self.assertEqual(getattr(snapshot, key), getattr(baseline, key))
 
+        # [INTRODUCED 2026-11-29T15:36:22+08:00]
+        # TASK: 7D-1 FIX-1 BUG-01
+        # FUNCTION: test_t13_reuse_authoritative_wbc_com_and_contacts
+        # PURPOSE: Exercise rejection of invalid or stale supplied CoM.
+        # REASON: Verify opt-in validation, legacy compatibility, and reuse without recomputation.
+        original = solved.com_result
+        sid = next(iter(original.segments))
+        segment = original.segments[sid]
+
+        for changes in (
+            {"world_com": segment.world_com + Vector((0.1, 0, 0))},
+            {"local_com": segment.local_com + Vector((0.1, 0, 0))},
+            {"mass_kg": segment.mass_kg + 1.0},
+            {"world_com": Vector((math.nan, 0, 0))},
+            {"world_com": Vector((math.inf, 0, 0))},
+        ):
+            with self.subTest(changes=changes):
+                invalid = replace(
+                    original,
+                    segments={
+                        **original.segments,
+                        sid: replace(segment, **changes),
+                    },
+                )
+                with patch.object(
+                    kinematics, "compute_whole_body_com",
+                    wraps=kinematics.compute_whole_body_com,
+                ) as compute:
+                    with self.assertRaises(ValueError):
+                        self._sample(com_result=invalid)
+                    compute.assert_not_called()
+
+        invalid_total = replace(
+            original,
+            com_world=original.com_world + Vector((0.1, 0, 0)),
+        )
+        with self.assertRaises(ValueError):
+            self._sample(com_result=invalid_total)
+
+        self._solve(
+            root_orientation_quat_world=tuple(
+                Euler((0.02, -0.03, 0.04), "XYZ").to_quaternion()
+            )
+        )
+
+        with patch.object(
+            kinematics, "compute_whole_body_com",
+            wraps=kinematics.compute_whole_body_com,
+        ) as compute:
+            with self.assertRaises(ValueError):
+                self._sample(com_result=original)
+
+            legacy = self._sample(
+                com_result=original,
+                include_joint_space=False,
+            )
+            self.assertEqual(
+                legacy.com_world, tuple(original.com_world)
+            )
+            compute.assert_not_called()
+
     # [INTRODUCED 2026-11-29T15:25:53+08:00]
     # TASK: 7D-1
     # FUNCTION: test_t14_read_only_scene_and_resource_identity
