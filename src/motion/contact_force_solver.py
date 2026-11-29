@@ -719,13 +719,21 @@ def _check_a_priori_infeasibility(
     target: ContactWrenchTarget,
     active_contacts: Sequence[ContactConstraintSpec],
     tol: float = 1e-4,
+    torque_tol: Optional[float] = None,
 ) -> Optional[Tuple[ContactSolverStatus, str]]:
     """Detect strictly mathematically or physically provable infeasibilities before solving."""
+    # [INTRODUCED 2026-11-29T22:38:27+08:00]
+    # TASK: 7D-5 FIX-3 FIND-01
+    # FUNCTION: _check_a_priori_infeasibility
+    # PURPOSE: Resolve the force and torque tolerances separately.
+    # REASON: Preserve the default for callers that supply only a single tolerance.
+    torque_tol = tol if torque_tol is None else torque_tol
+
     # 1. Zero contacts but non-zero target wrench
     if len(active_contacts) == 0:
         f_len = vec3_length(target.target_force_world)
         tau_len = vec3_length(target.target_torque_world)
-        if f_len <= tol and tau_len <= tol:
+        if f_len <= tol and tau_len <= torque_tol:
             return None  # Feasible zero equilibrium in free flight
         return (
             ContactSolverStatus.INFEASIBLE,
@@ -750,6 +758,80 @@ def _check_a_priori_infeasibility(
                 ContactSolverStatus.INFEASIBLE,
                 f"Tensile pull violation: strictly horizontal upward ground contacts cannot pull downwards (F_target_z={target.target_force_world[2]:.3f}N < 0)"
             )
+
+    # [INTRODUCED 2026-11-29T22:38:27+08:00]
+    # TASK: 7D-5 FIX-3 FIND-01
+    # FUNCTION: _check_a_priori_infeasibility
+    # PURPOSE: Bound projected contact moments using the actual support geometry.
+    # REASON: Reject impossible frictionless horizontal wrenches before classifying the numerical result.
+    if active_contacts and all(
+        c.friction_coeff == 0.0
+        and tuple(c.surface_normal_world) == (0.0, 0.0, 1.0)
+        for c in active_contacts
+    ):
+        fx, fy, fz = target.target_force_world
+        tx, ty, tz = target.target_torque_world
+
+        if math.hypot(fx, fy) > tol:
+            return (
+                ContactSolverStatus.INFEASIBLE,
+                "FRICTIONLESS_HORIZONTAL_FORCE_UNREACHABLE",
+            )
+
+        if abs(tz) > torque_tol:
+            return (
+                ContactSolverStatus.INFEASIBLE,
+                "FRICTIONLESS_YAW_TORQUE_UNREACHABLE",
+            )
+
+        fz_lo = max(0.0, fz - tol)
+        fz_hi = max(0.0, fz + tol)
+
+        cx, cy, _ = target.com_world
+        offsets = [
+            (c.contact_point_world[0] - cx, c.contact_point_world[1] - cy)
+            for c in active_contacts
+        ]
+        directions = [(1.0, 0.0), (0.0, 1.0)]
+
+        # Add support-line normals derived from actual geometry.
+        # No hardcoded character axes or scene coordinates.
+        for i, (xi, yi) in enumerate(offsets):
+            for xj, yj in offsets[i + 1:]:
+                dx = xj - xi
+                dy = yj - yi
+                length = math.hypot(dx, dy)
+                if math.isfinite(length) and length > 1e-12:
+                    directions.append((-dy / length, dx / length))
+
+        for ux, uy in directions:
+            distances = [ux * rx + uy * ry for rx, ry in offsets]
+            d_lo = min(distances)
+            d_hi = max(distances)
+            products = (
+                d_lo * fz_lo,
+                d_lo * fz_hi,
+                d_hi * fz_lo,
+                d_hi * fz_hi,
+            )
+            lower = min(products)
+            upper = max(products)
+            requested = uy * tx - ux * ty
+            if not all(math.isfinite(v) for v in (lower, upper, requested)):
+                continue
+
+            roundoff = 1e-12 * max(1.0, abs(lower), abs(upper), abs(requested))
+            if (
+                requested < lower - torque_tol - roundoff
+                or requested > upper + torque_tol + roundoff
+            ):
+                return (
+                    ContactSolverStatus.INFEASIBLE,
+                    "CONTACT_WRENCH_GEOMETRY_INFEASIBLE: "
+                    f"direction=({ux:.9g}, {uy:.9g}); "
+                    f"requested={requested:.9g}Nm; "
+                    f"reachable=[{lower:.9g}, {upper:.9g}]Nm",
+                )
 
     return None
 
@@ -822,9 +904,16 @@ def solve_contact_forces(
     active_contacts = [c for c in contacts if c.is_in_contact]
     active_contacts_sorted = sorted(active_contacts, key=lambda c: c.contact_id)
 
-    # Check a priori physical infeasibilities
+    # [INTRODUCED 2026-11-29T22:38:27+08:00]
+    # TASK: 7D-5 FIX-3 FIND-01
+    # FUNCTION: solve_contact_forces
+    # PURPOSE: Pass the configured force and moment tolerances in their own units.
+    # REASON: Keep optimization responsible for actual force allocation even for infeasible targets.
     infeasible_check = _check_a_priori_infeasibility(
-        target, active_contacts_sorted, tol=config.force_tolerance_n
+        target,
+        active_contacts_sorted,
+        tol=config.force_tolerance_n,
+        torque_tol=config.torque_tolerance_nm,
     )
 
     if len(active_contacts_sorted) == 0:

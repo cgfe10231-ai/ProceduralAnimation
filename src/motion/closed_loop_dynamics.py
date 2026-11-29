@@ -691,10 +691,10 @@ def step_closed_loop_dynamics(
                 or not sol.is_physically_valid
             ):
                 step_status = ClosedLoopStepStatus.REJECTED_INFEASIBLE
-                message = f"Contact wrench is provably infeasible: {sol.optimizer_message}"
+                message = "Contact wrench is provably infeasible"
             else:
                 step_status = ClosedLoopStepStatus.CONTROL_INFEASIBLE_PHYSICS_ADVANCED
-                message = f"Contact wrench infeasible: proceeding under valid physical forces ({sol.optimizer_message})"
+                message = "Contact wrench infeasible: proceeding under valid physical forces"
 
     elif sol.status == ContactSolverStatus.APPROXIMATE:
         if not sol.is_physically_valid:
@@ -821,6 +821,14 @@ def step_closed_loop_dynamics(
             or step_status == ClosedLoopStepStatus.SUCCESS_APPROXIMATE
         )
     )
+
+    # [INTRODUCED 2026-11-29T22:38:27+08:00]
+    # TASK: 7D-5 FIX-3 FIND-01
+    # FUNCTION: step_closed_loop_dynamics
+    # PURPOSE: Include the solver's infeasibility proof in frame telemetry.
+    # REASON: Preserve the reason through policy rejection or physical integration.
+    if sol.status == ContactSolverStatus.INFEASIBLE:
+        message = f"{message} ({sol.message})"
 
     return ClosedLoopFrameTelemetry(
         frame_index=frame_index,
