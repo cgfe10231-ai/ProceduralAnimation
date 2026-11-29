@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\run_test_suite.py",
+    "--tier",
+    "physics",
+    "--fail-fast",
+    "--output-dir",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G21_physics"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+  "executed_head": "4e18b0adb27f201886e8c55d40e09af8f03a383d",
+  "frozen_execution_head": "5f6792b099c801a26f225ce347e4d8262aa8431c",
+  "started_at": "2026-11-29T14:22:04.084624+08:00",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null
+  }
+}

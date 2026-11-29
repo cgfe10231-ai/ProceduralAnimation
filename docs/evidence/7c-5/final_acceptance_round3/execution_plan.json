@@ -1,0 +1,2148 @@
+{
+  "verification_head": "4e18b0adb27f201886e8c55d40e09af8f03a383d",
+  "production_head": "0082b3d775cb14b61d724432a71c98f3c02a2f16",
+  "blender_version": "5.1.1",
+  "blender_build": "b70da489d7f4",
+  "python_version": "Python 3.13.9",
+  "execution_environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null
+  },
+  "isolation": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+  "first_failure_stops": true,
+  "groups": [
+    {
+      "id": "G01",
+      "order": 1,
+      "script": "tests/verify_task7c1_dynamics_state_conversion.py",
+      "blob": "df787b7bb010e1512a6bcdec2a412de1380e3e9a",
+      "cases": [
+        "test_t01_actual_stationary_19_bone_state",
+        "test_t02_authoritative_mass_com_time_and_linear_momentum",
+        "test_t03_world_to_body_inertia_with_non_axis_aligned_attitude",
+        "test_t04_body_to_world_round_trip",
+        "test_t05_world_translation_covariance",
+        "test_t06_global_rotation_covariance_preserves_body_inertia",
+        "test_t07_root_com_and_commanded_velocity_are_distinct",
+        "test_t08_real_independent_arm_spin_orbital_and_total_angular_momentum",
+        "test_t09_equivalent_angular_velocity_is_not_root_angular_velocity",
+        "test_t10_snapshot_contract_rejects_mismatches",
+        "test_t11_rejects_illegal_types_nonfinite_values_quaternions_and_tensors",
+        "test_t12_repeatability_immutability_and_no_scene_side_effects"
+      ],
+      "count": 12,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7c1_dynamics_state_conversion.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "INHERITED_PASS",
+      "inherited_from": {
+        "execution_head": "692ebcb4f768939ea581df8f75ceda6ae05f2de7",
+        "evidence_commit": "46f12fd30f10132b03648c7c91d38b99f6bfe982",
+        "command": "docs/evidence/7c-5/final_acceptance/G01/command.json",
+        "results": "docs/evidence/7c-5/final_acceptance/G01/results.json",
+        "inherited_passes": 12
+      },
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G02",
+      "order": 2,
+      "script": "tests/verify_task7c2_contact_constraint_conversion.py",
+      "blob": "7dfa0b0f7c1838bbc31943b5eefebb2e89468a61",
+      "cases": [
+        "test_t01_real_standing_double_support",
+        "test_t02_real_independent_arm_ik_creates_no_force_contact",
+        "test_t03_lifecycle_exclusion_matrix",
+        "test_t04_excludes_unverified_and_geometrically_invalid_contacts",
+        "test_t05_airborne_and_empty_contact_sets",
+        "test_t06_synthetic_unilateral_hand_contact",
+        "test_t07_floor_slope_and_wall_keep_distinct_world_geometry",
+        "test_t08_static_friction_surface_identity_and_support_flag",
+        "test_t09_signed_distance_with_asymmetric_limits",
+        "test_t10_world_translation_changes_only_constraint_positions",
+        "test_t11_world_rotation_preserves_constraint_covariance",
+        "test_t12_rejects_invalid_structure_and_contact_identity",
+        "test_t13_rejects_non_finite_and_nonphysical_input_values",
+        "test_t14_effective_grasp_is_rejected_without_partial_results",
+        "test_t15_sorted_constraints_feed_existing_wrench_mapping",
+        "test_t16_deterministic_immutable_and_read_only"
+      ],
+      "count": 16,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7c2_contact_constraint_conversion.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "INHERITED_PASS",
+      "inherited_from": {
+        "execution_head": "692ebcb4f768939ea581df8f75ceda6ae05f2de7",
+        "evidence_commit": "46f12fd30f10132b03648c7c91d38b99f6bfe982",
+        "command": "docs/evidence/7c-5/final_acceptance/G02/command.json",
+        "results": "docs/evidence/7c-5/final_acceptance/G02/results.json",
+        "inherited_passes": 16
+      },
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G03",
+      "order": 3,
+      "script": "tests/verify_task7c3_dynamics_motion_target.py",
+      "blob": "fd560c6013223695265c3f3126c0f188a3f7fa70",
+      "cases": [
+        "test_t01_real_stationary_body_zero_change_mapping",
+        "test_t02_real_body_with_existing_dynamics_single_step",
+        "test_t03_three_dimensional_pure_translation",
+        "test_t04_non_axis_aligned_full_rotation",
+        "test_t05_preserves_independent_roll_pitch_and_yaw",
+        "test_t06_large_angles_and_near_singular_pitch",
+        "test_t07_quaternion_double_cover",
+        "test_t08_world_translation_covariance",
+        "test_t09_world_rotation_covariance",
+        "test_t10_root_com_reconstruction_invariant",
+        "test_t11_actual_acceleration_is_separate_from_command",
+        "test_t12_rejects_inconsistent_force_torque_velocity_and_momentum",
+        "test_t13_admits_matching_exact_and_approximate_statuses",
+        "test_t14_infeasible_hover_retains_actual_free_fall_step",
+        "test_t15_rejects_nonadvancement_and_status_contradictions",
+        "test_t16_same_source_identity_pose_and_frame_gate",
+        "test_t17_explicit_step_is_independent_of_historical_dt",
+        "test_t18_rejects_raw_bad_numeric_values_and_mass_inertia_changes",
+        "test_t19_real_arm_motion_preserves_equivalent_prediction_boundary",
+        "test_t20_immutable_repeatable_and_no_scene_side_effects"
+      ],
+      "count": 20,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7c3_dynamics_motion_target.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "INHERITED_PASS",
+      "inherited_from": {
+        "execution_head": "692ebcb4f768939ea581df8f75ceda6ae05f2de7",
+        "evidence_commit": "46f12fd30f10132b03648c7c91d38b99f6bfe982",
+        "command": "docs/evidence/7c-5/final_acceptance/G03/command.json",
+        "results": "docs/evidence/7c-5/final_acceptance/G03/results.json",
+        "inherited_passes": 20
+      },
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G04",
+      "order": 4,
+      "script": "tests/verify_task7c4_pipeline_confluence.py",
+      "blob": "573d484a7988a2c80cc20349e188d187f98d7f41",
+      "cases": [
+        "test_t01_legacy_yaw_uses_existing_rotation_path",
+        "test_t02_full_quaternion_admission",
+        "test_t03_wbc_rejects_double_orientation_before_placement",
+        "test_t04_wbc_writes_each_axis_and_composed_rotation",
+        "test_t05_quaternion_fcurves_evaluate_all_four_components",
+        "test_t06_mixing_rotation_encodings_is_rejected",
+        "test_t07_reject_unsupported_root_transforms",
+        "test_t08_motion_state_uses_full_body_frame",
+        "test_t09_root_local_wrist_and_pole_follow_all_axes",
+        "test_t10_predicted_root_remaps_local_wrist_and_pole_only",
+        "test_t11_contact_lock_cannot_be_reanchored_to_root",
+        "test_t12_first_frame_bootstraps_without_advancing_dynamics",
+        "test_t13_planner_passes_config_to_one_production_bridge",
+        "test_t14_second_frame_runs_dynamics_then_wbc_then_measured_feedback",
+        "test_t15_one_wbc_solve_per_frame",
+        "test_t16_time_step_and_source_identity_admission",
+        "test_t17_compliance_retains_frame_and_time_identity",
+        "test_t18_foot_uses_measured_sole_and_distinct_lock_anchor",
+        "test_t19_hand_uses_surface_palm_and_actual_bone_anchor",
+        "test_t20_true_surfaces_use_explicit_whitebox_zero_friction",
+        "test_t21_free_ik_preserves_hand_ownership_without_contact_force",
+        "test_t22_effective_grasp_is_explicitly_rejected",
+        "test_t23_infeasible_control_preserves_admitted_physics",
+        "test_t24_rejected_physics_does_not_call_wbc_or_commit",
+        "test_t25_wbc_fault_compensates_and_does_not_publish",
+        "test_t26_contact_or_measured_conversion_fault_prevents_commit",
+        "test_t27_keyframe_failure_retains_committed_source_and_blocks_sequence",
+        "test_t28_each_step_consumes_previous_actual_feedback",
+        "test_t29_action_telemetry_separates_actual_and_planned_values",
+        "test_t30_reset_and_new_sequences_drop_actual_source"
+      ],
+      "count": 30,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7c4_pipeline_confluence.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G05",
+      "order": 5,
+      "script": "tests/verify_task7b1_environment_targets.py",
+      "blob": "c62fa1626c92aa9a81757156af9b8e9e5e0e1ef9",
+      "cases": [
+        "test_t01_vertical_wall_directional_ray",
+        "test_t02_vault_box_top_directional_ray",
+        "test_t03_ledge_bar_directional_ray",
+        "test_t04_nearest_surface_3d_queries",
+        "test_t05_identity_provenance_and_normal_contract",
+        "test_t06_insufficient_max_distance_fails",
+        "test_t07_ray_miss_fails_honestly",
+        "test_t08_occlusion_returns_first_hit_no_penetration",
+        "test_t09_environment_translation_updates_target",
+        "test_t10_environment_rotation_updates_position_and_normal",
+        "test_t11_unlinked_object_evicted_from_cache",
+        "test_t12_source_blend_integrity_and_repeat_consistency"
+      ],
+      "count": 12,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7b1_environment_targets.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G06",
+      "order": 6,
+      "script": "tests/verify_task7b2_hand_target_geometry.py",
+      "blob": "b8381a354fc4e7e05e4b3c7013256baafa038aa4",
+      "cases": [
+        "test_t01_real_wall_target_conversion",
+        "test_t02_real_vault_box_top_target_conversion",
+        "test_t03_real_ledge_bar_bottom_target_conversion",
+        "test_t04_bilateral_hand_local_anchor_contract",
+        "test_t05_non_axis_aligned_tilted_surface",
+        "test_t06_same_surface_different_tangents",
+        "test_t07_so3_orthogonality_and_right_handedness",
+        "test_t08_xyz_euler_roundtrip_via_rotation_matrix",
+        "test_t09_forward_contact_anchor_reconstruction",
+        "test_t10_environment_translation_covariance",
+        "test_t11_environment_rotation_covariance",
+        "test_t12_invalid_inputs_and_failed_query_rejection",
+        "test_t13_zero_parallel_and_near_degenerate_tangent_rejection",
+        "test_t14_repeat_consistency_and_zero_state_side_effects"
+      ],
+      "count": 14,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7b2_hand_target_geometry.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G07",
+      "order": 7,
+      "script": "tests/verify_task7b3_environment_hand_integration.py",
+      "blob": "ed66ce955c81375ad407e5d1c03d919542155fc1",
+      "cases": [
+        "test_t01_real_mesh_target_through_full_central_pipeline",
+        "test_t02_left_hand_ik_right_hand_preserves_historical_fk",
+        "test_t03_right_hand_ik_left_hand_preserves_historical_fk",
+        "test_t04_bilateral_distinct_surface_targets_and_independent_trajectories",
+        "test_t05_continuous_frame_planned_and_actual_wrist_tracking",
+        "test_t06_actual_hand_bone_matrix_reconstructs_palm_anchor",
+        "test_t07_actual_3d_orientation_normal_and_tangent_alignment",
+        "test_t08_world_target_invariance_under_root_translation_and_yaw",
+        "test_t09_environment_translation_requery_replan_and_execute",
+        "test_t10_environment_rotation_requery_replan_and_execute",
+        "test_t11_failed_mesh_query_refuses_hand_trajectory_generation",
+        "test_t12_beyond_max_arm_reach_fails_truthfully",
+        "test_t13_below_min_arm_reach_fails_truthfully",
+        "test_t14_geometrically_reachable_but_rom_infeasible_reports_truthfully",
+        "test_t15_same_side_central_and_local_ownership_conflict_rejected",
+        "test_t16_ik_execution_creates_zero_fake_contact_or_support",
+        "test_t17_timeline_bounds_endpoint_hold_and_contiguous_frames",
+        "test_t18_non_target_limbs_and_historical_standing_preserved",
+        "test_t19_single_armature_unique_control_chain_and_exact_call_counts",
+        "test_t20_input_immutability_asset_integrity_and_evidence_completeness"
+      ],
+      "count": 20,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\verify_task7b3_environment_hand_integration.py",
+        "--",
+        "--failfast"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G08",
+      "order": 8,
+      "script": "tests/test_find_r2_01_hand_contact_lifecycle.py",
+      "blob": "4a408b4f1ab783f51f7552536f50aa65f2e67eae",
+      "cases": [
+        "test_case_a_hand_reaching_no_contact_intent",
+        "test_case_b_hand_contact_candidate",
+        "test_case_c_hand_contact_established_within_threshold",
+        "test_case_d_hand_contact_explicit_lock"
+      ],
+      "count": 4,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys,unittest; p=sys.argv[sys.argv.index('--')+1]; ns=runpy.run_path(p); suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(v) for v in ns.values() if isinstance(v,type) and issubclass(v,unittest.TestCase) and v.__module__==ns['__name__']); sys.exit(0 if unittest.TextTestRunner(verbosity=2,failfast=True).run(suite).wasSuccessful() else 1)",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\test_find_r2_01_hand_contact_lifecycle.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G09",
+      "order": 9,
+      "script": "tests/test_find_r2_02_contact_state_ownership.py",
+      "blob": "a6cf4145ae2e7a89a0d4de61df3b20877fda9269",
+      "cases": [
+        "test_case_a_normal_walk_contact_state_ownership",
+        "test_case_b_planned_vs_actual_contact_position_discrepancy",
+        "test_case_c_contact_failure_broken_stance_preserved",
+        "test_case_d_upper_limb_contact_preservation",
+        "test_case_e_action_chain_final_state_preservation",
+        "test_original_boundary_condition_failure_exposure"
+      ],
+      "count": 6,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys,unittest; p=sys.argv[sys.argv.index('--')+1]; ns=runpy.run_path(p); suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(v) for v in ns.values() if isinstance(v,type) and issubclass(v,unittest.TestCase) and v.__module__==ns['__name__']); sys.exit(0 if unittest.TextTestRunner(verbosity=2,failfast=True).run(suite).wasSuccessful() else 1)",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\test_find_r2_02_contact_state_ownership.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G10",
+      "order": 10,
+      "script": "tests/test_motion_planner_result_contract.py",
+      "blob": "98f474ce3f98cfc85e4b4a8aaf1dd06fd2b7240f",
+      "cases": [
+        "test_01_two_normal_actions_success",
+        "test_02_first_action_fails_with_result_blocks_subsequent",
+        "test_03_action_raises_runtime_error_propagates",
+        "test_04_action_claims_success_but_empty_trajectory_rejected",
+        "test_05_action_final_state_mismatch_rejected",
+        "test_06_unmet_constraints_fatal_vs_warning_distinction",
+        "test_07_start_stop_walk_action_compatibility",
+        "test_08_terrain_walk_action_compatibility",
+        "test_09_is_fatal_constraint_severity_priority_matrix",
+        "test_10_conflicting_severity_in_planner_execution"
+      ],
+      "count": 10,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys,unittest; p=sys.argv[sys.argv.index('--')+1]; ns=runpy.run_path(p); suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(v) for v in ns.values() if isinstance(v,type) and issubclass(v,unittest.TestCase) and v.__module__==ns['__name__']); sys.exit(0 if unittest.TextTestRunner(verbosity=2,failfast=True).run(suite).wasSuccessful() else 1)",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\test_motion_planner_result_contract.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G11",
+      "order": 11,
+      "script": "tests/test_terrain_walk_failure_propagation.py",
+      "blob": "d303e21d0a4f9359c9bbf8e412482e7d21193fcf",
+      "cases": [
+        "test_case_a_bridge_overall_success",
+        "test_case_b_wbc_unreachable_failure",
+        "test_case_c_contact_geometry_failure_when_wbc_reachable",
+        "test_case_d_joint_rom_failure",
+        "test_case_e_motion_state_none_contract_exception",
+        "test_case_f_normal_continuous_scene_regression"
+      ],
+      "count": 6,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys,unittest; p=sys.argv[sys.argv.index('--')+1]; ns=runpy.run_path(p); suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(v) for v in ns.values() if isinstance(v,type) and issubclass(v,unittest.TestCase) and v.__module__==ns['__name__']); sys.exit(0 if unittest.TextTestRunner(verbosity=2,failfast=True).run(suite).wasSuccessful() else 1)",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\test_terrain_walk_failure_propagation.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G12",
+      "order": 12,
+      "script": "tests/test_task10b_wbc_failure_contract.py",
+      "blob": "40ddfb1ce57769484c14e9818443f6e463f356ba",
+      "cases": [
+        "test_contract10_01_normal_bilateral_feedback",
+        "test_contract10_02_cleanup_pending_admission_rejection",
+        "test_contract10_03_failed_isolation_propagation_to_wbc",
+        "test_contract10_04_arm_ik_rollback_vs_wbc_prior_writes_restoration",
+        "test_contract10_05_unreachable_hand_target_feedback",
+        "test_contract10_06_second_hand_failure_bilateral_partial_commit"
+      ],
+      "count": 6,
+      "unit": "unittest_method",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\test_task10b_wbc_failure_contract.py",
+        "--",
+        "--failfast",
+        "-v"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [],
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G13",
+      "order": 13,
+      "script": "docs/evidence/10-d/10-d-5/centralized_verification/verify_contracts_t01_t15.py",
+      "blob": "6bc65dd560473d981feba7b7e43b95ca52cae9df",
+      "cases": [
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "T06",
+        "T07",
+        "T08",
+        "T09",
+        "T10",
+        "T11",
+        "T12",
+        "T13",
+        "T14",
+        "T15"
+      ],
+      "count": 15,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+        "-c",
+        "import os, pathlib, runpy, sys\nscript, scratch, source_git = sys.argv[1:4]\nsys.path.insert(0, str(pathlib.Path(script).resolve().parent))\nimport common_helpers\ncommon_helpers.SCRATCH_WORK = scratch\ncommon_helpers.HIST_BASELINE_DIR = str(pathlib.Path(scratch) / 'baseline_9f5f825')\nos.environ['GIT_DIR'] = source_git\nos.environ['GIT_WORK_TREE'] = os.getcwd()\nos.environ['GIT_OPTIONAL_LOCKS'] = '0'\nsys.argv = [script]\nrunpy.run_path(script, run_name='__main__')\n",
+        "docs/evidence/10-d/10-d-5/centralized_verification/verify_contracts_t01_t15.py",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\historical_scratch",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\.git"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/10-d/10-d-5/centralized_verification/t01_t15_results.json",
+      "selector": "results",
+      "historical_math_baseline": "9f5f825059fad3b9dafa8ed0b9b2c0af1bb7d1d0",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G14",
+      "order": 14,
+      "script": "docs/evidence/11/unified_verification/verify_footlock_contract.py",
+      "blob": "2d28a5cf549e6769d6e3ba11af1a93f3d8ad5093",
+      "cases": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11",
+        "A12",
+        "A13",
+        "A14",
+        "A15",
+        "A16",
+        "A17",
+        "A18",
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B06",
+        "B07",
+        "B08",
+        "B09",
+        "B10",
+        "B11",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B17",
+        "B18",
+        "B20",
+        "CHAIN"
+      ],
+      "count": 38,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys; a=sys.argv[sys.argv.index('--')+1:]; d=runpy.run_path(a[0]); main=d['main']; main.__globals__['SCRATCH_REOPEN_DIR']=a[1]; sys.exit(main())",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\11\\unified_verification\\verify_footlock_contract.py",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G14_reopen"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/11/unified_verification/contract_results.json",
+      "selector": "results",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G15",
+      "order": 15,
+      "script": "docs/evidence/12/unified_verification/verify_wbc_contract.py",
+      "blob": "4da171f43edd29eddb2e0577014a2158d45246bf",
+      "cases": [
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07",
+        "A08",
+        "A09",
+        "A10",
+        "A11",
+        "A12",
+        "A13",
+        "A14",
+        "A15",
+        "A16",
+        "A17",
+        "A18",
+        "A19",
+        "A20"
+      ],
+      "count": 20,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\12\\unified_verification\\verify_wbc_contract.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/12/unified_verification/wbc_results.json",
+      "selector": "results",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G16",
+      "order": 16,
+      "script": "docs/evidence/12/unified_verification/verify_bridge_commit_contract.py",
+      "blob": "57a0718db781aa3f1be27d13599fd182290b7415",
+      "cases": [
+        "B01",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B06",
+        "B07",
+        "B08",
+        "B09",
+        "B10",
+        "B11",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B17",
+        "B18",
+        "B19"
+      ],
+      "count": 19,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\12\\unified_verification\\verify_bridge_commit_contract.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/12/unified_verification/bridge_results.json",
+      "selector": "results",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G17",
+      "order": 17,
+      "script": "docs/evidence/12/unified_verification/verify_telemetry_ownership.py",
+      "blob": "4332cbdbf1454755f195a541ebd6cb40b233385c",
+      "cases": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10",
+        "C11",
+        "C12",
+        "C13",
+        "C14",
+        "C15",
+        "C16",
+        "10C_RETIREMENT_C4_T07_T09"
+      ],
+      "count": 17,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\12\\unified_verification\\verify_telemetry_ownership.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/12/unified_verification/telemetry_results.json",
+      "selector": "results",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G18",
+      "order": 18,
+      "script": "docs/evidence/12/unified_verification/verify_continuous_motion.py",
+      "blob": "202127c6bf01ba9390b90dc91c0646be65ff8cf7",
+      "cases": [
+        "chained_walk_plus_terrain",
+        "run_and_sprint_chain",
+        "reset_unequal_dt_retry"
+      ],
+      "count": 3,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "-P",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\12\\unified_verification\\verify_continuous_motion.py"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "docs/evidence/12/unified_verification/continuous_results.json",
+      "selector": "report",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "INHERITED_PASS"
+    },
+    {
+      "id": "G19",
+      "order": 19,
+      "script": "docs/evidence/12/unified_verification/verify_reopen.py",
+      "blob": "a2c5c350abdcc65b216cc94364d115dd301e116a",
+      "cases": [
+        "scene1_bridge_mixed_retry",
+        "scene2_terrain_bilateral"
+      ],
+      "count": 2,
+      "unit": "historical_case",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python-expr",
+        "import runpy,sys; args=sys.argv[sys.argv.index('--')+1:]; namespace=runpy.run_path(args[0],run_name='verification_reopen'); orchestrator=namespace['_run_orchestrator']; orchestrator.__globals__['SCRATCH_REOPEN_DIR']=args[1]; orchestrator.__globals__['OUTPUT_JSON']=args[2]; raise SystemExit(orchestrator())",
+        "--",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\docs\\evidence\\12\\unified_verification\\verify_reopen.py",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\reopen_results.json"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "output/dynamics_playground.blend"
+      ],
+      "report": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\reopen_results.json",
+      "selector": "scenes",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "EXECUTE_IF_PREVIOUS_GATES_PASS"
+    },
+    {
+      "id": "G20",
+      "order": 20,
+      "script": "tests/run_test_suite.py",
+      "blob": "eaa4658fc5b9e7adc15dde80d3cc43857e18bc05",
+      "cases": [
+        "architecture_integrity_gate",
+        "spatial_layout_clearance",
+        "dynamics_environment_query",
+        "contact_dynamics_math",
+        "contact_force_solver",
+        "forward_dynamics",
+        "closed_loop_dynamics",
+        "runner_unit_tests",
+        "physics_joint_limits",
+        "physics_rigid_link_com",
+        "mesh_environment_query",
+        "task7a2_p0_teleport_regression",
+        "task7a2_negative_invariance",
+        "environment_gate01_unit3",
+        "environment_gate01_u3_s1",
+        "environment_gate01_u3_s2",
+        "environment_gate01_unit4",
+        "environment_gate01_unit4_closure",
+        "terrain_planning_contract"
+      ],
+      "count": 19,
+      "unit": "runner_suite",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\run_test_suite.py",
+        "--tier",
+        "quick",
+        "--fail-fast",
+        "--output-dir",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G20_quick"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md",
+        "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+        "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+        "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+        "docs/evidence/environment_gate01_ru4/verification_report.json",
+        "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+        "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+        "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+        "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md",
+        "output/dynamics_playground.blend",
+        "output/dynamics_playground_environment_gate01_u3.blend",
+        "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+        "output/dynamics_playground_environment_gate01_u3_s1.blend",
+        "output/dynamics_playground_environment_gate01_u3_s2.blend",
+        "output/dynamics_playground_task7a2.blend",
+        "output/dynamics_playground_task7a2_corrected.blend"
+      ],
+      "registry_blob": "43acac995be2994596f852460d52ea9f77a99998",
+      "definitions": [
+        {
+          "id": "architecture_integrity_gate",
+          "script": "tests/test_architecture_integrity_gate.py",
+          "blob": "4cc4bf89786dd999e336a1b4b34ff9293010055a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "spatial_layout_clearance",
+          "script": "tests/test_task3_spatial.py",
+          "blob": "8c61f1178bf69a6cb96f1031e4de25c285c6074e",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "dynamics_environment_query",
+          "script": "tests/verify_task6gd_dynamics_playground.py",
+          "blob": "49c7da5cdd5f3b35f927adea111f8f11208688f3",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_dynamics_math",
+          "script": "tests/verify_task6gd_contact_dynamics.py",
+          "blob": "e1a24c4210abbf4f049b1c1ecf991b6d3f972983",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_force_solver",
+          "script": "tests/verify_task6gd_contact_force_solver.py",
+          "blob": "9f0ffa1906e6580798050920c608a0c9dca08eea",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "forward_dynamics",
+          "script": "tests/verify_task6gd_forward_dynamics.py",
+          "blob": "1951b02e455d3d9979301d795db6dd5c5316987a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "closed_loop_dynamics",
+          "script": "tests/verify_task6gd_closed_loop_dynamics.py",
+          "blob": "25e3023975771e04157dd77be08e562e10d63850",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "runner_unit_tests",
+          "script": "tests/test_runner_unit.py",
+          "blob": "4fa539bb90c23d775850f1758f1e5c3a6c79732a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_joint_limits",
+          "script": "tests/verify_task6fc_joint_limits.py",
+          "blob": "de7c0fcd4a5163801d8797cebb8ec59eb997887f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_rigid_link_com",
+          "script": "tests/verify_task6fb_rigid_link.py",
+          "blob": "c2840dfb8fe0b295587e951c690078f8076befd5",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "mesh_environment_query",
+          "script": "tests/test_mesh_environment_query.py",
+          "blob": "bcca95cc24ca7d3ff4e67027d0ea32aceff75018",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "task7a2_p0_teleport_regression",
+          "script": "tests/test_p0_frame226_teleport_regression.py",
+          "blob": "395efb6efb70b3597ccd0d96de15cd122f44ab4d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_task7a2.blend",
+            "output/dynamics_playground_task7a2_corrected.blend"
+          ]
+        },
+        {
+          "id": "task7a2_negative_invariance",
+          "script": "tests/test_terrain_walk_negative.py",
+          "blob": "21a0a0be679ef3cda87c7a88fd66c6cd12ae923d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "environment_gate01_unit3",
+          "script": "tests/test_environment_gate01_unit3.py",
+          "blob": "d0c3b0533e81c2d618e6da28ccb6044888053c24",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_environment_gate01_u3.blend",
+            "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+            "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s1",
+          "script": "tests/test_environment_gate01_u3_s1.py",
+          "blob": "107799809d66ae15529e6e84845487a5f780c691",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s1.blend",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+            "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+            "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s2",
+          "script": "tests/test_environment_gate01_u3_s2.py",
+          "blob": "bb6129512db8f70b1263ea3cca9cbc8714a4c0e2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s2.blend",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+            "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit4",
+          "script": "tests/test_environment_gate01_unit4.py",
+          "blob": "ecadd62c8cfb1ea52e0df707e1d204a3aa5211a2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+            "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+            "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+            "docs/evidence/environment_gate01_ru4/verification_report.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit4_closure",
+          "script": "tests/test_environment_gate01_unit4_closure.py",
+          "blob": "79399944ab4c85294c10f4f92677a299d7ff6b67",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md"
+          ]
+        },
+        {
+          "id": "terrain_planning_contract",
+          "script": "tests/test_terrain_planning_contract.py",
+          "blob": "7bbb288d6958f34a9d00796eacc4ed4f25ac121f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        }
+      ],
+      "report": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G20_quick\\test_report.json",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "EXECUTE_IF_PREVIOUS_GATES_PASS"
+    },
+    {
+      "id": "G21",
+      "order": 21,
+      "script": "tests/run_test_suite.py",
+      "blob": "eaa4658fc5b9e7adc15dde80d3cc43857e18bc05",
+      "cases": [
+        "dynamics_environment_query",
+        "contact_dynamics_math",
+        "contact_force_solver",
+        "forward_dynamics",
+        "closed_loop_dynamics",
+        "physics_joint_limits",
+        "physics_rigid_link_com",
+        "physics_whole_body_controller",
+        "physics_arm_ik",
+        "physics_body_kinematics",
+        "physics_body_inertia",
+        "physics_contact_model",
+        "contact_model_geometry_support_contract",
+        "leg_ik_worldspace_init_reset",
+        "leg_ik_ground_height_contract",
+        "leg_ik_world_rotation_contract",
+        "arm_ik_lifecycle_world_transform_contract",
+        "arm_ik_input_validation_contract",
+        "physics_bridge_contract",
+        "dynamics_playground_blend",
+        "playground_dynamics_states",
+        "visual_evidence_telemetry",
+        "mesh_environment_query",
+        "contact_elevation_gap_repro",
+        "task7a2_negative_invariance",
+        "environment_gate01_unit4",
+        "environment_gate01_unit4_closure"
+      ],
+      "count": 27,
+      "unit": "runner_suite",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\run_test_suite.py",
+        "--tier",
+        "physics",
+        "--fail-fast",
+        "--output-dir",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G21_physics"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md",
+        "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+        "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+        "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+        "docs/evidence/environment_gate01_ru4/verification_report.json",
+        "docs/evidence/task6gd_c2a/contact_sheet.png",
+        "docs/evidence/task6gd_c2a/telemetry.json",
+        "docs/evidence/task6gd_c2a/validation_report.md",
+        "output/dynamics_playground.blend",
+        "output/evidence/task6gd_c2a/telemetry.json"
+      ],
+      "registry_blob": "43acac995be2994596f852460d52ea9f77a99998",
+      "definitions": [
+        {
+          "id": "dynamics_environment_query",
+          "script": "tests/verify_task6gd_dynamics_playground.py",
+          "blob": "49c7da5cdd5f3b35f927adea111f8f11208688f3",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_dynamics_math",
+          "script": "tests/verify_task6gd_contact_dynamics.py",
+          "blob": "e1a24c4210abbf4f049b1c1ecf991b6d3f972983",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_force_solver",
+          "script": "tests/verify_task6gd_contact_force_solver.py",
+          "blob": "9f0ffa1906e6580798050920c608a0c9dca08eea",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "forward_dynamics",
+          "script": "tests/verify_task6gd_forward_dynamics.py",
+          "blob": "1951b02e455d3d9979301d795db6dd5c5316987a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "closed_loop_dynamics",
+          "script": "tests/verify_task6gd_closed_loop_dynamics.py",
+          "blob": "25e3023975771e04157dd77be08e562e10d63850",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_joint_limits",
+          "script": "tests/verify_task6fc_joint_limits.py",
+          "blob": "de7c0fcd4a5163801d8797cebb8ec59eb997887f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_rigid_link_com",
+          "script": "tests/verify_task6fb_rigid_link.py",
+          "blob": "c2840dfb8fe0b295587e951c690078f8076befd5",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_whole_body_controller",
+          "script": "tests/verify_task6fd_whole_body_controller.py",
+          "blob": "c8a05cf8c7967f3c065a1cb05ac8636207bd17c6",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_arm_ik",
+          "script": "tests/verify_task6fa_arm_ik.py",
+          "blob": "80370722d76b6e34ed067dd5fe2ec8133f7ed1e4",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_body_kinematics",
+          "script": "tests/verify_task6ga_body_kinematics.py",
+          "blob": "36b8df82e81d81eb8e8466555f66c2ae29417c3f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_body_inertia",
+          "script": "tests/verify_task6gb_body_inertia.py",
+          "blob": "94d97ca2093eaef7615cebcf82329edc58c436cb",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_contact_model",
+          "script": "tests/verify_task6gc_contact_model.py",
+          "blob": "92c16826f812a8ddc41df1bcc54baaef128ea70a",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_model_geometry_support_contract",
+          "script": "tests/test_contact_model_geometry_support_contract.py",
+          "blob": "792e0e13c7e0eb378d08864710f1b0c8431adf70",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_worldspace_init_reset",
+          "script": "tests/test_leg_ik_worldspace_init_reset.py",
+          "blob": "84d12afb6a766253b02dae2e36d56df779577ba7",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_ground_height_contract",
+          "script": "tests/test_leg_ik_ground_height_contract.py",
+          "blob": "4df578fa91802a9a67fb88693480be66517267de",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_world_rotation_contract",
+          "script": "tests/test_leg_ik_world_rotation_contract.py",
+          "blob": "19a349c5add9b6aef49b52be14c2b4558ccaebb1",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "arm_ik_lifecycle_world_transform_contract",
+          "script": "tests/test_arm_ik_lifecycle_world_transform_contract.py",
+          "blob": "709ccd5877f527d898eed11e67c0d74c8f817a39",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "arm_ik_input_validation_contract",
+          "script": "tests/test_task10b_input_validation.py",
+          "blob": "84d442deb638049f18382cb59177e485d17cba29",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_bridge_contract",
+          "script": "tests/verify_task6gc_r3b1_bridge.py",
+          "blob": "eb99144187291e8acd3ad2f3399fc955096c9e45",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "dynamics_playground_blend",
+          "script": "tests/verify_task6gd_playground_blend.py",
+          "blob": "b7d4e042c6db4e69b7a542cca5fc3fc146d24812",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend"
+          ]
+        },
+        {
+          "id": "playground_dynamics_states",
+          "script": "tests/verify_task6gd_playground_dynamics.py",
+          "blob": "b3d32fef632eed9d9e875719bb802658bbeec4b1",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend"
+          ]
+        },
+        {
+          "id": "visual_evidence_telemetry",
+          "script": "tests/verify_task6gd_visual_telemetry.py",
+          "blob": "88e27f672bbbf8ab49f3a2b2c45133e5d8c1f942",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/evidence/task6gd_c2a/telemetry.json",
+            "docs/evidence/task6gd_c2a/telemetry.json",
+            "docs/evidence/task6gd_c2a/contact_sheet.png",
+            "docs/evidence/task6gd_c2a/validation_report.md"
+          ]
+        },
+        {
+          "id": "mesh_environment_query",
+          "script": "tests/test_mesh_environment_query.py",
+          "blob": "bcca95cc24ca7d3ff4e67027d0ea32aceff75018",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_elevation_gap_repro",
+          "script": "tests/test_contact_elevation_gap_repro.py",
+          "blob": "3bf22b459cf29108ce130c879b409195cc3caa7e",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "task7a2_negative_invariance",
+          "script": "tests/test_terrain_walk_negative.py",
+          "blob": "21a0a0be679ef3cda87c7a88fd66c6cd12ae923d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "environment_gate01_unit4",
+          "script": "tests/test_environment_gate01_unit4.py",
+          "blob": "ecadd62c8cfb1ea52e0df707e1d204a3aa5211a2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+            "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+            "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+            "docs/evidence/environment_gate01_ru4/verification_report.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit4_closure",
+          "script": "tests/test_environment_gate01_unit4_closure.py",
+          "blob": "79399944ab4c85294c10f4f92677a299d7ff6b67",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md"
+          ]
+        }
+      ],
+      "report": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G21_physics\\test_report.json",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "EXECUTE_IF_PREVIOUS_GATES_PASS"
+    },
+    {
+      "id": "G22",
+      "order": 22,
+      "script": "tests/run_test_suite.py",
+      "blob": "eaa4658fc5b9e7adc15dde80d3cc43857e18bc05",
+      "cases": [
+        "motion_walk_r3b2",
+        "motion_run_r3b2",
+        "motion_sprint_start_r3b2",
+        "motion_sprint_brake_r3b2",
+        "integration_unified_motion",
+        "task7a1_character_playground",
+        "task7a2_p0_teleport_regression",
+        "task7a2_terrain_traversal",
+        "environment_gate01_unit3",
+        "environment_gate01_u3_s1",
+        "environment_gate01_u3_s2",
+        "terrain_planning_contract"
+      ],
+      "count": 12,
+      "unit": "runner_suite",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\run_test_suite.py",
+        "--tier",
+        "motion",
+        "--fail-fast",
+        "--output-dir",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G22_motion"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+        "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+        "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+        "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+        "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md",
+        "docs/evidence/task7a1/full_frame_validation.json",
+        "docs/evidence/task7a1/task7a1_verification_report.json",
+        "docs/evidence/task7a1/task7a1_walk_preview.gif",
+        "docs/evidence/task7a2/task7a2_contact_state_records.json",
+        "docs/evidence/task7a2/task7a2_control_chain_debug.gif",
+        "docs/evidence/task7a2/task7a2_control_chain_diagnostics.json",
+        "docs/evidence/task7a2/task7a2_evidence_manifest.json",
+        "docs/evidence/task7a2/task7a2_execution_summary.json",
+        "docs/evidence/task7a2/task7a2_ramp_traversal.gif",
+        "docs/evidence/task7a2/task7a2_validation_report.json",
+        "output/dynamics_playground.blend",
+        "output/dynamics_playground_environment_gate01_u3.blend",
+        "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+        "output/dynamics_playground_environment_gate01_u3_s1.blend",
+        "output/dynamics_playground_environment_gate01_u3_s2.blend",
+        "output/dynamics_playground_task7a1.blend",
+        "output/dynamics_playground_task7a2.blend",
+        "output/dynamics_playground_task7a2_corrected.blend",
+        "output/unified_motion_integration.blend"
+      ],
+      "registry_blob": "43acac995be2994596f852460d52ea9f77a99998",
+      "definitions": [
+        {
+          "id": "motion_walk_r3b2",
+          "script": "tests/verify_r3b2_walk_action.py",
+          "blob": "ebe42ead5264c142d0c30bf699c2e1030924abd8",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_run_r3b2",
+          "script": "tests/verify_r3b2_run_action.py",
+          "blob": "a7a882cfa68d003599aa0d04eb4d5ab6dbc18585",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_sprint_start_r3b2",
+          "script": "tests/verify_r3b2_sprint_start.py",
+          "blob": "7617b033fbed4dcbbb8d97356d3c4b3ea3daba53",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_sprint_brake_r3b2",
+          "script": "tests/verify_r3b2_sprint_brake.py",
+          "blob": "2db84c8b4e18b7e9e7c8d245550c17b023eb9a4d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "integration_unified_motion",
+          "script": "tests/verify_unified_motion_integration.py",
+          "blob": "6d3416e260e28d20d92a4a8777d8ba7159ff0901",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/unified_motion_integration.blend"
+          ]
+        },
+        {
+          "id": "task7a1_character_playground",
+          "script": "tests/verify_task7a1_character_playground.py",
+          "blob": "7bde3a3fe9d9ca957a2086e95ffe8add1ec63787",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_task7a1.blend",
+            "docs/evidence/task7a1/full_frame_validation.json",
+            "docs/evidence/task7a1/task7a1_verification_report.json",
+            "docs/evidence/task7a1/task7a1_walk_preview.gif"
+          ]
+        },
+        {
+          "id": "task7a2_p0_teleport_regression",
+          "script": "tests/test_p0_frame226_teleport_regression.py",
+          "blob": "395efb6efb70b3597ccd0d96de15cd122f44ab4d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_task7a2.blend",
+            "output/dynamics_playground_task7a2_corrected.blend"
+          ]
+        },
+        {
+          "id": "task7a2_terrain_traversal",
+          "script": "tests/verify_task7a2_terrain_traversal.py",
+          "blob": "1d28840d0c7391af0a86e271f60001b59402a622",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_task7a2.blend",
+            "output/dynamics_playground_task7a2_corrected.blend",
+            "docs/evidence/task7a2/task7a2_contact_state_records.json",
+            "docs/evidence/task7a2/task7a2_execution_summary.json",
+            "docs/evidence/task7a2/task7a2_control_chain_diagnostics.json",
+            "docs/evidence/task7a2/task7a2_validation_report.json",
+            "docs/evidence/task7a2/task7a2_evidence_manifest.json",
+            "docs/evidence/task7a2/task7a2_ramp_traversal.gif",
+            "docs/evidence/task7a2/task7a2_control_chain_debug.gif"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit3",
+          "script": "tests/test_environment_gate01_unit3.py",
+          "blob": "d0c3b0533e81c2d618e6da28ccb6044888053c24",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_environment_gate01_u3.blend",
+            "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+            "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s1",
+          "script": "tests/test_environment_gate01_u3_s1.py",
+          "blob": "107799809d66ae15529e6e84845487a5f780c691",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s1.blend",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+            "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+            "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s2",
+          "script": "tests/test_environment_gate01_u3_s2.py",
+          "blob": "bb6129512db8f70b1263ea3cca9cbc8714a4c0e2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s2.blend",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+            "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md"
+          ]
+        },
+        {
+          "id": "terrain_planning_contract",
+          "script": "tests/test_terrain_planning_contract.py",
+          "blob": "7bbb288d6958f34a9d00796eacc4ed4f25ac121f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        }
+      ],
+      "report": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G22_motion\\test_report.json",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "EXECUTE_IF_PREVIOUS_GATES_PASS"
+    },
+    {
+      "id": "G23",
+      "order": 23,
+      "script": "tests/run_test_suite.py",
+      "blob": "eaa4658fc5b9e7adc15dde80d3cc43857e18bc05",
+      "cases": [
+        "architecture_integrity_gate",
+        "spatial_layout_clearance",
+        "dynamics_environment_query",
+        "contact_dynamics_math",
+        "contact_force_solver",
+        "forward_dynamics",
+        "closed_loop_dynamics",
+        "runner_unit_tests",
+        "physics_joint_limits",
+        "physics_rigid_link_com",
+        "mesh_environment_query",
+        "task7a2_p0_teleport_regression",
+        "task7a2_negative_invariance",
+        "environment_gate01_unit3",
+        "environment_gate01_u3_s1",
+        "environment_gate01_u3_s2",
+        "environment_gate01_unit4",
+        "environment_gate01_unit4_closure",
+        "terrain_planning_contract",
+        "physics_whole_body_controller",
+        "physics_arm_ik",
+        "physics_body_kinematics",
+        "physics_body_inertia",
+        "physics_contact_model",
+        "contact_model_geometry_support_contract",
+        "leg_ik_worldspace_init_reset",
+        "leg_ik_ground_height_contract",
+        "leg_ik_world_rotation_contract",
+        "arm_ik_lifecycle_world_transform_contract",
+        "arm_ik_input_validation_contract",
+        "physics_bridge_contract",
+        "dynamics_playground_blend",
+        "playground_dynamics_states",
+        "visual_evidence_telemetry",
+        "contact_elevation_gap_repro",
+        "motion_walk_r3b2",
+        "motion_run_r3b2",
+        "motion_sprint_start_r3b2",
+        "motion_sprint_brake_r3b2",
+        "integration_unified_motion",
+        "task7a1_character_playground",
+        "task7a2_terrain_traversal"
+      ],
+      "count": 42,
+      "unit": "runner_suite",
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo\\tests\\run_test_suite.py",
+        "--tier",
+        "full",
+        "--fail-fast",
+        "--output-dir",
+        "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G23_full"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+      "assets": [
+        "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json",
+        "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+        "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+        "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md",
+        "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+        "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+        "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+        "docs/evidence/environment_gate01_ru4/verification_report.json",
+        "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+        "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+        "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+        "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+        "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+        "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md",
+        "docs/evidence/task6gd_c2a/contact_sheet.png",
+        "docs/evidence/task6gd_c2a/telemetry.json",
+        "docs/evidence/task6gd_c2a/validation_report.md",
+        "docs/evidence/task7a1/full_frame_validation.json",
+        "docs/evidence/task7a1/task7a1_verification_report.json",
+        "docs/evidence/task7a1/task7a1_walk_preview.gif",
+        "docs/evidence/task7a2/task7a2_contact_state_records.json",
+        "docs/evidence/task7a2/task7a2_control_chain_debug.gif",
+        "docs/evidence/task7a2/task7a2_control_chain_diagnostics.json",
+        "docs/evidence/task7a2/task7a2_evidence_manifest.json",
+        "docs/evidence/task7a2/task7a2_execution_summary.json",
+        "docs/evidence/task7a2/task7a2_ramp_traversal.gif",
+        "docs/evidence/task7a2/task7a2_validation_report.json",
+        "output/dynamics_playground.blend",
+        "output/dynamics_playground_environment_gate01_u3.blend",
+        "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+        "output/dynamics_playground_environment_gate01_u3_s1.blend",
+        "output/dynamics_playground_environment_gate01_u3_s2.blend",
+        "output/dynamics_playground_task7a1.blend",
+        "output/dynamics_playground_task7a2.blend",
+        "output/dynamics_playground_task7a2_corrected.blend",
+        "output/evidence/task6gd_c2a/telemetry.json",
+        "output/unified_motion_integration.blend"
+      ],
+      "registry_blob": "43acac995be2994596f852460d52ea9f77a99998",
+      "definitions": [
+        {
+          "id": "architecture_integrity_gate",
+          "script": "tests/test_architecture_integrity_gate.py",
+          "blob": "4cc4bf89786dd999e336a1b4b34ff9293010055a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "spatial_layout_clearance",
+          "script": "tests/test_task3_spatial.py",
+          "blob": "8c61f1178bf69a6cb96f1031e4de25c285c6074e",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "dynamics_environment_query",
+          "script": "tests/verify_task6gd_dynamics_playground.py",
+          "blob": "49c7da5cdd5f3b35f927adea111f8f11208688f3",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_dynamics_math",
+          "script": "tests/verify_task6gd_contact_dynamics.py",
+          "blob": "e1a24c4210abbf4f049b1c1ecf991b6d3f972983",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_force_solver",
+          "script": "tests/verify_task6gd_contact_force_solver.py",
+          "blob": "9f0ffa1906e6580798050920c608a0c9dca08eea",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "forward_dynamics",
+          "script": "tests/verify_task6gd_forward_dynamics.py",
+          "blob": "1951b02e455d3d9979301d795db6dd5c5316987a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "closed_loop_dynamics",
+          "script": "tests/verify_task6gd_closed_loop_dynamics.py",
+          "blob": "25e3023975771e04157dd77be08e562e10d63850",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "runner_unit_tests",
+          "script": "tests/test_runner_unit.py",
+          "blob": "4fa539bb90c23d775850f1758f1e5c3a6c79732a",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_joint_limits",
+          "script": "tests/verify_task6fc_joint_limits.py",
+          "blob": "de7c0fcd4a5163801d8797cebb8ec59eb997887f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_rigid_link_com",
+          "script": "tests/verify_task6fb_rigid_link.py",
+          "blob": "c2840dfb8fe0b295587e951c690078f8076befd5",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "mesh_environment_query",
+          "script": "tests/test_mesh_environment_query.py",
+          "blob": "bcca95cc24ca7d3ff4e67027d0ea32aceff75018",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "task7a2_p0_teleport_regression",
+          "script": "tests/test_p0_frame226_teleport_regression.py",
+          "blob": "395efb6efb70b3597ccd0d96de15cd122f44ab4d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_task7a2.blend",
+            "output/dynamics_playground_task7a2_corrected.blend"
+          ]
+        },
+        {
+          "id": "task7a2_negative_invariance",
+          "script": "tests/test_terrain_walk_negative.py",
+          "blob": "21a0a0be679ef3cda87c7a88fd66c6cd12ae923d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "environment_gate01_unit3",
+          "script": "tests/test_environment_gate01_unit3.py",
+          "blob": "d0c3b0533e81c2d618e6da28ccb6044888053c24",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_environment_gate01_u3.blend",
+            "output/dynamics_playground_environment_gate01_u3_perturbed.blend",
+            "docs/evidence/environment_gate01_ru3/u3_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_control_chain_diagnostics.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_contact_state_records.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_execution_summary.json",
+            "docs/evidence/environment_gate01_ru3/u3_perturbed_control_chain_diagnostics.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s1",
+          "script": "tests/test_environment_gate01_u3_s1.py",
+          "blob": "107799809d66ae15529e6e84845487a5f780c691",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s1.blend",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_before.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_velocity_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_acceleration_after.csv",
+            "docs/evidence/environment_gate01_u3_s1/root_step_boundary_report.json",
+            "docs/evidence/environment_gate01_u3_s1/root_continuity_comparison.json",
+            "docs/evidence/environment_gate01_u3_s1/u3_s1_visual_review.md"
+          ]
+        },
+        {
+          "id": "environment_gate01_u3_s2",
+          "script": "tests/test_environment_gate01_u3_s2.py",
+          "blob": "bb6129512db8f70b1263ea3cca9cbc8714a4c0e2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground_environment_gate01_u3_s2.blend",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_before.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_after.json",
+            "docs/evidence/environment_gate01_u3_s2/landing_boundary_comparison.json",
+            "docs/evidence/environment_gate01_u3_s2/u3_s2_visual_review.md"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit4",
+          "script": "tests/test_environment_gate01_unit4.py",
+          "blob": "ecadd62c8cfb1ea52e0df707e1d204a3aa5211a2",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/foot_contact_coordinate_contract.md",
+            "docs/evidence/environment_gate01_ru4/production_defect_pre_fix.log",
+            "docs/evidence/environment_gate01_ru4/production_defect_post_fix.log",
+            "docs/evidence/environment_gate01_ru4/verification_report.json"
+          ]
+        },
+        {
+          "id": "environment_gate01_unit4_closure",
+          "script": "tests/test_environment_gate01_unit4_closure.py",
+          "blob": "79399944ab4c85294c10f4f92677a299d7ff6b67",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_01_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_before.log",
+            "docs/evidence/environment_gate01_ru4/closure/u4_close_02_after.log",
+            "docs/evidence/environment_gate01_ru4/closure/unit4_closure_summary.md"
+          ]
+        },
+        {
+          "id": "terrain_planning_contract",
+          "script": "tests/test_terrain_planning_contract.py",
+          "blob": "7bbb288d6958f34a9d00796eacc4ed4f25ac121f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_whole_body_controller",
+          "script": "tests/verify_task6fd_whole_body_controller.py",
+          "blob": "c8a05cf8c7967f3c065a1cb05ac8636207bd17c6",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_arm_ik",
+          "script": "tests/verify_task6fa_arm_ik.py",
+          "blob": "80370722d76b6e34ed067dd5fe2ec8133f7ed1e4",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_body_kinematics",
+          "script": "tests/verify_task6ga_body_kinematics.py",
+          "blob": "36b8df82e81d81eb8e8466555f66c2ae29417c3f",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_body_inertia",
+          "script": "tests/verify_task6gb_body_inertia.py",
+          "blob": "94d97ca2093eaef7615cebcf82329edc58c436cb",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_contact_model",
+          "script": "tests/verify_task6gc_contact_model.py",
+          "blob": "92c16826f812a8ddc41df1bcc54baaef128ea70a",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "contact_model_geometry_support_contract",
+          "script": "tests/test_contact_model_geometry_support_contract.py",
+          "blob": "792e0e13c7e0eb378d08864710f1b0c8431adf70",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_worldspace_init_reset",
+          "script": "tests/test_leg_ik_worldspace_init_reset.py",
+          "blob": "84d12afb6a766253b02dae2e36d56df779577ba7",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_ground_height_contract",
+          "script": "tests/test_leg_ik_ground_height_contract.py",
+          "blob": "4df578fa91802a9a67fb88693480be66517267de",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "leg_ik_world_rotation_contract",
+          "script": "tests/test_leg_ik_world_rotation_contract.py",
+          "blob": "19a349c5add9b6aef49b52be14c2b4558ccaebb1",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "arm_ik_lifecycle_world_transform_contract",
+          "script": "tests/test_arm_ik_lifecycle_world_transform_contract.py",
+          "blob": "709ccd5877f527d898eed11e67c0d74c8f817a39",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "arm_ik_input_validation_contract",
+          "script": "tests/test_task10b_input_validation.py",
+          "blob": "84d442deb638049f18382cb59177e485d17cba29",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "physics_bridge_contract",
+          "script": "tests/verify_task6gc_r3b1_bridge.py",
+          "blob": "eb99144187291e8acd3ad2f3399fc955096c9e45",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "dynamics_playground_blend",
+          "script": "tests/verify_task6gd_playground_blend.py",
+          "blob": "b7d4e042c6db4e69b7a542cca5fc3fc146d24812",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend"
+          ]
+        },
+        {
+          "id": "playground_dynamics_states",
+          "script": "tests/verify_task6gd_playground_dynamics.py",
+          "blob": "b3d32fef632eed9d9e875719bb802658bbeec4b1",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend"
+          ]
+        },
+        {
+          "id": "visual_evidence_telemetry",
+          "script": "tests/verify_task6gd_visual_telemetry.py",
+          "blob": "88e27f672bbbf8ab49f3a2b2c45133e5d8c1f942",
+          "runner": "python",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/evidence/task6gd_c2a/telemetry.json",
+            "docs/evidence/task6gd_c2a/telemetry.json",
+            "docs/evidence/task6gd_c2a/contact_sheet.png",
+            "docs/evidence/task6gd_c2a/validation_report.md"
+          ]
+        },
+        {
+          "id": "contact_elevation_gap_repro",
+          "script": "tests/test_contact_elevation_gap_repro.py",
+          "blob": "3bf22b459cf29108ce130c879b409195cc3caa7e",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_walk_r3b2",
+          "script": "tests/verify_r3b2_walk_action.py",
+          "blob": "ebe42ead5264c142d0c30bf699c2e1030924abd8",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_run_r3b2",
+          "script": "tests/verify_r3b2_run_action.py",
+          "blob": "a7a882cfa68d003599aa0d04eb4d5ab6dbc18585",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_sprint_start_r3b2",
+          "script": "tests/verify_r3b2_sprint_start.py",
+          "blob": "7617b033fbed4dcbbb8d97356d3c4b3ea3daba53",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "motion_sprint_brake_r3b2",
+          "script": "tests/verify_r3b2_sprint_brake.py",
+          "blob": "2db84c8b4e18b7e9e7c8d245550c17b023eb9a4d",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": []
+        },
+        {
+          "id": "integration_unified_motion",
+          "script": "tests/verify_unified_motion_integration.py",
+          "blob": "6d3416e260e28d20d92a4a8777d8ba7159ff0901",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/unified_motion_integration.blend"
+          ]
+        },
+        {
+          "id": "task7a1_character_playground",
+          "script": "tests/verify_task7a1_character_playground.py",
+          "blob": "7bde3a3fe9d9ca957a2086e95ffe8add1ec63787",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_task7a1.blend",
+            "docs/evidence/task7a1/full_frame_validation.json",
+            "docs/evidence/task7a1/task7a1_verification_report.json",
+            "docs/evidence/task7a1/task7a1_walk_preview.gif"
+          ]
+        },
+        {
+          "id": "task7a2_terrain_traversal",
+          "script": "tests/verify_task7a2_terrain_traversal.py",
+          "blob": "1d28840d0c7391af0a86e271f60001b59402a622",
+          "runner": "blender_headless",
+          "target_blend": null,
+          "expected_artifacts": [
+            "output/dynamics_playground.blend",
+            "output/dynamics_playground_task7a2.blend",
+            "output/dynamics_playground_task7a2_corrected.blend",
+            "docs/evidence/task7a2/task7a2_contact_state_records.json",
+            "docs/evidence/task7a2/task7a2_execution_summary.json",
+            "docs/evidence/task7a2/task7a2_control_chain_diagnostics.json",
+            "docs/evidence/task7a2/task7a2_validation_report.json",
+            "docs/evidence/task7a2/task7a2_evidence_manifest.json",
+            "docs/evidence/task7a2/task7a2_ramp_traversal.gif",
+            "docs/evidence/task7a2/task7a2_control_chain_debug.gif"
+          ]
+        }
+      ],
+      "report": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G23_full\\test_report.json",
+      "round2_action": "EXECUTE_IF_PREVIOUS_GATES_PASS",
+      "round3_action": "EXECUTE_IF_PREVIOUS_GATES_PASS"
+    }
+  ],
+  "historical_assets": [
+    "output/evidence/task6gd_c2a/telemetry.json",
+    "output/evidence/task6gd_c2a/contact_sheet.png"
+  ],
+  "round": 3,
+  "start_group": "G19",
+  "version_check": {
+    "blender_version": "5.1.1",
+    "build_hash": "b70da489d7f4",
+    "blender_argv": [
+      "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+      "--version"
+    ],
+    "python_argv": [
+      "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+      "--version"
+    ]
+  },
+  "frozen_execution_head": "5f6792b099c801a26f225ce347e4d8262aa8431c",
+  "prior_evidence_commit": "4e18b0adb27f201886e8c55d40e09af8f03a383d"
+}

@@ -1,0 +1,319 @@
+{
+  "round": 3,
+  "execution_head": "4e18b0adb27f201886e8c55d40e09af8f03a383d",
+  "frozen_execution_head": "5f6792b099c801a26f225ce347e4d8262aa8431c",
+  "frozen_production_head": "0082b3d775cb14b61d724432a71c98f3c02a2f16",
+  "blender_version": "5.1.1",
+  "blender_build": "b70da489d7f4",
+  "isolated_working_directory": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\repo",
+  "finished_at": "2026-11-29T14:28:06.131222+08:00",
+  "integrity_passed": true,
+  "first_failed_group": null,
+  "groups": [
+    {
+      "id": "G01",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G02",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G03",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G04",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G05",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G06",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G07",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G08",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G09",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G10",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G11",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G12",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G13",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G14",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G15",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G16",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G17",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G18",
+      "status": "INHERITED_PASS"
+    },
+    {
+      "id": "G19",
+      "status": "PASS"
+    },
+    {
+      "id": "G20",
+      "status": "PASS"
+    },
+    {
+      "id": "G21",
+      "status": "PASS"
+    },
+    {
+      "id": "G22",
+      "status": "PASS"
+    },
+    {
+      "id": "G23",
+      "status": "PASS"
+    }
+  ],
+  "files": [
+    {
+      "path": "execution_plan.json",
+      "bytes": 93679,
+      "sha256": "8b185f78d55ad773aa51efc36f7540db5c496caefe921a6e81b1ee6459721932"
+    },
+    {
+      "path": "G19/command.json",
+      "bytes": 1225,
+      "sha256": "9003f266c2bcbf44807822c450fbc7aa22eec4d1eadc571c4ea4db8f10265256"
+    },
+    {
+      "path": "G19/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G19/reopen_results.json",
+      "bytes": 1372,
+      "sha256": "c6513eac0e93b5bbe3bef0a83ac445125ecc347ed8064f9fd9710388771ad285"
+    },
+    {
+      "path": "G19/results.json",
+      "bytes": 2286,
+      "sha256": "aa15dead30d16208533b1fd75213a71e0f17e1d8f7d05d849f68d45487411f8e"
+    },
+    {
+      "path": "G19/scene1_bridge_mixed_retry_reopen_out.json",
+      "bytes": 178,
+      "sha256": "00958e81ae6e05fdaafb82b2869f1d53713520ab88bc1cc47b8cd557d7cfaeee"
+    },
+    {
+      "path": "G19/scene1_bridge_mixed_retry_spec.json",
+      "bytes": 39311,
+      "sha256": "2250c4030da76bed341ce46e3badba588dca74c31805ac75dc1f05f57a46015d"
+    },
+    {
+      "path": "G19/scene2_terrain_bilateral_reopen_out.json",
+      "bytes": 178,
+      "sha256": "c0dda4e8fef0dec257c732fe6ad74df0a7c8391ab19d97978ea0ef1be0ba389a"
+    },
+    {
+      "path": "G19/scene2_terrain_bilateral_spec.json",
+      "bytes": 40588,
+      "sha256": "db3be69ff78ac9ca61dd4cc1a79aace981be34ed344cc0961a88288714a5b3b3"
+    },
+    {
+      "path": "G19/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G19/stdout.log",
+      "bytes": 1942,
+      "sha256": "6ab0b2bc435297d3c6fd26949b274a10e344a1740f1a5eeb50b0f9de608ef134"
+    },
+    {
+      "path": "G20/command.json",
+      "bytes": 737,
+      "sha256": "bc67a1d1f07712d32da9b659d90048c11f084cb6d8fe1578191f645cf69a6fe1"
+    },
+    {
+      "path": "G20/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G20/results.json",
+      "bytes": 1570,
+      "sha256": "fe16c941fe5015d6e08b98714cf381daecf1baf7b7024670ada4fe0860b833c9"
+    },
+    {
+      "path": "G20/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G20/stdout.log",
+      "bytes": 9774,
+      "sha256": "a87bb83d9fbe367a4906eae0ed7c0804bd2cb3ea4d216514fb7bb11d9aaf89b5"
+    },
+    {
+      "path": "G20/test_report.json",
+      "bytes": 29117,
+      "sha256": "5df4cebc17aa206fa3334998d7d256650a91a331174d34ba73ab747344f7793a"
+    },
+    {
+      "path": "G20/test_report.md",
+      "bytes": 3173,
+      "sha256": "e2bc52f9201ec7514c7cf406ce45d0bf9f7576558679be08d0ea2a08c81323ac"
+    },
+    {
+      "path": "G21/command.json",
+      "bytes": 741,
+      "sha256": "7cbb842b6bbf980eb1b498569bdda40d6b63d4cb9a191a856560ce02d1ada603"
+    },
+    {
+      "path": "G21/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G21/results.json",
+      "bytes": 1945,
+      "sha256": "eeec32a74efa773db5d0627b19b0ba6581db3b75eb74168cff4a9354ab33adcd"
+    },
+    {
+      "path": "G21/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G21/stdout.log",
+      "bytes": 13498,
+      "sha256": "c809d7fca77f1fad5baa7353ffcb62732200469be90852e502000c0b14c641c1"
+    },
+    {
+      "path": "G21/test_report.json",
+      "bytes": 50769,
+      "sha256": "42f91259eed1ae04d536c9607a0e1f3891e7d02474959ee6b47bb26bb19cdbcc"
+    },
+    {
+      "path": "G21/test_report.md",
+      "bytes": 4303,
+      "sha256": "f8a7bbef9dd60de9c9e2f23cb7834c1fd0e7f55b151661791f5af155b246c279"
+    },
+    {
+      "path": "G22/command.json",
+      "bytes": 739,
+      "sha256": "2906337e3e0def152f7cb961f28f98c0569b1f3d784811ebf7c53c94ad03720f"
+    },
+    {
+      "path": "G22/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G22/results.json",
+      "bytes": 1292,
+      "sha256": "6473c4f7d1fae11c7d23af6c14dde557830cea4cb41749ee7d0744d65c226530"
+    },
+    {
+      "path": "G22/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G22/stdout.log",
+      "bytes": 6804,
+      "sha256": "e1834d455175262d153a280af4db9d6c4766c3569f1d3b8de356dd21bb161299"
+    },
+    {
+      "path": "G22/test_report.json",
+      "bytes": 25407,
+      "sha256": "876edee28d8e6d9163258a9e9ad77711717cc4f10160e7e84a56f22b02b6a32d"
+    },
+    {
+      "path": "G22/test_report.md",
+      "bytes": 2421,
+      "sha256": "88bd54ef00b30d62afef96fd15e896373aaea40acb322d0a696d975103112c5b"
+    },
+    {
+      "path": "G23/command.json",
+      "bytes": 735,
+      "sha256": "a1edcf8f7cf829d21c4227a72c9d635332245233672d28daa824554e34bdbe6a"
+    },
+    {
+      "path": "G23/exitcode.txt",
+      "bytes": 3,
+      "sha256": "13bf7b3039c63bf5a50491fa3cfd8eb4e699d1ba1436315aef9cbe5711530354"
+    },
+    {
+      "path": "G23/results.json",
+      "bytes": 2551,
+      "sha256": "ca5788cb4db1a9ac7fae96fc289dee61434835f5f62c9e72c07a6e011de55fb5"
+    },
+    {
+      "path": "G23/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "G23/stdout.log",
+      "bytes": 20550,
+      "sha256": "a60637458e963b2b95d8b2fbc6cea6a01bc95c8dc4f1195410d3c79dedc97f9a"
+    },
+    {
+      "path": "G23/test_report.json",
+      "bytes": 77985,
+      "sha256": "ddaa6d3e8ccf209fa9bd101fe1c290e32600946cbc760f403e8a3a5e67885089"
+    },
+    {
+      "path": "G23/test_report.md",
+      "bytes": 6592,
+      "sha256": "d5f26290d6e57e17a2401aebc150d8cd2e91e95800b16b5be36c6601cd2af279"
+    },
+    {
+      "path": "integrity_recheck.json",
+      "bytes": 360655,
+      "sha256": "c44d0aba1753f74216c571a90dbd42d1f9e0355decf2f3aaaa1f66c28b73e6d8"
+    },
+    {
+      "path": "isolated_asset_inventory.json",
+      "bytes": 146008,
+      "sha256": "8d3563054648ae6d111318ab6e9c7343ec3de43f14b8ced2908a57e59bd1a1ab"
+    },
+    {
+      "path": "results.json",
+      "bytes": 41860,
+      "sha256": "7d90308082941bd50264307d6736a54a2a39729e9497b0356e08fa2a691e892c"
+    }
+  ],
+  "manifest_digest_source": "The evidence commit records the manifest Git blob."
+}

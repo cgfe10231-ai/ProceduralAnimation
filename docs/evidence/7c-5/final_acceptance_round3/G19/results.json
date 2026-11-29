@@ -1,0 +1,60 @@
+{
+  "id": "G19",
+  "status": "PASS",
+  "unit": "historical_case",
+  "planned": 2,
+  "executed": 2,
+  "counts": {
+    "PASS": 2,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "scene1_bridge_mixed_retry": "PASS",
+    "scene2_terrain_bilateral": "PASS"
+  },
+  "exit_code": 0,
+  "launched": true,
+  "started_at": "2026-11-29T14:20:40.438426+08:00",
+  "finished_at": "2026-11-29T14:20:53.855769+08:00",
+  "problem": null,
+  "isolated_artifacts": [
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\reopen_results.json",
+      "bytes": 1372,
+      "sha256": "c6513eac0e93b5bbe3bef0a83ac445125ecc347ed8064f9fd9710388771ad285"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene1_bridge_mixed_retry.blend",
+      "bytes": 112557,
+      "sha256": "7173ffe34ec45548ec2759f35b59c023b8acdb4732762188078096d98b6ae890"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene1_bridge_mixed_retry_reopen_out.json",
+      "bytes": 178,
+      "sha256": "00958e81ae6e05fdaafb82b2869f1d53713520ab88bc1cc47b8cd557d7cfaeee"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene1_bridge_mixed_retry_spec.json",
+      "bytes": 39311,
+      "sha256": "2250c4030da76bed341ce46e3badba588dca74c31805ac75dc1f05f57a46015d"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene2_terrain_bilateral.blend",
+      "bytes": 144011,
+      "sha256": "88bc645219c7c808d5b3e7e3757d9f11031c6e3061f8741d4639a62d8c818020"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene2_terrain_bilateral_reopen_out.json",
+      "bytes": 178,
+      "sha256": "c0dda4e8fef0dec257c732fe6ad74df0a7c8391ab19d97978ea0ef1be0ba389a"
+    },
+    {
+      "path": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene2_terrain_bilateral_spec.json",
+      "bytes": 40588,
+      "sha256": "db3be69ff78ac9ca61dd4cc1a79aace981be34ed344cc0961a88288714a5b3b3"
+    }
+  ]
+}

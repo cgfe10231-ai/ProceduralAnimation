@@ -1,0 +1,48 @@
+{
+  "id": "G22",
+  "status": "PASS",
+  "unit": "runner_suite",
+  "planned": 12,
+  "executed": 12,
+  "counts": {
+    "PASS": 12,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 0
+  },
+  "cases": {
+    "motion_walk_r3b2": "PASS",
+    "motion_run_r3b2": "PASS",
+    "motion_sprint_start_r3b2": "PASS",
+    "motion_sprint_brake_r3b2": "PASS",
+    "integration_unified_motion": "PASS",
+    "task7a1_character_playground": "PASS",
+    "task7a2_p0_teleport_regression": "PASS",
+    "task7a2_terrain_traversal": "PASS",
+    "environment_gate01_unit3": "PASS",
+    "environment_gate01_u3_s1": "PASS",
+    "environment_gate01_u3_s2": "PASS",
+    "terrain_planning_contract": "PASS"
+  },
+  "exit_code": 0,
+  "launched": true,
+  "started_at": "2026-11-29T14:24:01.499963+08:00",
+  "finished_at": "2026-11-29T14:24:58.531101+08:00",
+  "problem": null,
+  "runner_counts": {
+    "generated_at": "2026-11-29 14:24:58",
+    "tier": "motion",
+    "total_planned": 12,
+    "total_executed": 12,
+    "passed_count": 12,
+    "automated_pass_count": 6,
+    "failed_count": 0,
+    "skipped_count": 0,
+    "required_skipped_count": 0,
+    "optional_skipped_count": 0,
+    "not_run_count": 0,
+    "total_duration_sec": 56.72,
+    "all_success": true
+  }
+}

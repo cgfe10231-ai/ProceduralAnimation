@@ -1,0 +1,38 @@
+{
+  "group": "B20 & Section 11 \u2014 Automated Blender Save & Independent Process Reopen",
+  "timestamp_utc": "2026-11-29T06:20:53.689051+00:00",
+  "visual_acceptance_status": "OWNER WAIVED",
+  "passed": true,
+  "scenes": {
+    "scene1_bridge_mixed_retry": {
+      "blend_file": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene1_bridge_mixed_retry.blend",
+      "blend_size_bytes": 112557,
+      "blend_sha256": "7173ffe34ec45548ec2759f35b59c023b8acdb4732762188078096d98b6ae890",
+      "reopen_verification": {
+        "passed": true,
+        "committed_frames_count": 12,
+        "rejected_frames_absent": [
+          13
+        ],
+        "max_pos_diff_m": 0.0,
+        "max_rot_diff_rad": 0.0,
+        "max_inf_diff": 0.0
+      }
+    },
+    "scene2_terrain_bilateral": {
+      "blend_file": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7c5-r3-70bif47r\\G19_reopen\\scene2_terrain_bilateral.blend",
+      "blend_size_bytes": 144011,
+      "blend_sha256": "88bc645219c7c808d5b3e7e3757d9f11031c6e3061f8741d4639a62d8c818020",
+      "reopen_verification": {
+        "passed": true,
+        "committed_frames_count": 92,
+        "rejected_frames_absent": [
+          97
+        ],
+        "max_pos_diff_m": 0.0,
+        "max_rot_diff_rad": 0.0,
+        "max_inf_diff": 0.0
+      }
+    }
+  }
+}
