@@ -32,6 +32,7 @@ from src.rig.ik import (
     POLE_FORWARD_OFFSET,
     POLE_TARGET_NAMES,
     _apply_ik_prebend_hint,
+    _explicit_knee_pole,
     _resolve_armature,
     _rollback_leg_rig_state,
     _snapshot_leg_rig_state,
@@ -39,6 +40,10 @@ from src.rig.ik import (
     setup_leg_ik,
 )
 from src.rig.pose import get_part_world_center
+from src.rig.transform_utils import (
+    compute_effective_parent_matrix,
+    validate_effective_parent_transform,
+)
 
 FLAT_GROUND_Z: float = 0.0
 # In neutral standing rest pose (Z_root = 0.0, Z_hip = 0.89 m, Z_ankle = 0.07 m),
@@ -75,6 +80,8 @@ def lock_foot_contact(
     side: str,
     contact_world_xyz: Optional[Tuple[float, float, float]] = None,
     target_rotation_deg: Optional[Tuple[float, float, float]] = None,
+    *,
+    pole_world_xyz: Optional[Tuple[float, float, float]] = None,
 ) -> dict:
     """Lock the specified foot ('L' or 'R') to a fixed world-space ground contact point on Z=0.
 
@@ -85,6 +92,8 @@ def lock_foot_contact(
     if side not in ("L", "R"):
         raise ValueError(f"Invalid leg side '{side}', expected 'L' or 'R'")
 
+    if pole_world_xyz is not None:
+        _explicit_knee_pole(pole_world_xyz)
     arm = _resolve_armature(armature_obj)
     ik_obj, pole_obj = _ensure_ik_controls(arm, side)
     bpy.context.view_layer.update()
@@ -100,6 +109,20 @@ def lock_foot_contact(
         contact_world = Vector((contact_world_xyz[0], contact_world_xyz[1], float(contact_world_xyz[2])))
 
     locked_ankle_world = Vector((contact_world.x, contact_world.y, contact_world.z + ANKLE_REST_Z))
+    # [INTRODUCED 2026-11-29T22:03:07+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Validate an explicit Pole for the new lock.
+    # REASON: Keep normal lock admission and metadata publication.
+    explicit_pole = None
+    if pole_world_xyz is not None:
+        explicit_pole = _explicit_knee_pole(
+            pole_world_xyz, hip_world=hip_world, ankle_world=locked_ankle_world,
+        )
+        for controller in (ik_obj, pole_obj):
+            validate_effective_parent_transform(
+                compute_effective_parent_matrix(controller), controller.name,
+            )
 
     if target_rotation_deg is None:
         current_euler = ik_obj.matrix_world.to_euler("XYZ")
@@ -123,10 +146,13 @@ def lock_foot_contact(
     ))
     pole_obj.parent = None
     pole_obj.matrix_parent_inverse = Matrix.Identity(4)
-    pole_obj.location = pole_world
+    pole_obj.location = pole_world if explicit_pole is None else explicit_pole
 
     _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
+
+    if explicit_pole is not None and math.dist(pole_obj.matrix_world.translation, explicit_pole) > 1e-5:
+        raise ValueError("KneePole world target could not be placed during lock")
 
     # Record baseline bone and geometry world positions at the moment of locking
     p_foot = arm.pose.bones[f"foot.{side}"]
@@ -259,7 +285,12 @@ def unlock_foot_contact(
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
 
-def evaluate_foot_support(armature_obj: Optional[bpy.types.Object], side: str) -> dict:
+def evaluate_foot_support(
+    armature_obj: Optional[bpy.types.Object],
+    side: str,
+    *,
+    pole_world_xyz: Optional[Tuple[float, float, float]] = None,
+) -> dict:
     """Actively maintain locked support transforms/knee pole alignment, update scene evaluation,
     and return the resulting support state for a foot ('L' or 'R').
 
@@ -287,7 +318,38 @@ def evaluate_foot_support(armature_obj: Optional[bpy.types.Object], side: str) -
         ik_obj = existing_ik_obj
         pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
     else:
+        if pole_world_xyz is not None:
+            raise ValueError("Explicit support Pole requires an existing locked foot")
         ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+
+    # [INTRODUCED 2026-11-29T22:03:07+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: evaluate_foot_support
+    # PURPOSE: Update the bend plane in an existing lock.
+    # REASON: Preserve the locked FootIK transform and all contact metadata.
+    if pole_world_xyz is not None:
+        bpy.context.view_layer.update()
+        hip_world = arm.matrix_world @ arm.pose.bones[f"thigh.{side}"].head
+        pole = _explicit_knee_pole(
+            pole_world_xyz, hip_world=hip_world, ankle_world=locked_ankle_world,
+        )
+        for controller in (ik_obj, pole_obj):
+            validate_effective_parent_transform(
+                compute_effective_parent_matrix(controller), controller.name,
+            )
+        if math.dist(ik_obj.matrix_world.translation, locked_ankle_world) > 1e-5:
+            raise ValueError("Locked FootIK has drifted from its committed world position")
+        parent_matrix = compute_effective_parent_matrix(pole_obj)
+        ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
+        try:
+            _apply_ik_prebend_hint(arm)
+            pole_obj.location = parent_matrix.inverted() @ pole
+            bpy.context.view_layer.update()
+            if math.dist(pole_obj.matrix_world.translation, pole) > 1e-5:
+                raise ValueError("KneePole world target could not be placed during support")
+            return get_foot_support_state(arm, side)
+        except Exception as exc:
+            _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
     _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()

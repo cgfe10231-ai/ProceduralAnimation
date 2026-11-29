@@ -776,6 +776,15 @@ class WholeBodyController:
                 ik_obj = bpy.data.objects.get(ik_name) if ik_name else None
                 was_locked = bool(ik_obj.get("is_locked", False)) if ik_obj is not None else False
 
+                # [INTRODUCED 2026-11-29T22:03:07+08:00]
+                # TASK: 7D-5 FIX-2
+                # FUNCTION: WholeBodyController._execute_frame_dispatch
+                # PURPOSE: Forward the world Pole through all leg paths.
+                # REASON: Use the existing WBC transaction and keep legacy calls unchanged when omitted.
+                pole_kwargs = {}
+                if foot_tgt.pole_hint_world_xyz is not None:
+                    pole_kwargs["pole_world_xyz"] = foot_tgt.pole_hint_world_xyz
+
                 if foot_tgt.is_locked:
                     contact_ground_xyz = (
                         foot_tgt.target_world_xyz[0],
@@ -820,9 +829,10 @@ class WholeBodyController:
                             side,
                             contact_world_xyz=contact_ground_xyz,
                             target_rotation_deg=foot_tgt.target_rotation_deg,
+                            **pole_kwargs,
                         )
                     else:
-                        evaluate_foot_support(arm, side)
+                        evaluate_foot_support(arm, side, **pole_kwargs)
                 else:
                     if was_locked:
                         unlock_foot_contact(arm, side, reparent_to_root=False)
@@ -833,6 +843,7 @@ class WholeBodyController:
                         foot_rotation_deg=foot_tgt.target_rotation_deg,
                         clamp_reach=foot_tgt.clamp_reach,
                         clamp_ground=foot_tgt.clamp_ground,
+                        **pole_kwargs,
                     )
 
         # ---------------------------------------------------------------------

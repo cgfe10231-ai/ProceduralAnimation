@@ -294,6 +294,26 @@ def validate_tracking(result):
         evidence = result.articulated_coordination
         require("V05", evidence is not None and evidence["candidate_rom_valid"]
                 and evidence["actual_tracking_satisfied"], f"Coordination was not admitted at frame {frame}")
+        # [INTRODUCED 2026-11-29T22:07:08+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: validate_tracking
+        # PURPOSE: Check executed feet and measured joint evidence for each coordinated frame.
+        # REASON: Preserve the existing scene, motion waveform and physical acceptance criteria.
+        for limb in ("foot_L", "foot_R"):
+            command = evidence["ik_controller_targets"][limb]
+            actual = evidence["actual_ik_controls"][limb]
+            pose = result.body_motion_state.pose
+            require("V05", command["mode"] == "NATIVE_TWO_BONE_IK"
+                    and command["pole_world_xyz"] is not None
+                    and math.dist(actual["controller_pole_world_xyz"], command["pole_world_xyz"]) <= 1e-5
+                    and actual["actual_endpoint_world_xyz"] == tuple(pose.end_effectors[limb]),
+                    f"{limb} did not execute its admitted native controls at frame {frame}")
+            joints = command["candidate_joint_rotations_rad"]
+            require("V05", set(joints) == set(actual["actual_joint_quaternions"])
+                    == set(actual["candidate_joint_rotation_error_rad"])
+                    and len(joints) == 3
+                    and all(math.isfinite(value) for value in actual["candidate_joint_rotation_error_rad"].values()),
+                    f"{limb} lacks evaluated candidate-to-actual joint evidence at frame {frame}")
         displacement = evidence["actual_com_displacement_error"]
         momentum = evidence["actual_angular_momentum_interval_error"]
         limit = max(0.1, 0.1 * math.hypot(*evidence["target_average_angular_momentum"]))

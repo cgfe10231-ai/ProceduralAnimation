@@ -29,8 +29,11 @@ from src.motion.kinematic_bridge import (
     coordinate_articulated_planned_pose,
 )
 from src.motion.terrain_walk import TerrainWalkAction
-from src.rig.arm_ik import set_arm_ik_influence
+from src.rig.arm_ik import (
+    ARM_IK_TARGET_NAMES, ARM_POLE_TARGET_NAMES, set_arm_ik_influence, set_hand_ik_target,
+)
 from src.rig.foot_contact import get_foot_support_state
+from src.rig.ik import FOOT_LOCK_METADATA_KEYS, IK_TARGET_NAMES, POLE_TARGET_NAMES
 from tests import verify_task7c4_pipeline_confluence as pipeline_fixture
 from tests import verify_task7d1_joint_space_contract as joint_fixture
 from tests.verify_task7d1_joint_space_contract import (
@@ -409,8 +412,16 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         bridge, plan, first = self._bootstrap()
         planned = self._next(plan)
         effective, math_evidence = self._coordinate(bridge, planned)
-        self.assertIs(effective.foot_L, planned.foot_L)
-        self.assertIs(effective.foot_R, planned.foot_R)
+        # [INTRODUCED 2026-11-29T22:07:08+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence
+        # PURPOSE: Check appended Pole values separately from the locked contact contract.
+        # REASON: Controller geometry now adds only the Pole to these locked targets.
+        for limb in ("foot_L", "foot_R"):
+            target = getattr(effective, limb)
+            original = getattr(planned, limb)
+            self.assertIsNotNone(target.pole_hint_world_xyz)
+            self.assertEqual(replace(target, pole_hint_world_xyz=original.pole_hint_world_xyz), original)
         self.assertNotIn("actual_tracking_satisfied", math_evidence)
         for limb in ("foot_L", "foot_R"):
             self.assertIn(f"{limb}_anchor", math_evidence["constraint_residuals"])
@@ -519,7 +530,14 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
         effective, evidence = self._coordinate(
             bridge, planned, source_body=body, source_inertia=inertia, motion_target=motion,
         )
-        self.assertIs(effective.hand_R, right)
+        # [INTRODUCED 2026-11-29T22:07:08+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: test_t12_world_and_root_local_hands_use_final_root_once
+        # PURPOSE: Preserve the WORLD endpoint and compare authored fields separately.
+        # REASON: The new Pole and previously unspecified rotation are native controller commands.
+        self.assertIsNotNone(effective.hand_R.pole_hint_world_xyz)
+        self.assertIsNotNone(effective.hand_R.rotation_deg)
+        self.assertEqual(replace(effective.hand_R, pole_hint_world_xyz=None, rotation_deg=None), right)
         self.assertIs(planned.hand_L, left)
         original = Quaternion((0.0, 0.0, 1.0), math.radians(planned.root_yaw_deg))
         rotation = Quaternion(effective.root_orientation_quat_world) @ original.conjugated()
@@ -947,6 +965,331 @@ class TestTask7D4DynamicCoordination(unittest.TestCase):
                         dt=third.dynamics_motion_target.dt, source_interval_telemetry=previous,
                         source_interval_inertia=second.inertia_state,
                     )
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: _knee_poles
+    # PURPOSE: Build independent world points for the two bend planes.
+    # REASON: Use measured knee position rather than a fixed scene coordinate.
+    def _knee_poles(self, lateral=0.0):
+        return {
+            side: tuple(self.arm.matrix_world @ self.arm.pose.bones[f"shin.{side}"].head
+                        + Vector((sign * lateral, 0.2, 0.0)))
+            for side, sign in (("L", -1.0), ("R", 1.0))
+        }
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: _locked_controller_snapshot
+    # PURPOSE: Capture the existing rig controls and all lock metadata.
+    # REASON: Assert physical lock identity before and after dispatch or rollback.
+    def _locked_controller_snapshot(self, side):
+        foot = bpy.data.objects[IK_TARGET_NAMES[side]]
+        pole = bpy.data.objects[POLE_TARGET_NAMES[side]]
+        metadata = {}
+        for key in FOOT_LOCK_METADATA_KEYS:
+            value = foot.get(key)
+            metadata[key] = tuple(value) if hasattr(value, "__iter__") else value
+        return (tuple(map(tuple, foot.matrix_world)), tuple(pole.matrix_world.translation),
+                bool(foot.get("is_locked", False)), metadata)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t22_bilateral_world_pole_reaches_native_new_lock
+    # PURPOSE: Check the new-lock path on the real rig.
+    # REASON: Verify distinct PlannedFootTarget values survive conversion and native dispatch.
+    def test_t22_bilateral_world_pole_reaches_native_new_lock(self):
+        bridge, plan, _ = self._bootstrap(enabled=False, locked=False)
+        poles = self._knee_poles(0.02)
+        planned = self._next(plan, **{
+            f"foot_{side}": replace(getattr(plan, f"foot_{side}"), is_locked=True,
+                                    contact_intent=True, pole_hint_world_xyz=pole)
+            for side, pole in poles.items()
+        })
+        targets = bridge_module.convert_planned_pose_to_wbc_targets(planned)
+        with patch.object(wbc_module, "lock_foot_contact", wraps=wbc_module.lock_foot_contact) as lock:
+            result = bridge.execute_frame(planned, keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        self.assertEqual(lock.call_count, 2)
+        for call in lock.call_args_list:
+            side = call.args[1]
+            self.assertEqual(getattr(targets, f"foot_{side}").pole_hint_world_xyz, poles[side])
+            self.assertEqual(call.kwargs["pole_world_xyz"], poles[side])
+            self._assert_vector(bpy.data.objects[POLE_TARGET_NAMES[side]].matrix_world.translation, poles[side])
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t23_persistent_double_support_changes_bend_planes_without_relocking
+    # PURPOSE: Check actual knee motion under a persistent double lock.
+    # REASON: Both controller anchors and all seven metadata fields must survive the Pole update.
+    def test_t23_persistent_double_support_changes_bend_planes_without_relocking(self):
+        bridge, plan, _ = self._bootstrap(enabled=False)
+        before = {side: self._locked_controller_snapshot(side) for side in ("L", "R")}
+        knees = {side: (self.arm.matrix_world @ self.arm.pose.bones[f"shin.{side}"].head).copy()
+                 for side in before}
+        poles = self._knee_poles(0.012)
+        planned = self._next(plan, **{
+            f"foot_{side}": replace(getattr(plan, f"foot_{side}"), pole_hint_world_xyz=pole)
+            for side, pole in poles.items()
+        })
+        with patch.object(wbc_module, "lock_foot_contact", wraps=wbc_module.lock_foot_contact) as relock:
+            result = bridge.execute_frame(planned, keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        relock.assert_not_called()
+        for side in before:
+            current = self._locked_controller_snapshot(side)
+            self.assertEqual((current[0], *current[2:]), (before[side][0], *before[side][2:]))
+            self._assert_vector(current[1], poles[side])
+            actual_knee = self.arm.matrix_world @ self.arm.pose.bones[f"shin.{side}"].head
+            self.assertGreater(math.dist(actual_knee, knees[side]), 1e-5)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t24_released_foot_consumes_current_ankle_rotation_and_pole
+    # PURPOSE: Check the actual released-foot controls.
+    # REASON: An unlocked frame must not consume its previously committed anchor.
+    def test_t24_released_foot_consumes_current_ankle_rotation_and_pole(self):
+        bridge, plan, first = self._bootstrap(enabled=False)
+        original = first.body_motion_state.pose.end_effectors["foot_L"]
+        world = tuple(Vector(original) + Vector((0.002, 0.001, 0.002)))
+        pole = self._knee_poles(0.008)["L"]
+        target = replace(plan.foot_L, world_xyz=world, rotation_deg=(0.5, -0.3, 0.2),
+                         is_locked=False, contact_intent=False, clamp_reach=False,
+                         clamp_ground=False, pole_hint_world_xyz=pole)
+        with patch.object(wbc_module, "set_foot_ik_target", wraps=wbc_module.set_foot_ik_target) as set_foot:
+            result = bridge.execute_frame(self._next(plan, foot_L=target), keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        set_foot.assert_called_once()
+        kwargs = set_foot.call_args.kwargs
+        self.assertEqual(kwargs["world_xyz"], world)
+        self.assertEqual(kwargs["foot_rotation_deg"], target.rotation_deg)
+        self.assertIs(kwargs["clamp_reach"], False)
+        self.assertIs(kwargs["clamp_ground"], False)
+        self.assertEqual(kwargs["pole_world_xyz"], pole)
+        self.assertFalse(get_foot_support_state(self.arm, "L")["is_locked"])
+        self.assertNotIn("foot_L", result.multi_contact.effective_contacts)
+        self._assert_vector(bpy.data.objects[IK_TARGET_NAMES["L"]].matrix_world.translation, world)
+        self._assert_vector(bpy.data.objects[POLE_TARGET_NAMES["L"]].matrix_world.translation, pole)
+        self.assertGreater(math.dist(original, world), 1e-3)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t25_nonzero_root_rotation_preserves_world_pole
+    # PURPOSE: Verify absolute world coordinates under full Root rotation.
+    # REASON: Avoid applying the Root transform twice or substituting +Y.
+    def test_t25_nonzero_root_rotation_preserves_world_pole(self):
+        rig = self._scene()
+        angles = (0.012, -0.016, 0.018)
+        q = Euler(angles, "XYZ").to_quaternion()
+        poles = self._knee_poles(0.015)
+        planned = pipeline_fixture.TestTask7C4PipelineConfluence._planned(
+            self, rig, pelvis_location=(0.0, -0.05, 0.0), root_orientation_quat_world=tuple(q),
+        )
+        planned = replace(planned, **{
+            f"foot_{side}": replace(getattr(planned, f"foot_{side}"), pole_hint_world_xyz=pole)
+            for side, pole in poles.items()
+        })
+        bridge = KinematicBridgeExecutor(self.arm, self.root, environment=rig["query"])
+        result = bridge.execute_frame(planned, keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        self.assertLess(abs(Quaternion(result.body_motion_state.pose.root_orientation_quat).dot(q) - 1), 1e-6)
+        for side, pole in poles.items():
+            self._assert_vector(bpy.data.objects[POLE_TARGET_NAMES[side]].matrix_world.translation, pole)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t26_native_hand_mapping_and_partial_influence
+    # PURPOSE: Check full arm controls in both coordinate spaces and preserve partial native influence.
+    # REASON: Separate implemented commands from unobservable blended joint candidates.
+    def test_t26_native_hand_mapping_and_partial_influence(self):
+        for weight, space in ((1.0, "WORLD"), (1.0, "ROOT_LOCAL"), (0.4, "ROOT_LOCAL")):
+            with self.subTest(weight=weight, space=space):
+                bridge, plan, _ = self._bootstrap()
+                upper = self.arm.pose.bones["upper_arm.L"]
+                elbow = self.arm.pose.bones["forearm.L"]
+                shoulder = self.arm.matrix_world @ upper.head
+                wrist = self.arm.matrix_world @ elbow.tail
+                initial_pole = tuple(bpy.data.objects[ARM_POLE_TARGET_NAMES["L"]].matrix_world.translation)
+                set_hand_ik_target(self.arm, "L", tuple(wrist.lerp(shoulder, 0.06)),
+                                   pole_world_xyz=initial_pole, influence=weight)
+                body, inertia = self._sample_arm_modes(bridge, weight, 0.0)
+                pose = body.pose
+                wrist = pose.end_effectors["hand_L"]
+                pole = tuple(bpy.data.objects[ARM_POLE_TARGET_NAMES["L"]].matrix_world.translation)
+                orientation = tuple(math.degrees(v) for v in Matrix(pose.bone_world_matrices["hand.L"]).to_euler("XYZ"))
+                target = PlannedHandTarget(wrist, rotation_deg=orientation, enabled=True, weight=weight,
+                                           pole_hint_world_xyz=pole, position_space=space)
+                next_pose = self._next(plan, hand_L=target)
+                effective, evidence = self._coordinate(
+                    bridge, next_pose, source_body=body, source_inertia=inertia,
+                    motion_target=self._math_target(next_pose, body),
+                )
+                effective_hand = effective.hand_L
+                self.assertEqual(effective_hand.weight, weight)
+                self.assertEqual(effective_hand.rotation_deg, orientation)
+                expected_wrist, expected_pole = wrist, pole
+                if space == "ROOT_LOCAL":
+                    prior = Quaternion((0.0, 0.0, 1.0), math.radians(next_pose.root_yaw_deg))
+                    rotation = Quaternion(effective.root_orientation_quat_world) @ prior.conjugated()
+                    expected_wrist, expected_pole = (
+                        Vector(effective.root_position) + rotation @ (Vector(value) - Vector(next_pose.root_position))
+                        for value in (wrist, pole)
+                    )
+                self._assert_vector(effective_hand.world_xyz, expected_wrist)
+                self._assert_vector(effective_hand.pole_hint_world_xyz, expected_pole)
+                controls = bridge_module.convert_planned_pose_to_wbc_targets(effective).hand_L
+                set_hand_ik_target(
+                    self.arm, "L", controls.target_world_xyz, hand_rotation_deg=controls.target_rotation_deg,
+                    pole_world_xyz=controls.pole_hint_world_xyz, clamp_reach=controls.clamp_reach,
+                    influence=controls.weight,
+                )
+                self._assert_vector(bpy.data.objects[ARM_POLE_TARGET_NAMES["L"]].matrix_world.translation, expected_pole)
+                self._assert_vector(bpy.data.objects[ARM_IK_TARGET_NAMES["L"]].matrix_world.translation, expected_wrist)
+                for bone, constraint in (("forearm.L", "ArmIK.L"), ("hand.L", "HandRotation.L")):
+                    self.assertAlmostEqual(self.arm.pose.bones[bone].constraints[constraint].influence, weight)
+                mapped = evidence["ik_controller_targets"]["hand_L"]["candidate_joint_rotations_rad"]
+                if weight < 1.0:
+                    self.assertEqual(mapped, {})
+                    for bone in ("shoulder.L", "upper_arm.L", "forearm.L", "hand.L"):
+                        self.assertEqual(self._rotation_rows(evidence, "geometric_increment", bone), ZERO)
+                else:
+                    self.assertEqual(set(mapped), {"upper_arm.L", "forearm.L", "hand.L"})
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t27_invalid_and_degenerate_world_poles_are_rejected
+    # PURPOSE: Exercise strict validation on persistent and released feet.
+    # REASON: Reject boolean, malformed, non-finite and collinear input without publishing a frame.
+    def test_t27_invalid_and_degenerate_world_poles_are_rejected(self):
+        for locked in (True, False):
+            with self.subTest(locked=locked):
+                bridge, plan, first = self._bootstrap(enabled=False, locked=locked)
+                before = self._locked_controller_snapshot("L")
+                hip = self.arm.matrix_world @ self.arm.pose.bones["thigh.L"].head
+                ankle = Vector(plan.foot_L.world_xyz)
+                for pole in ((1.0, 2.0), (True, 0.0, 0.0), (math.nan, 0.0, 0.0),
+                             (0.0, math.inf, 0.0), tuple(hip + 0.5 * (ankle - hip))):
+                    with self.subTest(pole=pole):
+                        planned = self._next(plan, foot_L=replace(
+                            plan.foot_L, pole_hint_world_xyz=pole, clamp_ground=False, clamp_reach=False,
+                        ))
+                        with self.assertRaisesRegex(ValueError, "KneePole"):
+                            bridge.execute_frame(planned, keyframe=False)
+                        self.assertEqual(self._locked_controller_snapshot("L"), before)
+                        self.assertEqual(bridge._last_frame, first.frame)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t28_pole_write_fault_restores_wbc_and_bridge_source
+    # PURPOSE: Inject a failure after native Pole placement.
+    # REASON: Confirm the existing transaction rolls back both the rig and cross-frame owners.
+    def test_t28_pole_write_fault_restores_wbc_and_bridge_source(self):
+        bridge, plan, _ = self._bootstrap(enabled=False)
+        before = {side: self._locked_controller_snapshot(side) for side in ("L", "R")}
+        source = bridge._last_dynamics_source
+        frame_time = (bridge._last_frame, bridge._last_time_sec)
+        history = tuple(bridge.kinematics_tracker._history)
+        contact_state = bridge.last_multi_contact
+        pole = self._knee_poles(0.012)["L"]
+        real_support = wbc_module.evaluate_foot_support
+        observed = []
+
+        # [INTRODUCED 2026-11-29T22:08:39+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: test_t28_pole_write_fault_restores_wbc_and_bridge_source.fail_after_pole
+        # PURPOSE: Inject a failure after observing the written world Pole.
+        # REASON: Exercise WBC frame compensation with a real mutated native controller.
+        def fail_after_pole(*args, **kwargs):
+            support = real_support(*args, **kwargs)
+            if kwargs.get("pole_world_xyz") is not None:
+                observed.append(tuple(bpy.data.objects[POLE_TARGET_NAMES["L"]].matrix_world.translation))
+                raise RuntimeError("T28 injected after KneePole write")
+            return support
+
+        with patch.object(wbc_module, "evaluate_foot_support", side_effect=fail_after_pole):
+            with self.assertRaisesRegex(RuntimeError, "T28 injected after KneePole write"):
+                bridge.execute_frame(self._next(plan, foot_L=replace(
+                    plan.foot_L, pole_hint_world_xyz=pole,
+                )), keyframe=False)
+        self.assertEqual(len(observed), 1)
+        self._assert_vector(observed[0], pole)
+        for side in before:
+            self.assertEqual(self._locked_controller_snapshot(side), before[side])
+        self.assertIs(bridge._last_dynamics_source, source)
+        self.assertIs(bridge.last_multi_contact, contact_state)
+        self.assertEqual((bridge._last_frame, bridge._last_time_sec), frame_time)
+        self.assertEqual(tuple(bridge.kinematics_tracker._history), history)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t29_candidate_command_and_measured_joints_are_distinct
+    # PURPOSE: Independently verify evaluated joint and control evidence.
+    # REASON: The committed feedback must come from Blender and the actual Tracker state.
+    def test_t29_candidate_command_and_measured_joints_are_distinct(self):
+        bridge, plan, _ = self._bootstrap()
+        result = bridge.execute_frame(self._next(plan, spine_rotation_deg=(0.03, 0.01, -0.02)), keyframe=False)
+        self.assertTrue(result.success, result.unmet_constraints)
+        evidence = result.articulated_coordination
+        for side in ("L", "R"):
+            limb = f"foot_{side}"
+            candidate = evidence["ik_controller_targets"][limb]
+            actual = evidence["actual_ik_controls"][limb]
+            self._assert_vector(actual["controller_pole_world_xyz"], candidate["pole_world_xyz"])
+            self._assert_vector(actual["controller_endpoint_world_xyz"], getattr(plan, limb).world_xyz)
+            self._assert_vector(actual["actual_endpoint_world_xyz"], result.body_motion_state.pose.end_effectors[limb])
+            for bone, angles in candidate["candidate_joint_rotations_rad"].items():
+                expected = self._local_angles(result.body_motion_state.pose, bone).to_quaternion()
+                measured = Quaternion(actual["actual_joint_quaternions"][bone])
+                self.assertAlmostEqual(abs(expected.dot(measured)), 1.0, places=5)
+                predicted = Euler(angles, "XYZ").to_quaternion()
+                dot = min(1.0, abs(predicted.dot(measured)))
+                self.assertAlmostEqual(actual["candidate_joint_rotation_error_rad"][bone],
+                                       2.0 * math.acos(dot), delta=0.001)
+
+
+    # [INTRODUCED 2026-11-29T22:07:08+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: test_t30_three_production_frames_feed_measured_articulation_forward
+    # PURPOSE: Verify native control execution and corrected endpoints over three production intervals.
+    # REASON: Each interval has one WBC dispatch and uses actual measured CoM and CMM feedback.
+    def test_t30_three_production_frames_feed_measured_articulation_forward(self):
+        bridge, plan, previous = self._bootstrap()
+        motion = []
+        for index in range(1, 4):
+            foot = replace(plan.foot_L, is_locked=False, contact_intent=False,
+                           world_xyz=tuple(Vector(plan.foot_L.world_xyz) + Vector((0.0, 0.0004, 0.0))))
+            plan = self._next(plan, foot_L=foot, spine_rotation_deg=(0.03 * index, -0.01, 0.02))
+            with patch.object(bridge.controller, "_execute_frame_dispatch",
+                              wraps=bridge.controller._execute_frame_dispatch) as dispatch:
+                result = bridge.execute_frame(plan, keyframe=False)
+            self.assertTrue(result.success, result.unmet_constraints)
+            dispatch.assert_called_once()
+            self.assertIs(result.dynamics_telemetry.state_current, previous.dynamics_feedback_state)
+            self.assertIs(bridge._last_dynamics_source[1], result.dynamics_feedback_state)
+            evidence = result.articulated_coordination
+            self.assertEqual(evidence["feedback_time_semantics"], "MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE")
+            self._assert_vector(evidence["actual_com_displacement"], tuple(
+                Vector(result.body_motion_state.pose.com_world) - Vector(previous.body_motion_state.pose.com_world)
+            ))
+            self._assert_vector(evidence["actual_angular_momentum_world"], result.inertia_state.angular_momentum_body_com)
+            self._assert_vector(evidence["estimated_endpoint_angular_momentum_world"],
+                                result.dynamics_feedback_state.angular_momentum_about_com_world)
+            measured = result.body_motion_state.velocity.joint_angular_velocities["shin.L"]
+            self._assert_vector(evidence["actual_joint_angular_velocities_local_rad_per_sec"]["shin.L"], measured)
+            motion.append(math.hypot(*measured))
+            self.assertIn("shin.L", evidence["actual_ik_controls"]["foot_L"]["actual_joint_quaternions"])
+            previous = result
+        self.assertGreater(max(motion), 1e-6)
 
 
 if __name__ == "__main__":

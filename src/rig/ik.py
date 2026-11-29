@@ -16,7 +16,8 @@ Builds on the existing 19-bone CharacterArmature and 13 rigidly-bound body parts
 
 import copy
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from numbers import Real
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -643,6 +644,32 @@ def _rollback_leg_rig_state(
     raise primary_exc
 
 
+# [INTRODUCED 2026-11-29T22:03:07+08:00]
+# TASK: 7D-5 FIX-2
+# FUNCTION: _explicit_knee_pole
+# PURPOSE: Validate a world-space Pole before writing controllers.
+# REASON: Reject malformed or degenerate user input without falling back to the historical Pole.
+def _explicit_knee_pole(pole_world_xyz, *, hip_world=None, ankle_world=None) -> Vector:
+    if (not isinstance(pole_world_xyz, Sequence) or len(pole_world_xyz) != 3
+            or any(isinstance(v, bool) or not isinstance(v, Real)
+                   or not math.isfinite(v) for v in pole_world_xyz)):
+        raise ValueError("KneePole must contain three finite real world coordinates")
+    try:
+        pole = Vector(pole_world_xyz)
+    except OverflowError as exc:
+        raise ValueError("KneePole is outside the representable world coordinate range") from exc
+    if not all(math.isfinite(v) for v in pole):
+        raise ValueError("KneePole is outside the representable world coordinate range")
+    if hip_world is not None and ankle_world is not None:
+        axis = ankle_world - hip_world
+        lever = pole - hip_world
+        if (not all(math.isfinite(v) for v in (*axis, *lever))
+                or axis.length <= 1e-6 or lever.length <= 1e-6
+                or axis.normalized().cross(lever).length <= 1e-6):
+            raise ValueError("KneePole does not define a usable hip-ankle bend plane")
+    return pole
+
+
 def set_foot_ik_target(
     armature_obj: Optional[bpy.types.Object],
     side: str,
@@ -651,6 +678,8 @@ def set_foot_ik_target(
     clamp_reach: bool = True,
     clamp_ground: bool = True,
     ground_z: Optional[float] = None,
+    *,
+    pole_world_xyz: Optional[Tuple[float, float, float]] = None,
 ) -> dict:
     """Set the left ('L') or right ('R') foot IK target in world coordinates.
 
@@ -666,6 +695,9 @@ def set_foot_ik_target(
     side = side.upper()
     if side not in ("L", "R"):
         raise ValueError(f"Invalid leg side '{side}', expected 'L' or 'R'")
+
+    if pole_world_xyz is not None:
+        _explicit_knee_pole(pole_world_xyz)
 
     try:
         req_coords = (float(world_xyz[0]), float(world_xyz[1]), float(world_xyz[2]))
@@ -960,6 +992,13 @@ def set_foot_ik_target(
         max(hip_world.y, applied.y) + POLE_FORWARD_OFFSET,
         0.5 * (hip_world.z + applied.z),
     ))
+    # [INTRODUCED 2026-11-29T22:03:07+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: set_foot_ik_target
+    # PURPOSE: Apply the explicit Pole to the resolved ankle geometry.
+    # REASON: Use the existing placement transaction and preserve the legacy default.
+    if pole_world_xyz is not None:
+        pole_world = _explicit_knee_pole(pole_world_xyz, hip_world=hip_world, ankle_world=applied)
     if not (math.isfinite(pole_world.x) and math.isfinite(pole_world.y) and math.isfinite(pole_world.z)):
         raise RuntimeError(f"pole_world has non-finite coordinates: {pole_world}")
 
@@ -1015,6 +1054,8 @@ def set_foot_ik_target(
 
         bpy.context.view_layer.update()
 
+        if pole_world_xyz is not None and math.dist(pole_obj.matrix_world.translation, pole_world) > 1e-5:
+            raise ValueError("KneePole world target could not be placed")
         state = get_leg_ik_state(arm, side)
     except Exception as primary_exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, primary_exc)
