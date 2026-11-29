@@ -1,0 +1,17 @@
+test_case_a_bridge_overall_success (<run_path>.TestTerrainWalkFailurePropagation.test_case_a_bridge_overall_success)
+Case A: When Bridge succeeds and motion_state is valid, TerrainWalk executes normally. ... ok
+test_case_b_wbc_unreachable_failure (<run_path>.TestTerrainWalkFailurePropagation.test_case_b_wbc_unreachable_failure)
+Case B: When WBC reachability fails, TerrainWalkAction must raise RuntimeError immediately. ... ok
+test_case_c_contact_geometry_failure_when_wbc_reachable (<run_path>.TestTerrainWalkFailurePropagation.test_case_c_contact_geometry_failure_when_wbc_reachable)
+Case C: When WBC is reachable but contact geometry fails, TerrainWalkAction must raise RuntimeError. ... ok
+test_case_d_joint_rom_failure (<run_path>.TestTerrainWalkFailurePropagation.test_case_d_joint_rom_failure)
+Case D: When ROM limits fail, TerrainWalkAction must raise RuntimeError immediately. ... ok
+test_case_e_motion_state_none_contract_exception (<run_path>.TestTerrainWalkFailurePropagation.test_case_e_motion_state_none_contract_exception)
+Case E: When Bridge returns motion_state=None, an explicit contract exception must be raised. ... ok
+test_case_f_normal_continuous_scene_regression (<run_path>.TestTerrainWalkFailurePropagation.test_case_f_normal_continuous_scene_regression)
+Case F: Standard multi-step walking executes to completion without false failure. ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.501s
+
+OK

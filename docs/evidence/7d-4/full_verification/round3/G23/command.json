@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\G23\\repo\\tests\\run_test_suite.py",
+    "--tier",
+    "full",
+    "--output-dir",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\G23\\G23_full"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\G23\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "executed_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:40:47.615364+08:00"
+}

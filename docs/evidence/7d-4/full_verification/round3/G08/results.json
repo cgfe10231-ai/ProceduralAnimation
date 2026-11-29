@@ -1,0 +1,38 @@
+{
+  "id": "G08",
+  "unit": "unittest_method",
+  "planned": 4,
+  "planned_round3": 4,
+  "launched": true,
+  "status": "ERROR",
+  "exit_code": 0,
+  "cases": {
+    "test_case_a_hand_reaching_no_contact_intent": "PASS",
+    "test_case_b_hand_contact_candidate": "PASS",
+    "test_case_c_hand_contact_established_within_threshold": "PASS",
+    "test_case_d_hand_contact_explicit_lock": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:34:24.664257+08:00",
+  "finished_at": "2026-11-29T17:34:27.024723+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 4,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 4,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 4,
+  "evidence_parser_correction": "Verified case result against the unmodified verbose unittest log. The completion marker can follow the method description or a warning on another line. The test process was not relaunched."
+}

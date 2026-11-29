@@ -1,0 +1,36 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\locked_foot_diagnostic.py", line 48, in <module>
+    result = bridge.execute_frame(requested, keyframe=False)
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\repo\src\motion\kinematic_bridge.py", line 1616, in execute_frame
+    self.controller.execute_frame(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        targets=wbc_targets,
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        precommit_validate=prepare_before_commit,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Program Files\Blender Foundation\Blender 5.1\5.1\python\Lib\unittest\mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Blender Foundation\Blender 5.1\5.1\python\Lib\unittest\mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Blender Foundation\Blender 5.1\5.1\python\Lib\unittest\mock.py", line 1234, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\locked_foot_diagnostic.py", line 38, in observe_wbc
+    return real_wbc(*args, **kwargs)
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\repo\src\motion\whole_body_controller.py", line 611, in execute_frame
+    precommit_validate(outcome)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\repo\src\motion\kinematic_bridge.py", line 1609, in prepare_before_commit
+    prepared = self._prepare_frame_result(
+        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
+        **({"coordination_evidence": coordination_evidence} if coordination_evidence is not None else {}),
+    )
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round3-t9dns07l\DIAG\repo\src\motion\kinematic_bridge.py", line 2324, in _prepare_frame_result
+    raise ValueError(
+    ...<3 lines>...
+    )
+ValueError: ARTICULATED_TRACKING_FAILURE: frame 2, CoM displacement error 0.00138532028 m, interval angular momentum error 1.6551709 kg*m^2/s (limit 0.1)

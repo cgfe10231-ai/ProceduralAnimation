@@ -1,0 +1,52 @@
+{
+  "id": "G17",
+  "unit": "historical_case",
+  "planned": 17,
+  "planned_round3": 17,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "C01": "PASS",
+    "C02": "PASS",
+    "C03": "PASS",
+    "C04": "PASS",
+    "C05": "PASS",
+    "C06": "PASS",
+    "C07": "PASS",
+    "C08": "PASS",
+    "C09": "PASS",
+    "C10": "PASS",
+    "C11": "PASS",
+    "C12": "PASS",
+    "C13": "PASS",
+    "C14": "PASS",
+    "C15": "PASS",
+    "C16": "PASS",
+    "10C_RETIREMENT_C4_T07_T09": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:36:52.702891+08:00",
+  "finished_at": "2026-11-29T17:36:59.737213+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "raw_artifacts": [
+      "telemetry_results.json"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 17,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 17
+}

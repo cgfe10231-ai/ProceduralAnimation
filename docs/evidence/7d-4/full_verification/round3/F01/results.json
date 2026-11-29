@@ -1,0 +1,35 @@
+{
+  "id": "F01",
+  "unit": "script_success_gate",
+  "planned": 1,
+  "planned_round3": 1,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "script_exit_and_marker:verify_task6fb_rigid_link.py": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:32:32.714901+08:00",
+  "finished_at": "2026-11-29T17:32:35.003395+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "success_marker_observed": true,
+    "individual_diagnostics_counted_as_assertions": false,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 1,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 1
+}

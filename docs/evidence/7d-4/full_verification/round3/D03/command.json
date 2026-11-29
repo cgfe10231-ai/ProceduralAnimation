@@ -1,0 +1,13 @@
+{
+  "argv": null,
+  "cwd": null,
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "frozen_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": null,
+  "planned_only": true,
+  "round2_command": "docs/evidence/7d-4/full_verification/round2/D03/command.json"
+}

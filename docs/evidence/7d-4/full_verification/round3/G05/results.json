@@ -1,0 +1,45 @@
+{
+  "id": "G05",
+  "unit": "unittest_method",
+  "planned": 12,
+  "planned_round3": 12,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_t01_vertical_wall_directional_ray": "PASS",
+    "test_t02_vault_box_top_directional_ray": "PASS",
+    "test_t03_ledge_bar_directional_ray": "PASS",
+    "test_t04_nearest_surface_3d_queries": "PASS",
+    "test_t05_identity_provenance_and_normal_contract": "PASS",
+    "test_t06_insufficient_max_distance_fails": "PASS",
+    "test_t07_ray_miss_fails_honestly": "PASS",
+    "test_t08_occlusion_returns_first_hit_no_penetration": "PASS",
+    "test_t09_environment_translation_updates_target": "PASS",
+    "test_t10_environment_rotation_updates_position_and_normal": "PASS",
+    "test_t11_unlinked_object_evicted_from_cache": "PASS",
+    "test_t12_source_blend_integrity_and_repeat_consistency": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:33:58.572888+08:00",
+  "finished_at": "2026-11-29T17:34:01.421408+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 12,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 12,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 12
+}

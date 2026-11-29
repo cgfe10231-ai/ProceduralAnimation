@@ -1,0 +1,49 @@
+{
+  "id": "G02",
+  "unit": "unittest_method",
+  "planned": 16,
+  "planned_round3": 16,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "test_t01_real_standing_double_support": "PASS",
+    "test_t02_real_independent_arm_ik_creates_no_force_contact": "PASS",
+    "test_t03_lifecycle_exclusion_matrix": "PASS",
+    "test_t04_excludes_unverified_and_geometrically_invalid_contacts": "PASS",
+    "test_t05_airborne_and_empty_contact_sets": "PASS",
+    "test_t06_synthetic_unilateral_hand_contact": "PASS",
+    "test_t07_floor_slope_and_wall_keep_distinct_world_geometry": "PASS",
+    "test_t08_static_friction_surface_identity_and_support_flag": "PASS",
+    "test_t09_signed_distance_with_asymmetric_limits": "PASS",
+    "test_t10_world_translation_changes_only_constraint_positions": "PASS",
+    "test_t11_world_rotation_preserves_constraint_covariance": "PASS",
+    "test_t12_rejects_invalid_structure_and_contact_identity": "PASS",
+    "test_t13_rejects_non_finite_and_nonphysical_input_values": "PASS",
+    "test_t14_effective_grasp_is_rejected_without_partial_results": "PASS",
+    "test_t15_sorted_constraints_feed_existing_wrench_mapping": "PASS",
+    "test_t16_deterministic_immutable_and_read_only": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:33:21.662967+08:00",
+  "finished_at": "2026-11-29T17:33:25.160157+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "unittest_reported_tests_run": 16,
+    "raw_artifacts": []
+  },
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 16,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 16
+}

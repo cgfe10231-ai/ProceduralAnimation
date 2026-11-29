@@ -1,0 +1,70 @@
+{
+  "id": "G20",
+  "unit": "runner_suite",
+  "planned": 19,
+  "planned_round3": 19,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "architecture_integrity_gate": "PASS",
+    "spatial_layout_clearance": "PASS",
+    "dynamics_environment_query": "PASS",
+    "contact_dynamics_math": "PASS",
+    "contact_force_solver": "PASS",
+    "forward_dynamics": "PASS",
+    "closed_loop_dynamics": "PASS",
+    "runner_unit_tests": "PASS",
+    "physics_joint_limits": "PASS",
+    "physics_rigid_link_com": "PASS",
+    "mesh_environment_query": "PASS",
+    "task7a2_p0_teleport_regression": "PASS",
+    "task7a2_negative_invariance": "PASS",
+    "environment_gate01_unit3": "AUTOMATED_PASS",
+    "environment_gate01_u3_s1": "AUTOMATED_PASS",
+    "environment_gate01_u3_s2": "AUTOMATED_PASS",
+    "environment_gate01_unit4": "PASS",
+    "environment_gate01_unit4_closure": "PASS",
+    "terrain_planning_contract": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:37:26.577671+08:00",
+  "finished_at": "2026-11-29T17:38:11.474720+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "runner_metadata": {
+      "generated_at": "2026-11-29 17:38:11",
+      "tier": "quick",
+      "total_planned": 19,
+      "total_executed": 19,
+      "passed_count": 19,
+      "automated_pass_count": 3,
+      "failed_count": 0,
+      "skipped_count": 0,
+      "required_skipped_count": 0,
+      "optional_skipped_count": 0,
+      "not_run_count": 0,
+      "total_duration_sec": 44.62,
+      "all_success": true
+    },
+    "raw_artifacts": [
+      "test_report.json",
+      "runner_raw/test_report.md"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 16,
+    "AUTOMATED_PASS": 3,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 19
+}

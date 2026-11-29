@@ -1,0 +1,38 @@
+{
+  "id": "G18",
+  "unit": "historical_case",
+  "planned": 3,
+  "planned_round3": 3,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "chained_walk_plus_terrain": "PASS",
+    "run_and_sprint_chain": "PASS",
+    "reset_unequal_dt_retry": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:37:04.699197+08:00",
+  "finished_at": "2026-11-29T17:37:10.812462+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "raw_artifacts": [
+      "continuous_results.json"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 3,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 3
+}

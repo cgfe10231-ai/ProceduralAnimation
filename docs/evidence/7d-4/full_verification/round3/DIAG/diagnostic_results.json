@@ -1,0 +1,49 @@
+{
+  "source_frame": 1,
+  "before": {
+    "is_locked": true,
+    "world_coordinate": [
+      -0.10999999940395355,
+      -8.0,
+      0.0
+    ]
+  },
+  "old_anchor": [
+    -0.10999999940395355,
+    -8.0,
+    0.0
+  ],
+  "observed_math_anchor": [
+    -0.10999999940395355,
+    -8.0,
+    0.0
+  ],
+  "observed_wbc_incoming_left_goal": [
+    -0.11,
+    -7.98,
+    0.07
+  ],
+  "requested_ankle_goal": [
+    -0.11,
+    -7.98,
+    0.07
+  ],
+  "mathematical_anchor_residual_m": 9.98771138861395e-20,
+  "exception": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\locked_foot_diagnostic.py\", line 48, in <module>\n    result = bridge.execute_frame(requested, keyframe=False)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\repo\\src\\motion\\kinematic_bridge.py\", line 1616, in execute_frame\n    self.controller.execute_frame(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        targets=wbc_targets,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        precommit_validate=prepare_before_commit,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1169, in __call__\n    return self._mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1173, in _mock_call\n    return self._execute_mock_call(*args, **kwargs)\n           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\Lib\\unittest\\mock.py\", line 1234, in _execute_mock_call\n    result = effect(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\locked_foot_diagnostic.py\", line 38, in observe_wbc\n    return real_wbc(*args, **kwargs)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\repo\\src\\motion\\whole_body_controller.py\", line 611, in execute_frame\n    precommit_validate(outcome)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\repo\\src\\motion\\kinematic_bridge.py\", line 1609, in prepare_before_commit\n    prepared = self._prepare_frame_result(\n        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,\n        **({\"coordination_evidence\": coordination_evidence} if coordination_evidence is not None else {}),\n    )\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\repo\\src\\motion\\kinematic_bridge.py\", line 2324, in _prepare_frame_result\n    raise ValueError(\n    ...<3 lines>...\n    )\nValueError: ARTICULATED_TRACKING_FAILURE: frame 2, CoM displacement error 0.00138532028 m, interval angular momentum error 1.6551709 kg*m^2/s (limit 0.1)\n",
+  "after": {
+    "is_locked": true,
+    "world_coordinate": [
+      -0.10999999940395355,
+      -8.0,
+      0.0
+    ]
+  },
+  "wbc_relocked": false,
+  "submitted": false,
+  "committed_frame_after": 1,
+  "tracker_history_changed": false,
+  "source_tuple_changed": false,
+  "root_restored": true,
+  "reinitialization_required": false,
+  "finding": "REJECTED_OR_NOT_REPRODUCED"
+}

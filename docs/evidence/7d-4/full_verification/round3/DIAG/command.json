@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\locked_foot_diagnostic.py",
+    "--",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\diagnostic_results.json"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round3-t9dns07l\\DIAG\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "executed_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:43:35.384869+08:00"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "G16",
+  "unit": "historical_case",
+  "planned": 19,
+  "planned_round3": 19,
+  "launched": true,
+  "status": "PASS",
+  "exit_code": 0,
+  "cases": {
+    "B01": "PASS",
+    "B02": "PASS",
+    "B03": "PASS",
+    "B04": "PASS",
+    "B05": "PASS",
+    "B06": "PASS",
+    "B07": "PASS",
+    "B08": "PASS",
+    "B09": "PASS",
+    "B10": "PASS",
+    "B11": "PASS",
+    "B12": "PASS",
+    "B13": "PASS",
+    "B14": "PASS",
+    "B15": "PASS",
+    "B16": "PASS",
+    "B17": "PASS",
+    "B18": "PASS",
+    "B19": "PASS"
+  },
+  "isolated_input_verified": true,
+  "isolated_head": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+  "started_at": "2026-11-29T17:36:42.303932+08:00",
+  "finished_at": "2026-11-29T17:36:47.671246+08:00",
+  "source_integrity_verified_after_execution": true,
+  "details": {
+    "raw_artifacts": [
+      "bridge_results.json"
+    ]
+  },
+  "fresh_report": true,
+  "counts": {
+    "INHERITED_PASS": 0,
+    "INHERITED_FAIL": 0,
+    "PASS": 19,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 19
+}

@@ -1,0 +1,86 @@
+{
+  "inherited_failures": [
+    {
+      "group": "D04",
+      "exit_code": 1,
+      "observed_failed_cases": {
+        "test_t20_three_continuous_real_coordinated_production_frames": "FAIL"
+      },
+      "raw_stdout": "D04/stdout.log",
+      "raw_stderr": "docs/evidence/7d-4/full_verification/round2/D04/stderr.log",
+      "case": "test_t20_three_continuous_real_coordinated_production_frames",
+      "assertion": "self.assertTrue(any(any(abs(v) > 1e-6 for v in rates[\"shin.L\"]) for rates in joint_motions))",
+      "exception": "AssertionError: False is not true",
+      "status": "INHERITED_FAIL",
+      "evidence_commit": "f947a2d17ba2604789cbd1e5a7d74a9b711ebd9d",
+      "exception_stack": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round2-dnd0efjw\\repo\\tests\\verify_task7d4_dynamic_coordination.py\", line 731, in test_t20_three_continuous_real_coordinated_production_frames\n    self.assertTrue(any(any(abs(v) > 1e-6 for v in rates[\"shin.L\"]) for rates in joint_motions))\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: False is not true"
+    }
+  ],
+  "new_failures": [
+    {
+      "group": "G08",
+      "test": "G08",
+      "status": "ERROR",
+      "test_exit_code": null,
+      "group_exit_code": 0,
+      "exception_stack": null,
+      "assertions": [],
+      "reported_reason": null,
+      "stdout": "G08/stdout.log",
+      "stderr": "G08/stderr.log",
+      "raw_report_paths": []
+    },
+    {
+      "group": "G09",
+      "test": "G09",
+      "status": "ERROR",
+      "test_exit_code": null,
+      "group_exit_code": 0,
+      "exception_stack": null,
+      "assertions": [],
+      "reported_reason": null,
+      "stdout": "G09/stdout.log",
+      "stderr": "G09/stderr.log",
+      "raw_report_paths": []
+    },
+    {
+      "group": "G10",
+      "test": "G10",
+      "status": "ERROR",
+      "test_exit_code": null,
+      "group_exit_code": 0,
+      "exception_stack": null,
+      "assertions": [],
+      "reported_reason": null,
+      "stdout": "G10/stdout.log",
+      "stderr": "G10/stderr.log",
+      "raw_report_paths": []
+    },
+    {
+      "group": "G11",
+      "test": "G11",
+      "status": "ERROR",
+      "test_exit_code": null,
+      "group_exit_code": 0,
+      "exception_stack": null,
+      "assertions": [],
+      "reported_reason": null,
+      "stdout": "G11/stdout.log",
+      "stderr": "G11/stderr.log",
+      "raw_report_paths": []
+    },
+    {
+      "group": "G12",
+      "test": "G12",
+      "status": "ERROR",
+      "test_exit_code": null,
+      "group_exit_code": 0,
+      "exception_stack": null,
+      "assertions": [],
+      "reported_reason": null,
+      "stdout": "G12/stdout.log",
+      "stderr": "G12/stderr.log",
+      "raw_report_paths": []
+    }
+  ]
+}

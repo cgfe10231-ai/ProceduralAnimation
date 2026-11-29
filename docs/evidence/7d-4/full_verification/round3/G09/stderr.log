@@ -1,0 +1,17 @@
+test_case_a_normal_walk_contact_state_ownership (<run_path>.TestFindR202ContactStateOwnership.test_case_a_normal_walk_contact_state_ownership)
+Case A: Normal walk preserves actual contact state produced by KinematicBridgeExecutor. ... ok
+test_case_b_planned_vs_actual_contact_position_discrepancy (<run_path>.TestFindR202ContactStateOwnership.test_case_b_planned_vs_actual_contact_position_discrepancy)
+Case B: Actual contact point returned by Bridge (z=1.3397) is preserved over planned target. ... ok
+test_case_c_contact_failure_broken_stance_preserved (<run_path>.TestFindR202ContactStateOwnership.test_case_c_contact_failure_broken_stance_preserved)
+Case C: Real contact detachment/failure (is_locked=False) is preserved, not masked as True. ... ok
+test_case_d_upper_limb_contact_preservation (<run_path>.TestFindR202ContactStateOwnership.test_case_d_upper_limb_contact_preservation)
+Case D: Upper limb contacts returned by Bridge are preserved, not erased. ... ok
+test_case_e_action_chain_final_state_preservation (<run_path>.TestFindR202ContactStateOwnership.test_case_e_action_chain_final_state_preservation)
+Case E: Action chain final_state retains Bridge actual contacts for subsequent actions. ... ok
+test_original_boundary_condition_failure_exposure (<run_path>.TestFindR202ContactStateOwnership.test_original_boundary_condition_failure_exposure)
+Verify that boundary conditions (stand_start=2, step=4, stand_stop=2) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.910s
+
+OK

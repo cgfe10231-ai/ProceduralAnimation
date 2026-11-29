@@ -1,0 +1,50 @@
+{
+  "id": "D03",
+  "unit": "unittest_method",
+  "planned": 12,
+  "planned_round3": 0,
+  "launched": false,
+  "status": "INHERITED_PASS",
+  "exit_code": null,
+  "cases": {
+    "test_t01_matrix_layout": "INHERITED_PASS",
+    "test_t02_locked_body_base_block": "INHERITED_PASS",
+    "test_t03_against_existing_inertia_evaluator": "INHERITED_PASS",
+    "test_t04_actual_fk_motion_difference": "INHERITED_PASS",
+    "test_t05_zero_internal_rates": "INHERITED_PASS",
+    "test_t06_mixed_rate_roundtrip": "INHERITED_PASS",
+    "test_t07_internal_momentum_cancellation": "INHERITED_PASS",
+    "test_t08_pelvis_translation_redundancy": "INHERITED_PASS",
+    "test_t09_invalid_inertia_source": "INHERITED_PASS",
+    "test_t10_invalid_momentum_requests": "INHERITED_PASS",
+    "test_t11_reuse_and_read_only": "INHERITED_PASS",
+    "test_t12_mass_scaling": "INHERITED_PASS"
+  },
+  "inherited_evidence": {
+    "test_t01_matrix_layout": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t02_locked_body_base_block": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t03_against_existing_inertia_evaluator": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t04_actual_fk_motion_difference": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t05_zero_internal_rates": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t06_mixed_rate_roundtrip": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t07_internal_momentum_cancellation": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t08_pelvis_translation_redundancy": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t09_invalid_inertia_source": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t10_invalid_momentum_requests": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t11_reuse_and_read_only": "docs/evidence/7d-4/full_verification/round1/D03/results.json",
+    "test_t12_mass_scaling": "docs/evidence/7d-4/full_verification/round1/D03/results.json"
+  },
+  "counts": {
+    "INHERITED_PASS": 12,
+    "INHERITED_FAIL": 0,
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "BLOCKED_BY_DEPENDENCY": 0,
+    "NOT_RUN": 0,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}
