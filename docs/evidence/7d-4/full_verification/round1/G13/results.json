@@ -1,0 +1,36 @@
+{
+  "id": "G13",
+  "unit": "historical_case",
+  "planned": 15,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "T01": "NOT_RUN",
+    "T02": "NOT_RUN",
+    "T03": "NOT_RUN",
+    "T04": "NOT_RUN",
+    "T05": "NOT_RUN",
+    "T06": "NOT_RUN",
+    "T07": "NOT_RUN",
+    "T08": "NOT_RUN",
+    "T09": "NOT_RUN",
+    "T10": "NOT_RUN",
+    "T11": "NOT_RUN",
+    "T12": "NOT_RUN",
+    "T13": "NOT_RUN",
+    "T14": "NOT_RUN",
+    "T15": "NOT_RUN"
+  },
+  "counts": {
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 15,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

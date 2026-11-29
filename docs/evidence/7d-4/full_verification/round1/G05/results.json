@@ -1,0 +1,33 @@
+{
+  "id": "G05",
+  "unit": "unittest_method",
+  "planned": 12,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_t01_vertical_wall_directional_ray": "NOT_RUN",
+    "test_t02_vault_box_top_directional_ray": "NOT_RUN",
+    "test_t03_ledge_bar_directional_ray": "NOT_RUN",
+    "test_t04_nearest_surface_3d_queries": "NOT_RUN",
+    "test_t05_identity_provenance_and_normal_contract": "NOT_RUN",
+    "test_t06_insufficient_max_distance_fails": "NOT_RUN",
+    "test_t07_ray_miss_fails_honestly": "NOT_RUN",
+    "test_t08_occlusion_returns_first_hit_no_penetration": "NOT_RUN",
+    "test_t09_environment_translation_updates_target": "NOT_RUN",
+    "test_t10_environment_rotation_updates_position_and_normal": "NOT_RUN",
+    "test_t11_unlinked_object_evicted_from_cache": "NOT_RUN",
+    "test_t12_source_blend_integrity_and_repeat_consistency": "NOT_RUN"
+  },
+  "counts": {
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 12,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

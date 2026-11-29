@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "-P",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\repo\\docs\\evidence\\12\\unified_verification\\verify_bridge_commit_contract.py"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "frozen_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+  "started_at": null,
+  "planned_only": true
+}

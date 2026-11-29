@@ -1,0 +1,24 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python-expr",
+    "import runpy,sys; args=sys.argv[sys.argv.index('--')+1:]; namespace=runpy.run_path(args[0],run_name='verification_reopen'); orchestrator=namespace['_run_orchestrator']; orchestrator.__globals__['SCRATCH_REOPEN_DIR']=args[1]; orchestrator.__globals__['OUTPUT_JSON']=args[2]; raise SystemExit(orchestrator())",
+    "--",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\repo\\docs\\evidence\\12\\unified_verification\\verify_reopen.py",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\G19_reopen",
+    "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\G19_reopen\\reopen_results.json"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "frozen_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+  "started_at": null,
+  "planned_only": true
+}

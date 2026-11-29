@@ -1,0 +1,22 @@
+{
+  "id": "DIAG",
+  "unit": "diagnostic",
+  "planned": 1,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "left_locked_foot_y_plus_0.02m": "NOT_RUN"
+  },
+  "counts": {
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 1,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

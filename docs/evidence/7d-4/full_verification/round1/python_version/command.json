@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\5.1\\python\\bin\\python.exe",
+    "--version"
+  ],
+  "cwd": "C:\\Users\\64701\\AppData\\Local\\Temp\\procedural-7d4-round1-3zkg9w1s\\repo",
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": null,
+    "GIT_OPTIONAL_LOCKS": "0"
+  },
+  "executed_head": "f9e39db02c78739e162ed1be636f0dd41e9b4f00",
+  "started_at": "2026-11-29T16:54:35.793118+08:00"
+}

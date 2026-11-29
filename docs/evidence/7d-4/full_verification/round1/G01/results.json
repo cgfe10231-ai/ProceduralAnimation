@@ -1,0 +1,33 @@
+{
+  "id": "G01",
+  "unit": "unittest_method",
+  "planned": 12,
+  "launched": false,
+  "status": "NOT_RUN",
+  "exit_code": null,
+  "reason": "Stopped after D04",
+  "cases": {
+    "test_t01_actual_stationary_19_bone_state": "NOT_RUN",
+    "test_t02_authoritative_mass_com_time_and_linear_momentum": "NOT_RUN",
+    "test_t03_world_to_body_inertia_with_non_axis_aligned_attitude": "NOT_RUN",
+    "test_t04_body_to_world_round_trip": "NOT_RUN",
+    "test_t05_world_translation_covariance": "NOT_RUN",
+    "test_t06_global_rotation_covariance_preserves_body_inertia": "NOT_RUN",
+    "test_t07_root_com_and_commanded_velocity_are_distinct": "NOT_RUN",
+    "test_t08_real_independent_arm_spin_orbital_and_total_angular_momentum": "NOT_RUN",
+    "test_t09_equivalent_angular_velocity_is_not_root_angular_velocity": "NOT_RUN",
+    "test_t10_snapshot_contract_rejects_mismatches": "NOT_RUN",
+    "test_t11_rejects_illegal_types_nonfinite_values_quaternions_and_tensors": "NOT_RUN",
+    "test_t12_repeatability_immutability_and_no_scene_side_effects": "NOT_RUN"
+  },
+  "counts": {
+    "PASS": 0,
+    "AUTOMATED_PASS": 0,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIP": 0,
+    "NOT_RUN": 12,
+    "OBSERVED": 0
+  },
+  "executed": 0
+}

@@ -1,0 +1,19 @@
+test_t01_column_order_and_segment_layout (__main__.TestTask7D2GeometricJacobians.test_t01_column_order_and_segment_layout) ... C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t02_root_translation_is_world_basis (__main__.TestTask7D2GeometricJacobians.test_t02_root_translation_is_world_basis) ... ok
+test_t03_root_rotation_with_full_spatial_pose (__main__.TestTask7D2GeometricJacobians.test_t03_root_rotation_with_full_spatial_pose) ... ok
+test_t04_pelvis_translation_uses_parent_rest_axes (__main__.TestTask7D2GeometricJacobians.test_t04_pelvis_translation_uses_parent_rest_axes) ... ok
+test_t05_arm_rotation_stays_in_its_branch (__main__.TestTask7D2GeometricJacobians.test_t05_arm_rotation_stays_in_its_branch) ... ok
+test_t06_spine_rotation_affects_upper_body_only (__main__.TestTask7D2GeometricJacobians.test_t06_spine_rotation_affects_upper_body_only) ... ok
+test_t07_leg_rotations_include_own_segment_and_descendants (__main__.TestTask7D2GeometricJacobians.test_t07_leg_rotations_include_own_segment_and_descendants) ... ok
+test_t08_centered_differences_for_all_63_columns (__main__.TestTask7D2GeometricJacobians.test_t08_centered_differences_for_all_63_columns) ... ok
+test_t09_centered_differences_on_real_fk_arm (__main__.TestTask7D2GeometricJacobians.test_t09_centered_differences_on_real_fk_arm) ... ok
+test_t10_com_mass_weighting_and_total_mass_invariance (__main__.TestTask7D2GeometricJacobians.test_t10_com_mass_weighting_and_total_mass_invariance) ... ok
+test_t11_invalid_snapshot_contracts_are_rejected (__main__.TestTask7D2GeometricJacobians.test_t11_invalid_snapshot_contracts_are_rejected) ... ok
+test_t12_read_only_geometry_with_reserved_ik (__main__.TestTask7D2GeometricJacobians.test_t12_read_only_geometry_with_reserved_ik) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.658s
+
+OK

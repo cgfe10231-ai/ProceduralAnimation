@@ -1,0 +1,49 @@
+test_t01_default_off_preserves_7c_source_and_dispatch (__main__.TestTask7D4DynamicCoordination.test_t01_default_off_preserves_7c_source_and_dispatch) ... C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\character\builder.py:38: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+ok
+test_t02_option_validation_precedes_scene_writes (__main__.TestTask7D4DynamicCoordination.test_t02_option_validation_precedes_scene_writes) ... ok
+test_t03_planner_constructs_one_bridge_and_forwards_flag (__main__.TestTask7D4DynamicCoordination.test_t03_planner_constructs_one_bridge_and_forwards_flag) ... ok
+test_t04_measured_joint_space_bootstrap_does_not_coordinate (__main__.TestTask7D4DynamicCoordination.test_t04_measured_joint_space_bootstrap_does_not_coordinate) ... ok
+test_t05_second_frame_reuses_actual_state_inertia_and_contacts (__main__.TestTask7D4DynamicCoordination.test_t05_second_frame_reuses_actual_state_inertia_and_contacts) ... ok
+test_t06_verlet_displacement_and_interval_momentum (__main__.TestTask7D4DynamicCoordination.test_t06_verlet_displacement_and_interval_momentum) ... ok
+test_t07_xyz_euler_tangent_matches_quaternion_centered_difference (__main__.TestTask7D4DynamicCoordination.test_t07_xyz_euler_tangent_matches_quaternion_centered_difference) ... ok
+test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent (__main__.TestTask7D4DynamicCoordination.test_t08_elbow_and_knee_follow_current_rom_axes_and_tangent) ... ok
+test_t09_nonzero_targets_coordinate_multiple_body_regions (__main__.TestTask7D4DynamicCoordination.test_t09_nonzero_targets_coordinate_multiple_body_regions) ... ok
+test_t10_redundant_and_repeated_constraints_are_finite (__main__.TestTask7D4DynamicCoordination.test_t10_redundant_and_repeated_constraints_are_finite) ... ok
+test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence (__main__.TestTask7D4DynamicCoordination.test_t11_locked_feet_keep_world_targets_and_separate_contact_evidence) ... ok
+test_t12_world_and_root_local_hands_use_final_root_once (__main__.TestTask7D4DynamicCoordination.test_t12_world_and_root_local_hands_use_final_root_once) ... ok
+test_t13_fk_outputs_and_mixed_ik_reservation (__main__.TestTask7D4DynamicCoordination.test_t13_fk_outputs_and_mixed_ik_reservation) ... ok
+test_t14_unknown_and_switching_control_modes_rejected (__main__.TestTask7D4DynamicCoordination.test_t14_unknown_and_switching_control_modes_rejected) ... ERROR
+
+======================================================================
+ERROR: test_t14_unknown_and_switching_control_modes_rejected (__main__.TestTask7D4DynamicCoordination.test_t14_unknown_and_switching_control_modes_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\tests\verify_task7d4_dynamic_coordination.py", line 492, in test_t14_unknown_and_switching_control_modes_rejected
+    result = old.execute_frame(self._next(plan, hand_L=switch), keyframe=False)
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\motion\kinematic_bridge.py", line 1616, in execute_frame
+    self.controller.execute_frame(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        targets=wbc_targets,
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        precommit_validate=prepare_before_commit,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\motion\whole_body_controller.py", line 611, in execute_frame
+    precommit_validate(outcome)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\motion\kinematic_bridge.py", line 1609, in prepare_before_commit
+    prepared = self._prepare_frame_result(
+        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
+        **({"coordination_evidence": coordination_evidence} if coordination_evidence is not None else {}),
+    )
+  File "C:\Users\64701\AppData\Local\Temp\procedural-7d4-round1-3zkg9w1s\repo\src\motion\kinematic_bridge.py", line 1842, in _prepare_frame_result
+    raise RuntimeError(f"WBC frame {frame} failed before dynamics source preparation: {unmet!r}")
+RuntimeError: WBC frame 2 failed before dynamics source preparation: [UnmetConstraint(category='ROM_VIOLATION', target_name='hand.L', description="Joint 'hand.L' (hand_L) violates anatomical ROM by max 13.96 deg", error_amount=13.96109074981139, details={'joint_id': 'hand_L', 'violations': (AxisViolation(axis='X', requested_deg=83.96109074981139, limit_min_deg=-60.0, limit_max_deg=70.0, excess_deg=13.96109074981139),)})]
+
+----------------------------------------------------------------------
+Ran 14 tests in 2.320s
+
+FAILED (errors=1)
