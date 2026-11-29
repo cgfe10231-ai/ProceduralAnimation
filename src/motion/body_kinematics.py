@@ -1084,3 +1084,225 @@ def enrich_motion_state_with_kinematics(
         p["velocity_tracking_error_mps"] = v.velocity_tracking_error_mps
 
     return motion_state.clone_with(params=p)
+
+
+# [INTRODUCED 2026-11-29T15:43:55+08:00]
+# TASK: 7D-2
+# FUNCTION: compute_body_geometric_jacobians
+# PURPOSE: Map generalized instantaneous motion to segment and CoM velocities.
+# REASON: Reuse evaluated joint geometry for subsequent momentum mapping.
+def compute_body_geometric_jacobians(
+    snapshot: BodyPoseSnapshot,
+    mass_distribution: Optional[BodyMassDistribution] = None,
+):
+    """Return columns, segment Jv, segment Jw and whole-body Jc.
+
+    Jacobians are column-major tuples of world-space 3-vectors.
+
+    Root translation and rotation use world-space axes.
+    Pelvis translation uses parent-rest axes.
+    Internal rotation uses right-multiplied local tangent axes.
+
+    This is geometric differentiation with other relative
+    transforms held fixed, not differentiation of the IK solver.
+    Columns are not independent actuation permissions.
+    """
+    if not isinstance(snapshot, BodyPoseSnapshot):
+        raise TypeError("Expected BodyPoseSnapshot")
+
+    world = snapshot.bone_world_matrices
+    rest = snapshot.bone_rest_parent_matrices
+    parents = snapshot.bone_parent_names
+
+    if world is None or rest is None or parents is None:
+        raise ValueError("Joint-space snapshot required")
+
+    names = tuple(BONE_HIERARCHY)
+
+    if (
+        set(world) != set(names)
+        or set(rest) != set(names)
+        or parents != BONE_HIERARCHY
+    ):
+        raise ValueError("Incomplete or inconsistent joint geometry")
+
+    dist = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
+    dist.validate()
+
+    if not math.isfinite(dist.total_mass_kg):
+        raise ValueError("Non-finite body mass")
+
+    if not all(
+        math.isfinite(s.mass_ratio) and s.mass_ratio > 0
+        for s in dist.segments
+    ):
+        raise ValueError("Invalid segment mass ratio")
+
+    if not math.isclose(
+        math.fsum(s.mass_ratio for s in dist.segments),
+        1.0, rel_tol=0.0, abs_tol=1e-9,
+    ):
+        raise ValueError("Jacobian requires normalized mass ratios")
+
+    segment_ids = {s.segment_id for s in dist.segments}
+
+    if set(snapshot.segment_positions) != segment_ids:
+        raise ValueError("Segment position identity mismatch")
+
+    if not all(s.bone_name in world for s in dist.segments):
+        raise ValueError("Unknown segment bone")
+
+    if not all(
+        len(snapshot.segment_positions[sid]) == 3
+        and all(
+            math.isfinite(v)
+            for v in snapshot.segment_positions[sid]
+        )
+        for sid in segment_ids
+    ):
+        raise ValueError("Invalid segment position")
+
+    if (
+        len(snapshot.root_position) != 3
+        or not all(math.isfinite(v) for v in snapshot.root_position)
+        or len(snapshot.com_world) != 3
+        or not all(math.isfinite(v) for v in snapshot.com_world)
+    ):
+        raise ValueError("Invalid Root or CoM position")
+
+    for mapping in (world, rest):
+        for rows in mapping.values():
+            if (
+                len(rows) != 4
+                or any(len(row) != 4 for row in rows)
+                or not all(
+                    math.isfinite(v)
+                    for row in rows for v in row
+                )
+            ):
+                raise ValueError("Invalid joint transform")
+
+    expected_com = tuple(
+        math.fsum(
+            s.mass_ratio * snapshot.segment_positions[s.segment_id][i]
+            for s in dist.segments
+        )
+        for i in range(3)
+    )
+
+    if math.dist(expected_com, snapshot.com_world) > 1e-5:
+        raise ValueError("Inconsistent segment and whole-body CoM")
+
+    axes = (
+        (1.0, 0.0, 0.0),
+        (0.0, 1.0, 0.0),
+        (0.0, 0.0, 1.0),
+    )
+    axis_names = ("X", "Y", "Z")
+    zero = (0.0, 0.0, 0.0)
+
+    columns = []
+    geometry = []
+
+    for index, axis in enumerate(axes):
+        columns.append(
+            ("ROOT_TRANSLATION", "CharacterRoot", axis_names[index])
+        )
+        geometry.append((None, axis, None))
+
+    for index, axis in enumerate(axes):
+        columns.append(
+            ("ROOT_ROTATION", "CharacterRoot", axis_names[index])
+        )
+        geometry.append((None, axis, snapshot.root_position))
+
+    parent_matrix = Matrix(world[parents["pelvis"]])
+    pelvis_rest = Matrix(rest["pelvis"])
+    pelvis_translation = (parent_matrix @ pelvis_rest).to_3x3()
+
+    for index in range(3):
+        columns.append(
+            ("PELVIS_TRANSLATION", "pelvis", axis_names[index])
+        )
+        geometry.append(
+            ("pelvis", tuple(pelvis_translation.col[index]), None)
+        )
+
+    for name in names:
+        if name == "root":
+            continue
+
+        matrix = world[name]
+        origin = tuple(matrix[i][3] for i in range(3))
+
+        for index in range(3):
+            axis = tuple(matrix[i][index] for i in range(3))
+            columns.append(
+                ("JOINT_ROTATION", name, axis_names[index])
+            )
+            geometry.append((name, axis, origin))
+
+    segment_jv = {}
+    segment_jw = {}
+
+    for segment in dist.segments:
+        sid = segment.segment_id
+        position = snapshot.segment_positions[sid]
+
+        ancestors = set()
+        name = segment.bone_name
+
+        while name is not None:
+            ancestors.add(name)
+            name = parents[name]
+
+        linear = []
+        angular = []
+
+        for bone, axis, origin in geometry:
+            if bone is not None and bone not in ancestors:
+                linear.append(zero)
+                angular.append(zero)
+                continue
+
+            if origin is None:
+                linear.append(axis)
+                angular.append(zero)
+                continue
+
+            offset = Vector(position) - Vector(origin)
+            linear.append(tuple(Vector(axis).cross(offset)))
+            angular.append(axis)
+
+        segment_jv[sid] = tuple(linear)
+        segment_jw[sid] = tuple(angular)
+
+    com_jacobian = tuple(
+        tuple(
+            math.fsum(
+                s.mass_ratio * segment_jv[s.segment_id][j][i]
+                for s in dist.segments
+            )
+            for i in range(3)
+        )
+        for j in range(len(columns))
+    )
+
+    if not all(
+        math.isfinite(v)
+        for jacobian in (
+            *segment_jv.values(),
+            *segment_jw.values(),
+            com_jacobian,
+        )
+        for column in jacobian
+        for v in column
+    ):
+        raise ValueError("Non-finite geometric Jacobian")
+
+    return (
+        tuple(columns),
+        segment_jv,
+        segment_jw,
+        com_jacobian,
+    )
