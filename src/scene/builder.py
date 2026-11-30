@@ -314,13 +314,19 @@ def build_dynamics_playground(
     # 4. Construct Solid Meshes for Each Zone
 
     # Zone 1: Flat Ground Plane (X in [-10, 10], Y in [-10, 5], Top at Z=0.0)
-    create_box_mesh(
+    # [INTRODUCED 2026-11-30T14:58:43+08:00]
+    # TASK: 7D-5
+    # FUNCTION: build_dynamics_playground
+    # PURPOSE: Set physical friction on the flat ground.
+    # REASON: Expose the coefficient to the mesh adapter independently of roughness.
+    flat_ground = create_box_mesh(
         name="Surface_FlatGround",
         min_xyz=(-10.0, -10.0, -0.30),
         max_xyz=(10.0, 5.0, 0.0),
         collection=col_surfaces,
         material=mat_ground,
     )
+    flat_ground["friction_coeff"] = 0.65
 
     # Zone 2: Stairs (5 Steps + Platform)
     tread_d = 0.30

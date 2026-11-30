@@ -438,7 +438,12 @@ def compare_reopened_pose(armature, root, snapshot, frame):
 # FUNCTION: verify
 # PURPOSE: Run one fixed scene sequence and preserve actual evidence.
 # REASON: Perform independent 7D-5 acceptance without another control path.
-def verify():
+# [INTRODUCED 2026-11-30T14:58:43+08:00]
+# TASK: 7D-5
+# FUNCTION: verify
+# PURPOSE: Expose opt-in friction for the existing scene experiment.
+# REASON: Keep the historical verification mode as the default.
+def verify(*, enable_environment_friction: bool = False):
     outcomes = {f"V{i:02}": {"status": "NOT_COMPLETED"} for i in range(1, 7)}
     telemetry = []
     committed = []
@@ -458,6 +463,15 @@ def verify():
                 "Frozen playground source differs")
         require("SETUP", not SCENE_PATH.exists(), "The new scene output path already exists")
         rig = _prepare_controlled_playground_scene()
+        # [INTRODUCED 2026-11-30T14:58:43+08:00]
+        # TASK: 7D-5
+        # FUNCTION: verify
+        # PURPOSE: Initialize queried floor friction in memory and refresh the adapter.
+        # REASON: Keep the frozen source blend intact.
+        if enable_environment_friction:
+            bpy.data.objects["Surface_FlatGround"]["friction_coeff"] = 0.65
+            bpy.context.view_layer.update()
+            rig["query"].mesh_adapter.refresh(force=True)
         arm, root, cfg = rig["armature"], rig["root"], rig["config"]
         require("SETUP", sum(obj.type == "ARMATURE" for obj in bpy.context.scene.objects) == 1,
                 "The source scene must contain exactly one actual armature")
@@ -470,6 +484,7 @@ def verify():
         bridge = KinematicBridgeExecutor(
             armature_obj=arm, root_obj=root, environment=rig["query"], default_fps=cfg.fps,
             dynamics_config=dynamics, enable_articulated_coordination=True,
+            enable_environment_friction=enable_environment_friction,
         )
         scene = bpy.context.scene
         scene.render.fps = FPS
@@ -615,5 +630,11 @@ def verify():
         })
 
 
+# [INTRODUCED 2026-11-30T14:58:43+08:00]
+# TASK: 7D-5
+# FUNCTION: verify
+# PURPOSE: Allow explicit --environment-friction in Blender script arguments.
+# REASON: Preserve existing invocation behavior without the flag.
 if __name__ == "__main__":
-    verify()
+    script_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    verify(enable_environment_friction="--environment-friction" in script_args)

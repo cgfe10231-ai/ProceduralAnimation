@@ -1604,6 +1604,12 @@ class KinematicBridgeExecutor:
         default_fps: float = 24.0,
         dynamics_config: Optional[ClosedLoopControllerConfig] = None,
         enable_articulated_coordination: bool = False,
+        # [INTRODUCED 2026-11-30T14:58:43+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Expose the environment friction mode.
+        # REASON: Preserve the default whitebox contract.
+        enable_environment_friction: bool = False,
     ) -> None:
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
@@ -1623,6 +1629,7 @@ class KinematicBridgeExecutor:
         if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
             raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
         self.dynamics_config = dynamics_config
+        self.enable_environment_friction = enable_environment_friction
         self._last_dynamics_source: Optional[
             Union[
                 Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
@@ -2312,7 +2319,14 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.whitebox_surfaces
         # PURPOSE: Build frame-local surface metadata with explicit whitebox zero friction.
         # REASON: Preserve caller-owned surfaces and avoid consuming material or adapter-default friction.
-        if dynamics_enabled:
+        # [INTRODUCED 2026-11-30T14:58:43+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Select the friction policy for the frame.
+        # REASON: Keep caller-owned surfaces intact and restrict zeroing to whitebox dynamics.
+        use_environment_friction = dynamics_enabled and self.enable_environment_friction
+        whitebox_friction = dynamics_enabled and not use_environment_friction
+        if whitebox_friction:
             surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
         active_limb_targets: Dict[str, Dict[str, Any]] = {}
 
@@ -2382,11 +2396,23 @@ class KinematicBridgeExecutor:
                     target_pos = query_res.contact_point_world
                     target_normal = query_res.surface_normal_world
                     surf_id = query_res.surface_id if query_res.surface_id not in ("none", "") else ft.surface_id
-                    friction_s = 0.0 if dynamics_enabled else getattr(query_res, "friction_coeff", 0.60)
-                    friction_d = 0.0 if dynamics_enabled else max(0.0, friction_s - 0.10)
+                    # [INTRODUCED 2026-11-30T14:58:43+08:00]
+                    # TASK: 7D-5
+                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+                    # PURPOSE: Propagate admitted ground friction to the surface and foot target.
+                    # REASON: Keep the frame-local surface metadata consistent with the valid query.
+                    if use_environment_friction:
+                        friction_s = query_res.friction_coeff
+                        if (isinstance(friction_s, bool) or not isinstance(friction_s, Real)
+                                or not math.isfinite(friction_s) or friction_s < 0.0):
+                            raise ValueError(f"{limb_key} environment friction_coeff must be finite and non-negative")
+                    else:
+                        friction_s = 0.0 if whitebox_friction else getattr(query_res, "friction_coeff", 0.60)
+                    friction_d = max(0.0, friction_s - 0.10)
 
                     # Ensure environmental surface is registered in surfaces list
-                    if not any(s.surface_id == surf_id for s in surfaces):
+                    surface_index = next((i for i, surface in enumerate(surfaces) if surface.surface_id == surf_id), None)
+                    if surface_index is None:
                         surfaces.append(
                             EnvironmentalSurface(
                                 surface_id=surf_id,
@@ -2396,6 +2422,11 @@ class KinematicBridgeExecutor:
                                 friction_static=friction_s,
                                 friction_dynamic=friction_d,
                             )
+                        )
+
+                    elif use_environment_friction:
+                        surfaces[surface_index] = replace(
+                            surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
                         )
 
                     active_limb_targets[limb_key] = {
@@ -2546,15 +2577,34 @@ class KinematicBridgeExecutor:
                 )
                 contact_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
                 if surface_valid:
-                    if not any(surface.surface_id == query_res.surface_id for surface in surfaces):
+                    # [INTRODUCED 2026-11-30T14:58:43+08:00]
+                    # TASK: 7D-5
+                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+                    # PURPOSE: Propagate admitted hand friction to both records.
+                    # REASON: Preserve contact geometry and lifecycle while retaining queried friction.
+                    friction_s = 0.0
+                    if use_environment_friction:
+                        friction_s = query_res.friction_coeff
+                        if (isinstance(friction_s, bool) or not isinstance(friction_s, Real)
+                                or not math.isfinite(friction_s) or friction_s < 0.0):
+                            raise ValueError(f"{limb_key} environment friction_coeff must be finite and non-negative")
+                    friction_d = max(0.0, friction_s - 0.10)
+                    surface_index = next(
+                        (i for i, surface in enumerate(surfaces) if surface.surface_id == query_res.surface_id), None
+                    )
+                    if surface_index is None:
                         surfaces.append(EnvironmentalSurface(
                             surface_id=query_res.surface_id,
                             surface_type=query_res.surface_type,
                             center_world=query_res.contact_point_world,
                             normal_world=query_res.surface_normal_world,
-                            friction_static=0.0,
-                            friction_dynamic=0.0,
+                            friction_static=friction_s,
+                            friction_dynamic=friction_d,
                         ))
+                    elif use_environment_friction:
+                        surfaces[surface_index] = replace(
+                            surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
+                        )
                     lifecycle = (
                         ContactLifecycle.ESTABLISHED
                         if ht.is_locked or math.dist(actual_palm, query_res.contact_point_world) <= 0.015
@@ -2568,6 +2618,8 @@ class KinematicBridgeExecutor:
                         "lifecycle": lifecycle,
                         "local_anchor": local_anchor,
                         "allows_regular_support": query_res.allows_regular_support,
+                        "friction_static": friction_s,
+                        "friction_dynamic": friction_d,
                     }
                 else:
                     active_limb_targets[limb_key] = {
@@ -2625,10 +2677,19 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_record_contract
         # PURPOSE: Supply explicit zero friction to ContactRecord construction and set frame identity before geometry checks.
         # REASON: Retain verified contact provenance for the frozen 7C-2 conversion without consuming environmental friction.
-        if dynamics_enabled:
+        # [INTRODUCED 2026-11-30T14:58:43+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Carry verified parameters into ContactRecord construction.
+        # REASON: Keep unverified contacts from receiving default friction.
+        if whitebox_friction:
             for target in active_limb_targets.values():
                 target["friction_static"] = 0.0
                 target["friction_dynamic"] = 0.0
+        elif use_environment_friction:
+            for target in active_limb_targets.values():
+                target.setdefault("friction_static", 0.0)
+                target.setdefault("friction_dynamic", 0.0)
 
         multi_contact = evaluate_limb_contacts_from_armature(
             armature_obj=arm,
