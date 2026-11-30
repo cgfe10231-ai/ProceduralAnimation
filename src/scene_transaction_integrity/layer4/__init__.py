@@ -1,6 +1,4 @@
 from src.scene_transaction_integrity.layer4.armature_ops import (
-    _apply_arm_ik_prebend_hint,
-    _apply_arm_ik_prebend_hint_side,
     _resolve_armature,
 )
 from src.scene_transaction_integrity.layer4.validation import (
@@ -35,8 +33,6 @@ from src.scene_transaction_integrity.layer4.depsgraph import (
 )
 
 __all__ = (
-    "_apply_arm_ik_prebend_hint",
-    "_apply_arm_ik_prebend_hint_side",
     "_clear_test_depsgraph_updater",
     "_depsgraph_update",
     "_preflight_arm_ik_parent_transforms",

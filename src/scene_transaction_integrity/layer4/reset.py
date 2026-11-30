@@ -5,10 +5,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
-from src.scene_transaction_integrity.layer4.armature_ops import (
-    _apply_arm_ik_prebend_hint_side,
-    _resolve_armature,
-)
+from src.scene_transaction_integrity.layer4.armature_ops import _resolve_armature
 
 
 def reset_arm_ik(
@@ -101,18 +98,19 @@ def reset_arm_ik(
             p_fore = arm.pose.bones.get(f"forearm.{side}")
             p_hand = arm.pose.bones.get(f"hand.{side}")
             if p_up:
+                p_up.rotation_mode = "XYZ"
                 p_up.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
             if p_fore:
+                p_fore.rotation_mode = "XYZ"
                 p_fore.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
                 if arm_ik_constraint_names[side] in p_fore.constraints:
                     p_fore.constraints[arm_ik_constraint_names[side]].influence = 0.0
             if p_hand:
+                p_hand.rotation_mode = "XYZ"
                 p_hand.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
                 if hand_rot_constraint_names[side] in p_hand.constraints:
                     p_hand.constraints[hand_rot_constraint_names[side]].influence = 0.0
             trigger_fault_injection(f"reset_arm_ik_after_influence_{side.lower()}", {"side": side})
-
-            _apply_arm_ik_prebend_hint_side(arm, side)
 
         trigger_fault_injection("reset_arm_ik_during_depsgraph_update", {"arm": arm})
         depsgraph_update()

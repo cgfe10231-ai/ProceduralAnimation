@@ -1464,17 +1464,6 @@ def coordinate_articulated_planned_pose(
         if modes[bone] == "ARM_FK_CANDIDATE":
             fk[bone] = candidate_degrees[bone]
     remapped = {}
-    root_remap = q_new @ q_plan.conjugated()
-    for limb in ("hand_L", "hand_R"):
-        hand = targets[limb]
-        if hand is not None and hand.position_space == "ROOT_LOCAL":
-            wrist = Vector(root_position) + root_remap @ (Vector(hand.world_xyz) - Vector(plan_root))
-            pole = hand.pole_hint_world_xyz
-            if pole is not None:
-                pole = tuple(Vector(root_position) + root_remap @ (Vector(pole) - Vector(plan_root)))
-            if not all(math.isfinite(x) for x in (*wrist, *(pole or ()))):
-                raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite remapped {limb} target")
-            remapped[limb] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
     # [INTRODUCED 2026-11-29T22:04:51+08:00]
     # TASK: 7D-5 FIX-2
     # FUNCTION: coordinate_articulated_planned_pose
@@ -1617,11 +1606,38 @@ def coordinate_articulated_planned_pose(
 
     controller_targets = {}
     for limb, (upper, hinge, endpoint) in chains.items():
-        target = foot_commands.get(limb, remapped.get(limb, targets[limb]))
+        target = foot_commands.get(limb, targets[limb])
         start = candidate_world[upper].translation
         joint = candidate_world[hinge].translation
         candidate_endpoint = candidate_world[endpoint].translation
-        if limb not in foot_commands:
+        if limb.startswith("hand"):
+            axis = candidate_endpoint - start
+            if not all(math.isfinite(value) for value in (*start, *joint, *candidate_endpoint)) or axis.length <= 1e-6:
+                raise ValueError(f"ARTICULATED_INFEASIBLE: invalid finite {limb} chain axis")
+            axis_unit = axis.normalized()
+            radial = joint - start
+            bend = radial - radial.dot(axis_unit) * axis_unit
+            pole = joint
+            if bend.length <= 1e-6:
+                # At full extension the candidate's hinge axis still defines its bend plane.
+                hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
+                bend = -radial.length * hinge_axis.cross(axis_unit)
+                if bend.length <= 1e-6:
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate finite {limb} Pole plane")
+                pole = joint + bend
+            pole = tuple(pole)
+            rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
+            if not all(math.isfinite(value) for value in (*pole, *rotation)):
+                raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite {limb} execution target")
+            record = active_contacts.get(limb)
+            if target.is_locked and record is not None:
+                palm = record.compute_body_anchor_world_position(candidate_world[endpoint])
+                compliance = record.check_geometric_compliance(palm)
+                if not compliance.is_valid:
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} finite contact: {compliance.violation_reason}")
+            target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
+                             pole_hint_world_xyz=pole, position_space="WORLD")
+        elif limb not in foot_commands:
             axis = candidate_endpoint - start
             command_axis = Vector(target.world_xyz) - start
             if axis.length <= 1e-6 or command_axis.length <= 1e-6:
@@ -1647,8 +1663,6 @@ def coordinate_articulated_planned_pose(
                 if not straight and bend.dot(pole_offset) <= 0.0:
                     raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects the opposite bend")
             rotation = target.rotation_deg
-            if limb.startswith("hand") and rotation is None:
-                rotation = tuple(math.degrees(v) for v in candidate_world[endpoint].to_euler("XYZ"))
             target = replace(target, pole_hint_world_xyz=pole, rotation_deg=rotation)
         else:
             pole, rotation = target.pole_hint_world_xyz, target.rotation_deg
@@ -2265,6 +2279,14 @@ class KinematicBridgeExecutor:
                 for bone in (f"thigh.{side}", f"shin.{side}"):
                     leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
             wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
+            arm_seeds = {}
+            for side in ("L", "R"):
+                limb = f"hand_{side}"
+                if limb in limb_targets:
+                    candidate = limb_targets[limb]["candidate_joint_rotations_rad"]
+                    for bone in (f"upper_arm.{side}", f"forearm.{side}"):
+                        arm_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
+            wbc_targets.arm_ik_seed_rotations_deg = arm_seeds or None
 
         # ---------------------------------------------------------------------
         # Phase 2: Contact Coordination & Stance Locking

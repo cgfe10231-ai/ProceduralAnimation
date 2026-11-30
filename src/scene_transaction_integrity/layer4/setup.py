@@ -12,10 +12,7 @@ from src.scene_transaction_integrity.layer1 import (
 from src.scene_transaction_integrity.layer3 import (
     _preflight_wrong_type_controller_conflicts,
 )
-from src.scene_transaction_integrity.layer4.armature_ops import (
-    _apply_arm_ik_prebend_hint_side,
-    _resolve_armature,
-)
+from src.scene_transaction_integrity.layer4.armature_ops import _resolve_armature
 from src.scene_transaction_integrity.layer4.validation import _validate_influence
 
 
@@ -201,7 +198,6 @@ def setup_arm_ik(
                     else:
                         raise RuntimeError("Cannot stash or remove wrong-type constraint without active transaction")
 
-            newly_created_ik_con = False
             tx = active_transaction_stack[-1] if active_transaction_stack else None
             if ik_con is None:
                 ik_con = authorized_create_constraint(
@@ -212,7 +208,6 @@ def setup_arm_ik(
                     arm=arm,
                 )
                 ik_con.influence = valid_influence
-                newly_created_ik_con = True
 
             authorized_assign_constraint_targets(
                 pbone=p_fore,
@@ -291,10 +286,6 @@ def setup_arm_ik(
             rot_con.target_space = "WORLD"
             rot_con.owner_space = "WORLD"
             rot_con.mix_mode = "REPLACE"
-
-            # Apply pre-bend hint only when establishing an IK chain for the first time
-            if newly_created_ik_con:
-                _apply_arm_ik_prebend_hint_side(arm, side)
 
             trigger_fault_injection("setup_arm_ik_after_constraints_or_prebend", {"side": side, "arm": arm})
 

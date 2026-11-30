@@ -158,21 +158,18 @@ def set_hand_ik_target(
     - Phase B: Preflights dependency graph (view_layer.update()) and validates effective
       parent transforms of existing and anticipated controllers before auto-initialization.
     - Phase C: Invokes setup_arm_ik() only after Phase B validation succeeds with zero mutation.
-    - Phase D: Computes targets, checks finite derived coordinates, and commits transforms/influences.
+    - Phase D: Converts supplied targets to controller space and commits transforms/influences.
     - HandIK and ElbowPole transforms are resolved independently using their respective M_eff.
     - Preserves controller active rotation_mode (Euler modes, QUATERNION, AXIS_ANGLE).
     - Rejects non-conformal transforms (shears, non-uniform scaling, reflections, singularities).
-    - Preserves default neutral orientation matching CharacterRoot when hand_rotation_deg is None.
 
     Args:
         armature_obj: Optional CharacterArmature object.
         side: Arm side, 'L' or 'R'.
         world_xyz: Desired wrist position in world coordinates (meters).
-        hand_rotation_deg: Desired hand 3D Euler orientation in world coordinates (degrees, 'XYZ').
-        pole_world_xyz: Optional explicit elbow pole target in world coordinates.
-        clamp_reach: If True, out-of-reach targets are safely projected onto the sphere of radius
-            `MAX_ARM_REACH` (or `MIN_ARM_REACH`) centered at the shoulder. If False, target is
-            unclamped (bone lengths are still strictly preserved via use_stretch=False).
+        hand_rotation_deg: Required hand Euler orientation in world coordinates (degrees, 'XYZ').
+        pole_world_xyz: Required elbow pole target in world coordinates.
+        clamp_reach: Legacy Boolean argument. Wrist commands are applied unchanged.
         influence: Constraint influence to set on ArmIK and HandRotation in [0.0, 1.0]. Defaults to 1.0.
 
     Returns:

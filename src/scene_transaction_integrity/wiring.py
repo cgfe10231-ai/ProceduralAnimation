@@ -1108,8 +1108,6 @@ def set_hand_ik_target(
         hand_rot_constraint_names=HAND_ROT_CONSTRAINT_NAMES,
         min_arm_reach=MIN_ARM_REACH,
         max_arm_reach=MAX_ARM_REACH,
-        default_pole_outward_offset=DEFAULT_POLE_OUTWARD_OFFSET,
-        default_pole_backward_offset=DEFAULT_POLE_BACKWARD_OFFSET,
     )
 
 

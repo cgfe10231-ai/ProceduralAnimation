@@ -128,6 +128,9 @@ class WholeBodyControlTargets:
     # REASON: Keep native IK input separate from generic FK and preserve positional construction.
     leg_ik_seed_rotations_deg: Optional[Dict[str, Tuple[float, float, float]]] = None
 
+    # [INTRODUCED 2026-11-30T18:55:51+08:00] TASK 7D-4. WholeBodyControlTargets.arm_ik_seed_rotations_deg carries coordinated upper-arm and forearm seeds separately from FK targets for native IK dispatch.
+    arm_ik_seed_rotations_deg: Optional[Dict[str, Tuple[float, float, float]]] = None
+
     # Fluent Builder Helpers
     def set_hand(
         self,
@@ -773,7 +776,15 @@ class WholeBodyController:
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = Euler(tuple(math.radians(v) for v in targets.head_rotation_deg), "XYZ")
 
+        arm_targets = [("L", targets.hand_L), ("R", targets.hand_R)]
+        ik_owned_bones = {
+            f"{bone}.{side}"
+            for side, hand in arm_targets if hand is not None and hand.enabled and hand.weight > 0.0
+            for bone in ("upper_arm", "forearm", "hand")
+        }
         for b_name, rot_deg in targets.fk_joint_rotations_deg.items():
+            if b_name in ik_owned_bones:
+                continue
             pb = arm.pose.bones.get(b_name)
             if pb is not None:
                 pb.rotation_mode = "XYZ"
@@ -897,9 +908,14 @@ class WholeBodyController:
         # ---------------------------------------------------------------------
         # 4. Hand IK Dispatch (Left and Right)
         # ---------------------------------------------------------------------
-        arm_targets = [("L", targets.hand_L), ("R", targets.hand_R)]
         for side, hand_tgt in arm_targets:
             if hand_tgt is not None and hand_tgt.enabled and hand_tgt.weight > 0.0:
+                arm_seeds = targets.arm_ik_seed_rotations_deg
+                if arm_seeds is not None:
+                    for bone in (f"upper_arm.{side}", f"forearm.{side}"):
+                        pose_bone = arm.pose.bones[bone]
+                        pose_bone.rotation_mode = "XYZ"
+                        pose_bone.rotation_euler = Euler(tuple(math.radians(value) for value in arm_seeds[bone]), "XYZ")
                 set_hand_ik_target(
                     arm,
                     side,
