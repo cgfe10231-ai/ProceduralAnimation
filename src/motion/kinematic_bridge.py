@@ -35,6 +35,7 @@ from src.motion.body_inertia import (
     WholeBodyInertiaState,
     compute_body_centroidal_momentum_matrix,
     compute_whole_body_inertia,
+    compute_whole_body_inertia_from_snapshots,
     enrich_motion_state_with_inertia,
 )
 from src.motion.body_kinematics import (
@@ -43,6 +44,8 @@ from src.motion.body_kinematics import (
     BodyPoseSnapshot,
     BodyVelocityState,
     compute_body_geometric_jacobians,
+    compute_differential_velocity,
+    create_zero_velocity_state,
     enrich_motion_state_with_kinematics,
     relative_angular_velocity,
 )
@@ -136,6 +139,12 @@ class PlannedFootTarget:
     # PURPOSE: Append an optional world KneePole target.
     # REASON: Retain compatibility with positional construction.
     pole_hint_world_xyz: Optional[Tuple[float, float, float]] = None
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: PlannedFootTarget
+    # PURPOSE: Carry the environment-owned physical support point.
+    # REASON: Keep it independent of native IK actuator commands.
+    contact_anchor_world_xyz: Optional[Tuple[float, float, float]] = None
 
 
 @dataclass
@@ -271,6 +280,7 @@ def convert_planned_pose_to_wbc_targets(
     targets.foot_L = EndEffectorTarget(
         effector_id="foot_L",
         target_world_xyz=planned.foot_L.world_xyz,
+        contact_anchor_world_xyz=planned.foot_L.contact_anchor_world_xyz,
         target_rotation_deg=planned.foot_L.rotation_deg,
         is_locked=planned.foot_L.is_locked,
         enabled=True,
@@ -282,6 +292,7 @@ def convert_planned_pose_to_wbc_targets(
     targets.foot_R = EndEffectorTarget(
         effector_id="foot_R",
         target_world_xyz=planned.foot_R.world_xyz,
+        contact_anchor_world_xyz=planned.foot_R.contact_anchor_world_xyz,
         target_rotation_deg=planned.foot_R.rotation_deg,
         is_locked=planned.foot_R.is_locked,
         enabled=True,
@@ -963,11 +974,18 @@ def coordinate_articulated_planned_pose(
     source_inertia: WholeBodyInertiaState,
     source_contacts: MultiContactState,
     source_constraints: Sequence[ContactConstraintSpec],
-    motion_target: DynamicsMotionTarget,
+    motion_target: Optional[DynamicsMotionTarget],
     joint_model: JointModel,
     mass_distribution: BodyMassDistribution,
     *,
     source_endpoint_state: ForwardDynamicsState,
+    # [INTRODUCED 2026-11-30T16:26:39+08:00]
+    # TASK: 7D-5
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Reuse finite reconstruction for the independent reference and the physical candidate.
+    # REASON: Keep reference-only sampling out of WBC and out of the dynamics integrator.
+    planned_reference_pose: Optional[BodyPoseSnapshot] = None,
+    inertia_model: Optional[BodyInertiaModel] = None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Project an action reference onto the instantaneous articulated constraints."""
     import numpy as np
@@ -975,22 +993,26 @@ def coordinate_articulated_planned_pose(
     from src.motion.framework import validate_root_orientation_quat_world
 
     pose = source_body.pose
-    dt = motion_target.dt
+    reference_only = motion_target is None
+    dt = planned.time_seconds - pose.time_sec if reference_only else motion_target.dt
+    target_source_frame = pose.frame if reference_only else motion_target.source_frame
+    target_frame = planned.frame if reference_only else motion_target.target_frame
+    source_time = pose.time_sec if reference_only else motion_target.source_time_sec
+    target_time = planned.time_seconds if reference_only else motion_target.target_time_sec
     if (
         type(pose.frame) is not int or type(planned.frame) is not int
-        or pose.frame != motion_target.source_frame
-        or planned.frame != motion_target.target_frame or planned.frame <= pose.frame
+        or pose.frame != target_source_frame
+        or planned.frame != target_frame or planned.frame <= pose.frame
         or source_contacts.frame != pose.frame
     ):
         raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target frame mismatch")
-    times = (pose.time_sec, planned.time_seconds, motion_target.source_time_sec,
-             motion_target.target_time_sec, source_contacts.time_sec, dt)
+    times = (pose.time_sec, planned.time_seconds, source_time, target_time, source_contacts.time_sec, dt)
     if (
         any(isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x) for x in times)
         or dt <= 1e-9
-        or not math.isclose(pose.time_sec, motion_target.source_time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(pose.time_sec, source_time, rel_tol=0.0, abs_tol=1e-9)
         or not math.isclose(pose.time_sec, source_contacts.time_sec, rel_tol=0.0, abs_tol=1e-9)
-        or not math.isclose(planned.time_seconds, motion_target.target_time_sec, rel_tol=0.0, abs_tol=1e-9)
+        or not math.isclose(planned.time_seconds, target_time, rel_tol=0.0, abs_tol=1e-9)
         or not math.isclose(planned.time_seconds - pose.time_sec, dt, rel_tol=0.0, abs_tol=1e-9)
     ):
         raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target time mismatch")
@@ -1119,14 +1141,18 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose.basis
     # PURPOSE: Reconstruct evaluated Euler coordinates and map their increments to local tangent rows.
     # REASON: Preserve ROM axis selection and distinguish dependent IK motion from directly writable targets.
+    predicted_root = planned.root_position if reference_only else motion_target.root_position_world
+    predicted_com = pose.com_world if reference_only else motion_target.predicted_com_position_world
+    predicted_com_velocity = source_body.velocity.com_linear_velocity if reference_only else motion_target.predicted_com_velocity_world
+    predicted_momentum = source_inertia.angular_momentum_body_com if reference_only else motion_target.predicted_angular_momentum_about_com_world
     spatial_inputs = {
         "source Root": (pose.root_position, 3),
         "planned Root": (planned.root_position, 3),
-        "predicted Root": (motion_target.root_position_world, 3),
-        "predicted CoM": (motion_target.predicted_com_position_world, 3),
-        "predicted CoM velocity": (motion_target.predicted_com_velocity_world, 3),
+        "predicted Root": (predicted_root, 3),
+        "predicted CoM": (predicted_com, 3),
+        "predicted CoM velocity": (predicted_com_velocity, 3),
         "source angular momentum": (source_endpoint_state.angular_momentum_about_com_world, 3),
-        "predicted angular momentum": (motion_target.predicted_angular_momentum_about_com_world, 3),
+        "predicted angular momentum": (predicted_momentum, 3),
         "pelvis location": (planned.pelvis_location, 3),
     }
     fields = {"pelvis": "pelvis_rotation_deg", "spine": "spine_rotation_deg",
@@ -1150,7 +1176,6 @@ def coordinate_articulated_planned_pose(
         )):
             raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {name}")
     q_source = Quaternion(validate_root_orientation_quat_world(pose.root_orientation_quat))
-    q_motion = Quaternion(validate_root_orientation_quat_world(motion_target.root_orientation_quat_world))
     if planned.root_orientation_quat_world is None:
         yaw = planned.root_yaw_deg
         if isinstance(yaw, bool) or not isinstance(yaw, Real) or not math.isfinite(yaw):
@@ -1158,10 +1183,11 @@ def coordinate_articulated_planned_pose(
         q_plan = Quaternion((0.0, 0.0, 1.0), math.radians(yaw))
     else:
         q_plan = Quaternion(validate_root_orientation_quat_world(planned.root_orientation_quat_world))
+    q_motion = q_plan if reference_only else Quaternion(validate_root_orientation_quat_world(motion_target.root_orientation_quat_world))
     source_root = np.asarray(pose.root_position, dtype=float)
     plan_root = np.asarray(planned.root_position, dtype=float)
     ref = [
-        *(np.asarray(motion_target.root_position_world) - source_root),
+        *(np.asarray(predicted_root) - source_root),
         *(relative_angular_velocity(q_source, q_motion, dt, frame="world") * dt),
     ]
     basis_columns = list(np.eye(len(columns), 9, dtype=float).T)
@@ -1172,6 +1198,7 @@ def coordinate_articulated_planned_pose(
     reserved = []
     axis_names = ("X", "Y", "Z")
     linear_pelvis = None
+    reference_world = planned_reference_pose.bone_world_matrices if planned_reference_pose is not None else None
     for bone, parent in parents.items():
         if parent is None:
             continue
@@ -1202,13 +1229,20 @@ def coordinate_articulated_planned_pose(
             basis_columns.append(mapping)
         if modes[bone].endswith("_RESERVED"):
             reserved.append(bone)
+        else:
+            direct.append(bone)
+        if reference_world is not None:
+            reference_local = (Matrix(rest[bone]).inverted() @ Matrix(reference_world[parent]).inverted()
+                               @ Matrix(reference_world[bone]))
+            target = reference_local.to_euler("XYZ", Euler(actual, "XYZ"))
+            ref.extend(normalize_angle_rad(target[i] - actual[i]) for i in indices)
+        elif modes[bone].endswith("_RESERVED") and not reference_only:
             measured = source_body.velocity.joint_angular_velocities.get(bone)
             if measured is None or len(measured) != 3 or not all(math.isfinite(x) for x in measured):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: invalid measured local rate for {bone}")
             reference_rates, _, _, _ = np.linalg.lstsq(selected, measured, rcond=1e-10)
             ref.extend(reference_rates * dt)
         else:
-            direct.append(bone)
             target = (getattr(planned, fields[bone]) if bone in fields
                       else planned.fk_joint_rotations_deg.get(bone))
             ref.extend(0.0 if target is None else normalize_angle_rad(math.radians(target[i]) - actual[i])
@@ -1223,14 +1257,16 @@ def coordinate_articulated_planned_pose(
     reference = np.asarray(ref, dtype=float)
     jc = np.asarray(com_columns, dtype=float).T
     ah = np.asarray(angular_columns, dtype=float).T
-    delta_c = np.asarray(motion_target.predicted_com_position_world) - np.asarray(pose.com_world)
+    delta_c = np.asarray(predicted_com) - np.asarray(pose.com_world)
     h_mid = (np.asarray(source_endpoint_state.angular_momentum_about_com_world)
-             + np.asarray(motion_target.predicted_angular_momentum_about_com_world)) * 0.5
+             + np.asarray(predicted_momentum)) * 0.5
     inertia_scale = source_inertia.inertia_tensor_body_com.trace() / 3.0
     if not math.isfinite(inertia_scale) or inertia_scale <= 0.0:
         raise ValueError("ARTICULATED_INFEASIBLE: invalid momentum scaling")
-    equations = [("com_displacement", jc @ basis, delta_c, 1e-6, 1.0),
-                 ("angular_momentum_integral", ah @ basis, h_mid * dt, 1e-5, inertia_scale)]
+    equations = [] if reference_only else [
+        ("com_displacement", jc @ basis, delta_c, 1e-6, 1.0),
+        ("angular_momentum_integral", ah @ basis, h_mid * dt, 1e-5, inertia_scale),
+    ]
     active_contacts = source_contacts.effective_contacts
     force_by_id = {constraint.contact_id: constraint for constraint in source_constraints}
     if (len(force_by_id) != len(source_constraints)
@@ -1266,14 +1302,18 @@ def coordinate_articulated_planned_pose(
         is_hand = limb.startswith("hand")
         if is_hand and (target is None or not target.enabled or target.weight <= 0.0):
             continue
+        if reference_only and not is_hand:
+            continue
         record = active_contacts.get(limb)
-        anchored = record is not None and target.is_locked
+        explicit_anchor = target.contact_anchor_world_xyz if not is_hand else None
+        anchored = target.is_locked and (record is not None or explicit_anchor is not None)
         bone = LIMB_TO_BONE_NAME[limb]
         if segment_bones.get(limb) != bone:
             raise ValueError(f"ARTICULATED_INFEASIBLE: missing segment {limb} on {bone}")
         if anchored:
-            point = np.asarray(tuple(Matrix(world[bone]) @ Vector(record.body_local_anchor)))
-            goal = np.asarray(record.world_position, dtype=float)
+            local_anchor = record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]
+            point = np.asarray(tuple(Matrix(world[bone]) @ Vector(local_anchor)))
+            goal = np.asarray(record.world_position if explicit_anchor is None else explicit_anchor, dtype=float)
             equation_name = f"{limb}_anchor"
         else:
             point = np.asarray(pose.end_effectors.get(limb, ()), dtype=float)
@@ -1312,7 +1352,7 @@ def coordinate_articulated_planned_pose(
             upper_y = columns.index(("JOINT_ROTATION", upper, "Y"))
             equations.append((f"{limb}_straight_twist", basis[upper_y:upper_y + 1], np.zeros(1), 1e-5, 1.0))
 
-        if target.rotation_deg is not None:
+        if target.rotation_deg is not None and (is_hand or not anchored):
             command = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
             angular_map = np.asarray(segment_jw[limb]).T.copy()
             if not is_hand:
@@ -1354,28 +1394,40 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose.projection
     # PURPOSE: Project the reference in the authorized variables and verify each original-unit residual.
     # REASON: Support redundant equalities while rejecting unsatisfied constraints before WBC runs.
-    c = np.concatenate([matrix / scale for _, matrix, _, _, scale in equations])
-    b = np.concatenate([goal / scale for _, _, goal, _, scale in equations])
-    if not all(np.isfinite(array).all() for array in (c, b, reference)):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite equality inputs")
-    try:
-        correction, _, rank, singular_values = np.linalg.lstsq(c, b - c @ reference, rcond=1e-10)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("ARTICULATED_INFEASIBLE: equality projection failed") from exc
-    u = reference + correction
-    geometric = basis @ u
-    geometric_reference = basis @ reference
-    if not all(np.isfinite(array).all() for array in (u, geometric, geometric_reference, singular_values)):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite solution")
-    residuals = {}
-    failures = {}
-    for name, matrix, goal, tolerance, _ in equations:
-        residual = float(np.linalg.norm(matrix @ u - goal))
-        residuals[name] = residual
-        if not math.isfinite(residual) or residual > tolerance:
-            failures[name] = residual
-    if failures:
-        raise ValueError(f"ARTICULATED_INFEASIBLE: constraint residuals {failures!r}")
+    # [INTRODUCED 2026-11-30T16:26:39+08:00]
+    # TASK: 7D-5
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Use the existing projection for constrained commands.
+    # REASON: Allow an unconstrained reference to retain authored motion without a manufactured wrench.
+    if equations:
+        c = np.concatenate([matrix / scale for _, matrix, _, _, scale in equations])
+        b = np.concatenate([goal / scale for _, _, goal, _, scale in equations])
+        if not all(np.isfinite(array).all() for array in (c, b, reference)):
+            raise ValueError("ARTICULATED_INFEASIBLE: non-finite equality inputs")
+        try:
+            correction, _, rank, singular_values = np.linalg.lstsq(c, b - c @ reference, rcond=1e-10)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("ARTICULATED_INFEASIBLE: equality projection failed") from exc
+        u = reference + correction
+        geometric = basis @ u
+        geometric_reference = basis @ reference
+        if not all(np.isfinite(array).all() for array in (u, geometric, geometric_reference, singular_values)):
+            raise ValueError("ARTICULATED_INFEASIBLE: non-finite solution")
+        residuals = {}
+        failures = {}
+        for name, matrix, goal, tolerance, _ in equations:
+            residual = float(np.linalg.norm(matrix @ u - goal))
+            residuals[name] = residual
+            if not math.isfinite(residual) or residual > tolerance:
+                failures[name] = residual
+        if failures:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: constraint residuals {failures!r}")
+    else:
+        u = reference
+        geometric = basis @ u
+        geometric_reference = geometric
+        rank = 0
+        residuals = {}
 
     # [INTRODUCED 2026-11-29T16:35:01+08:00]
     # TASK: 7D-4
@@ -1390,12 +1442,6 @@ def coordinate_articulated_planned_pose(
         eulers[bone] = tuple(candidate)
     if not all(math.isfinite(x) for values in eulers.values() for x in values):
         raise ValueError("ARTICULATED_INFEASIBLE: non-finite candidate Euler rotation")
-    validation = joint_model.validate_rotations(
-        {bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False,
-    )
-    if not validation.is_valid:
-        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
-
     root_position = tuple(float(x) for x in source_root + u[:3])
     rotation_vector = u[3:6]
     theta = math.hypot(*rotation_vector)
@@ -1463,6 +1509,8 @@ def coordinate_articulated_planned_pose(
         side = limb[-1]
         bone = f"foot.{side}"
         target = targets[limb]
+        if reference_only or (target.is_locked and (limb in active_contacts or target.contact_anchor_world_xyz is not None)):
+            continue
         command_rotation = Euler(
             tuple(math.radians(v) for v in target.rotation_deg), "XYZ",
         ).to_quaternion()
@@ -1481,44 +1529,134 @@ def coordinate_articulated_planned_pose(
                 f"{math.degrees(rotation_error):.9g} deg"
             )
 
+    # [INTRODUCED 2026-11-30T16:26:39+08:00]
+    # TASK: 7D-5
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Reconstruct leg geometry about the environment-owned sole point.
+    # REASON: Keep the finite hip, knee, ankle and foot rotation consistent with the native actuator targets.
+    foot_commands = {}
+    for limb in ("foot_L", "foot_R"):
+        target = targets[limb]
+        record = active_contacts.get(limb)
+        anchored = target.is_locked and (record is not None or target.contact_anchor_world_xyz is not None)
+        if not reference_only and not anchored:
+            continue
+        upper, hinge, foot = chains[limb]
+        hip = candidate_world[upper].translation
+        candidate_ankle = candidate_world[foot].translation
+        candidate_knee = candidate_world[hinge].translation
+        foot_rotation = candidate_world[foot].to_quaternion().normalized()
+        world_rest = candidate_arm_world.to_quaternion() @ rest_absolute[foot].to_quaternion()
+        if reference_only:
+            command = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
+            foot_rotation = (world_rest @ command).normalized()
+        anchor = None
+        if anchored:
+            anchor = (target.contact_anchor_world_xyz if target.contact_anchor_world_xyz is not None
+                      else record.world_position)
+            local_anchor = record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]
+            ankle = Vector(anchor) - foot_rotation @ Vector(local_anchor)
+        else:
+            ankle = Vector(target.world_xyz)
+
+        old_axis = candidate_ankle - hip
+        axis = ankle - hip
+        l1 = Matrix(rest[hinge]).translation.length
+        l2 = Matrix(rest[foot]).translation.length
+        if axis.length <= 1e-6 or old_axis.length <= 1e-6:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} chain axis")
+        direction = axis.normalized()
+        old_direction = old_axis.normalized()
+        radial = candidate_knee - hip
+        bend = radial - old_direction * radial.dot(old_direction)
+        if target.pole_hint_world_xyz is not None and reference_only:
+            pole_offset = Vector(target.pole_hint_world_xyz) - hip
+            bend = pole_offset - direction * pole_offset.dot(direction)
+        else:
+            bend = old_direction.rotation_difference(direction) @ bend
+        if bend.length <= 1e-6:
+            bend = candidate_world[hinge].to_3x3().col[0].cross(direction)
+        along = (axis.length_squared + l1*l1 - l2*l2) / (2 * axis.length)
+        height_squared = l1*l1 - along*along
+        if height_squared < 0.0:
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} ankle exceeds native two-bone reach")
+        bend.normalize()
+        knee = hip + direction * along + bend * math.sqrt(height_squared)
+        new_normal = direction.cross(bend).normalized()
+        old_normal = old_direction.cross(radial).normalized()
+        if old_normal.length <= 1e-6:
+            old_normal = candidate_world[hinge].to_3x3().col[0].normalized()
+        for name, position, segment in ((upper, hip, knee - hip), (hinge, knee, ankle - knee)):
+            rotation = candidate_world[name].to_quaternion()
+            previous_y = rotation @ Vector((0.0, 1.0, 0.0))
+            next_y = segment.normalized()
+            old_x = (old_normal - previous_y * old_normal.dot(previous_y)).normalized()
+            new_x = (new_normal - next_y * new_normal.dot(next_y)).normalized()
+            old_basis = Matrix((old_x, previous_y, old_x.cross(previous_y))).transposed()
+            new_basis = Matrix((new_x, next_y, new_x.cross(next_y))).transposed()
+            candidate_world[name] = (new_basis @ old_basis.transposed() @ rotation.to_matrix()).to_4x4()
+            candidate_world[name].translation = position
+        candidate_world[foot] = foot_rotation.to_matrix().to_4x4()
+        candidate_world[foot].translation = ankle
+        for name in (upper, hinge, foot):
+            local = (Matrix(rest[name]).inverted() @ candidate_world[parents[name]].inverted()
+                     @ candidate_world[name])
+            eulers[name] = tuple(local.to_euler("XYZ", Euler(eulers[name], "XYZ")))
+        rotation = (world_rest.inverted() @ foot_rotation).to_euler("XYZ")
+        foot_commands[limb] = replace(
+            target, contact_anchor_world_xyz=None if anchor is None else tuple(anchor),
+            world_xyz=tuple(ankle), pole_hint_world_xyz=tuple(knee if height_squared else knee + bend),
+            rotation_deg=tuple(math.degrees(value) for value in rotation),
+        )
+
+    validation = joint_model.validate_rotations(
+        {bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False,
+    )
+    if not validation.is_valid:
+        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+
     controller_targets = {}
     for limb, (upper, hinge, endpoint) in chains.items():
-        target = remapped.get(limb, targets[limb])
+        target = foot_commands.get(limb, remapped.get(limb, targets[limb]))
         start = candidate_world[upper].translation
         joint = candidate_world[hinge].translation
         candidate_endpoint = candidate_world[endpoint].translation
-        axis = candidate_endpoint - start
-        command_axis = Vector(target.world_xyz) - start
-        if axis.length <= 1e-6 or command_axis.length <= 1e-6:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} chain axis")
-        axis_unit = axis.normalized()
-        radial = joint - start
-        bend = radial - radial.dot(axis_unit) * axis_unit
-        straight = bend.length <= 1e-6
-        if straight:
-            # At extension the hinge still defines the admissible flexion plane.
-            # Native knee flexion is negative X, while elbow flexion is positive X.
-            hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
-            flexion_sign = 1.0 if limb.startswith("foot") else -1.0
-            bend = flexion_sign * radial.length * hinge_axis.cross(axis_unit)
-        # The authored endpoint remains authoritative. Transport the finite bend plane
-        # onto its axis, rather than letting the linearization error move the endpoint.
-        bend = axis_unit.rotation_difference(command_axis.normalized()) @ bend
-        pole = target.pole_hint_world_xyz
-        if pole is None:
-            pole = tuple(start + bend + radial.dot(axis_unit) * command_axis.normalized())
+        if limb not in foot_commands:
+            axis = candidate_endpoint - start
+            command_axis = Vector(target.world_xyz) - start
+            if axis.length <= 1e-6 or command_axis.length <= 1e-6:
+                raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} chain axis")
+            axis_unit = axis.normalized()
+            radial = joint - start
+            bend = radial - radial.dot(axis_unit) * axis_unit
+            straight = bend.length <= 1e-6
+            if straight:
+                # At extension the hinge still defines the admissible flexion plane.
+                # Native knee flexion is negative X, while elbow flexion is positive X.
+                hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
+                flexion_sign = 1.0 if limb.startswith("foot") else -1.0
+                bend = flexion_sign * radial.length * hinge_axis.cross(axis_unit)
+            # The authored endpoint remains authoritative. Transport the finite bend plane
+            # onto its axis, rather than letting the linearization error move the endpoint.
+            bend = axis_unit.rotation_difference(command_axis.normalized()) @ bend
+            pole = target.pole_hint_world_xyz
+            if pole is None:
+                pole = tuple(start + bend + radial.dot(axis_unit) * command_axis.normalized())
+            else:
+                pole_offset = Vector(pole) - start
+                if not straight and bend.dot(pole_offset) <= 0.0:
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects the opposite bend")
+            rotation = target.rotation_deg
+            if limb.startswith("hand") and rotation is None:
+                rotation = tuple(math.degrees(v) for v in candidate_world[endpoint].to_euler("XYZ"))
+            target = replace(target, pole_hint_world_xyz=pole, rotation_deg=rotation)
         else:
-            pole_offset = Vector(pole) - start
-            if not straight and bend.dot(pole_offset) <= 0.0:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects the opposite bend")
-        rotation = target.rotation_deg
-        if limb.startswith("hand") and rotation is None:
-            rotation = tuple(math.degrees(v) for v in candidate_world[endpoint].to_euler("XYZ"))
-        target = replace(target, pole_hint_world_xyz=pole, rotation_deg=rotation)
+            pole, rotation = target.pole_hint_world_xyz, target.rotation_deg
         remapped[limb] = target
         controller_targets[limb] = {
             "mode": "NATIVE_TWO_BONE_IK",
             "endpoint_world_xyz": tuple(target.world_xyz),
+            "contact_anchor_world_xyz": getattr(target, "contact_anchor_world_xyz", None),
             "rotation_deg": rotation,
             "pole_world_xyz": pole,
             "weight": 1.0,
@@ -1532,6 +1670,38 @@ def coordinate_articulated_planned_pose(
         pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
         **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
     )
+    # [INTRODUCED 2026-11-30T16:26:39+08:00]
+    # TASK: 7D-5
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Measure the finite candidate with the same segment and inertia models as the source.
+    # REASON: Keep finite mathematical measurements separate from actual Blender tracking.
+    segment_positions = {}
+    segment_orientations = {}
+    for segment in mass_distribution.segments:
+        sid, bone = segment.segment_id, segment.bone_name
+        local_com = Matrix(world[bone]).inverted() @ Vector(pose.segment_positions[sid])
+        segment_positions[sid] = tuple(candidate_world[bone] @ local_com)
+        segment_orientations[sid] = tuple(candidate_world[bone].to_quaternion().normalized())
+    com_world = tuple(
+        math.fsum(segment.mass_ratio * segment_positions[segment.segment_id][axis]
+                  for segment in mass_distribution.segments)
+        for axis in range(3)
+    )
+    candidate_pose = replace(
+        pose, frame=planned.frame, time_sec=planned.time_seconds,
+        root_position=root_position, root_orientation_quat=orientation,
+        root_orientation_euler_deg=tuple(math.degrees(v) for v in q_new.to_euler("XYZ")),
+        pelvis_position=tuple(candidate_world["pelvis"].translation),
+        pelvis_orientation_quat=tuple(candidate_world["pelvis"].to_quaternion()),
+        bone_world_matrices={name: tuple(map(tuple, matrix)) for name, matrix in candidate_world.items()},
+        segment_positions=segment_positions, segment_orientations=segment_orientations, com_world=com_world,
+        joint_rotations_rad=eulers, joint_quats={name: tuple(Euler(angles, "XYZ").to_quaternion())
+                                                for name, angles in eulers.items()},
+        end_effectors={limb: tuple(candidate_world[bone].translation)
+                       for limb, bone in LIMB_TO_BONE_NAME.items()},
+    )
+    candidate_velocity = compute_differential_velocity(candidate_pose, pose, dt)
+    candidate_inertia = compute_whole_body_inertia_from_snapshots(candidate_pose, candidate_velocity, inertia_model)
     candidate_displacement = jc @ geometric
     candidate_h = (ah @ geometric) / dt
     if not all(np.isfinite(array).all() for array in (candidate_displacement, candidate_h)):
@@ -1554,6 +1724,15 @@ def coordinate_articulated_planned_pose(
         "candidate_average_angular_momentum": tuple(float(x) for x in candidate_h),
         "target_average_angular_momentum": tuple(float(x) for x in h_mid),
         "candidate_rom_valid": True,
+        **({"reference_state": (candidate_pose, candidate_velocity, candidate_inertia)} if reference_only else {
+            "finite_candidate_com_world": candidate_pose.com_world,
+            "finite_candidate_com_velocity_world": candidate_velocity.com_linear_velocity,
+            "finite_candidate_segment_positions": candidate_pose.segment_positions,
+            "finite_candidate_segment_orientations": candidate_pose.segment_orientations,
+            "finite_candidate_segment_linear_velocities": candidate_velocity.segment_linear_velocities,
+            "finite_candidate_segment_angular_velocities": candidate_velocity.segment_angular_velocities,
+            "finite_candidate_angular_momentum": candidate_inertia.angular_momentum_body_com,
+        }),
     }
 
 
@@ -1591,6 +1770,13 @@ class BridgeExecutionResult:
 
 class KinematicBridgeExecutor:
     """Executes the strict 6-phase single-frame motion pipeline via WholeBodyController."""
+
+    # [INTRODUCED 2026-11-30T16:28:34+08:00]
+    # TASK: 7D-5
+    # FUNCTION: KinematicBridgeExecutor
+    # PURPOSE: Reuse mathematical reconstruction for the independent reference.
+    # REASON: Keep reference evaluation distinct from the one dispatched coordination call.
+    _reconstruct_reference = staticmethod(coordinate_articulated_planned_pose)
 
     def __init__(
         self,
@@ -1682,6 +1868,14 @@ class KinematicBridgeExecutor:
         self._last_frame: Optional[int] = None
         self.last_multi_contact: Optional[MultiContactState] = None
         self.last_active_limb_targets: Optional[Dict[str, Dict[str, Any]]] = None
+        # [INTRODUCED 2026-11-30T16:28:34+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Store causal reference history separately from measured feedback.
+        # REASON: Keep the articulated source tuple and its interval untouched.
+        self._reference_history: Tuple[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState], ...] = ()
+        self._initial_reference_com_offset: Optional[Tuple[float, float, float]] = None
+        self._reference_bootstrap_frame: Optional[int] = None
 
     def reset(self) -> None:
         """Reset internal sequential state tracker and differential kinematics cache."""
@@ -1689,6 +1883,14 @@ class KinematicBridgeExecutor:
         self._last_frame = None
         self.last_multi_contact = None
         self.last_active_limb_targets = None
+        # [INTRODUCED 2026-11-30T16:28:34+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor.reset
+        # PURPOSE: Reset the independent reference with the frame sequence.
+        # REASON: Avoid using reference derivatives across resets.
+        self._reference_history = ()
+        self._initial_reference_com_offset = None
+        self._reference_bootstrap_frame = None
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
         # TASK: 7C-4 FIX-1 / BUG-02
         # FUNCTION: BUG-02 KinematicBridgeExecutor.reset.root_rotation_encoding
@@ -1848,6 +2050,7 @@ class KinematicBridgeExecutor:
         coordination_evidence = None
         source = self._last_dynamics_source
         effective_planned = planned
+        next_reference = None
         if dynamics_enabled:
             from src.motion.framework import validate_root_orientation_quat_world
 
@@ -1864,6 +2067,33 @@ class KinematicBridgeExecutor:
                 q_ref = (math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw))
             q_ref = validate_root_orientation_quat_world(q_ref)
             effective_planned = replace(planned, root_orientation_quat_world=q_ref)
+            # [INTRODUCED 2026-11-30T16:28:34+08:00]
+            # TASK: 7D-5
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Resolve world support anchors independently of the ankle command.
+            # REASON: Reuse committed environmental contact and query geometry only for new support.
+            if self.enable_articulated_coordination:
+                committed_contacts = self.last_multi_contact.effective_contacts if self.last_multi_contact else {}
+                support_targets = {}
+                for limb, foot in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R)):
+                    if not foot.is_locked:
+                        continue
+                    record = committed_contacts.get(limb)
+                    requested = foot.contact_anchor_world_xyz
+                    if record is not None and (
+                        requested is None or not foot.contact_intent
+                        or math.dist(requested, record.world_position) <= 1e-5
+                    ):
+                        anchor = record.world_position
+                    else:
+                        point = requested if requested is not None else foot.world_xyz
+                        query = self.environment.query_ground_support_at(point[0], point[1])
+                        if (not query.success or not query.allows_regular_support
+                                or query.surface_id in ("", "none", "default_ground")):
+                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
+                        anchor = query.contact_point_world
+                    support_targets[limb] = replace(foot, contact_anchor_world_xyz=tuple(anchor))
+                effective_planned = replace(effective_planned, **support_targets)
 
             if source is not None:
                 # [INTRODUCED 2026-11-29T21:44:58+08:00]
@@ -1883,15 +2113,50 @@ class KinematicBridgeExecutor:
                 if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
                     raise ValueError("Dynamics effective_dt must equal target time minus the actual source time")
 
-                source_rotation = Quaternion(source_state.orientation_quat_world)
-                source_offset = Vector(source_state.com_position_world) - Vector(source_pose.root_position)
-                local_offset = source_rotation.conjugated() @ source_offset
-                ref_rotation = Quaternion(q_ref)
-                ref_com = Vector(planned.root_position) + ref_rotation @ local_offset
-                reference = DesiredMotionReference(
-                    target_com_position_world=tuple(ref_com),
-                    target_orientation_quat_world=q_ref,
-                )
+                # [INTRODUCED 2026-11-30T16:28:34+08:00]
+                # TASK: 7D-5
+                # FUNCTION: KinematicBridgeExecutor.execute_frame
+                # PURPOSE: Build future pose intent and current-time velocity targets separately.
+                # REASON: Feed the existing PD using reference history at the same endpoint as the actual dynamics state.
+                if self.enable_articulated_coordination:
+                    reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
+                    reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
+                    _, reference_evidence = self._reconstruct_reference(
+                        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
+                        None, self.controller.joint_model, ref_dist,
+                        source_endpoint_state=source_state, inertia_model=self.inertia_model,
+                    )
+                    next_reference = reference_evidence["reference_state"]
+                    reference_speed = Vector(reference_interval.com_linear_velocity)
+                    reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
+                    if len(self._reference_history) == 2:
+                        older_pose, older_interval, older_inertia = self._reference_history[0]
+                        completed_dt = reference_pose.time_sec - older_pose.time_sec
+                        if older_pose.frame != self._reference_bootstrap_frame:
+                            midpoint_spacing = (completed_dt + older_interval.dt) * 0.5
+                        else:
+                            midpoint_spacing = completed_dt * 0.5
+                        # Extrapolate the two completed measurements to the current endpoint.
+                        factor = (completed_dt * 0.5) / midpoint_spacing
+                        reference_speed += factor * (
+                            reference_speed - Vector(older_interval.com_linear_velocity)
+                        )
+                        reference_momentum += factor * (
+                            reference_momentum - Vector(older_inertia.angular_momentum_body_com)
+                        )
+                    reference_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
+                    reference = DesiredMotionReference(
+                        target_com_position_world=next_reference[0].com_world,
+                        target_orientation_quat_world=next_reference[0].root_orientation_quat,
+                        target_com_velocity_world=tuple(reference_speed),
+                        target_angular_velocity_world=tuple(reference_omega),
+                    )
+                else:
+                    ref_com = Vector(planned.root_position) + Quaternion(q_ref) @ Vector(self._initial_reference_com_offset)
+                    reference = DesiredMotionReference(
+                        target_com_position_world=tuple(ref_com),
+                        target_orientation_quat_world=q_ref,
+                    )
                 telemetry = step_closed_loop_dynamics(
                     state_curr=source_state,
                     reference=reference,
@@ -1922,69 +2187,17 @@ class KinematicBridgeExecutor:
                     # PURPOSE: Reject conflicting persistent foot lock targets.
                     # REASON: Prevent coordination against an old anchor
                     #         while WBC receives a different lock point.
-                    for side, foot in (
-                        ("L", planned.foot_L),
-                        ("R", planned.foot_R),
-                    ):
-                        limb = f"foot_{side}"
-                        if (
-                            not foot.is_locked
-                            or limb not in source_contact.effective_contacts
-                        ):
-                            continue
-
-                        lock = get_foot_support_state(
-                            self.armature_obj, side
-                        )
-
-                        if not lock["is_locked"]:
-                            raise ValueError(
-                                f"ARTICULATED_LOCK_CONFLICT: "
-                                f"{limb} has no persistent physical lock"
-                            )
-
-                        xyz = foot.world_xyz
-
-                        if (
-                            len(xyz) != 3
-                            or not all(
-                                isinstance(v, Real)
-                                and not isinstance(v, bool)
-                                and math.isfinite(v)
-                                for v in xyz
-                            )
-                        ):
-                            raise ValueError(
-                                f"ARTICULATED_LOCK_CONFLICT: "
-                                f"invalid {limb} target"
-                            )
-
-                        requested_anchor = (
-                            xyz[0],
-                            xyz[1],
-                            xyz[2] - ANKLE_REST_Z,
-                        )
-
-                        committed_anchor = tuple(
-                            lock["contact_world"]
-                        )
-
-                        anchor_error = math.dist(
-                            requested_anchor,
-                            committed_anchor,
-                        )
-
-                        if anchor_error > 1e-5:
-                            raise ValueError(
-                                f"ARTICULATED_LOCK_CONFLICT: "
-                                f"{limb} requested anchor differs "
-                                f"from persistent lock by "
-                                f"{anchor_error:.9g} m"
-                            )
+                    for side, foot in (("L", effective_planned.foot_L), ("R", effective_planned.foot_R)):
+                        if foot.is_locked and f"foot_{side}" in source_contact.effective_contacts:
+                            lock = get_foot_support_state(self.armature_obj, side)
+                            record = source_contact.effective_contacts[f"foot_{side}"]
+                            if not lock["is_locked"] or math.dist(lock["contact_world"], record.world_position) > 1e-5:
+                                raise ValueError(f"ARTICULATED_LOCK_CONFLICT: foot_{side} has no matching physical lock")
                     effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
-                        planned, source_body, source[3], source_contact, source_constraints,
+                        effective_planned, source_body, source[3], source_contact, source_constraints,
                         motion_target, self.controller.joint_model, ref_dist,
-                        source_endpoint_state=source_state,
+                        source_endpoint_state=source_state, planned_reference_pose=next_reference[0],
+                        inertia_model=self.inertia_model,
                     )
                 else:
                     new_root = Vector(motion_target.root_position_world)
@@ -2247,6 +2460,25 @@ class KinematicBridgeExecutor:
                 self.last_multi_contact = multi_contact
                 self.last_active_limb_targets = active_limb_targets
                 self._last_dynamics_source = next_source
+                # [INTRODUCED 2026-11-30T16:28:34+08:00]
+                # TASK: 7D-5
+                # FUNCTION: KinematicBridgeExecutor.execute_frame
+                # PURPOSE: Commit the independent reference only with the original successful-frame publication.
+                # REASON: Leave the original actual feedback and source interval semantics unchanged.
+                if dynamics_enabled and source is None:
+                    initial_pose = kin_result.pose
+                    if self.enable_articulated_coordination:
+                        reference_velocity = create_zero_velocity_state(initial_pose, effective_dt)
+                        initial_inertia = next_source[3]
+                        self._reference_history = ((initial_pose, reference_velocity, initial_inertia),)
+                        self._reference_bootstrap_frame = frame
+                    else:
+                        self._initial_reference_com_offset = tuple(
+                            Quaternion(initial_pose.root_orientation_quat).conjugated()
+                            @ (Vector(initial_pose.com_world) - Vector(initial_pose.root_position))
+                        )
+                elif next_reference is not None:
+                    self._reference_history = (*self._reference_history[-1:], next_reference)
                 # [INTRODUCED 2026-11-28T22:19:49+08:00]
                 # TASK: 7C-4 FIX-1 / BUG-02
                 # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.publish_root_rotation_encoding
@@ -2347,8 +2579,13 @@ class KinematicBridgeExecutor:
                     lock = get_foot_support_state(arm, side)
                     if not lock["is_locked"]:
                         raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
-                    lock_position = lock["contact_world"]
-                    query_x, query_y = lock_position.x, lock_position.y
+                    # [INTRODUCED 2026-11-30T16:28:34+08:00]
+                    # TASK: 7D-5
+                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+                    # PURPOSE: Query support at the explicit physical contact point.
+                    # REASON: Measure the actual sole through ContactModel independently of the moving ankle.
+                    lock_position = ft.contact_anchor_world_xyz or lock["contact_world"]
+                    query_x, query_y = lock_position[0], lock_position[1]
                 elif p_foot is not None:
                     foot_mat_world = arm.matrix_world @ p_foot.matrix
                     sole_world_p = foot_mat_world @ Vector(local_anchor)
@@ -2781,6 +3018,16 @@ class KinematicBridgeExecutor:
 
                 old = previous_contacts[limb]
                 current = effective_contacts.get(limb)
+                # [INTRODUCED 2026-11-30T16:28:34+08:00]
+                # TASK: 7D-5
+                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+                # PURPOSE: Distinguish explicit new support from maintenance of an existing anchor.
+                # REASON: Preserve the original geometry and identity check for persistent contacts.
+                requested = getattr(reference_planned, limb)
+                if (requested.contact_intent and requested.contact_anchor_world_xyz is not None
+                        and foot.contact_anchor_world_xyz is not None
+                        and math.dist(foot.contact_anchor_world_xyz, old.world_position) > 1e-5):
+                    continue
 
                 if (
                     current is None

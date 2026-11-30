@@ -88,6 +88,12 @@ def lock_foot_contact(
     # PURPOSE: Allow preservation of a supplied native leg IK seed.
     # REASON: Skip the fixed bilateral pose when coordination supplied initial rotations.
     use_legacy_prebend: bool = True,
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Accept the current ankle actuator command.
+    # REASON: Keep the physical support anchor independent of the actuator.
+    ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
 ) -> dict:
     """Lock the specified foot ('L' or 'R') to a fixed world-space ground contact point on Z=0.
 
@@ -114,7 +120,10 @@ def lock_foot_contact(
     else:
         contact_world = Vector((contact_world_xyz[0], contact_world_xyz[1], float(contact_world_xyz[2])))
 
-    locked_ankle_world = Vector((contact_world.x, contact_world.y, contact_world.z + ANKLE_REST_Z))
+    locked_ankle_world = (
+        Vector(ankle_target_world_xyz) if ankle_target_world_xyz is not None
+        else Vector((contact_world.x, contact_world.y, contact_world.z + ANKLE_REST_Z))
+    )
     # [INTRODUCED 2026-11-29T22:03:07+08:00]
     # TASK: 7D-5 FIX-2
     # FUNCTION: lock_foot_contact
@@ -159,7 +168,7 @@ def lock_foot_contact(
     # FUNCTION: lock_foot_contact
     # PURPOSE: Keep the existing dependency update and conditionally apply fixed prebend.
     # REASON: Preserve both legs' seeds during a new lock.
-    if use_legacy_prebend:
+    if use_legacy_prebend and ankle_target_world_xyz is None:
         _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
 
@@ -202,6 +211,13 @@ def lock_foot_contact(
     # FUNCTION: lock_foot_contact
     # PURPOSE: Propagate the same prebend choice to final support evaluation.
     # REASON: Prevent the nested call from restoring fixed prebend after a new lock.
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Return the evaluated new lock after placing an explicit ankle command.
+    # REASON: Keep the freshly recorded geometry and avoid reapplying a legacy pose.
+    if ankle_target_world_xyz is not None:
+        return get_foot_support_state(arm, side)
     if pole_world_xyz is None:
         return evaluate_foot_support(arm, side, use_legacy_prebend=use_legacy_prebend)
 
@@ -339,11 +355,18 @@ def evaluate_foot_support(
     # PURPOSE: Allow preservation of a supplied native leg IK seed.
     # REASON: Skip the fixed bilateral pose when coordination supplied initial rotations.
     use_legacy_prebend: bool = True,
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: evaluate_foot_support
+    # PURPOSE: Accept the current ankle actuator command.
+    # REASON: Keep the physical support anchor independent of the actuator.
+    ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
+    target_rotation_deg: Optional[Tuple[float, float, float]] = None,
 ) -> dict:
     """Actively maintain locked support transforms/knee pole alignment, update scene evaluation,
     and return the resulting support state for a foot ('L' or 'R').
 
-    Never moves or clamps the locked `FootIK.<side>` point when locked.
+    An explicit ankle command changes the actuator target while retaining the support point.
     """
     side = side.upper()
     if side not in ("L", "R"):
@@ -367,9 +390,44 @@ def evaluate_foot_support(
         ik_obj = existing_ik_obj
         pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
     else:
-        if pole_world_xyz is not None:
-            raise ValueError("Explicit support Pole requires an existing locked foot")
+        if pole_world_xyz is not None or ankle_target_world_xyz is not None:
+            raise ValueError("Explicit support controls require an existing locked foot")
         ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: evaluate_foot_support
+    # PURPOSE: Place a current ankle, rotation and Pole inside the existing support transaction.
+    # REASON: Keep the original physical contact and establishment geometry unchanged.
+    if ankle_target_world_xyz is not None:
+        bpy.context.view_layer.update()
+        ankle = Vector(ankle_target_world_xyz)
+        rotation = target_rot_deg if target_rotation_deg is None else target_rotation_deg
+        ankle_parent = compute_effective_parent_matrix(ik_obj)
+        pole_parent = compute_effective_parent_matrix(pole_obj)
+        validate_effective_parent_transform(ankle_parent, ik_obj.name)
+        validate_effective_parent_transform(pole_parent, pole_obj.name)
+        world_rotation = Euler(tuple(math.radians(v) for v in rotation), "XYZ").to_quaternion()
+        pole = None
+        if pole_world_xyz is not None:
+            pole = _explicit_knee_pole(
+                pole_world_xyz, hip_world=arm.matrix_world @ arm.pose.bones[f"thigh.{side}"].head,
+                ankle_world=ankle,
+            )
+        ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
+        try:
+            ik_obj.location = ankle_parent.inverted() @ ankle
+            ik_obj.rotation_euler = (ankle_parent.to_quaternion().inverted() @ world_rotation).to_euler("XYZ")
+            if pole is not None:
+                pole_obj.location = pole_parent.inverted() @ pole
+            ik_obj["locked_ankle_world_xyz"] = tuple(ankle)
+            ik_obj["target_rotation_deg"] = tuple(rotation)
+            bpy.context.view_layer.update()
+            if pole is not None and math.dist(pole_obj.matrix_world.translation, pole) > 1e-5:
+                raise ValueError("KneePole world target could not be placed during support")
+            return get_foot_support_state(arm, side)
+        except Exception as exc:
+            _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
     # [INTRODUCED 2026-11-29T22:03:07+08:00]
     # TASK: 7D-5 FIX-2
@@ -551,6 +609,11 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
 
     strictly_in_reach, is_reachable, reach_status = _classify_reach(hip_to_target_dist)
 
+    # [INTRODUCED 2026-11-30T16:29:43+08:00]
+    # TASK: 7D-5
+    # FUNCTION: get_foot_support_state
+    # PURPOSE: Keep actuator tracking and establishment-geometry drift as separate diagnostics.
+    # REASON: Let ContactModel measure physical sole drift against the environment anchor.
     if is_locked:
         controller_drift = (current_controller_world - locked_ankle_world).length
         ankle_bone_drift = (current_foot_head_world - ref_head).length

@@ -88,6 +88,12 @@ class EndEffectorTarget:
     is_locked: bool = False                                           # Foot ground support lock flag
     clamp_reach: bool = True                                          # Project to maximum reach sphere if out of reach
     clamp_ground: bool = True                                         # Clamp Z to prevent ground penetration when flat
+    # [INTRODUCED 2026-11-30T16:22:37+08:00]
+    # TASK: 7D-5
+    # FUNCTION: EndEffectorTarget
+    # PURPOSE: Carry an optional environment support point.
+    # REASON: Keep it independent of the per-frame ankle and FootRotation commands.
+    contact_anchor_world_xyz: Optional[Tuple[float, float, float]] = None
 
 
 @dataclass
@@ -807,7 +813,27 @@ class WholeBodyController:
                 if foot_tgt.pole_hint_world_xyz is not None:
                     pole_kwargs["pole_world_xyz"] = foot_tgt.pole_hint_world_xyz
 
-                if foot_tgt.is_locked:
+                # [INTRODUCED 2026-11-30T16:22:37+08:00]
+                # TASK: 7D-5
+                # FUNCTION: WholeBodyController._execute_frame_dispatch
+                # PURPOSE: Maintain an established explicit support by its physical anchor.
+                # REASON: Route changing actuator commands through the existing WBC transaction without rebinding the lock.
+                anchor = foot_tgt.contact_anchor_world_xyz
+                if foot_tgt.is_locked and anchor is not None:
+                    previous = tuple(ik_obj.get("contact_world_xyz", ())) if was_locked else ()
+                    same_anchor = len(previous) == 3 and math.dist(previous, anchor) <= 1e-5
+                    if same_anchor:
+                        evaluate_foot_support(
+                            arm, side, ankle_target_world_xyz=foot_tgt.target_world_xyz,
+                            target_rotation_deg=foot_tgt.target_rotation_deg, **pole_kwargs,
+                        )
+                    else:
+                        lock_foot_contact(
+                            arm, side, contact_world_xyz=anchor,
+                            ankle_target_world_xyz=foot_tgt.target_world_xyz,
+                            target_rotation_deg=foot_tgt.target_rotation_deg, **pole_kwargs,
+                        )
+                elif foot_tgt.is_locked:
                     contact_ground_xyz = (
                         foot_tgt.target_world_xyz[0],
                         foot_tgt.target_world_xyz[1],
