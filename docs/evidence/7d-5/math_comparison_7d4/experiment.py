@@ -28,7 +28,7 @@ from src.motion.body_kinematics import (
 )
 from tests import verify_task7d5_continuous_coordination_scene as scene_fixture
 
-HEAD = "ec7ff31f389e076f040eae968b7f15c978880801"
+HEAD = "9a15f779f66fd918cff915750733db015c733fd8"
 DT = 1 / 24
 STEPS = 1440
 MU = 0.65
@@ -69,23 +69,24 @@ def coord_kernel():
 
 # Introduced 2026-11-30T17:05:37+08:00, TASK 7D-4. displacement computes the ordered 63-coordinate SO(3) difference for the frozen Jacobian, including pelvis translation in its rest-parent basis.
 def displacement(start, end, columns):
-    pelvis = []
+    local_transforms = []
+    joint_names = dict.fromkeys(name for kind, name, _ in columns if kind == "JOINT_ROTATION")
     for pose in (start, end):
-        rest = Matrix(pose.bone_rest_parent_matrices["pelvis"])
-        root = Matrix(pose.bone_world_matrices["root"])
-        world = Matrix(pose.bone_world_matrices["pelvis"])
-        pelvis.append((rest.inverted() @ root.inverted() @ world).translation)
-    result = [*(np.asarray(end.root_position) - start.root_position),
-              *relative_angular_velocity(Quaternion(start.root_orientation_quat),
-                                         Quaternion(end.root_orientation_quat), 1., frame="world"),
-              *(pelvis[1] - pelvis[0])]
-    for _, name, axis in columns[9:]:
-        if axis == "X":
-            result.extend(relative_rotation_vector(Quaternion(start.joint_quats[name]),
-                                                   Quaternion(end.joint_quats[name])))
-    if len(result) != 63:
-        raise ValueError(f"Expected 63 generalized coordinates, obtained {len(result)}")
-    return np.asarray(result)
+        local_transforms.append({name: (
+            Matrix(pose.bone_rest_parent_matrices[name]).inverted()
+            @ Matrix(pose.bone_world_matrices[pose.bone_parent_names[name]]).inverted()
+            @ Matrix(pose.bone_world_matrices[name])
+        ) for name in joint_names})
+    start_local, end_local = local_transforms
+    coordinates = {
+        ("ROOT_TRANSLATION", "CharacterRoot"): np.asarray(end.root_position) - start.root_position,
+        ("ROOT_ROTATION", "CharacterRoot"): relative_angular_velocity(
+            Quaternion(start.root_orientation_quat), Quaternion(end.root_orientation_quat), 1., frame="world"),
+        ("PELVIS_TRANSLATION", "pelvis"): end_local["pelvis"].translation - start_local["pelvis"].translation,
+        **{("JOINT_ROTATION", name): relative_rotation_vector(
+            start_local[name].to_quaternion(), end_local[name].to_quaternion()) for name in joint_names},
+    }
+    return np.asarray([coordinates[kind, name]["XYZ".index(axis)] for kind, name, axis in columns])
 
 
 # Introduced 2026-11-30T17:05:37+08:00, TASK 7D-4. finite_measurement evaluates all 15 segment rates and centroidal momentum on the reconstructed pose; the production bridge's interval estimates are retained separately for its causal baseline.
@@ -93,10 +94,19 @@ def finite_measurement(state, previous, *, evaluated=None):
     pose, velocity, _ = state
     columns, jv, jw, jc = compute_body_geometric_jacobians(pose, MASS_MODEL)
     rates = displacement(previous, pose, columns) / DT
+    joint_rates = {}
+    for index, (kind, name, axis) in enumerate(columns):
+        if kind == "JOINT_ROTATION":
+            joint_rates.setdefault(name, {})[axis] = float(rates[index])
+    local_angular_rates = {name: tuple(components[axis] for axis in "XYZ")
+                           for name, components in joint_rates.items()}
     com_velocity = tuple(np.asarray(jc).T @ rates)
     measured = replace(velocity, com_linear_velocity=com_velocity,
                        segment_linear_velocities={name: tuple(np.asarray(jac).T @ rates) for name, jac in jv.items()},
-                       segment_angular_velocities={name: tuple(np.asarray(jac).T @ rates) for name, jac in jw.items()})
+                       segment_angular_velocities={name: tuple(np.asarray(jac).T @ rates) for name, jac in jw.items()},
+                       joint_angular_velocities=local_angular_rates,
+                       joint_angular_velocities_deg={name: tuple(math.degrees(value) for value in values)
+                                                     for name, values in local_angular_rates.items()})
     if evaluated is None:
         inertia = compute_whole_body_inertia_from_snapshots(pose, measured, INERTIA_MODEL)
     else:
@@ -105,13 +115,13 @@ def finite_measurement(state, previous, *, evaluated=None):
             armature_obj=armature, velocity_state=measured, inertia_model=INERTIA_MODEL,
             update_scene=False, time_sec=pose.time_sec, frame=pose.frame, com_result=com_result,
         )
-    cmm_columns, _, ah = bridge.compute_body_centroidal_momentum_matrix(pose, inertia, MASS_MODEL)
-    if columns != cmm_columns or len(columns) != 63:
+    cmm_columns, linear, ah = bridge.compute_body_centroidal_momentum_matrix(pose, inertia, MASS_MODEL)
+    if columns != cmm_columns or len(columns) != 63 or np.shape(linear) != (63, 3) or np.shape(ah) != (63, 3):
         raise ValueError("Finite geometric and momentum coordinates differ")
     check = np.asarray(ah).T @ rates - inertia.angular_momentum_body_com
     if not np.isfinite(check).all():
         raise ValueError("Finite H = A_H q_dot produced non-finite values")
-    return measured, inertia, rates, check
+    return measured, inertia, rates, check, columns
 
 
 # Introduced 2026-11-30T17:05:37+08:00, TASK 7D-4. feedback_projection applies the fixed translational/rotational PD increments and projects them onto the primary constraints' null space in the production actuation basis.
@@ -153,7 +163,12 @@ KERNEL_B = coord_kernel()
 
 
 # Introduced 2026-11-30T17:05:37+08:00, TASK 7D-4. errors records state deviations with SO(3) logs and keeps meters, radians and their rates as separate series.
-def errors(actual_pose, actual_velocity, ref_pose, ref_velocity, momentum, h_star):
+def errors(actual_pose, actual_velocity, ref_pose, ref_velocity, momentum, h_star, columns):
+    delta = displacement(ref_pose, actual_pose, columns)
+    joint_errors = {}
+    for index, (kind, name, axis) in enumerate(columns):
+        if kind == "JOINT_ROTATION":
+            joint_errors.setdefault(name, {})[axis] = float(delta[index])
     return {
         "momentum_kg_m2_s": np.asarray(momentum) - h_star,
         "root_position_m": np.asarray(actual_pose.root_position) - ref_pose.root_position,
@@ -162,11 +177,11 @@ def errors(actual_pose, actual_velocity, ref_pose, ref_velocity, momentum, h_sta
         "pelvis_position_m": np.asarray(actual_pose.pelvis_position) - ref_pose.pelvis_position,
         "com_position_m": np.asarray(actual_pose.com_world) - ref_pose.com_world,
         "com_velocity_m_s": np.asarray(actual_velocity.com_linear_velocity) - ref_velocity.com_linear_velocity,
-        **{f"{name}_rotation_rad": relative_rotation_vector(Quaternion(ref_pose.joint_quats[name]),
-                                                            Quaternion(actual_pose.joint_quats[name]))
-           for name in actual_pose.joint_quats},
-        **{f"{name}_angular_velocity_rad_s": np.asarray(velocity) - ref_velocity.joint_angular_velocities[name]
-           for name, velocity in actual_velocity.joint_angular_velocities.items()},
+        **{f"{name}_rotation_rad": tuple(components[axis] for axis in "XYZ")
+           for name, components in joint_errors.items()},
+        **{f"{name}_angular_velocity_rad_s": (np.asarray(actual_velocity.joint_angular_velocities[name])
+                                            - ref_velocity.joint_angular_velocities[name])
+           for name in joint_errors},
     }
 
 
@@ -279,13 +294,34 @@ def run_group(group, directory):
                         evaluated=(armature, result.wbc_result.com_result))
                     next_ref_measurement = finite_measurement(candidate_reference, reference_previous)
                     context.update(actual_state=candidate_actual, reference_state=candidate_reference)
+                    columns = next_measurement[4]
                     if frame == 1:
                         h_star = np.asarray(next_measurement[1].angular_momentum_body_com)
+                        context["stage"] = "initial post-IK state and error serialization"
+                        if columns != next_ref_measurement[4]:
+                            raise ValueError("Initial actual and reference Jacobian coordinate order differs")
+                        initial_errors = errors(body.pose, next_measurement[0], candidate_reference[0],
+                                                next_ref_measurement[0], h_star, h_star, columns)
+                        local_bones = tuple(dict.fromkeys(name for kind, name, _ in columns if kind == "JOINT_ROTATION"))
+                        if (len(body.pose.bone_world_matrices) != 19
+                                or len(candidate_reference[0].bone_world_matrices) != 19
+                                or len(next_measurement[1].segments) != 15 or len(next_ref_measurement[1].segments) != 15
+                                or len(columns) != 63 or len(local_bones) != 18 or "pelvis" not in local_bones
+                                or any(tuple(value[0].joint_angular_velocities) != local_bones
+                                       for value in (next_measurement, next_ref_measurement))
+                                or not all(np.isfinite(initial_errors[key]).all() for key in initial_errors)):
+                            raise ValueError("Initial actual or reference state is missing required full-body measurements")
                         initial = {"actual_state": candidate_actual, "reference_state": candidate_reference,
                                    "H_star_kg_m2_s": h_star, "contacts": result.multi_contact,
                                    "bones": len(body.pose.bone_world_matrices),
                                    "segments": len(next_measurement[1].segments),
-                                   "dimensions": len(next_measurement[2])}
+                                   "dimensions": len(next_measurement[2]), "coordinates": columns,
+                                   "local_rotation_bones": local_bones,
+                                   "actual_generalized_rates": next_measurement[2],
+                                   "reference_generalized_rates": next_ref_measurement[2],
+                                   "actual_local_angular_velocities": next_measurement[0].joint_angular_velocities,
+                                   "reference_local_angular_velocities": next_ref_measurement[0].joint_angular_velocities,
+                                   "initial_errors": initial_errors}
                         (directory / f"{group}_initial.json").write_text(
                             json.dumps(json_value(initial), indent=2, allow_nan=False), encoding="utf-8")
                     else:
@@ -296,7 +332,7 @@ def run_group(group, directory):
                         h_actual = next_measurement[1].angular_momentum_body_com
                         e_source = np.asarray(measurement[1].angular_momentum_body_com) - h_star
                         deviations = errors(body.pose, next_measurement[0], candidate_reference[0],
-                                            next_ref_measurement[0], h_actual, h_next)
+                                            next_ref_measurement[0], h_actual, h_next, columns)
                         if not all(np.isfinite(value).all() for value in deviations.values()):
                             raise ValueError("Non-finite error after native IK evaluation")
                         norms = {name: float(np.linalg.norm(value)) for name, value in deviations.items()}

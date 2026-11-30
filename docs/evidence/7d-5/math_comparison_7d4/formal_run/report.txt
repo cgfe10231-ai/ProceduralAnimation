@@ -1,0 +1,21 @@
+TASK 7D-4 | Blender whole-body A/B comparison
+Frozen experiment baseline 9a15f779f66fd918cff915750733db015c733fd8
+19 bones, 15 segments, 63 generalized coordinates, 24 Hz, 60 s, Coulomb μ=0.65.
+Both groups use the existing planned_frame intent, model, evaluated playground mesh contacts,
+force solver, dynamics step, production actuation basis, and finite IK geometry.
+Each group reopens the source scene. The first authored frame initializes the existing WBC and IK.
+Recorded H uses the actual post-IK armature with segment velocities J(q) q_dot.
+Generalized rates use the completed interval's finite SO(3) displacement evaluated at its end.
+The production Bridge retains its independently generated reference and interval feedback semantics.
+H_star is initialized once and integrates the admitted solver's actual torque at each interval.
+B uses k=1, rotation PD (25,8), translation PD (16,6) in the allowed actuation basis.
+The B null space includes existing native control constraints along with contact, CoM and CMM.
+Contact, ROM and linear residuals are validity diagnostics. All statistics retain separate units.
+
+Group A completed 29/1440 intervals through t=1.2083333 s.
+Stopped at frame 31, t=1.25 s. ARTICULATED_INFEASIBLE: candidate ROM violations {'spine': JointViolation(joint_id='spine', bone_name='spine', axis_violations=(AxisViolation(axis='X', requested_deg=-30.89748167994394, limit_min_deg=-30.0, limit_max_deg=60.0, excess_deg=0.8974816799439402),), compound_violation_deg=None, compound_limit_deg=65.0, compound_requested_deg=None, disallowed_dof_violations=()), 'shoulder.L': JointViolation(joint_id='shoulder_L', bone_name='shoulder.L', axis_violations=(AxisViolation(axis='Y', requested_deg=13.668842378070973, limit_min_deg=-10.0, limit_max_deg=10.0, excess_deg=3.6688423780709734),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=()), 'shoulder.R': JointViolation(joint_id='shoulder_R', bone_name='shoulder.R', axis_violations=(AxisViolation(axis='Y', requested_deg=-12.444439089756942, limit_min_deg=-10.0, limit_max_deg=10.0, excess_deg=2.4444390897569424),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=())}
+Group B completed 25/1440 intervals through t=1.0416667 s.
+Stopped at frame 27, t=1.0833333 s. ARTICULATED_TRACKING_FAILURE: frame 27, CoM displacement error 0.00180243969 m, interval angular momentum error 1.38785712 kg*m^2/s (limit 1.35909053)
+
+Only 25 paired intervals are available. The 60-second comparison is incomplete.
+Statistics use the recorded domains shown in statistics.json. Blank time spans have no samples.
