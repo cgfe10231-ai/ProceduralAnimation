@@ -1,0 +1,38 @@
+{
+  "task": "7D-4",
+  "frozen_head": "c9698096ff412286e8d0366f81f0c6adc8a08ccd",
+  "intervals_requested": 1440,
+  "fps": 24,
+  "friction": 0.65,
+  "common_intervals": 0,
+  "groups": {
+    "A": {
+      "runs": 1,
+      "completed_intervals": 0,
+      "last_seconds": 0.0,
+      "completed": false,
+      "failure": {
+        "frame": 2,
+        "seconds": 0.041666666666666664,
+        "formula": "H_bar_cmd, coupled joint constraints, finite IK reconstruction and ROM",
+        "reason": "'Euler' object is not subscriptable"
+      },
+      "available_interval_statistics": {},
+      "paired_interval_statistics": {}
+    },
+    "B": {
+      "runs": 1,
+      "completed_intervals": 0,
+      "last_seconds": 0.0,
+      "completed": false,
+      "failure": {
+        "frame": 2,
+        "seconds": 0.041666666666666664,
+        "formula": "H_bar_cmd, coupled joint constraints, finite IK reconstruction and ROM",
+        "reason": "'Euler' object is not subscriptable"
+      },
+      "available_interval_statistics": {},
+      "paired_interval_statistics": {}
+    }
+  }
+}

@@ -1,0 +1,23 @@
+TASK 7D-4 | Pure mathematical A/B comparison
+Frozen production commit c9698096ff412286e8d0366f81f0c6adc8a08ccd
+19 bones, 15 segments, 63 generalized coordinates, 24 Hz, 60 s, Coulomb μ=0.65.
+Both groups use the existing planned_frame intent, model, analytic playground foot contacts,
+force solver, dynamics step, production actuation basis, and finite IK geometry.
+Root and pelvis start at the first authored pose with zero rates. The geometry is reconstructed
+from the frozen rig specification using SciPy/NumPy arithmetic in a standalone Python process.
+Recorded H is evaluated from the reconstructed pose with segment velocities J(q) q_dot.
+Generalized rates use the completed interval's finite SO(3) displacement evaluated at its end.
+The production predictor retains its finite-difference interval and endpoint-estimate semantics.
+H_star is initialized once and integrates the admitted solver's actual torque at each interval.
+B uses k=1, rotation PD (25,8), translation PD (16,6) in the allowed actuation basis.
+The B null space includes existing native control constraints along with contact, CoM and CMM.
+Contact, ROM and linear residuals are validity diagnostics. All statistics retain separate units.
+This experiment models IK geometry in Python. It contains no Blender execution measurements.
+
+Group A completed 0/1440 intervals through t=0 s.
+Stopped at frame 2, t=0.041666667 s. 'Euler' object is not subscriptable
+Group B completed 0/1440 intervals through t=0 s.
+Stopped at frame 2, t=0.041666667 s. 'Euler' object is not subscriptable
+
+Only 0 paired intervals are available. The 60-second comparison is incomplete.
+Statistics use the recorded domains shown in statistics.json. Blank time spans have no samples.

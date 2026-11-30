@@ -1,0 +1,27 @@
+{
+  "branch": "task/7d-5",
+  "head": "c9698096ff412286e8d0366f81f0c6adc8a08ccd",
+  "interpreter": "C:\\Users\\64701\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+  "runtime": "3.14.3 (tags/v3.14.3:323c59a, Feb  3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]",
+  "argv": [
+    "docs/evidence/7d-5/math_comparison_7d4/experiment.py",
+    "--out",
+    "docs/evidence/7d-5/math_comparison_7d4/run"
+  ],
+  "groups": [
+    "A",
+    "B"
+  ],
+  "dt": 0.041666666666666664,
+  "interval_count": 1440,
+  "friction": 0.65,
+  "momentum_k": 1,
+  "translation_gains": [
+    16,
+    6
+  ],
+  "rotation_gains": [
+    25,
+    8
+  ]
+}

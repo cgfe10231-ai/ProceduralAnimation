@@ -1,0 +1,9 @@
+Process exit code: 1
+Group A launches: 1
+Group B launches: 1
+First failed target frame: 2 (1/24 s) for both groups
+Completed intervals: A 0/1440, B 0/1440
+
+The contact-force and forward-dynamics output for the attempted interval is in each failure JSON under inputs.step. Both groups stopped in the common planning-reference lookup at kinematic_bridge.py:1238. The experiment's Euler adapter implements iteration but lacks indexed access for target[i]. This prevented evaluation of either group's finite candidate and occurred before application of B's new feedback. The stored formula field identifies the enclosing stage.
+
+The two zero-byte JSONL files record that no interval was committed. There are no error curves or statistical comparisons. The original experiment script and raw failure records are preserved. No rerun was executed.
