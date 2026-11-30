@@ -4,9 +4,7 @@ Generates a 204-frame (8.5s @ 24 FPS) continuous locomotion sequence:
   Idle Stand -> Start -> Accelerate -> Steady Walk -> Decelerate -> Stop Stand
 
 Key Properties:
-- Reuses Task 4C two-bone leg IK (`FootIK.L/R`, `KneePole.L/R`), Task 4D support-foot
-  locking (`lock_foot_contact`, `unlock_foot_contact`, `evaluate_foot_support`,
-  `move_character_root_with_support`), and Task 5A/5B gait & upper-body coordination.
+- Uses the existing kinematic Bridge for support, swing IK, and upper-body FK.
 - Drives `CharacterRoot` forward (+Y) via a C1-smooth analytical velocity profile `v(tau)`
   that starts at 0.0 m/s, accelerates smoothly to `target_speed = 0.24 m/s`, maintains
   constant speed across 3 steady steps, decelerates smoothly back to 0.0 m/s, and holds 0.0 m/s.
@@ -19,30 +17,23 @@ Key Properties:
 """
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import bpy
-from mathutils import Vector
 
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
 from src.motion.forward_walk import compute_forward_swing_point
-from src.motion.walk_cycle import _clear_existing_animation_data, _keyframe_walk_frame
-from src.rig.foot_contact import (
-    evaluate_foot_support,
-    lock_foot_contact,
-    move_character_root_with_support,
-    unlock_foot_contact,
-)
+from src.motion.walk_cycle import _clear_existing_animation_data
+from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     _resolve_armature,
     reset_leg_ik,
-    set_foot_ik_target,
     setup_leg_ik,
 )
-from src.rig.pose import reset_pose, set_bone_location, set_bone_rotation
+from src.rig.pose import reset_pose
 
 
 def _smoothstep01(x: float) -> float:
@@ -242,7 +233,6 @@ def _evaluate_gait_phase_and_envelopes(
 
 
 def _apply_start_stop_upper_body_pose(
-    arm: bpy.types.Object,
     config: PipelineConfig,
     u: float,
     gait_amp: float,
@@ -250,12 +240,8 @@ def _apply_start_stop_upper_body_pose(
     trans_drop: float,
     trans_lean_deg: float,
     prep_shift_x: float = 0.0,
-) -> Tuple[float, float, float, float]:
-    """Apply existing pelvis/spine/neck/head/arm control logic scaled by `gait_amp` and
-    parameterized start/stop transition adjustments.
-
-    Returns (pelvis_dz, torso_world_pitch_deg, arm_l_rx, arm_r_rx).
-    """
+) -> Tuple[dict, float, float, float, float]:
+    """Compute axial and arm targets and the historical posture report values."""
     theta = 2.0 * math.pi * u
     sin_t = math.sin(theta)
     cos_2t = math.cos(2.0 * theta)
@@ -267,12 +253,10 @@ def _apply_start_stop_upper_body_pose(
         - config.walk_pelvis_bob_amp * cos_2t * gait_amp
         + trans_drop
     )
-    set_bone_location(arm, "pelvis", (pelvis_dx, pelvis_dz, 0.0), update=False)
 
     pelvis_rx = (-1.5 * crouch_env) + (1.0 * cos_2t * gait_amp)
     pelvis_ry = config.walk_pelvis_yaw_deg * sin_t * gait_amp
     pelvis_rz = config.walk_pelvis_roll_deg * sin_t * gait_amp
-    set_bone_rotation(arm, "pelvis", (pelvis_rx, pelvis_ry, pelvis_rz), update=False)
 
     spine_rx = (
         -config.walk_torso_lean_deg * gait_amp
@@ -281,23 +265,11 @@ def _apply_start_stop_upper_body_pose(
     )
     spine_ry = -config.walk_torso_yaw_deg * sin_t * gait_amp
     spine_rz = -0.6 * pelvis_rz
-    set_bone_rotation(arm, "spine", (spine_rx, spine_ry, spine_rz), update=False)
 
     total_rx = pelvis_rx + spine_rx
     total_ry = pelvis_ry + spine_ry
     total_rz = pelvis_rz + spine_rz
-    set_bone_rotation(
-        arm,
-        "neck",
-        (-0.45 * total_rx, -0.45 * total_ry, -0.45 * total_rz),
-        update=False,
-    )
-    set_bone_rotation(
-        arm,
-        "head",
-        (-0.45 * total_rx, -0.45 * total_ry, -0.45 * total_rz),
-        update=False,
-    )
+    head_rotation = (-0.45 * total_rx, -0.45 * total_ry, -0.45 * total_rz)
 
     arm_l_rx = config.walk_arm_swing_deg * sin_t * gait_amp
     arm_r_rx = -config.walk_arm_swing_deg * sin_t * gait_amp
@@ -310,13 +282,21 @@ def _apply_start_stop_upper_body_pose(
         + config.walk_elbow_swing_deg * max(0.0, -sin_t) * gait_amp
     )
 
-    set_bone_rotation(arm, "upper_arm.L", (arm_l_rx, 0.0, -4.0), update=False)
-    set_bone_rotation(arm, "forearm.L", (elbow_l_rx, 0.0, 0.0), update=False)
-    set_bone_rotation(arm, "upper_arm.R", (arm_r_rx, 0.0, 4.0), update=False)
-    set_bone_rotation(arm, "forearm.R", (elbow_r_rx, 0.0, 0.0), update=True)
-
+    posture = {
+        "pelvis_location": (pelvis_dx, pelvis_dz, 0.0),
+        "pelvis_rotation_deg": (pelvis_rx, pelvis_ry, pelvis_rz),
+        "spine_rotation_deg": (spine_rx, spine_ry, spine_rz),
+        "neck_rotation_deg": head_rotation,
+        "head_rotation_deg": head_rotation,
+        "fk_joint_rotations_deg": {
+            "upper_arm.L": (arm_l_rx, 0.0, -4.0),
+            "forearm.L": (elbow_l_rx, 0.0, 0.0),
+            "upper_arm.R": (arm_r_rx, 0.0, 4.0),
+            "forearm.R": (elbow_r_rx, 0.0, 0.0),
+        },
+    }
     torso_pitch_deg = -(pelvis_rx + spine_rx)
-    return pelvis_dz, torso_pitch_deg, arm_l_rx, arm_r_rx
+    return posture, pelvis_dz, torso_pitch_deg, arm_l_rx, arm_r_rx
 
 
 def generate_start_stop_walk(
@@ -324,6 +304,8 @@ def generate_start_stop_walk(
     armature_obj: Optional[bpy.types.Object] = None,
 ) -> dict:
     """Generate and keyframe the 204-frame start -> accelerate -> steady -> decelerate -> stop sequence."""
+    from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget
+
     arm = _resolve_armature(armature_obj)
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
     if root_obj is None:
@@ -336,13 +318,11 @@ def generate_start_stop_walk(
     scene.frame_end = total_frames
 
     start_x, start_y, start_z = character_start_location(config)
-    root_obj.location = Vector((start_x, start_y, start_z))
-    root_obj.rotation_euler = (0.0, 0.0, 0.0)
-
     reset_pose(arm)
     setup_leg_ik(arm)
     reset_leg_ik(arm)
     _clear_existing_animation_data(arm)
+    executor = KinematicBridgeExecutor(armature_obj=arm, root_obj=root_obj, default_fps=config.fps)
 
     schedule = build_step_schedule(config, start_y)
     t_s = config.start_stop_stand_start_frames  # 12
@@ -374,9 +354,7 @@ def generate_start_stop_walk(
         if 6 <= tau <= 18:
             prep_shift_x = -0.008 * _smooth_bell01((tau - 6) / 12.0)
 
-        move_character_root_with_support(arm, root_world)
-        pelvis_dz, torso_lean, arm_l_rx, arm_r_rx = _apply_start_stop_upper_body_pose(
-            arm,
+        posture, pelvis_dz, torso_lean, arm_l_rx, arm_r_rx = _apply_start_stop_upper_body_pose(
             config,
             u=u,
             gait_amp=gait_amp,
@@ -386,100 +364,51 @@ def generate_start_stop_walk(
             prep_shift_x=prep_shift_x,
         )
 
-        if tau < t_s:
-            # Phase 1: Initial Idle Stand (both feet locked side-by-side at start_y)
-            if tau == 0:
-                state_l = lock_foot_contact(
-                    arm,
-                    "L",
-                    contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                state_r = lock_foot_contact(
-                    arm,
-                    "R",
-                    contact_world_xyz=(start_x + HIP_X_OFFSET, start_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-            else:
-                state_l = evaluate_foot_support(arm, "L")
-                state_r = evaluate_foot_support(arm, "R")
+        if tau < t_s or tau >= t_d:
+            stance_y = start_y if tau < t_s else stop_y
+            y_swing, z_lift = stance_y, 0.0
             phase_l, phase_r = "stance", "stance"
-            step_idx = -1
-
-        elif tau >= t_d:
-            # Phase 5: Final Stop Stand (both feet locked side-by-side at stop_y)
-            if tau == t_d:
-                state_l = lock_foot_contact(
-                    arm,
-                    "L",
-                    contact_world_xyz=(start_x - HIP_X_OFFSET, stop_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                state_r = lock_foot_contact(
-                    arm,
-                    "R",
-                    contact_world_xyz=(start_x + HIP_X_OFFSET, stop_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-            else:
-                state_l = evaluate_foot_support(arm, "L")
-                state_r = evaluate_foot_support(arm, "R")
-            phase_l, phase_r = "stance", "stance"
-            step_idx = len(schedule)
-
+            step_idx = -1 if tau < t_s else len(schedule)
         else:
-            # Phases 2..4: Active locomotion steps k = 0..6
             assert active_step is not None
+            stance_y = active_step["stance_y"]
             step_idx = active_step["k"]
             s = (tau - active_step["tau_start"]) / float(active_step["duration_frames"])
             y_swing, z_lift = compute_forward_swing_point(
-                active_step["swing_y_start"],
-                active_step["swing_y_end"],
-                s,
-                active_step["step_height"],
+                active_step["swing_y_start"], active_step["swing_y_end"], s, active_step["step_height"],
             )
-
             if active_step["stance_side"] == "L":
-                if tau == active_step["tau_start"]:
-                    state_l = lock_foot_contact(
-                        arm,
-                        "L",
-                        contact_world_xyz=(start_x - HIP_X_OFFSET, active_step["stance_y"], 0.0),
-                        target_rotation_deg=(0.0, 0.0, 0.0),
-                    )
-                else:
-                    state_l = evaluate_foot_support(arm, "L")
-
-                unlock_foot_contact(arm, "R", reparent_to_root=False)
-                set_foot_ik_target(
-                    arm,
-                    "R",
-                    (start_x + HIP_X_OFFSET, y_swing, start_z + ANKLE_REST_Z + z_lift),
-                    foot_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                state_r = evaluate_foot_support(arm, "R")
                 phase_l, phase_r = "stance", "swing"
             else:
-                if tau == active_step["tau_start"]:
-                    state_r = lock_foot_contact(
-                        arm,
-                        "R",
-                        contact_world_xyz=(start_x + HIP_X_OFFSET, active_step["stance_y"], 0.0),
-                        target_rotation_deg=(0.0, 0.0, 0.0),
-                    )
-                else:
-                    state_r = evaluate_foot_support(arm, "R")
-
-                unlock_foot_contact(arm, "L", reparent_to_root=False)
-                set_foot_ik_target(
-                    arm,
-                    "L",
-                    (start_x - HIP_X_OFFSET, y_swing, start_z + ANKLE_REST_Z + z_lift),
-                    foot_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                state_l = evaluate_foot_support(arm, "L")
                 phase_l, phase_r = "swing", "stance"
+
+        foot_targets = {}
+        for side, x, phase in (
+            ("L", start_x - HIP_X_OFFSET, phase_l),
+            ("R", start_x + HIP_X_OFFSET, phase_r),
+        ):
+            stance = phase == "stance"
+            world_xyz = ((x, stance_y, ANKLE_REST_Z) if stance
+                         else (x, y_swing, start_z + ANKLE_REST_Z + z_lift))
+            foot_targets[side] = PlannedFootTarget(world_xyz, is_locked=stance, contact_intent=stance)
+
+        planned = KinematicPlannedPose(
+            frame=frame,
+            time_seconds=tau / config.fps,
+            root_position=root_world,
+            root_orientation_quat_world=(1.0, 0.0, 0.0, 0.0),
+            speed_mps=speed_mps,
+            foot_L=foot_targets["L"],
+            foot_R=foot_targets["R"],
+            active_step_index=step_idx,
+            gait_phase=u,
+            **posture,
+        )
+        result = executor.execute_frame(planned)
+        if not result.success:
+            raise RuntimeError(f"Start-stop walk failed at frame {frame}: {result.unmet_constraints!r}")
+        state_l = get_foot_support_state(arm, "L")
+        state_r = get_foot_support_state(arm, "R")
 
         if not state_l["is_reachable"] or not state_l["strictly_in_reach"]:
             unreachable_events.append({
@@ -495,8 +424,6 @@ def generate_start_stop_walk(
                 "phase": phase_r,
                 "dist": round(state_r["hip_to_target_dist"], 5),
             })
-
-        _keyframe_walk_frame(arm, root_obj, frame)
 
         frame_records.append({
             "frame": frame,

@@ -77,13 +77,11 @@ try:
     )
     from src.motion.run_cycle import (
         RunAction,
-        apply_run_upper_body_pose,
         compute_run_swing_point,
         run_task6b_via_motion_framework,
     )
     from src.motion.sprint_brake import (
         SprintBrakeAction,
-        apply_brake_pose,
         evaluate_brake_root_kinematics,
         run_task6d_via_motion_framework,
     )
@@ -219,7 +217,6 @@ __all__ = [
     "build_sprint_schedule",
     "evaluate_sprint_root_kinematics",
     "evaluate_brake_root_kinematics",
-    "apply_brake_pose",
     "run_task6c_via_motion_framework",
     "run_task6d_via_motion_framework",
     "MotionPlanner",
@@ -227,7 +224,6 @@ __all__ = [
     "run_task5c_via_motion_framework",
     "run_task6b_via_motion_framework",
     "compute_run_swing_point",
-    "apply_run_upper_body_pose",
     "forward_unit_vector_from_yaw",
     "right_unit_vector_from_yaw",
     "world_to_root_local_vector",

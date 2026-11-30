@@ -14,8 +14,8 @@ Establishes the minimal, modular architecture required to chain and compose proc
 
 3. Explicit Responsibility Boundaries:
    - `EnvironmentQuery`: Ground height, surface normal, and future obstacle geometry queries.
-   - `ContactConstraintAdapter`: Bridges `MotionState.contacts` with low-level IK & foot locking (`src/rig/foot_contact.py`).
-   - `BlenderPoseApplicator`: Applies bone pose transforms, swing IK targets, and keyframes (`src/rig/pose.py`, `src/rig/ik.py`, `src/motion/walk_cycle.py`).
+   - `ContactConstraintAdapter`: Reads existing foot support for `MotionState.contacts`.
+   - `BlenderPoseApplicator`: Retains armature, Root, and configuration references for the runtime context.
    - `MotionAction`: Composable action interface (`initial_state -> trajectory + final_state`) independent of hardcoded start frames.
    - `MotionPlanner`: Sequences and executes one or more `MotionAction` instances, threading `MotionState` across action boundaries.
    - `StartStopWalkAction`: Thin adapter wrapping the verified Task 5C start-accelerate-walk-decelerate-stop generator (`src/motion/start_stop_walk.py`).
@@ -35,7 +35,6 @@ from src.character.builder import character_start_location
 from src.config import PipelineConfig
 from src.motion.forward_walk import compute_forward_swing_point
 from src.motion.start_stop_walk import (
-    _apply_start_stop_upper_body_pose,
     _evaluate_gait_phase_and_envelopes,
     _smooth_bell01,
     build_step_schedule,
@@ -46,19 +45,13 @@ from src.motion.upper_limb_trajectory import (
     evaluate_upper_limb_sequence_at_time,
     validate_upper_limb_segment_sequence,
 )
-from src.motion.walk_cycle import _clear_existing_animation_data, _keyframe_walk_frame
-from src.rig.foot_contact import (
-    evaluate_foot_support,
-    lock_foot_contact,
-    move_character_root_with_support,
-    unlock_foot_contact,
-)
+from src.motion.walk_cycle import _clear_existing_animation_data
+from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     _resolve_armature,
     reset_leg_ik,
-    set_foot_ik_target,
     setup_leg_ik,
 )
 from src.rig.pose import reset_pose
@@ -346,51 +339,15 @@ from src.scene.environment_query import (
 
 
 class ContactConstraintAdapter:
-    """Responsibility layer mediating between `MotionState.contacts` and Blender's
-    low-level IK / foot-contact constraint system (`src/rig/foot_contact.py`).
-    """
+    """Read existing foot support and convert it to the motion contact data contract."""
 
     def __init__(self, armature_obj: bpy.types.Object, environment: EnvironmentQuery) -> None:
         self.armature_obj = armature_obj
         self.environment = environment
 
-    def move_root_preserving_locks(self, root_world_xyz: Tuple[float, float, float]) -> None:
-        """Move `CharacterRoot` to `root_world_xyz` while keeping locked support feet pinned in World Space."""
-        move_character_root_with_support(self.armature_obj, root_world_xyz)
-
-    def lock_foot(
-        self,
-        side: str,
-        contact_world_xyz: Tuple[float, float, float],
-        target_rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0),
-    ) -> Tuple[Dict[str, Any], ContactPointState]:
-        raw = lock_foot_contact(
-            self.armature_obj,
-            side,
-            contact_world_xyz=contact_world_xyz,
-            target_rotation_deg=target_rotation_deg,
-        )
-        return raw, self._raw_to_contact_point(side, "stance", raw)
-
     def evaluate_locked_foot(self, side: str) -> Tuple[Dict[str, Any], ContactPointState]:
-        raw = evaluate_foot_support(self.armature_obj, side)
+        raw = get_foot_support_state(self.armature_obj, side)
         return raw, self._raw_to_contact_point(side, "stance", raw)
-
-    def set_swing_foot_target(
-        self,
-        side: str,
-        ankle_world_xyz: Tuple[float, float, float],
-        foot_rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0),
-    ) -> Tuple[Dict[str, Any], ContactPointState]:
-        unlock_foot_contact(self.armature_obj, side, reparent_to_root=False)
-        set_foot_ik_target(
-            self.armature_obj,
-            side,
-            ankle_world_xyz,
-            foot_rotation_deg=foot_rotation_deg,
-        )
-        raw = evaluate_foot_support(self.armature_obj, side)
-        return raw, self._raw_to_contact_point(side, "swing", raw)
 
     def _raw_to_contact_point(
         self,
@@ -418,35 +375,12 @@ class ContactConstraintAdapter:
 
 
 class BlenderPoseApplicator:
-    """Responsibility layer encapsulating Blender pose transforms and keyframing."""
+    """Keep the rig and configuration references used by the motion runtime context."""
 
     def __init__(self, armature_obj: bpy.types.Object, root_obj: bpy.types.Object, config: PipelineConfig) -> None:
         self.armature_obj = armature_obj
         self.root_obj = root_obj
         self.config = config
-
-    def apply_upper_body_locomotion_pose(
-        self,
-        u: float,
-        gait_amp: float,
-        crouch_env: float,
-        trans_drop: float,
-        trans_lean_deg: float,
-        prep_shift_x: float = 0.0,
-    ) -> Tuple[float, float, float, float]:
-        return _apply_start_stop_upper_body_pose(
-            self.armature_obj,
-            self.config,
-            u=u,
-            gait_amp=gait_amp,
-            crouch_env=crouch_env,
-            trans_drop=trans_drop,
-            trans_lean_deg=trans_lean_deg,
-            prep_shift_x=prep_shift_x,
-        )
-
-    def keyframe_current_frame(self, frame: int) -> None:
-        _keyframe_walk_frame(self.armature_obj, self.root_obj, frame)
 
 
 _UNSET = object()

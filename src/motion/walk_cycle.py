@@ -1,9 +1,7 @@
 """Procedural in-place humanoid walk cycle generator (Task 5A).
 
-Generates a 48-frame (2.0s @ 24 FPS) seamless in-place walk cycle on the 19-bone
-CharacterArmature using existing Task 4C two-bone leg IK (`FootIK.L/R`, `KneePole.L/R`)
-and Task 4D support-foot locking (`lock_foot_contact`, `unlock_foot_contact`,
-`evaluate_foot_support`).
+Generates a 48-frame (2.0s @ 24 FPS) seamless in-place walk cycle through the
+existing kinematic Bridge, whole-body control, and native leg IK.
 
 Coordinate & Gait Conventions:
 - World: Z-up, ground top at Z=0.0m, CharacterRoot fixed at (0.0, -8.0, 0.0), forward = +Y.
@@ -19,30 +17,23 @@ Coordinate & Gait Conventions:
 """
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import bpy
-from mathutils import Vector
 
-from src.character.builder import character_start_location, world_min_z
+from src.character.builder import character_start_location
 from src.config import PipelineConfig
-from src.rig.foot_contact import (
-    evaluate_foot_support,
-    lock_foot_contact,
-    unlock_foot_contact,
-)
+from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
     _resolve_armature,
-    get_leg_ik_state,
     reset_leg_ik,
-    set_foot_ik_target,
     setup_leg_ik,
 )
-from src.rig.pose import reset_pose, set_bone_location, set_bone_rotation
+from src.rig.pose import reset_pose
 
 
 def compute_swing_trajectory(
@@ -82,57 +73,13 @@ def _clear_existing_animation_data(arm_obj: bpy.types.Object) -> None:
             obj.animation_data_clear()
 
 
-def _keyframe_walk_frame(
-    arm_obj: bpy.types.Object,
-    root_obj: bpy.types.Object,
-    frame: int,
-) -> None:
-    """Insert Blender keyframes on CharacterRoot, IK/Pole targets, and PoseBones."""
-    root_obj.keyframe_insert(data_path="location", frame=frame)
-    root_obj.keyframe_insert(data_path="rotation_euler", frame=frame)
-
-    for side in ("L", "R"):
-        ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
-        pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
-        ik_obj.keyframe_insert(data_path="location", frame=frame)
-        ik_obj.keyframe_insert(data_path="rotation_euler", frame=frame)
-        if "is_locked" in ik_obj:
-            ik_obj.keyframe_insert(data_path='["is_locked"]', frame=frame)
-        pole_obj.keyframe_insert(data_path="location", frame=frame)
-
-    animated_bones = (
-        "root",
-        "pelvis",
-        "spine",
-        "neck",
-        "head",
-        "shoulder.L",
-        "upper_arm.L",
-        "forearm.L",
-        "hand.L",
-        "shoulder.R",
-        "upper_arm.R",
-        "forearm.R",
-        "hand.R",
-        "thigh.L",
-        "shin.L",
-        "foot.L",
-        "thigh.R",
-        "shin.R",
-        "foot.R",
-    )
-    for bone_name in animated_bones:
-        pbone = arm_obj.pose.bones.get(bone_name)
-        if pbone is not None:
-            pbone.keyframe_insert(data_path="location", frame=frame)
-            pbone.keyframe_insert(data_path="rotation_euler", frame=frame)
-
-
 def generate_walk_cycle(
     config: PipelineConfig,
     armature_obj: Optional[bpy.types.Object] = None,
 ) -> dict:
     """Generate and keyframe a 48-frame in-place procedural walk cycle."""
+    from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget
+
     arm = _resolve_armature(armature_obj)
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
     if root_obj is None:
@@ -145,17 +92,11 @@ def generate_walk_cycle(
     scene.frame_end = cycle_frames
 
     start_x, start_y, start_z = character_start_location(config)
-    root_obj.location = Vector((start_x, start_y, start_z))
-    root_obj.rotation_euler = (0.0, 0.0, 0.0)
-
     reset_pose(arm)
     setup_leg_ik(arm)
     reset_leg_ik(arm)
     _clear_existing_animation_data(arm)
-
-    # Keep FootIK and KneePole in unified World Space across all frames so F-Curves never mix parent spaces
-    lock_foot_contact(arm, "L", contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0))
-    lock_foot_contact(arm, "R", contact_world_xyz=(start_x + HIP_X_OFFSET, start_y, 0.0))
+    executor = KinematicBridgeExecutor(armature_obj=arm, root_obj=root_obj, default_fps=config.fps)
 
     frame_records: List[dict] = []
     unreachable_events: List[dict] = []
@@ -168,43 +109,25 @@ def generate_walk_cycle(
         sin_t = math.sin(theta)
         cos_2t = math.cos(2.0 * theta)
 
-        # Keep CharacterRoot strictly stationary at start waypoint
-        root_obj.location = Vector((start_x, start_y, start_z))
-        root_obj.rotation_euler = (0.0, 0.0, 0.0)
-
         # 1. Pelvis translation & rotation
         # Remember: for vertical axial bones (`pelvis`), local +X = World +X, local +Y = World +Z, local +Z = World -Y
         pelvis_dx = -config.walk_pelvis_sway_amp * sin_t
         pelvis_dz = config.walk_pelvis_crouch - config.walk_pelvis_bob_amp * cos_2t
-        set_bone_location(arm, "pelvis", (pelvis_dx, pelvis_dz, 0.0), update=False)
 
         pelvis_rx = -1.5 + 1.0 * cos_2t  # Subtle forward pitch oscillation
         pelvis_ry = config.walk_pelvis_yaw_deg * sin_t
         pelvis_rz = config.walk_pelvis_roll_deg * sin_t
-        set_bone_rotation(arm, "pelvis", (pelvis_rx, pelvis_ry, pelvis_rz), update=False)
 
         # 2. Spine counter-rotation & subtle forward lean
         spine_rx = -config.walk_torso_lean_deg - 0.8 * cos_2t
         spine_ry = -config.walk_torso_yaw_deg * sin_t
         spine_rz = -0.6 * pelvis_rz
-        set_bone_rotation(arm, "spine", (spine_rx, spine_ry, spine_rz), update=False)
 
         # 3. Neck & Head stabilization (counter-rotating to keep head level and steady)
         total_body_rx = pelvis_rx + spine_rx
         total_body_ry = pelvis_ry + spine_ry
         total_body_rz = pelvis_rz + spine_rz
-        set_bone_rotation(
-            arm,
-            "neck",
-            (-0.45 * total_body_rx, -0.45 * total_body_ry, -0.45 * total_body_rz),
-            update=False,
-        )
-        set_bone_rotation(
-            arm,
-            "head",
-            (-0.45 * total_body_rx, -0.45 * total_body_ry, -0.45 * total_body_rz),
-            update=False,
-        )
+        head_rotation = (-0.45 * total_body_rx, -0.45 * total_body_ry, -0.45 * total_body_rz)
 
         # 4. Contra-lateral Arm Swing:
         # u in (0.0, 0.5) => sin_t > 0 => Right leg swings forward (+Y), so Left arm swings forward (+X rot)
@@ -214,71 +137,61 @@ def generate_walk_cycle(
         elbow_l_rx = config.walk_elbow_base_deg + config.walk_elbow_swing_deg * max(0.0, sin_t)
         elbow_r_rx = config.walk_elbow_base_deg + config.walk_elbow_swing_deg * max(0.0, -sin_t)
 
-        set_bone_rotation(arm, "upper_arm.L", (arm_l_rx, 0.0, -4.0), update=False)
-        set_bone_rotation(arm, "forearm.L", (elbow_l_rx, 0.0, 0.0), update=False)
-        set_bone_rotation(arm, "upper_arm.R", (arm_r_rx, 0.0, 4.0), update=False)
-        set_bone_rotation(arm, "forearm.R", (elbow_r_rx, 0.0, 0.0), update=True)
-
-        # 5. Leg Stance & Swing control via Task 4D Foot Contact + Task 4C IK
-        if u <= 0.5:
-            # Left leg is in Stance Phase (locked at frame 1, evaluated across frames 2..25)
-            if frame == 1 or frame == cycle_frames + 1:
-                state_l = lock_foot_contact(
-                    arm,
-                    "L",
-                    contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-            else:
-                state_l = evaluate_foot_support(arm, "L")
-
-            if u == 0.0 or abs(u - 0.5) < 1e-6:
-                state_r = lock_foot_contact(
-                    arm,
-                    "R",
-                    contact_world_xyz=(start_x + HIP_X_OFFSET, start_y, 0.0),
-                    target_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                phase_r = "stance"
-            else:
-                swing_s_r = u / 0.5
-                y_off_r, z_lift_r = compute_swing_trajectory(
-                    swing_s_r, config.walk_step_length, config.walk_step_height
-                )
-                unlock_foot_contact(arm, "R", reparent_to_root=False)
-                set_foot_ik_target(
-                    arm,
-                    "R",
-                    (start_x + HIP_X_OFFSET, start_y + y_off_r, start_z + ANKLE_REST_Z + z_lift_r),
-                    foot_rotation_deg=(0.0, 0.0, 0.0),
-                )
-                state_r = evaluate_foot_support(arm, "R")
-                phase_r = "swing"
-            phase_l = "stance"
-        else:
-            # Right leg is in Stance Phase (locked at frame 25, evaluated across frames 26..48)
-            state_r = evaluate_foot_support(arm, "R")
-            swing_s_l = (u - 0.5) / 0.5
+        phase_l = "stance" if u <= 0.5 else "swing"
+        phase_r = "swing" if 0.0 < u < 0.5 and abs(u - 0.5) >= 1e-6 else "stance"
+        y_off_l, z_lift_l = (0.0, 0.0)
+        y_off_r, z_lift_r = (0.0, 0.0)
+        if phase_l == "swing":
             y_off_l, z_lift_l = compute_swing_trajectory(
-                swing_s_l, config.walk_step_length, config.walk_step_height
+                (u - 0.5) / 0.5, config.walk_step_length, config.walk_step_height,
             )
-            unlock_foot_contact(arm, "L", reparent_to_root=False)
-            set_foot_ik_target(
-                arm,
-                "L",
-                (start_x - HIP_X_OFFSET, start_y + y_off_l, start_z + ANKLE_REST_Z + z_lift_l),
-                foot_rotation_deg=(0.0, 0.0, 0.0),
+        if phase_r == "swing":
+            y_off_r, z_lift_r = compute_swing_trajectory(
+                u / 0.5, config.walk_step_length, config.walk_step_height,
             )
-            state_l = evaluate_foot_support(arm, "L")
-            phase_l = "swing"
-            phase_r = "stance"
+
+        foot_targets = {}
+        for side, x, phase, y_offset, lift in (
+            ("L", start_x - HIP_X_OFFSET, phase_l, y_off_l, z_lift_l),
+            ("R", start_x + HIP_X_OFFSET, phase_r, y_off_r, z_lift_r),
+        ):
+            stance = phase == "stance"
+            foot_targets[side] = PlannedFootTarget(
+                (x, start_y + y_offset, ANKLE_REST_Z if stance else start_z + ANKLE_REST_Z + lift),
+                is_locked=stance,
+                contact_intent=stance,
+            )
+
+        planned = KinematicPlannedPose(
+            frame=frame,
+            time_seconds=(frame - 1) / config.fps,
+            root_position=(start_x, start_y, start_z),
+            root_orientation_quat_world=(1.0, 0.0, 0.0, 0.0),
+            pelvis_location=(pelvis_dx, pelvis_dz, 0.0),
+            pelvis_rotation_deg=(pelvis_rx, pelvis_ry, pelvis_rz),
+            spine_rotation_deg=(spine_rx, spine_ry, spine_rz),
+            neck_rotation_deg=head_rotation,
+            head_rotation_deg=head_rotation,
+            foot_L=foot_targets["L"],
+            foot_R=foot_targets["R"],
+            fk_joint_rotations_deg={
+                "upper_arm.L": (arm_l_rx, 0.0, -4.0),
+                "forearm.L": (elbow_l_rx, 0.0, 0.0),
+                "upper_arm.R": (arm_r_rx, 0.0, 4.0),
+                "forearm.R": (elbow_r_rx, 0.0, 0.0),
+            },
+            gait_phase=u,
+        )
+        result = executor.execute_frame(planned)
+        if not result.success:
+            raise RuntimeError(f"Walk cycle failed at frame {frame}: {result.unmet_constraints!r}")
+        state_l = get_foot_support_state(arm, "L")
+        state_r = get_foot_support_state(arm, "R")
 
         if not state_l["is_reachable"]:
             unreachable_events.append({"frame": frame, "side": "L", "dist": state_l["hip_to_target_dist"]})
         if not state_r["is_reachable"]:
             unreachable_events.append({"frame": frame, "side": "R", "dist": state_r["hip_to_target_dist"]})
-
-        _keyframe_walk_frame(arm, root_obj, frame)
 
         if frame <= cycle_frames:
             frame_records.append({

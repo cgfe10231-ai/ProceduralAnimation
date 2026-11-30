@@ -42,7 +42,6 @@ from src.motion.kinematic_bridge import (
 )
 from src.motion.run_cycle import compute_run_swing_point
 from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, IK_TARGET_NAMES
-from src.rig.pose import set_bone_location, set_bone_rotation
 
 
 def _smoothstep01(x: float) -> float:
@@ -111,65 +110,6 @@ def build_sprint_schedule(config: PipelineConfig, start_y: float) -> List[dict]:
     for st in steps:
         st["cadence_steps_per_s"] = round(config.fps / float(st["duration_frames"]), 4)
     return steps
-
-
-def apply_sprint_pose(
-    arm: bpy.types.Object,
-    config: PipelineConfig,
-    tau: int,
-    u: float,
-    amp: float,
-) -> Tuple[float, float, float, float]:
-    """Pelvis crouch/bounce, forward lean, head stabilization and arm drive.
-
-    Returns `(pelvis_dz, torso_pitch_deg, arm_l_rx, arm_r_rx)`.
-    """
-    p = float(config.sprint_prep_frames)
-    a_f = float(config.sprint_accel_frames)
-    prep_prog = _smoothstep01(tau / p)
-    accel_prog = _smoothstep01((tau - p) / a_f)
-
-    crouch = _lerp(0.0, config.sprint_crouch_start, prep_prog)
-    crouch = _lerp(crouch, config.sprint_pelvis_base_z, accel_prog)
-    lean = _lerp(0.0, config.sprint_lean_start_deg, prep_prog)
-    lean = _lerp(lean, config.sprint_lean_sprint_deg, accel_prog)
-    lean_frac = lean / config.sprint_lean_start_deg
-
-    theta = 2.0 * math.pi * u
-    sin_t = math.sin(theta)
-    sin_2t = math.sin(2.0 * theta)
-    cos_2t = math.cos(2.0 * theta)
-
-    dz = crouch - config.sprint_pelvis_bounce_amp * amp * sin_2t
-    set_bone_location(arm, "pelvis", (-0.014 * amp * sin_t, dz, 0.0), update=False)
-
-    pelvis_rx = -3.0 * lean_frac - 1.2 * amp * cos_2t
-    pelvis_ry = 7.5 * amp * sin_t
-    pelvis_rz = 3.0 * amp * sin_t
-    set_bone_rotation(arm, "pelvis", (pelvis_rx, pelvis_ry, pelvis_rz), update=False)
-
-    spine_rx = -lean + 1.0 * amp * cos_2t
-    spine_ry = -9.5 * amp * sin_t
-    spine_rz = -0.6 * pelvis_rz
-    set_bone_rotation(arm, "spine", (spine_rx, spine_ry, spine_rz), update=False)
-
-    tot = (pelvis_rx + spine_rx, pelvis_ry + spine_ry, pelvis_rz + spine_rz)
-    for bone in ("neck", "head"):
-        set_bone_rotation(arm, bone, (-0.45 * tot[0], -0.45 * tot[1], -0.45 * tot[2]), update=False)
-
-    # Arms: cocked (L forward / R back) during set, driven contra-laterally once running.
-    cock = 18.0 * prep_prog * (1.0 - amp)
-    arm_l = config.sprint_arm_swing_deg * amp * sin_t + cock
-    arm_r = -config.sprint_arm_swing_deg * amp * sin_t - cock
-    elbow_base = config.run_elbow_base_deg * (0.4 * prep_prog + 0.6 * accel_prog)
-    elbow_l = elbow_base + config.run_elbow_swing_deg * amp * max(0.0, sin_t)
-    elbow_r = elbow_base + config.run_elbow_swing_deg * amp * max(0.0, -sin_t)
-    set_bone_rotation(arm, "upper_arm.L", (arm_l, 0.0, -5.0), update=False)
-    set_bone_rotation(arm, "forearm.L", (elbow_l, 0.0, 0.0), update=False)
-    set_bone_rotation(arm, "upper_arm.R", (arm_r, 0.0, 5.0), update=False)
-    set_bone_rotation(arm, "forearm.R", (elbow_r, 0.0, 0.0), update=True)
-
-    return dz, -(pelvis_rx + spine_rx), arm_l, arm_r
 
 
 STAGE_TO_MODE: Dict[str, MotionMode] = {

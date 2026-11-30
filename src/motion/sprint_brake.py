@@ -5,7 +5,7 @@ Sequence: steady sprint handoff -> active deceleration reaction -> continuous br
 
 Design:
 - Fully integrated with the Task 6A unified motion framework (`MotionState`, `MotionAction`, `MotionPlanner`),
-  reusing `ContactConstraintAdapter`, `BlenderPoseApplicator`, two-bone leg IK, and Task 6B swing trajectory.
+  reusing the kinematic Bridge, two-bone leg IK, and Task 6B swing trajectory.
 - Seamlessly inherits terminal momentum from Task 6C (`SprintStartAction`):
   root position, forward velocity (2.0 m/s), torso lean, pelvis cushion, and foot contacts.
 - Root kinematics:
@@ -52,7 +52,6 @@ from src.motion.kinematic_bridge import (
 )
 from src.motion.run_cycle import compute_run_swing_point
 from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, IK_TARGET_NAMES
-from src.rig.pose import set_bone_location, set_bone_rotation
 
 
 def _smoothstep01(x: float) -> float:
@@ -88,64 +87,6 @@ def evaluate_brake_root_kinematics(
         accel = 0.0
         disp = (0.5 * v0 / fps) * t_brake
     return disp, speed, accel
-
-
-def apply_brake_pose(
-    arm: bpy.types.Object,
-    config: PipelineConfig,
-    tau: int,
-    t_brake: int,
-    t_total: int,
-    speed_mps: float,
-    v0: float,
-) -> Tuple[float, float, float, float]:
-    """Apply biomechanical braking posture: pelvis cushion/rebound, torso inertial counter-lean, and arm settling.
-
-    Returns `(pelvis_dz, torso_pitch_deg, arm_l_rx, arm_r_rx)`.
-    """
-    x_total = min(1.0, tau / float(t_total))
-
-    # Pelvis cushion and rebound
-    if tau <= 14:
-        crouch = _lerp(-0.08038, -0.115, _smoothstep01(tau / 14.0))
-    else:
-        crouch = _lerp(-0.115, -0.010, _smoothstep01((tau - 14.0) / (t_total - 14.0)))
-
-    # Torso pitch: smoothly swings from forward sprint lean (+15.091 deg) to slight backward lean (-6.0 deg)
-    # to absorb forward momentum, then smoothly returns to upright (0.0 deg)
-    if tau <= 14:
-        torso_pitch = _lerp(15.091, -6.0, _smoothstep01(tau / 14.0))
-    elif tau <= t_brake:
-        torso_pitch = _lerp(-6.0, 0.0, _smoothstep01((tau - 14.0) / (t_brake - 14.0)))
-    else:
-        torso_pitch = 0.0
-
-    speed_factor = max(0.0, speed_mps / v0) if v0 > 1e-4 else 0.0
-
-    pelvis_dz = crouch
-    set_bone_location(arm, "pelvis", (0.0, pelvis_dz, 0.0), update=False)
-
-    pelvis_rx = -0.3 * torso_pitch
-    set_bone_rotation(arm, "pelvis", (pelvis_rx, 0.0, 0.0), update=False)
-
-    spine_rx = -0.7 * torso_pitch
-    set_bone_rotation(arm, "spine", (spine_rx, 0.0, 0.0), update=False)
-
-    for bone in ("neck", "head"):
-        set_bone_rotation(arm, bone, (0.5 * torso_pitch, 0.0, 0.0), update=False)
-
-    # Arms: contralateral swing damps with speed, settling into neutral rest
-    arm_swing = 18.0 * speed_factor * math.cos(math.pi * tau / 10.0)
-    arm_l = arm_swing
-    arm_r = -arm_swing
-    elbow = _lerp(config.run_elbow_base_deg, 10.0, _smoothstep01(x_total))
-
-    set_bone_rotation(arm, "upper_arm.L", (arm_l, 0.0, -5.0), update=False)
-    set_bone_rotation(arm, "forearm.L", (elbow, 0.0, 0.0), update=False)
-    set_bone_rotation(arm, "upper_arm.R", (arm_r, 0.0, 5.0), update=False)
-    set_bone_rotation(arm, "forearm.R", (elbow, 0.0, 0.0), update=True)
-
-    return pelvis_dz, torso_pitch, arm_l, arm_r
 
 
 class SprintBrakeAction(MotionAction):

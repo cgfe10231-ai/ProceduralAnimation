@@ -42,7 +42,6 @@ from src.motion.kinematic_bridge import (
     PlannedHandTarget,
 )
 from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET
-from src.rig.pose import set_bone_location, set_bone_rotation
 
 
 def compute_run_swing_point(
@@ -64,67 +63,6 @@ def compute_run_swing_point(
     world_y = y_start + alpha * (y_end - y_start)
     z_lift = step_height * (math.sin(math.pi * s) ** 1.35)
     return world_y, z_lift
-
-
-def apply_run_upper_body_pose(
-    arm: bpy.types.Object,
-    config: PipelineConfig,
-    u: float,
-) -> Tuple[float, float, float, float]:
-    """Apply running pelvis bounce/sway/rotation, forward-leaning torso counter-rotation,
-    head stabilization, and flexed contra-lateral arm drive for cycle phase `u` in `[0, 1)`.
-
-    Returns `(pelvis_dz, torso_world_pitch_deg, arm_l_rx, arm_r_rx)`.
-    """
-    theta = 2.0 * math.pi * u
-    sin_t = math.sin(theta)
-    sin_2t = math.sin(2.0 * theta)
-    cos_2t = math.cos(2.0 * theta)
-
-    # Vertical pelvis bounce: reaches minimum at mid-stance (u = 3/24, 15/24 => sin_2t = +1)
-    # and reaches maximum at mid-flight (u = 9/24, 21/24 => sin_2t = -1)
-    pelvis_dx = -config.run_pelvis_sway_amp * sin_t
-    pelvis_dz = config.run_pelvis_base_z - config.run_pelvis_bounce_amp * sin_2t
-    set_bone_location(arm, "pelvis", (pelvis_dx, pelvis_dz, 0.0), update=False)
-
-    pelvis_rx = -2.5 - 1.2 * cos_2t
-    pelvis_ry = config.run_pelvis_yaw_deg * sin_t
-    pelvis_rz = config.run_pelvis_roll_deg * sin_t
-    set_bone_rotation(arm, "pelvis", (pelvis_rx, pelvis_ry, pelvis_rz), update=False)
-
-    spine_rx = -config.run_torso_lean_deg + 1.0 * cos_2t
-    spine_ry = -config.run_torso_yaw_deg * sin_t
-    spine_rz = -0.6 * pelvis_rz
-    set_bone_rotation(arm, "spine", (spine_rx, spine_ry, spine_rz), update=False)
-
-    total_rx = pelvis_rx + spine_rx
-    total_ry = pelvis_ry + spine_ry
-    total_rz = pelvis_rz + spine_rz
-    set_bone_rotation(
-        arm,
-        "neck",
-        (-0.45 * total_rx, -0.45 * total_ry, -0.45 * total_rz),
-        update=False,
-    )
-    set_bone_rotation(
-        arm,
-        "head",
-        (-0.45 * total_rx, -0.45 * total_ry, -0.45 * total_rz),
-        update=False,
-    )
-
-    arm_l_rx = config.run_arm_swing_deg * sin_t
-    arm_r_rx = -config.run_arm_swing_deg * sin_t
-    elbow_l_rx = config.run_elbow_base_deg + config.run_elbow_swing_deg * max(0.0, sin_t)
-    elbow_r_rx = config.run_elbow_base_deg + config.run_elbow_swing_deg * max(0.0, -sin_t)
-
-    set_bone_rotation(arm, "upper_arm.L", (arm_l_rx, 0.0, -5.0), update=False)
-    set_bone_rotation(arm, "forearm.L", (elbow_l_rx, 0.0, 0.0), update=False)
-    set_bone_rotation(arm, "upper_arm.R", (arm_r_rx, 0.0, 5.0), update=False)
-    set_bone_rotation(arm, "forearm.R", (elbow_r_rx, 0.0, 0.0), update=True)
-
-    torso_pitch_deg = -(pelvis_rx + spine_rx)
-    return pelvis_dz, torso_pitch_deg, arm_l_rx, arm_r_rx
 
 
 class RunAction(MotionAction):
