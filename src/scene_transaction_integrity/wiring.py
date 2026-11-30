@@ -1080,7 +1080,10 @@ def set_hand_ik_target(
     clamp_reach: bool = True,
     influence: float = 1.0,
 ) -> dict:
-    """Wired Layer 4 set_hand_ik_target entrypoint."""
+    """Forward explicit world-space wrist, orientation, Pole and influence to Layer 4.
+
+    clamp_reach is forwarded for legacy argument validation only.
+    """
     return _layer4_hand_target.set_hand_ik_target(
         armature_obj,
         side,

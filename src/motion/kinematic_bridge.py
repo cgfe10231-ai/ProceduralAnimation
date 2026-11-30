@@ -163,7 +163,7 @@ class PlannedHandTarget:
     normal_world: Tuple[float, float, float] = (0.0, 0.0, 1.0)
     # [2026-11-20T14:51:00+08:00] NODE: 10-c-child2 | FIELDS: pole_hint_world_xyz, clamp_reach | PURPOSE: Expose existing hand target Pole Hint and Reach Clamp capabilities while preserving legacy construction semantics.
     pole_hint_world_xyz: Optional[Tuple[float, float, float]] = None
-    clamp_reach: bool = True
+    clamp_reach: bool = True  # Legacy hand option with no execution-time projection.
     position_space: str = "WORLD"
 
 
@@ -220,27 +220,6 @@ def convert_planned_pose_to_wbc_targets(
     - Explicit foot support lock flag forwarding: `is_locked` is propagated so
       WholeBodyController will not attempt to unlock or overwrite a stance foot.
     """
-    # [INTRODUCED 2026-11-20T23:32:30+08:00]
-    # NODE: Task 10-C / 10-c-child3 (C3-03)
-    # FUNCTION: Inline enabled-hand IK weight pre-validation block inside convert_planned_pose_to_wbc_targets()
-    # PURPOSE: Validate that enabled hand_L.weight and hand_R.weight are finite real numbers in [0.0, 1.0] (rejecting bool/None/str with TypeError and NaN/Inf/out-of-range with ValueError) before target conversion while preserving disabled-side and zero-weight semantics.
-    # REASON: Downstream checks (hand_tgt.weight > 0.0) cannot reliably reject NaN, negative, or invalid weights; approved inline pre-check avoids adding any new function or dependency.
-    for _hand_field, _hand_target in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
-        if _hand_target is not None and _hand_target.enabled:
-            _hand_weight = _hand_target.weight
-            if isinstance(_hand_weight, bool) or not isinstance(_hand_weight, (int, float)):
-                raise TypeError(
-                    f"{_hand_field}.weight must be a finite int or float, got {type(_hand_weight).__name__}"
-                )
-            if (
-                _hand_weight < 0.0
-                or _hand_weight > 1.0
-                or not math.isfinite(float(_hand_weight))
-            ):
-                raise ValueError(
-                    f"{_hand_field}.weight must be finite and within [0.0, 1.0], got {_hand_weight!r}"
-                )
-
     targets = WholeBodyControlTargets()
 
     # [INTRODUCED 2026-11-28T21:33:34+08:00]
@@ -302,43 +281,19 @@ def convert_planned_pose_to_wbc_targets(
         pole_hint_world_xyz=planned.foot_R.pole_hint_world_xyz,
     )
 
-    # Hands (IK or FK)
-    if planned.hand_L is not None and planned.hand_L.enabled:
-        targets.hand_L = EndEffectorTarget(
-            effector_id="hand_L",
-            target_world_xyz=planned.hand_L.world_xyz,
-            target_rotation_deg=planned.hand_L.rotation_deg,
-            pole_hint_world_xyz=planned.hand_L.pole_hint_world_xyz,
-            enabled=True,
-            weight=planned.hand_L.weight,
-            clamp_reach=planned.hand_L.clamp_reach,
-        )
-    else:
-        # Explicitly disabled hand IK: left in FK mode driven by fk_joint_rotations_deg
-        targets.hand_L = EndEffectorTarget(
-            effector_id="hand_L",
-            target_world_xyz=(0.0, 0.0, 0.0),
-            enabled=False,
-            weight=0.0,
-        )
-
-    if planned.hand_R is not None and planned.hand_R.enabled:
-        targets.hand_R = EndEffectorTarget(
-            effector_id="hand_R",
-            target_world_xyz=planned.hand_R.world_xyz,
-            target_rotation_deg=planned.hand_R.rotation_deg,
-            pole_hint_world_xyz=planned.hand_R.pole_hint_world_xyz,
-            enabled=True,
-            weight=planned.hand_R.weight,
-            clamp_reach=planned.hand_R.clamp_reach,
-        )
-    else:
-        targets.hand_R = EndEffectorTarget(
-            effector_id="hand_R",
-            target_world_xyz=(0.0, 0.0, 0.0),
-            enabled=False,
-            weight=0.0,
-        )
+    # Each path supplies world-space commands by the time it reaches WBC.
+    for side, hand in (("L", planned.hand_L), ("R", planned.hand_R)):
+        if hand is not None and hand.enabled:
+            targets.set_hand(
+                side,
+                hand.world_xyz,
+                rotation_deg=hand.rotation_deg,
+                pole_hint_xyz=hand.pole_hint_world_xyz,
+                weight=hand.weight,
+                clamp_reach=hand.clamp_reach,
+            )
+        else:
+            targets.set_hand(side, (0.0, 0.0, 0.0), enabled=False, weight=0.0)
 
     return targets
 
@@ -2280,9 +2235,9 @@ class KinematicBridgeExecutor:
                     leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
             wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
             arm_seeds = {}
-            for side in ("L", "R"):
+            for side, hand in (("L", wbc_targets.hand_L), ("R", wbc_targets.hand_R)):
                 limb = f"hand_{side}"
-                if limb in limb_targets:
+                if hand is not None and hand.enabled and hand.weight > 0.0:
                     candidate = limb_targets[limb]["candidate_joint_rotations_rad"]
                     for bone in (f"upper_arm.{side}", f"forearm.{side}"):
                         arm_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
@@ -2768,28 +2723,40 @@ class KinematicBridgeExecutor:
                     actual_positions[limb_key] = (ankle_world.x, ankle_world.y, ankle_world.z - ANKLE_REST_Z)
             p_hand = arm.pose.bones.get(f"hand.{side}")
             if p_hand is not None:
-                if dynamics_enabled:
-                    anchor = Vector(DEFAULT_LIMB_LOCAL_ANCHORS[f"hand_{side}"])
-                    palm_world = (arm.matrix_world @ p_hand.matrix) @ anchor
-                    actual_positions[f"hand_{side}"] = tuple(palm_world)
-                else:
-                    wrist_world = arm.matrix_world @ p_hand.head
-                    actual_positions[f"hand_{side}"] = (wrist_world.x, wrist_world.y, wrist_world.z)
+                limb_key = f"hand_{side}"
+                anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
+                previous = self.last_multi_contact.contacts.get(limb_key) if self.last_multi_contact else None
+                if previous is not None and previous.is_lifecycle_active:
+                    anchor = previous.body_local_anchor
+                actual_positions[limb_key] = tuple((arm.matrix_world @ p_hand.matrix) @ Vector(anchor))
 
-        # Hand contact intent & locking: clean separation between IK enablement and contact intent
-        for side, ht in [("L", planned.hand_L), ("R", planned.hand_R)]:
+        # Initiate contacts from the original intent and retain established physical anchors.
+        for side in ("L", "R"):
             limb_key = f"hand_{side}"
-            # [INTRODUCED 2026-11-28T21:59:56+08:00]
-            # TASK: 7C-4
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.hand_surface
-            # PURPOSE: Query the target palm from the requested world wrist transform and separately sample actual palm geometry.
-            # REASON: Anchor forces at a verified surface and keep free IK out of the dynamics constraints.
-            if dynamics_enabled and ht is not None and (ht.is_locked or ht.contact_intent):
-                local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
-                if (not ht.enabled or ht.weight <= 0.0 or limb_key not in actual_positions
-                        or ht.surface_id in (None, "", "none", "default_ground") or ht.rotation_deg is None):
-                    raise ValueError(f"{limb_key} contact requires enabled IK, an actual hand, a surface ID and target rotation")
+            ht = getattr(reference_planned, limb_key)
+            command = getattr(planned, limb_key)
+            if ht is not None and (ht.is_locked or ht.contact_intent):
+                if (command is None or not command.enabled or command.weight <= 0.0
+                        or limb_key not in actual_positions or ht.rotation_deg is None
+                        or (dynamics_enabled and ht.surface_id in (None, "", "none", "default_ground"))):
+                    raise ValueError(f"{limb_key} contact requires enabled IK, a measured palm and reference rotation"
+                                     " with a surface ID in dynamics mode")
+                previous = self.last_multi_contact.contacts.get(limb_key) if self.last_multi_contact else None
+                if previous is not None and previous.is_lifecycle_active:
+                    active_limb_targets[limb_key] = {
+                        "surface_id": previous.surface_id,
+                        "target_world": previous.world_position,
+                        "normal_world": previous.world_normal,
+                        "contact_type": previous.contact_type,
+                        "lifecycle": previous.lifecycle,
+                        "local_anchor": previous.body_local_anchor,
+                        "allows_regular_support": previous.metadata.get("allows_regular_support", False),
+                        "friction_static": previous.friction_coeff_static,
+                        "friction_dynamic": previous.friction_coeff_dynamic,
+                    }
+                    continue
 
+                local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
                 target_rotation = Euler(tuple(math.radians(a) for a in ht.rotation_deg), "XYZ")
                 target_palm = Vector(ht.world_xyz) + target_rotation.to_quaternion() @ Vector(local_anchor)
                 actual_palm = actual_positions[limb_key]
@@ -2828,7 +2795,9 @@ class KinematicBridgeExecutor:
                         raise ValueError(f"{limb_key} environment surface_id must identify a surface")
                     if type(query_res.allows_regular_support) is not bool:
                         raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
-                same_surface = query_res.success and query_res.surface_id == ht.surface_id
+                same_surface = query_res.success and (
+                    query_res.surface_id == ht.surface_id or (not dynamics_enabled and ht.surface_id is None)
+                )
                 surface_valid = (
                     same_surface and math.isfinite(query_res.signed_distance)
                     and abs(query_res.signed_distance) <= 0.015
@@ -2851,7 +2820,7 @@ class KinematicBridgeExecutor:
                     surface_index = next(
                         (i for i, surface in enumerate(surfaces) if surface.surface_id == query_res.surface_id), None
                     )
-                    if surface_index is None:
+                    if dynamics_enabled and surface_index is None:
                         surfaces.append(EnvironmentalSurface(
                             surface_id=query_res.surface_id,
                             surface_type=query_res.surface_type,
@@ -2877,9 +2846,9 @@ class KinematicBridgeExecutor:
                         "lifecycle": lifecycle,
                         "local_anchor": local_anchor,
                         "allows_regular_support": query_res.allows_regular_support,
-                        "friction_static": friction_s,
-                        "friction_dynamic": friction_d,
                     }
+                    if dynamics_enabled:
+                        active_limb_targets[limb_key].update(friction_static=friction_s, friction_dynamic=friction_d)
                 else:
                     active_limb_targets[limb_key] = {
                         "surface_id": ht.surface_id,
@@ -2890,42 +2859,10 @@ class KinematicBridgeExecutor:
                         "local_anchor": local_anchor,
                         "error_reason": query_res.error_reason or "No matching hand contact surface within tolerance",
                     }
-            elif ht is not None and ht.enabled:
-                if ht.is_locked:
-                    c_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
-                    active_limb_targets[limb_key] = {
-                        "surface_id": ht.surface_id or f"{limb_key}_target",
-                        "target_world": ht.world_xyz,
-                        "normal_world": ht.normal_world,
-                        "contact_type": c_type,
-                        "lifecycle": ContactLifecycle.ESTABLISHED,
-                    }
-                elif ht.contact_intent:
-                    # Intends contact with an environmental surface
-                    p_hand = arm.pose.bones.get(f"hand.{side}")
-                    actual_hand_p = (arm.matrix_world @ p_hand.head) if p_hand else Vector(ht.world_xyz)
-                    dist = (actual_hand_p - Vector(ht.world_xyz)).length
-                    c_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
-                    active_limb_targets[limb_key] = {
-                        "surface_id": ht.surface_id or f"{limb_key}_target",
-                        "target_world": ht.world_xyz,
-                        "normal_world": ht.normal_world,
-                        "contact_type": c_type,
-                        "lifecycle": ContactLifecycle.ESTABLISHED if dist <= 0.015 else ContactLifecycle.CANDIDATE,
-                    }
-                else:
-                    # Pure reaching / waving IK: zero contact intent!
-                    active_limb_targets[limb_key] = {
-                        "surface_id": "free",
-                        "target_world": ht.world_xyz,
-                        "normal_world": (0.0, 0.0, 1.0),
-                        "contact_type": ContactType.FREE,
-                        "lifecycle": ContactLifecycle.RELEASED,
-                    }
             else:
                 active_limb_targets[limb_key] = {
                     "surface_id": "free",
-                    "target_world": (0.0, 0.0, 0.0),
+                    "target_world": command.world_xyz if command is not None and command.enabled else (0.0, 0.0, 0.0),
                     "normal_world": (0.0, 0.0, 1.0),
                     "contact_type": ContactType.FREE,
                     "lifecycle": ContactLifecycle.RELEASED,

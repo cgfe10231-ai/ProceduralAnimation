@@ -151,7 +151,7 @@ def set_hand_ik_target(
     clamp_reach: bool = True,
     influence: float = 1.0,
 ) -> dict:
-    """Set the left ('L') or right ('R') hand IK target in world coordinates.
+    """Apply a complete world-space hand IK command for the left or right side.
 
     Follows the 10-A, 10-B-1, and 10-B-2 Pre-validation and Zero-Side-Effect Contracts:
     - Phase A: Validates all user inputs strictly before any scene access or mutation.
@@ -169,7 +169,7 @@ def set_hand_ik_target(
         world_xyz: Desired wrist position in world coordinates (meters).
         hand_rotation_deg: Required hand Euler orientation in world coordinates (degrees, 'XYZ').
         pole_world_xyz: Required elbow pole target in world coordinates.
-        clamp_reach: Legacy Boolean argument. Wrist commands are applied unchanged.
+        clamp_reach: Legacy Boolean argument validated for compatibility. It has no effect on the command.
         influence: Constraint influence to set on ArmIK and HandRotation in [0.0, 1.0]. Defaults to 1.0.
 
     Returns:

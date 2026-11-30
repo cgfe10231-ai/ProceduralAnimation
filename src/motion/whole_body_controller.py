@@ -86,7 +86,7 @@ class EndEffectorTarget:
     enabled: bool = True                                              # True to activate IK; False to leave in FK mode
     weight: float = 1.0                                               # Blend weight / influence in [0.0, 1.0]
     is_locked: bool = False                                           # Foot ground support lock flag
-    clamp_reach: bool = True                                          # Project to maximum reach sphere if out of reach
+    clamp_reach: bool = True                                          # Foot reach clamping; legacy no-op for hands
     clamp_ground: bool = True                                         # Clamp Z to prevent ground penetration when flat
     # [INTRODUCED 2026-11-30T16:22:37+08:00]
     # TASK: 7D-5
@@ -142,8 +142,23 @@ class WholeBodyControlTargets:
         enabled: bool = True,
         clamp_reach: bool = True,
     ) -> WholeBodyControlTargets:
+        """Set a complete world-space command for active hand IK.
+
+        The legacy clamp_reach flag carries no hand projection authority.
+        """
+        from src.motion.upper_limb_trajectory import _validate_upper_limb_vector
+
         side_upper = side.upper()
         eff_id = f"hand_{side_upper}"
+        if enabled:
+            if isinstance(weight, bool) or not isinstance(weight, (int, float)):
+                raise TypeError(f"{eff_id}.weight must be a finite int or float, got {type(weight).__name__}")
+            if weight < 0.0 or weight > 1.0 or not math.isfinite(float(weight)):
+                raise ValueError(f"{eff_id}.weight must be finite and within [0.0, 1.0], got {weight!r}")
+            if weight > 0.0:
+                target_world_xyz = _validate_upper_limb_vector(target_world_xyz, "target_world_xyz")
+                rotation_deg = _validate_upper_limb_vector(rotation_deg, "rotation_deg")
+                pole_hint_xyz = _validate_upper_limb_vector(pole_hint_xyz, "pole_hint_xyz")
         target = EndEffectorTarget(
             effector_id=eff_id,
             target_world_xyz=target_world_xyz,

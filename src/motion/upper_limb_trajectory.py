@@ -49,7 +49,7 @@ class UpperLimbSegment:
     pole_end_xyz: Optional[Tuple[float, float, float]] = None
 
     position_space: str = "WORLD"
-    clamp_reach: bool = True
+    clamp_reach: bool = True  # Legacy option retained in the plan, with no hand target projection.
 
 
 # [INTRODUCED 2026-11-26T16:52:00+08:00]
@@ -287,37 +287,17 @@ def _evaluate_upper_limb_segment(
         raise ValueError("IK mode requires fk_start_deg and fk_end_deg to be None")
     if segment.wrist_start_xyz is None or segment.wrist_end_xyz is None:
         raise ValueError("IK mode requires both wrist_start_xyz and wrist_end_xyz")
-    if (segment.rotation_start_deg is None) != (segment.rotation_end_deg is None):
-        raise ValueError(
-            "IK rotation_start_deg and rotation_end_deg must both be set or both be None"
-        )
-    if (segment.pole_start_xyz is None) != (segment.pole_end_xyz is None):
-        raise ValueError(
-            "IK pole_start_xyz and pole_end_xyz must both be set or both be None"
-        )
+    if segment.rotation_start_deg is None or segment.rotation_end_deg is None:
+        raise ValueError("IK mode requires both rotation_start_deg and rotation_end_deg")
+    if segment.pole_start_xyz is None or segment.pole_end_xyz is None:
+        raise ValueError("IK mode requires both pole_start_xyz and pole_end_xyz")
 
     wrist_s = _validate_upper_limb_vector(segment.wrist_start_xyz, "wrist_start_xyz")
     wrist_e = _validate_upper_limb_vector(segment.wrist_end_xyz, "wrist_end_xyz")
-    rot_s = (
-        _validate_upper_limb_vector(segment.rotation_start_deg, "rotation_start_deg")
-        if segment.rotation_start_deg is not None
-        else None
-    )
-    rot_e = (
-        _validate_upper_limb_vector(segment.rotation_end_deg, "rotation_end_deg")
-        if segment.rotation_end_deg is not None
-        else None
-    )
-    pole_s = (
-        _validate_upper_limb_vector(segment.pole_start_xyz, "pole_start_xyz")
-        if segment.pole_start_xyz is not None
-        else None
-    )
-    pole_e = (
-        _validate_upper_limb_vector(segment.pole_end_xyz, "pole_end_xyz")
-        if segment.pole_end_xyz is not None
-        else None
-    )
+    rot_s = _validate_upper_limb_vector(segment.rotation_start_deg, "rotation_start_deg")
+    rot_e = _validate_upper_limb_vector(segment.rotation_end_deg, "rotation_end_deg")
+    pole_s = _validate_upper_limb_vector(segment.pole_start_xyz, "pole_start_xyz")
+    pole_e = _validate_upper_limb_vector(segment.pole_end_xyz, "pole_end_xyz")
 
     _, h = _evaluate_upper_limb_progress(
         time_sec, segment.start_time_sec, segment.duration_sec
@@ -326,16 +306,12 @@ def _evaluate_upper_limb_segment(
     from src.motion.framework import root_local_to_world_vector
     from src.motion.kinematic_bridge import PlannedHandTarget
 
-    ik_values: Dict[str, Optional[Tuple[float, float, float]]] = {}
+    ik_values: Dict[str, Tuple[float, float, float]] = {}
     for field_name, s_vec, e_vec in (
         ("wrist", wrist_s, wrist_e),
         ("rotation", rot_s, rot_e),
         ("pole", pole_s, pole_e),
     ):
-        if s_vec is None:
-            ik_values[field_name] = None
-            continue
-        assert e_vec is not None
         if h == 0.0:
             val_vec = s_vec
         elif h == 1.0:
@@ -364,11 +340,9 @@ def _evaluate_upper_limb_segment(
         else:
             ik_values[field_name] = val_vec
 
-    wrist_world_xyz = ik_values["wrist"]
-    assert wrist_world_xyz is not None
     return (
         PlannedHandTarget(
-            world_xyz=wrist_world_xyz,
+            world_xyz=ik_values["wrist"],
             rotation_deg=ik_values["rotation"],
             enabled=True,
             weight=1.0,
@@ -474,44 +448,15 @@ def validate_upper_limb_segment_sequence(
                             f"{label} IK position_space mismatch between "
                             f"index {seg_idx - 1} ({prev_seg.position_space!r}) and {seg_idx} ({seg.position_space!r})"
                         )
-                    if (prev_seg.rotation_end_deg is None) != (seg.rotation_start_deg is None):
-                        raise ValueError(
-                            f"{label} IK rotation presence mismatch between "
-                            f"index {seg_idx - 1} and {seg_idx}"
-                        )
-                    if (prev_seg.pole_end_xyz is None) != (seg.pole_start_xyz is None):
-                        raise ValueError(
-                            f"{label} IK pole presence mismatch between "
-                            f"index {seg_idx - 1} and {seg_idx}"
-                        )
-                    assert (
-                        prev_seg.wrist_end_xyz is not None
-                        and seg.wrist_start_xyz is not None
-                    )
-                    if any(
-                        abs(float(prev_seg.wrist_end_xyz[k]) - float(seg.wrist_start_xyz[k])) > 1e-6
-                        for k in range(3)
+                    for field, previous, following in (
+                        ("wrist", prev_seg.wrist_end_xyz, seg.wrist_start_xyz),
+                        ("rotation", prev_seg.rotation_end_deg, seg.rotation_start_deg),
+                        ("pole", prev_seg.pole_end_xyz, seg.pole_start_xyz),
                     ):
-                        raise ValueError(
-                            f"{label} IK wrist transition mismatch between "
-                            f"index {seg_idx - 1} and {seg_idx}"
-                        )
-                    if prev_seg.rotation_end_deg is not None and seg.rotation_start_deg is not None:
-                        if any(
-                            abs(float(prev_seg.rotation_end_deg[k]) - float(seg.rotation_start_deg[k])) > 1e-6
-                            for k in range(3)
-                        ):
+                        assert previous is not None and following is not None
+                        if any(abs(float(a) - float(b)) > 1e-6 for a, b in zip(previous, following)):
                             raise ValueError(
-                                f"{label} IK rotation transition mismatch between "
-                                f"index {seg_idx - 1} and {seg_idx}"
-                            )
-                    if prev_seg.pole_end_xyz is not None and seg.pole_start_xyz is not None:
-                        if any(
-                            abs(float(prev_seg.pole_end_xyz[k]) - float(seg.pole_start_xyz[k])) > 1e-6
-                            for k in range(3)
-                        ):
-                            raise ValueError(
-                                f"{label} IK pole transition mismatch between "
+                                f"{label} IK {field} transition mismatch between "
                                 f"index {seg_idx - 1} and {seg_idx}"
                             )
         prev_start_sec = seg_start_sec

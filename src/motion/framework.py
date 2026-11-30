@@ -673,13 +673,16 @@ class MotionRuntimeContext:
             if c_segs is None and l_segs is None:
                 cloned_hand = replace(orig_hand) if orig_hand is not None else None
                 composed_hands[side] = cloned_hand
-                if cloned_hand is not None and cloned_hand.enabled:
+                if cloned_hand is not None and cloned_hand.enabled and cloned_hand.weight > 0.0:
+                    for bone_prefix in ("upper_arm", "forearm", "hand"):
+                        fk_rotations.pop(f"{bone_prefix}.{side}", None)
                     diag_mode = "IK"
                     planned_target_info: Any = {
                         "mode": "IK",
                         "world_xyz": [round(float(v), 5) for v in cloned_hand.world_xyz],
                         "rotation_deg": _round_optional_vec(cloned_hand.rotation_deg, 4),
                         "pole_hint_world_xyz": _round_optional_vec(cloned_hand.pole_hint_world_xyz, 5),
+                        "weight": cloned_hand.weight,
                         "clamp_reach": bool(cloned_hand.clamp_reach),
                     }
                 else:
@@ -747,6 +750,7 @@ class MotionRuntimeContext:
                     "world_xyz": [round(float(v), 5) for v in hand_target.world_xyz],
                     "rotation_deg": _round_optional_vec(hand_target.rotation_deg, 4),
                     "pole_hint_world_xyz": _round_optional_vec(hand_target.pole_hint_world_xyz, 5),
+                    "weight": hand_target.weight,
                     "clamp_reach": bool(hand_target.clamp_reach),
                 }
 
