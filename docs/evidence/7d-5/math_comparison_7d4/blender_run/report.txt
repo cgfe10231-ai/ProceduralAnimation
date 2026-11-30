@@ -1,0 +1,21 @@
+TASK 7D-4 | Blender whole-body A/B comparison
+Frozen experiment baseline ec7ff31f389e076f040eae968b7f15c978880801
+19 bones, 15 segments, 63 generalized coordinates, 24 Hz, 60 s, Coulomb μ=0.65.
+Both groups use the existing planned_frame intent, model, evaluated playground mesh contacts,
+force solver, dynamics step, production actuation basis, and finite IK geometry.
+Each group reopens the source scene. The first authored frame initializes the existing WBC and IK.
+Recorded H uses the actual post-IK armature with segment velocities J(q) q_dot.
+Generalized rates use the completed interval's finite SO(3) displacement evaluated at its end.
+The production Bridge retains its independently generated reference and interval feedback semantics.
+H_star is initialized once and integrates the admitted solver's actual torque at each interval.
+B uses k=1, rotation PD (25,8), translation PD (16,6) in the allowed actuation basis.
+The B null space includes existing native control constraints along with contact, CoM and CMM.
+Contact, ROM and linear residuals are validity diagnostics. All statistics retain separate units.
+
+Group A completed 0/1440 intervals through t=0 s.
+Stopped at frame 1, t=0 s. 'pelvis'
+Group B completed 0/1440 intervals through t=0 s.
+Stopped at frame 1, t=0 s. 'pelvis'
+
+Only 0 paired intervals are available. The 60-second comparison is incomplete.
+Statistics use the recorded domains shown in statistics.json. Blank time spans have no samples.

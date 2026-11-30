@@ -1,0 +1,38 @@
+{
+  "task": "7D-4",
+  "frozen_head": "ec7ff31f389e076f040eae968b7f15c978880801",
+  "intervals_requested": 1440,
+  "fps": 24,
+  "friction": 0.65,
+  "common_intervals": 0,
+  "groups": {
+    "A": {
+      "runs": 1,
+      "completed_intervals": 0,
+      "last_seconds": 0.0,
+      "completed": false,
+      "failure": {
+        "frame": 1,
+        "seconds": 0.0,
+        "formula": "post-IK geometry, Jacobian rates and centroidal momentum",
+        "reason": "'pelvis'"
+      },
+      "available_interval_statistics": {},
+      "paired_interval_statistics": {}
+    },
+    "B": {
+      "runs": 1,
+      "completed_intervals": 0,
+      "last_seconds": 0.0,
+      "completed": false,
+      "failure": {
+        "frame": 1,
+        "seconds": 0.0,
+        "formula": "post-IK geometry, Jacobian rates and centroidal momentum",
+        "reason": "'pelvis'"
+      },
+      "available_interval_statistics": {},
+      "paired_interval_statistics": {}
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "task": "7D-4",
+  "branch": "task/7d-5",
+  "baseline": "ec7ff31f389e076f040eae968b7f15c978880801",
+  "command_argv": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "--python",
+    "docs\\evidence\\7d-5\\math_comparison_7d4\\experiment.py",
+    "--",
+    "--out",
+    "docs\\evidence\\7d-5\\math_comparison_7d4\\blender_run"
+  ],
+  "blender_version": "5.1.1",
+  "build_hash": "b70da489d7f4",
+  "friction": 0.65,
+  "fps": 24,
+  "intervals_per_group": 1440,
+  "dt": 0.041666666666666664,
+  "momentum_k": 1,
+  "translation_gains": [
+    16,
+    6
+  ],
+  "rotation_gains": [
+    25,
+    8
+  ],
+  "source_scene_sha256_before": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "source_scene_sha256_after": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "groups_executed": [
+    "A",
+    "B"
+  ]
+}
