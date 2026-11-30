@@ -1,0 +1,66 @@
+{
+  "frozen_head": "4fa46d2014c03830839c6b6578f5f2d511784216",
+  "copy_source": "C:\\Users\\64701\\AppData\\Local\\Temp\\7d5-math-handoff-d40b0925",
+  "preserved_original_handoff": [
+    "experiment.py",
+    "run.py",
+    "summarize.py",
+    "observed_results.json",
+    "verified_original_baseline.json",
+    "manifest.json"
+  ],
+  "preserved_failures": {
+    "A": {
+      "launches": 1,
+      "exit_code": 1,
+      "first_failure_frame": 8,
+      "committed_frames": 7,
+      "last_commit_seconds": 0.25,
+      "failure": "ValueError: ARTICULATED_TRACKING_FAILURE: frame 8, CoM displacement error 0.000178591548 m, interval angular momentum error 0.195693418 kg*m^2/s (limit 0.164094493)",
+      "location": "src/motion/kinematic_bridge.py:2918"
+    },
+    "B": {
+      "launches": 1,
+      "exit_code": 1,
+      "first_failure_frame": 27,
+      "last_committed_frame_inferred": 26,
+      "last_commit_seconds_inferred": 1.0416666666666667,
+      "failure": "ValueError: L ankle unreachable at distance 0.820270042",
+      "location": "experiment.py (isolated copy):142, while evaluating x+step for the M07 central-difference residual Jacobian",
+      "interpretation": "An unreachable derivative sample does not establish infeasibility of the complete nonlinear constraint problem."
+    }
+  },
+  "availability": {
+    "A_raw_frames_stdout_stderr_full_traceback_and_run_results": "GENERATED_BUT_UNAVAILABLE",
+    "B_raw_frames_stdout_stderr_full_traceback_and_run_results": "GENERATED_BUT_UNAVAILABLE",
+    "full_paired_comparison_report_and_statistics": "NOT_GENERATED",
+    "ten_second_window_statistics": "NOT_GENERATED",
+    "independent_mathematical_acceptance": "NOT_RUN"
+  },
+  "progress": {
+    "A": {
+      "frames_not_executed": "9-1441",
+      "status": "NOT_RUN"
+    },
+    "B": {
+      "frames_not_executed": "28-1441",
+      "status": "NOT_RUN"
+    },
+    "common_successful_frames": "1-7",
+    "new_launches": 0
+  },
+  "code_diff": {
+    "path": "reconstructed_experiment.diff",
+    "applies_to_groups": [
+      "A",
+      "B"
+    ],
+    "status": "RECONSTRUCTED_FROM_PRESERVED_LAUNCHER_AND_SCRIPT",
+    "scope": "Only added experiment.py. Integration hooks were installed by that script at runtime. No original machine-generated diff is available.",
+    "basis": [
+      "run.py",
+      "experiment.py"
+    ]
+  },
+  "raw_evidence_detail": "The original process sandbox directory no longer exists. observed_results.json is the surviving handoff with actual failure details."
+}

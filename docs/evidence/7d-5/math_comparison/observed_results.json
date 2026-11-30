@@ -1,0 +1,40 @@
+{
+  "frozen_head": "4fa46d2014c03830839c6b6578f5f2d511784216",
+  "environment": {
+    "blender": "5.1.1",
+    "build_hash": "b70da489d7f4",
+    "frames": 1441,
+    "dt": 0.041666666666666664,
+    "duration_seconds": 60,
+    "floor_friction": 0.65,
+    "groups_independent": true
+  },
+  "provenance": "Observed during the one execution of each group: process exit codes and excerpts from stderr.log and run_results.json. This handoff is not a substitute for the lost original files.",
+  "A": {
+    "launches": 1,
+    "exit_code": 1,
+    "first_failure_frame": 8,
+    "committed_frames": 7,
+    "last_commit_seconds": 0.25,
+    "failure": "ValueError: ARTICULATED_TRACKING_FAILURE: frame 8, CoM displacement error 0.000178591548 m, interval angular momentum error 0.195693418 kg*m^2/s (limit 0.164094493)",
+    "location": "src/motion/kinematic_bridge.py:2918"
+  },
+  "B": {
+    "launches": 1,
+    "exit_code": 1,
+    "first_failure_frame": 27,
+    "last_committed_frame_inferred": 26,
+    "last_commit_seconds_inferred": 1.0416666666666667,
+    "failure": "ValueError: L ankle unreachable at distance 0.820270042",
+    "location": "experiment.py (isolated copy):142, while evaluating x+step for the M07 central-difference residual Jacobian",
+    "interpretation": "An unreachable derivative sample does not establish infeasibility of the complete nonlinear constraint problem."
+  },
+  "comparison": {
+    "common_successful_frames": "1-7",
+    "common_seconds": "0-0.25",
+    "quantitative_paired_statistics": "UNAVAILABLE",
+    "ten_second_statistics": "UNAVAILABLE",
+    "sixty_second_acceptance": "NOT_DEMONSTRATED"
+  },
+  "raw_evidence": "Full frames.jsonl, stdout/stderr logs and integrity export were written in the process sandbox, then became inaccessible after process completion. No experiment was repeated."
+}

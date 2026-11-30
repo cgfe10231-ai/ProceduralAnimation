@@ -1,0 +1,41 @@
+{
+  "excludes_self": true,
+  "files": {
+    "evidence_status.json": {
+      "sha256": "caa98430502d1b50033efb264f17006754186c7e80c44cef22fa144691987096",
+      "bytes": 2494
+    },
+    "experiment.py": {
+      "sha256": "2951dc75ebd833433898e92ae5519e9d038b9be2492402839489333bdb353500",
+      "bytes": 34269
+    },
+    "manifest.json": {
+      "sha256": "0004b0ec21e0e0e0fabe89b0ff694144ee6d81edca10012c0b2d330bcf35e64b",
+      "bytes": 963
+    },
+    "observed_results.json": {
+      "sha256": "22d53dded72af53981362d9d96c2345e1fc6732de99bc27934ebc4ff33d375d5",
+      "bytes": 1860
+    },
+    "reconstructed_execution.json": {
+      "sha256": "6751a6674f84d9c9d5e482839df3312cac26ecba79d92520e28c756c406544db",
+      "bytes": 3656
+    },
+    "reconstructed_experiment.diff": {
+      "sha256": "4a1f42b77b3b1c477ba6d5acb988f6216dafc2595cecc4abd09e08fbba44a2ab",
+      "bytes": 35054
+    },
+    "run.py": {
+      "sha256": "c00700b72b75b463271d2e77e5cc22def9843d63d589cc6a6384d547af03af04",
+      "bytes": 3675
+    },
+    "summarize.py": {
+      "sha256": "2c84202a39f8de80b4e0b7acb61072ee12e9a7a149fedf50131138bdf7fc4194",
+      "bytes": 8551
+    },
+    "verified_original_baseline.json": {
+      "sha256": "f7e8ad5d6e64ad0f13009e2455645ab36dfef9665462ad14616a818e92f9162c",
+      "bytes": 977
+    }
+  }
+}

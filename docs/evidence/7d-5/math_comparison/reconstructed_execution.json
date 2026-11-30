@@ -1,0 +1,89 @@
+{
+  "status": "RECONSTRUCTED_FROM_PRESERVED_LAUNCHER_AND_OBSERVED_PATH",
+  "original_command_records": "GENERATED_BUT_UNAVAILABLE",
+  "frozen_head": "4fa46d2014c03830839c6b6578f5f2d511784216",
+  "config_from_source": {
+    "frozen_head": "4fa46d2014c03830839c6b6578f5f2d511784216",
+    "fps": 24,
+    "dt": 0.041666666666666664,
+    "duration_seconds": 60,
+    "steps": 1440,
+    "samples": 1441,
+    "mass": 70,
+    "segments": 15,
+    "bones": 19,
+    "generalized_dimensions": 63,
+    "friction": 0.65,
+    "translation_pd": [
+      16,
+      6
+    ],
+    "rotation_pd": [
+      25,
+      8
+    ],
+    "momentum_correction": 0.5,
+    "finite_difference_step": 0.0005,
+    "maximum_iterations": 8
+  },
+  "observed_environment": {
+    "blender": "5.1.1",
+    "build_hash": "b70da489d7f4",
+    "frames": 1441,
+    "dt": 0.041666666666666664,
+    "duration_seconds": 60,
+    "floor_friction": 0.65,
+    "groups_independent": true
+  },
+  "commands": {
+    "A": {
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\A\\repo\\experiment.py",
+        "--",
+        "A",
+        "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\A"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\A\\repo",
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "PYTHONPATH": null,
+        "TEMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\A",
+        "TMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\A"
+      }
+    },
+    "B": {
+      "argv": [
+        "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\B\\repo\\experiment.py",
+        "--",
+        "B",
+        "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\B"
+      ],
+      "cwd": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\B\\repo",
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "PYTHONPATH": null,
+        "TEMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\B",
+        "TMP": "C:\\Users\\64701\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\#!sandbox.{249a33d5-ff39-47d3-ad92-b3fee858d073}\\Temp\\7d5-math-results-77w_9xu1\\B"
+      }
+    }
+  },
+  "basis": [
+    "run.py",
+    "experiment.py",
+    "observed_results.json"
+  ]
+}
