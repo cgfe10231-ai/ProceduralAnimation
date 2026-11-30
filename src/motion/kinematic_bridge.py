@@ -1253,6 +1253,7 @@ def coordinate_articulated_planned_pose(
         lever = point - np.asarray(pose.segment_positions[segment])
         return (np.asarray(segment_jv[segment]) + np.cross(segment_jw[segment], lever)).T
 
+    anchored_hands = set()
     for limb, target in targets.items():
         is_hand = limb.startswith("hand")
         if is_hand and (target is None or not target.enabled or target.weight <= 0.0):
@@ -1261,7 +1262,12 @@ def coordinate_articulated_planned_pose(
             continue
         record = active_contacts.get(limb)
         explicit_anchor = target.contact_anchor_world_xyz if not is_hand else None
-        anchored = target.is_locked and (record is not None or explicit_anchor is not None)
+        if is_hand:
+            anchored = record is not None and (target.is_locked or target.contact_intent)
+            if anchored:
+                anchored_hands.add(limb)
+        else:
+            anchored = target.is_locked and (record is not None or explicit_anchor is not None)
         bone = LIMB_TO_BONE_NAME[limb]
         if segment_bones.get(limb) != bone:
             raise ValueError(f"ARTICULATED_INFEASIBLE: missing segment {limb} on {bone}")
@@ -1584,8 +1590,8 @@ def coordinate_articulated_planned_pose(
             rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
             if not all(math.isfinite(value) for value in (*pole, *rotation)):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite {limb} execution target")
-            record = active_contacts.get(limb)
-            if target.is_locked and record is not None:
+            if limb in anchored_hands:
+                record = active_contacts[limb]
                 palm = record.compute_body_anchor_world_position(candidate_world[endpoint])
                 compliance = record.check_geometric_compliance(palm)
                 if not compliance.is_valid:
@@ -2725,8 +2731,8 @@ class KinematicBridgeExecutor:
             if p_hand is not None:
                 limb_key = f"hand_{side}"
                 anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
-                previous = self.last_multi_contact.contacts.get(limb_key) if self.last_multi_contact else None
-                if previous is not None and previous.is_lifecycle_active:
+                previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
+                if previous is not None:
                     anchor = previous.body_local_anchor
                 actual_positions[limb_key] = tuple((arm.matrix_world @ p_hand.matrix) @ Vector(anchor))
 
@@ -2741,8 +2747,8 @@ class KinematicBridgeExecutor:
                         or (dynamics_enabled and ht.surface_id in (None, "", "none", "default_ground"))):
                     raise ValueError(f"{limb_key} contact requires enabled IK, a measured palm and reference rotation"
                                      " with a surface ID in dynamics mode")
-                previous = self.last_multi_contact.contacts.get(limb_key) if self.last_multi_contact else None
-                if previous is not None and previous.is_lifecycle_active:
+                previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
+                if previous is not None:
                     active_limb_targets[limb_key] = {
                         "surface_id": previous.surface_id,
                         "target_world": previous.world_position,
