@@ -392,7 +392,7 @@ def generate_start_stop_walk(
                          else (x, y_swing, start_z + ANKLE_REST_Z + z_lift))
             foot_targets[side] = PlannedFootTarget(
                 world_xyz, is_locked=stance, contact_intent=stance,
-                contact_anchor_world_xyz=(x, stance_y, 0.0) if stance else None,
+                contact_anchor_reference_world_xyz=(x, stance_y, 0.0) if stance else None,
             )
 
         planned = KinematicPlannedPose(

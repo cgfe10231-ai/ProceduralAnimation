@@ -23,6 +23,7 @@ import os
 from typing import Any, Dict, List, Optional, Tuple
 
 import bpy
+from src.motion.contact_model import DEFAULT_LIMB_LOCAL_ANCHORS
 from mathutils import Matrix, Quaternion, Vector
 
 from src.character.builder import REQUIRED_PARTS, world_min_z
@@ -126,7 +127,7 @@ def validate_dynamics_playground_task7a2(
     prev_bone_quats: Dict[str, Quaternion] = {}
     max_root_velocity_m_per_frame = 0.0
     max_bone_rotation_delta_deg = 0.0
-    max_ankle_drift_m = 0.0
+    max_sole_contact_error_m = None
     max_bone_stretch_m = 0.0
     max_com_height_m = 0.0
     min_com_height_m = 999.0
@@ -192,21 +193,22 @@ def validate_dynamics_playground_task7a2(
                     )
         prev_bone_quats = cur_quats
 
-        # Check locked foot drift: compare actual evaluated armature ankle to stance anchor
+        # Compare the evaluated sole with the recorded physical anchor.
+        evaluated_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
         for limb_id, c_data in record.get("contacts", {}).items():
-            if c_data.get("is_locked", False):
-                bone_name = "foot.L" if limb_id == "foot_L" else "foot.R"
-                pb = arm_obj.pose.bones.get(bone_name)
-                if pb is not None:
-                    actual_ankle_world = arm_obj.matrix_world @ pb.head
-                    anchor = Vector(c_data["contact_xyz"])
-                    # Horizontal drift in ground plane
-                    h_drift = math.hypot(actual_ankle_world.x - anchor.x, actual_ankle_world.y - anchor.y)
-                    max_ankle_drift_m = max(max_ankle_drift_m, h_drift)
-                    if h_drift > tolerance_drift_m:
-                        raise RuntimeError(
-                            f"Frame {frame_num}: {limb_id} stance drift {h_drift:.6f}m exceeds limit ({tolerance_drift_m}m)"
-                        )
+            if limb_id not in ("foot_L", "foot_R") or not c_data.get("is_locked", False):
+                continue
+            pb = evaluated_arm.pose.bones.get(f"foot.{limb_id[-1]}")
+            anchor = c_data.get("contact_xyz")
+            if pb is None or anchor is None:
+                raise RuntimeError(f"Frame {frame_num}: missing support geometry for {limb_id}")
+            sole_world = evaluated_arm.matrix_world @ pb.matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb_id])
+            drift = (sole_world - Vector(anchor)).length
+            max_sole_contact_error_m = max(drift, max_sole_contact_error_m) if max_sole_contact_error_m is not None else drift
+            if drift > tolerance_drift_m:
+                raise RuntimeError(
+                    f"Frame {frame_num}: {limb_id} sole error {drift:.6f}m exceeds limit ({tolerance_drift_m}m)"
+                )
 
         # Check whole-body CoM
         com_res = compute_whole_body_com(arm_obj, mass_dist)
@@ -273,7 +275,7 @@ def validate_dynamics_playground_task7a2(
         "total_frames_evaluated": total_frames,
         "max_root_velocity_m_per_frame": round(max_root_velocity_m_per_frame, 4),
         "max_bone_rotation_delta_deg": round(max_bone_rotation_delta_deg, 2),
-        "max_locked_ankle_drift_m": round(max_ankle_drift_m, 8),
+        "max_locked_sole_contact_error_m": round(max_sole_contact_error_m, 8) if max_sole_contact_error_m is not None else None,
         "max_bone_stretch_m": round(max_bone_stretch_m, 8),
         "com_height_range_m": (round(min_com_height_m, 3), round(max_com_height_m, 3)),
         "total_rom_violations": total_rom_violation_count,
@@ -367,7 +369,7 @@ def validate_dynamics_playground_environment_gate01_u3(
     prev_bone_quats: Dict[str, Quaternion] = {}
     max_root_velocity_m_per_frame = 0.0
     max_bone_rotation_delta_deg = 0.0
-    max_ankle_drift_m = 0.0
+    max_sole_contact_error_m = None
     max_bone_stretch_m = 0.0
     max_com_height_m = 0.0
     min_com_height_m = 999.0
@@ -432,20 +434,22 @@ def validate_dynamics_playground_environment_gate01_u3(
                     )
         prev_bone_quats = cur_quats
 
-        # Check stance foot drift
+        # Compare the evaluated sole with the recorded physical anchor.
+        evaluated_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
         for limb_id, c_data in record.get("contacts", {}).items():
-            if c_data.get("is_locked", False):
-                bone_name = "foot.L" if limb_id == "foot_L" else "foot.R"
-                pb = arm_obj.pose.bones.get(bone_name)
-                if pb is not None:
-                    actual_ankle_world = arm_obj.matrix_world @ pb.head
-                    anchor = Vector(c_data["contact_xyz"])
-                    h_drift = math.hypot(actual_ankle_world.x - anchor.x, actual_ankle_world.y - anchor.y)
-                    max_ankle_drift_m = max(max_ankle_drift_m, h_drift)
-                    if h_drift > tolerance_drift_m:
-                        raise RuntimeError(
-                            f"Frame {frame_num}: {limb_id} stance drift {h_drift:.6f}m exceeds limit ({tolerance_drift_m}m)"
-                        )
+            if limb_id not in ("foot_L", "foot_R") or not c_data.get("is_locked", False):
+                continue
+            pb = evaluated_arm.pose.bones.get(f"foot.{limb_id[-1]}")
+            anchor = c_data.get("contact_xyz")
+            if pb is None or anchor is None:
+                raise RuntimeError(f"Frame {frame_num}: missing support geometry for {limb_id}")
+            sole_world = evaluated_arm.matrix_world @ pb.matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb_id])
+            drift = (sole_world - Vector(anchor)).length
+            max_sole_contact_error_m = max(drift, max_sole_contact_error_m) if max_sole_contact_error_m is not None else drift
+            if drift > tolerance_drift_m:
+                raise RuntimeError(
+                    f"Frame {frame_num}: {limb_id} sole error {drift:.6f}m exceeds limit ({tolerance_drift_m}m)"
+                )
 
         # Check whole-body CoM
         com_res = compute_whole_body_com(arm_obj, mass_dist)
@@ -513,7 +517,7 @@ def validate_dynamics_playground_environment_gate01_u3(
         "mesh_polygon_count": adapter.polygon_count,
         "max_root_velocity_m_per_frame": round(max_root_velocity_m_per_frame, 4),
         "max_bone_rotation_delta_deg": round(max_bone_rotation_delta_deg, 2),
-        "max_locked_ankle_drift_m": round(max_ankle_drift_m, 8),
+        "max_locked_sole_contact_error_m": round(max_sole_contact_error_m, 8) if max_sole_contact_error_m is not None else None,
         "max_bone_stretch_m": round(max_bone_stretch_m, 8),
         "com_height_range_m": (round(min_com_height_m, 3), round(max_com_height_m, 3)),
         "total_rom_violations": total_rom_violation_count,

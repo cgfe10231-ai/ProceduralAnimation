@@ -114,8 +114,8 @@ def verify() -> None:
     t_d = t_w + config.start_stop_decel_frames
 
     root_y_history = []
-    max_stance_ankle_drift_l = 0.0
-    max_stance_ankle_drift_r = 0.0
+    max_stance_sole_drift_l = 0.0
+    max_stance_sole_drift_r = 0.0
     min_foot_l_z = 999.0
     min_foot_r_z = 999.0
     min_knee_fwd_l = 999.0
@@ -141,8 +141,8 @@ def verify() -> None:
         ("step_5", 138, 161),
         ("stand_stop", t_d, total_frames - 1),
     ]
-    ref_ankle_l = {}
-    ref_ankle_r = {}
+    ref_sole_l = {}
+    ref_sole_r = {}
 
     for frame in range(1, total_frames + 1):
         scene.frame_set(frame)
@@ -175,19 +175,19 @@ def verify() -> None:
         for w_name, ts, te in l_windows:
             if ts <= tau <= te:
                 if tau == ts:
-                    ref_ankle_l[w_name] = state_l["foot_head_world"].copy()
-                max_stance_ankle_drift_l = max(
-                    max_stance_ankle_drift_l,
-                    (state_l["foot_head_world"] - ref_ankle_l[w_name]).length,
+                    ref_sole_l[w_name] = state_l["sole_world"].copy()
+                max_stance_sole_drift_l = max(
+                    max_stance_sole_drift_l,
+                    (state_l["sole_world"] - ref_sole_l[w_name]).length,
                 )
 
         for w_name, ts, te in r_windows:
             if ts <= tau <= te:
                 if tau == ts:
-                    ref_ankle_r[w_name] = state_r["foot_head_world"].copy()
-                max_stance_ankle_drift_r = max(
-                    max_stance_ankle_drift_r,
-                    (state_r["foot_head_world"] - ref_ankle_r[w_name]).length,
+                    ref_sole_r[w_name] = state_r["sole_world"].copy()
+                max_stance_sole_drift_r = max(
+                    max_stance_sole_drift_r,
+                    (state_r["sole_world"] - ref_sole_r[w_name]).length,
                 )
 
     fps = float(config.fps)
@@ -218,8 +218,8 @@ def verify() -> None:
         f"  Steady-Walk v range : [{steady_v_min:.4f}, {steady_v_max:.4f}] m/s\n"
         f"  Stand-Stop Max |v|  : {stand_stop_v:.6f} m/s\n"
         f"  Max Frame-to-Frame |dv|: {max_dv_jump:.5f} m/s\n"
-        f"  Left Stance  max ankle_drift={max_stance_ankle_drift_l:.6f}m\n"
-        f"  Right Stance max ankle_drift={max_stance_ankle_drift_r:.6f}m\n"
+        f"  Left Stance  max sole displacement={max_stance_sole_drift_l:.6f}m\n"
+        f"  Right Stance max sole displacement={max_stance_sole_drift_r:.6f}m\n"
         f"  Final Stop Foot Y diff: {final_foot_y_diff:.6f}m (L={final_l['foot_head_world'].y:.4f}m, R={final_r['foot_head_world'].y:.4f}m)\n"
         f"  Min Foot Z: L={min_foot_l_z:+.6f}m, R={min_foot_r_z:+.6f}m\n"
         f"  Min Knee Forward +Y (All / Walk): L={min_knee_fwd_l:+.4f}m / {min_walk_knee_fwd_l:+.4f}m, R={min_knee_fwd_r:+.4f}m / {min_walk_knee_fwd_r:+.4f}m\n"
@@ -233,8 +233,8 @@ def verify() -> None:
         _fail(f"Root moved during standing phases: start_v={stand_start_v}, stop_v={stand_stop_v}")
     if abs(steady_v_min - 0.24) > 1e-3 or abs(steady_v_max - 0.24) > 1e-3:
         _fail(f"Steady walk speed mismatch: [{steady_v_min}, {steady_v_max}]")
-    if max_stance_ankle_drift_l > 0.001 or max_stance_ankle_drift_r > 0.001:
-        _fail(f"Support foot drifted: L={max_stance_ankle_drift_l}, R={max_stance_ankle_drift_r}")
+    if max_stance_sole_drift_l > 0.001 or max_stance_sole_drift_r > 0.001:
+        _fail(f"Support foot drifted: L={max_stance_sole_drift_l}, R={max_stance_sole_drift_r}")
     if final_foot_y_diff > 0.001:
         _fail(f"Feet did not align at stop: {final_foot_y_diff}")
     if min_foot_l_z < -0.001 or min_foot_r_z < -0.001:

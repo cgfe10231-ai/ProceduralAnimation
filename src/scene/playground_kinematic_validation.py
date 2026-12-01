@@ -55,7 +55,8 @@ from src.motion.start_stop_walk import (
     evaluate_root_kinematics,
 )
 from src.rig.builder import BONE_SPECIFICATIONS
-from src.rig.ik import ANKLE_REST_Z, IK_TARGET_NAMES, get_leg_ik_state
+from src.motion.contact_model import DEFAULT_LIMB_LOCAL_ANCHORS
+from src.rig.ik import IK_TARGET_NAMES, get_leg_ik_state
 
 
 def _quat_geodesic_angle_deg(
@@ -296,30 +297,25 @@ def validate_reopened_task7a1_blend(
         thigh_r_len = float((leg_r["knee_world"] - leg_r["hip_world"]).length)
         shin_r_len = float((leg_r["ankle_world"] - leg_r["knee_world"]).length)
 
-        ik_track_err_l = float((ankle_l_w - ctrl_l_w).length)
-        ik_track_err_r = float((ankle_r_w - ctrl_r_w).length)
-
-        # Stance drift measurements against RECOVERED stance anchors (Section 六)
-        exp_ankle_pos_l = (
-            Vector((rec_anchor_l[0], rec_anchor_l[1], rec_anchor_l[2] + (ANKLE_REST_Z if abs(rec_anchor_l[2]) < 1e-3 else 0.0)))
-            if rec_anchor_l is not None else None
-        )
-        exp_ankle_pos_r = (
-            Vector((rec_anchor_r[0], rec_anchor_r[1], rec_anchor_r[2] + (ANKLE_REST_Z if abs(rec_anchor_r[2]) < 1e-3 else 0.0)))
-            if rec_anchor_r is not None else None
-        )
-        ctrl_drift_l = (
-            float((ctrl_l_w - exp_ankle_pos_l).length) if exp_ankle_pos_l is not None else None
-        )
-        ankle_drift_l = (
-            float((ankle_l_w - exp_ankle_pos_l).length) if exp_ankle_pos_l is not None else None
-        )
-        ctrl_drift_r = (
-            float((ctrl_r_w - exp_ankle_pos_r).length) if exp_ankle_pos_r is not None else None
-        )
-        ankle_drift_r = (
-            float((ankle_r_w - exp_ankle_pos_r).length) if exp_ankle_pos_r is not None else None
-        )
+        evaluated_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        sole_world = {}
+        ik_errors = {}
+        controller_errors = {}
+        contact_errors = {}
+        for side, ankle, controller, anchor in (
+            ("L", ankle_l_w, ctrl_l_w, rec_anchor_l),
+            ("R", ankle_r_w, ctrl_r_w, rec_anchor_r),
+        ):
+            limb = f"foot_{side}"
+            bone = evaluated_arm.pose.bones[f"foot.{side}"]
+            sole = evaluated_arm.matrix_world @ bone.matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb])
+            target = rec[f"ankle_target_world_{side}"]
+            if target is None:
+                raise ValueError(f"Frame {frame}: missing recorded ankle command for {limb}")
+            sole_world[side] = tuple(sole)
+            ik_errors[side] = (ankle - Vector(target)).length
+            controller_errors[side] = (controller - Vector(target)).length
+            contact_errors[side] = (sole - Vector(anchor)).length if anchor is not None else None
 
         com_res = compute_whole_body_com(arm_obj, DEMPSTER_WINTER_15_SEGMENT_MODEL, update_scene=False)
         rom_res = DEFAULT_HUMANOID_ROM_MODEL.validate_armature_pose(arm_obj, use_evaluated_ik=True)
@@ -363,30 +359,32 @@ def validate_reopened_task7a1_blend(
                     "controller_parent": ik_l_obj.parent.name if ik_l_obj.parent else None,
                     "ankle_bone_world_m": (round(ankle_l_w.x, 6), round(ankle_l_w.y, 6), round(ankle_l_w.z, 6)),
                     "foot_head_bone_world_m": (round(foot_head_l_w.x, 6), round(foot_head_l_w.y, 6), round(foot_head_l_w.z, 6)),
-                    "ik_tracking_error_m": round(ik_track_err_l, 7),
+                    "ik_tracking_error_m": ik_errors["L"],
                     "world_euler_deg": foot_eul_l_deg,
                     "mesh_min_z_m": round(foot_l_min_z, 6),
                     "thigh_length_m": round(thigh_l_len, 6),
                     "shin_length_m": round(shin_l_len, 6),
                     "knee_forward_y_m": round(float(leg_l["knee_forward_y"]), 5),
                     "is_locked_evaluated": bool(ik_l_obj.get("is_locked", 0.0) > 0.5),
-                    "controller_drift_vs_recorded_anchor_m": round(ctrl_drift_l, 6) if ctrl_drift_l is not None else None,
-                    "ankle_bone_drift_vs_recorded_anchor_m": round(ankle_drift_l, 6) if ankle_drift_l is not None else None,
+                    "controller_error_vs_recorded_ankle_target_m": controller_errors["L"],
+                    "sole_world_m": sole_world["L"],
+                    "sole_error_vs_recorded_anchor_m": contact_errors["L"],
                 },
                 "foot_R": {
                     "controller_world_m": (round(ctrl_r_w.x, 6), round(ctrl_r_w.y, 6), round(ctrl_r_w.z, 6)),
                     "controller_parent": ik_r_obj.parent.name if ik_r_obj.parent else None,
                     "ankle_bone_world_m": (round(ankle_r_w.x, 6), round(ankle_r_w.y, 6), round(ankle_r_w.z, 6)),
                     "foot_head_bone_world_m": (round(foot_head_r_w.x, 6), round(foot_head_r_w.y, 6), round(foot_head_r_w.z, 6)),
-                    "ik_tracking_error_m": round(ik_track_err_r, 7),
+                    "ik_tracking_error_m": ik_errors["R"],
                     "world_euler_deg": foot_eul_r_deg,
                     "mesh_min_z_m": round(foot_r_min_z, 6),
                     "thigh_length_m": round(thigh_r_len, 6),
                     "shin_length_m": round(shin_r_len, 6),
                     "knee_forward_y_m": round(float(leg_r["knee_forward_y"]), 5),
                     "is_locked_evaluated": bool(ik_r_obj.get("is_locked", 0.0) > 0.5),
-                    "controller_drift_vs_recorded_anchor_m": round(ctrl_drift_r, 6) if ctrl_drift_r is not None else None,
-                    "ankle_bone_drift_vs_recorded_anchor_m": round(ankle_drift_r, 6) if ankle_drift_r is not None else None,
+                    "controller_error_vs_recorded_ankle_target_m": controller_errors["R"],
+                    "sole_world_m": sole_world["R"],
+                    "sole_error_vs_recorded_anchor_m": contact_errors["R"],
                 },
                 "com_world_m": (round(com_res.com_world.x, 6), round(com_res.com_world.y, 6), round(com_res.com_world.z, 6)),
                 "total_mass_kg": round(com_res.total_mass_kg, 4),
@@ -526,7 +524,7 @@ def validate_reopened_task7a1_blend(
         anchor_l = rec_data["support_anchor_L"]
         anchor_r = rec_data["support_anchor_R"]
 
-        if curr_int is None or curr_int["support_side"] != side:
+        if curr_int is None or curr_int["support_side"] != side or curr_int["anchor_L"] != anchor_l or curr_int["anchor_R"] != anchor_r:
             if curr_int is not None:
                 stance_intervals_audit.append(curr_int)
             curr_int = {
@@ -536,51 +534,56 @@ def validate_reopened_task7a1_blend(
                 "duration_frames": 1,
                 "anchor_L": anchor_l,
                 "anchor_R": anchor_r,
-                "max_controller_drift_L_m": 0.0,
-                "max_controller_drift_R_m": 0.0,
-                "max_ankle_bone_drift_L_m": 0.0,
-                "max_ankle_bone_drift_R_m": 0.0,
-                "ankle_bone_coords_L": [],
-                "ankle_bone_coords_R": [],
+                "max_controller_tracking_error_L_m": None,
+                "max_controller_tracking_error_R_m": None,
+                "max_sole_contact_error_L_m": None,
+                "max_sole_contact_error_R_m": None,
+                "sole_coords_L": [],
+                "sole_coords_R": [],
             }
         else:
             curr_int["frame_end"] = f_num
             curr_int["duration_frames"] += 1
 
         if rec_data["left_foot_locked"]:
-            d_c = eval_data["foot_L"]["controller_drift_vs_recorded_anchor_m"] or 0.0
-            d_a = eval_data["foot_L"]["ankle_bone_drift_vs_recorded_anchor_m"] or 0.0
-            curr_int["max_controller_drift_L_m"] = max(curr_int["max_controller_drift_L_m"], d_c)
-            curr_int["max_ankle_bone_drift_L_m"] = max(curr_int["max_ankle_bone_drift_L_m"], d_a)
-            curr_int["ankle_bone_coords_L"].append(eval_data["foot_L"]["ankle_bone_world_m"])
+            d_c = eval_data["foot_L"]["controller_error_vs_recorded_ankle_target_m"]
+            d_a = eval_data["foot_L"]["sole_error_vs_recorded_anchor_m"]
+            if d_a is None:
+                raise ValueError(f"Frame {f_num}: missing sole contact measurement for foot_L")
+            curr_int["max_controller_tracking_error_L_m"] = max(d_c, curr_int["max_controller_tracking_error_L_m"]) if curr_int["max_controller_tracking_error_L_m"] is not None else d_c
+            curr_int["max_sole_contact_error_L_m"] = max(d_a, curr_int["max_sole_contact_error_L_m"]) if curr_int["max_sole_contact_error_L_m"] is not None else d_a
+            curr_int["sole_coords_L"].append(eval_data["foot_L"]["sole_world_m"])
 
         if rec_data["right_foot_locked"]:
-            d_c = eval_data["foot_R"]["controller_drift_vs_recorded_anchor_m"] or 0.0
-            d_a = eval_data["foot_R"]["ankle_bone_drift_vs_recorded_anchor_m"] or 0.0
-            curr_int["max_controller_drift_R_m"] = max(curr_int["max_controller_drift_R_m"], d_c)
-            curr_int["max_ankle_bone_drift_R_m"] = max(curr_int["max_ankle_bone_drift_R_m"], d_a)
-            curr_int["ankle_bone_coords_R"].append(eval_data["foot_R"]["ankle_bone_world_m"])
+            d_c = eval_data["foot_R"]["controller_error_vs_recorded_ankle_target_m"]
+            d_a = eval_data["foot_R"]["sole_error_vs_recorded_anchor_m"]
+            if d_a is None:
+                raise ValueError(f"Frame {f_num}: missing sole contact measurement for foot_R")
+            curr_int["max_controller_tracking_error_R_m"] = max(d_c, curr_int["max_controller_tracking_error_R_m"]) if curr_int["max_controller_tracking_error_R_m"] is not None else d_c
+            curr_int["max_sole_contact_error_R_m"] = max(d_a, curr_int["max_sole_contact_error_R_m"]) if curr_int["max_sole_contact_error_R_m"] is not None else d_a
+            curr_int["sole_coords_R"].append(eval_data["foot_R"]["sole_world_m"])
 
     if curr_int is not None:
         stance_intervals_audit.append(curr_int)
 
-    # Calculate inter-frame ankle slip across stance intervals
-    max_interframe_ankle_slip_m = 0.0
+    # Calculate inter-frame sole slip across stance intervals
+    max_interframe_sole_slip_m = None
     for s_int in stance_intervals_audit:
-        for ankle_series in (s_int["ankle_bone_coords_L"], s_int["ankle_bone_coords_R"]):
-            if len(ankle_series) > 1:
-                for i in range(1, len(ankle_series)):
-                    p0 = Vector(ankle_series[i - 1])
-                    p1 = Vector(ankle_series[i])
-                    max_interframe_ankle_slip_m = max(max_interframe_ankle_slip_m, float((p1 - p0).length))
+        for sole_series in (s_int["sole_coords_L"], s_int["sole_coords_R"]):
+            if len(sole_series) > 1:
+                for i in range(1, len(sole_series)):
+                    p0 = Vector(sole_series[i - 1])
+                    p1 = Vector(sole_series[i])
+                    slip = (p1 - p0).length
+                    max_interframe_sole_slip_m = max(slip, max_interframe_sole_slip_m) if max_interframe_sole_slip_m is not None else slip
 
     max_ctrl_drift_all = max(
-        max(it["max_controller_drift_L_m"], it["max_controller_drift_R_m"])
-        for it in stance_intervals_audit
+        it[key] for it in stance_intervals_audit
+        for key in ("max_controller_tracking_error_L_m", "max_controller_tracking_error_R_m") if it[key] is not None
     )
-    max_ankle_drift_all = max(
-        max(it["max_ankle_bone_drift_L_m"], it["max_ankle_bone_drift_R_m"])
-        for it in stance_intervals_audit
+    max_sole_error_all = max(
+        it[key] for it in stance_intervals_audit
+        for key in ("max_sole_contact_error_L_m", "max_sole_contact_error_R_m") if it[key] is not None
     )
 
     max_ik_err_l = max(f["reopen_evaluated"]["foot_L"]["ik_tracking_error_m"] for f in frames_telemetry)
@@ -623,8 +626,9 @@ def validate_reopened_task7a1_blend(
 
     support_contact_passed = (
         max_ctrl_drift_all < 1e-6
-        and max_ankle_drift_all < 1e-4
-        and max_interframe_ankle_slip_m < 1e-4
+        and max_sole_error_all < 1e-4
+        and max_interframe_sole_slip_m is not None
+        and max_interframe_sole_slip_m < 1e-4
         and max_ik_err_l < 1e-4
         and max_ik_err_r < 1e-4
         and min(stance_foot_l_min_z) >= -1e-4
@@ -639,9 +643,9 @@ def validate_reopened_task7a1_blend(
 
     support_contact_summary = {
         "passed": support_contact_passed,
-        "max_stance_controller_drift_m": round(max_ctrl_drift_all, 7),
-        "max_stance_ankle_bone_drift_m": round(max_ankle_drift_all, 7),
-        "max_stance_interframe_ankle_slip_m": round(max_interframe_ankle_slip_m, 7),
+        "max_stance_controller_tracking_error_m": round(max_ctrl_drift_all, 7),
+        "max_stance_sole_contact_error_m": round(max_sole_error_all, 7),
+        "max_stance_interframe_sole_slip_m": round(max_interframe_sole_slip_m, 7) if max_interframe_sole_slip_m is not None else None,
         "max_ik_tracking_error_L_m": round(max_ik_err_l, 7),
         "max_ik_tracking_error_R_m": round(max_ik_err_r, 7),
         "stance_foot_L_mesh_min_z_range_m": (round(min(stance_foot_l_min_z), 6), round(max(stance_foot_l_min_z), 6)),
@@ -655,10 +659,10 @@ def validate_reopened_task7a1_blend(
                 "duration": it["duration_frames"],
                 "anchor_L": it["anchor_L"],
                 "anchor_R": it["anchor_R"],
-                "max_controller_drift_L_m": round(it["max_controller_drift_L_m"], 7),
-                "max_controller_drift_R_m": round(it["max_controller_drift_R_m"], 7),
-                "max_ankle_bone_drift_L_m": round(it["max_ankle_bone_drift_L_m"], 7),
-                "max_ankle_bone_drift_R_m": round(it["max_ankle_bone_drift_R_m"], 7),
+                "max_controller_tracking_error_L_m": round(it["max_controller_tracking_error_L_m"], 7) if it["max_controller_tracking_error_L_m"] is not None else None,
+                "max_controller_tracking_error_R_m": round(it["max_controller_tracking_error_R_m"], 7) if it["max_controller_tracking_error_R_m"] is not None else None,
+                "max_sole_contact_error_L_m": round(it["max_sole_contact_error_L_m"], 7) if it["max_sole_contact_error_L_m"] is not None else None,
+                "max_sole_contact_error_R_m": round(it["max_sole_contact_error_R_m"], 7) if it["max_sole_contact_error_R_m"] is not None else None,
             }
             for it in stance_intervals_audit
         ],

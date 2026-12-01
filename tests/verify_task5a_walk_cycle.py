@@ -9,6 +9,7 @@
 8. Seamless loop closure between cycle start (frame 1) and cycle end (frame 48 / 49).
 """
 
+import json
 import os
 import sys
 
@@ -34,6 +35,7 @@ def verify() -> None:
     print("=== START TASK 5A WALK CYCLE REOPEN VERIFICATION ===")
     config = PipelineConfig()
     scene = bpy.context.scene
+    foot_execution = json.loads(scene["walk_foot_execution"])
     start_x, start_y, start_z = config.character_path_points[0]
     expected_root = Vector((start_x, start_y, start_z))
 
@@ -60,18 +62,18 @@ def verify() -> None:
     bpy.context.view_layer.update()
     f1_parts = {p: get_part_world_center(p) for p in REQUIRED_PARTS}
     f1_l_state = get_leg_ik_state(arm_obj, "L")
-    l_stance_ref_ankle = f1_l_state["foot_head_world"].copy()
+    l_stance_ref_sole = f1_l_state["sole_world"].copy()
     l_stance_ref_mesh = get_part_world_center("Foot_L")
 
     scene.frame_set(25)
     bpy.context.view_layer.update()
     f25_r_state = get_leg_ik_state(arm_obj, "R")
-    r_stance_ref_ankle = f25_r_state["foot_head_world"].copy()
+    r_stance_ref_sole = f25_r_state["sole_world"].copy()
     r_stance_ref_mesh = get_part_world_center("Foot_R")
 
-    max_l_stance_ankle_drift = 0.0
+    max_l_stance_sole_drift = 0.0
     max_l_stance_mesh_drift = 0.0
-    max_r_stance_ankle_drift = 0.0
+    max_r_stance_sole_drift = 0.0
     max_r_stance_mesh_drift = 0.0
     max_root_drift = 0.0
     min_foot_l_z = 999.0
@@ -93,6 +95,14 @@ def verify() -> None:
 
         state_l = get_leg_ik_state(arm_obj, "L")
         state_r = get_leg_ik_state(arm_obj, "R")
+        for side, state in (("L", state_l), ("R", state_r)):
+            execution = foot_execution[frame - 1][side]
+            ik_error = (state["ankle_world"] - Vector(execution["ankle_target_world_xyz"])).length
+            if ik_error > 0.002:
+                _fail(f"Frame {frame}: foot {side} IK tracking error {ik_error:.6f} m")
+            anchor = execution["contact_world_xyz"]
+            if anchor is not None and (state["sole_world"] - Vector(anchor)).length > 0.002:
+                _fail(f"Frame {frame}: foot {side} exceeds sole contact tolerance")
         mesh_l = get_part_world_center("Foot_L")
         mesh_r = get_part_world_center("Foot_R")
 
@@ -107,16 +117,16 @@ def verify() -> None:
 
         # Left stance is frames 1..25
         if 1 <= frame <= 25:
-            l_a_drift = (state_l["foot_head_world"] - l_stance_ref_ankle).length
+            l_a_drift = (state_l["sole_world"] - l_stance_ref_sole).length
             l_m_drift = (mesh_l - l_stance_ref_mesh).length
-            max_l_stance_ankle_drift = max(max_l_stance_ankle_drift, l_a_drift)
+            max_l_stance_sole_drift = max(max_l_stance_sole_drift, l_a_drift)
             max_l_stance_mesh_drift = max(max_l_stance_mesh_drift, l_m_drift)
 
         # Right stance is frames 25..48 (and frame 1)
         if frame == 1 or 25 <= frame <= 48:
-            r_a_drift = (state_r["foot_head_world"] - r_stance_ref_ankle).length
+            r_a_drift = (state_r["sole_world"] - r_stance_ref_sole).length
             r_m_drift = (mesh_r - r_stance_ref_mesh).length
-            max_r_stance_ankle_drift = max(max_r_stance_ankle_drift, r_a_drift)
+            max_r_stance_sole_drift = max(max_r_stance_sole_drift, r_a_drift)
             max_r_stance_mesh_drift = max(max_r_stance_mesh_drift, r_m_drift)
 
         if frame in (1, 13, 25, 37, 48):
@@ -131,8 +141,8 @@ def verify() -> None:
 
     print(
         f"Measured Stance Foot Drift (Frames 1..48):\n"
-        f"  Left Stance  max ankle_bone_drift={max_l_stance_ankle_drift:.6f}m, max mesh_center_drift={max_l_stance_mesh_drift:.6f}m\n"
-        f"  Right Stance max ankle_bone_drift={max_r_stance_ankle_drift:.6f}m, max mesh_center_drift={max_r_stance_mesh_drift:.6f}m\n"
+        f"  Left Stance  max sole displacement={max_l_stance_sole_drift:.6f}m, max mesh_center_drift={max_l_stance_mesh_drift:.6f}m\n"
+        f"  Right Stance max sole displacement={max_r_stance_sole_drift:.6f}m, max mesh_center_drift={max_r_stance_mesh_drift:.6f}m\n"
         f"  Max CharacterRoot displacement={max_root_drift:.6f}m\n"
         f"  Min Foot Z: L={min_foot_l_z:+.6f}m, R={min_foot_r_z:+.6f}m | Max Swing Lift Z: L={max_foot_l_z:.4f}m, R={max_foot_r_z:.4f}m\n"
         f"  Max Swing Forward +Y: L={max_foot_l_fwd_y:+.4f}m, R={max_foot_r_fwd_y:+.4f}m\n"

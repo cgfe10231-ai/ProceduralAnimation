@@ -116,7 +116,7 @@ class TestEnvironmentGate01Unit3S1(unittest.TestCase):
         self.assertEqual(val_report["status"], "PASS")
         self.assertEqual(val_report["total_rom_violations"], 0)
         self.assertEqual(val_report["total_terrain_penetrations"], 0)
-        self.assertLess(val_report["max_locked_ankle_drift_m"], 0.0001)
+        self.assertLess(val_report["max_locked_sole_contact_error_m"], 0.0001)
         self.assertLess(val_report["max_bone_stretch_m"], 0.0001)
         self.assertLess(val_report["max_root_velocity_m_per_frame"], 0.05)
 

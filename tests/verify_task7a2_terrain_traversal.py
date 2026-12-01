@@ -71,7 +71,7 @@ def run_verification() -> bool:
 
     print(f"  - Status: {val_report.get('status')}")
     print(f"  - Frames evaluated: {val_report.get('total_frames_evaluated')}")
-    print(f"  - Max ankle drift: {val_report.get('max_locked_ankle_drift_m'):.8f} m (Limit: 1.0e-4 m)")
+    print(f"  - Max sole contact error: {val_report.get('max_locked_sole_contact_error_m'):.8f} m (Limit: 1.0e-4 m)")
     print(f"  - Max bone stretch: {val_report.get('max_bone_stretch_m'):.8f} m (Limit: 1.0e-4 m)")
     print(f"  - Max root velocity: {val_report.get('max_root_velocity_m_per_frame'):.4f} m/frame (Limit: 0.12 m/frame)")
     print(f"  - Mass conservation: {val_report.get('mass_conservation_pass')} (70.0 kg)")

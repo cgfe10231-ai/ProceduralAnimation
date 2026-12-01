@@ -26,6 +26,8 @@ if PROJECT_ROOT not in sys.path:
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+from src.rig.foot_contact import get_foot_support_state
+
 from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
@@ -295,7 +297,11 @@ def test_03_root_motion_stance_foot_preservation() -> bool:
     p_shin_l = arm.pose.bones["shin.L"]
     ankle_world = arm.matrix_world @ p_shin_l.tail
     bone_drift_m = (ankle_world - Vector(locked_ankle)).length
-    assert bone_drift_m < 0.005, f"Ankle bone drifted beyond tolerance: drift={bone_drift_m*1000:.3f}mm"
+    assert bone_drift_m < 0.005, f"Ankle tracking error exceeds tolerance: {bone_drift_m*1000:.3f}mm"
+    support = get_foot_support_state(arm, "L")
+    assert support["contact_error_m"] is not None and support["contact_error_m"] < 0.005, (
+        f"Measured sole contact error exceeds tolerance: {support['contact_error_m']}"
+    )
 
     print(f"  -> Stance foot preservation verified: controller drift={ctrl_drift_m*1000:.6f}mm, bone drift={bone_drift_m*1000:.3f}mm.")
     return True

@@ -102,17 +102,17 @@ def verify() -> None:
             # Left stance drift
             if is_stance_l:
                 if tau in (3, 24):
-                    ref_l = st["L"]["ankle_world"].copy()
+                    ref_l = st["L"]["sole_world"].copy()
                 else:
-                    drift_l = (st["L"]["ankle_world"] - ref_l).length
+                    drift_l = (st["L"]["sole_world"] - ref_l).length
                     stance_drifts["L"].append(drift_l)
 
             # Right stance drift
             if is_stance_r:
                 if tau in (0, 12, 34):
-                    ref_r = st["R"]["ankle_world"].copy()
+                    ref_r = st["R"]["sole_world"].copy()
                 else:
-                    drift_r = (st["R"]["ankle_world"] - ref_r).length
+                    drift_r = (st["R"]["sole_world"] - ref_r).length
                     stance_drifts["R"].append(drift_r)
 
     # 1. Boundary Continuity Check at Frame 114 -> 115

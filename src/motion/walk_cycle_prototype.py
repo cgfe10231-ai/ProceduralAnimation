@@ -4,6 +4,7 @@ forward knee flexion, contra-lateral arm swing, stationary root, and loop closur
 and save isolated `output/character_walk_cycle.blend` and preview images.
 """
 
+import json
 import os
 import sys
 
@@ -64,28 +65,28 @@ def run_walk_cycle_prototype(config: PipelineConfig = None) -> dict:
     walk_info = generate_walk_cycle(config, arm_obj)
 
     records = walk_info["frame_records"]
-    stance_l_ankle_drifts = [
-        r["state_l"]["ankle_bone_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_ik_errors = [
+        r["state_l"]["ankle_target_error"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_l_mesh_drifts = [
-        r["state_l"]["mesh_center_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_contact_errors = [
+        r["state_l"]["contact_error_m"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_r_ankle_drifts = [
-        r["state_r"]["ankle_bone_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_ik_errors = [
+        r["state_r"]["ankle_target_error"] for r in records if r["phase_r"] == "stance"
     ]
-    stance_r_mesh_drifts = [
-        r["state_r"]["mesh_center_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_contact_errors = [
+        r["state_r"]["contact_error_m"] for r in records if r["phase_r"] == "stance"
     ]
 
-    max_l_ankle_drift = max(stance_l_ankle_drifts)
-    max_l_mesh_drift = max(stance_l_mesh_drifts)
-    max_r_ankle_drift = max(stance_r_ankle_drifts)
-    max_r_mesh_drift = max(stance_r_mesh_drifts)
+    max_l_ik_error = max(stance_l_ik_errors)
+    max_l_contact_error = max(stance_l_contact_errors)
+    max_r_ik_error = max(stance_r_ik_errors)
+    max_r_contact_error = max(stance_r_contact_errors)
 
     print(
         f"[TASK5A] Stance Drift Summary across 48 frames:\n"
-        f"  Left Stance  max ankle_bone_drift={max_l_ankle_drift:.6f}m, max mesh_center_drift={max_l_mesh_drift:.6f}m\n"
-        f"  Right Stance max ankle_bone_drift={max_r_ankle_drift:.6f}m, max mesh_center_drift={max_r_mesh_drift:.6f}m"
+        f"  Left Stance  max ankle_target_error={max_l_ik_error:.6f}m, max sole_contact_error={max_l_contact_error:.6f}m\n"
+        f"  Right Stance max ankle_target_error={max_r_ik_error:.6f}m, max sole_contact_error={max_r_contact_error:.6f}m"
     )
 
     for rep_frame in (1, 13, 25, 37, 48):
@@ -94,8 +95,8 @@ def run_walk_cycle_prototype(config: PipelineConfig = None) -> dict:
         sr = rec["state_r"]
         print(
             f"[TASK5A] Frame {rep_frame:02d} (u={rec['u']:.3f}): "
-            f"L[{rec['phase_l']}] minZ={sl['foot_min_z']:+.5f}m, drift={sl['mesh_center_drift']:.6f}m, knee_fwd={sl['knee_forward_y']:+.3f}m | "
-            f"R[{rec['phase_r']}] minZ={sr['foot_min_z']:+.5f}m, drift={sr['mesh_center_drift']:.6f}m, knee_fwd={sr['knee_forward_y']:+.3f}m | "
+            f"L[{rec['phase_l']}] minZ={sl['foot_min_z']:+.5f}m, sole_contact_error={sl['contact_error_m']}, knee_fwd={sl['knee_forward_y']:+.3f}m | "
+            f"R[{rec['phase_r']}] minZ={sr['foot_min_z']:+.5f}m, sole_contact_error={sr['contact_error_m']}, knee_fwd={sr['knee_forward_y']:+.3f}m | "
             f"Arms(L={rec['arm_l_rx']:+.1f}deg, R={rec['arm_r_rx']:+.1f}deg)"
         )
 
@@ -145,16 +146,26 @@ def run_walk_cycle_prototype(config: PipelineConfig = None) -> dict:
         if os.path.normcase(os.path.abspath(blend_path)) == os.path.normcase(os.path.abspath(protected_path)):
             raise RuntimeError(f"Refusing to overwrite protected blend file: {protected_path}")
 
+    scene["walk_foot_execution"] = json.dumps([
+        {
+            side: {
+                "contact_world_xyz": tuple(state["contact_world"]) if state["contact_world"] is not None else None,
+                "ankle_target_world_xyz": tuple(state["ankle_target_world"]),
+            }
+            for side, state in (("L", record["state_l"]), ("R", record["state_r"]))
+        }
+        for record in records
+    ])
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print(f"[TASK5A] Walk cycle blend written: {blend_path}")
     print("[TASK5A] COMPLETED SUCCESSFULLY")
     print("=" * 68)
 
     return {
-        "max_l_ankle_drift": round(max_l_ankle_drift, 6),
-        "max_l_mesh_drift": round(max_l_mesh_drift, 6),
-        "max_r_ankle_drift": round(max_r_ankle_drift, 6),
-        "max_r_mesh_drift": round(max_r_mesh_drift, 6),
+        "max_l_ik_error": round(max_l_ik_error, 6),
+        "max_l_contact_error": round(max_l_contact_error, 6),
+        "max_r_ik_error": round(max_r_ik_error, 6),
+        "max_r_contact_error": round(max_r_contact_error, 6),
         "blend_path": blend_path,
         "preview_path": preview_path,
     }

@@ -12,10 +12,12 @@
 """
 
 import math
+import json
 import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
@@ -36,6 +38,7 @@ def verify() -> None:
     print("=== START TASK 5C START-STOP WALK REOPEN VERIFICATION ===")
     config = PipelineConfig()
     scene = bpy.context.scene
+    foot_execution = json.loads(scene["walk_foot_execution"])
     start_x, start_y, start_z = config.character_path_points[0]
     total_frames = config.start_stop_total_frames
 
@@ -67,9 +70,9 @@ def verify() -> None:
     torso_pitch_history = []
     arm_l_rx_history = []
 
-    max_stance_ankle_drift_l = 0.0
+    max_stance_sole_drift_l = 0.0
     max_stance_mesh_drift_l = 0.0
-    max_stance_ankle_drift_r = 0.0
+    max_stance_sole_drift_r = 0.0
     max_stance_mesh_drift_r = 0.0
     min_foot_l_z = 999.0
     min_foot_r_z = 999.0
@@ -97,9 +100,9 @@ def verify() -> None:
         ("step_5", 138, 161),
         ("stand_stop", t_d, total_frames - 1),
     ]
-    ref_ankle_l = {}
+    ref_sole_l = {}
     ref_mesh_l = {}
-    ref_ankle_r = {}
+    ref_sole_r = {}
     ref_mesh_r = {}
 
     for frame in range(1, total_frames + 1):
@@ -124,6 +127,14 @@ def verify() -> None:
 
         state_l = get_leg_ik_state(arm_obj, "L")
         state_r = get_leg_ik_state(arm_obj, "R")
+        for side, state in (("L", state_l), ("R", state_r)):
+            execution = foot_execution[frame - 1][side]
+            ik_error = (state["ankle_world"] - Vector(execution["ankle_target_world_xyz"])).length
+            if ik_error > 0.002:
+                _fail(f"Frame {frame}: foot {side} IK tracking error {ik_error:.6f} m")
+            anchor = execution["contact_world_xyz"]
+            if anchor is not None and (state["sole_world"] - Vector(anchor)).length > 0.002:
+                _fail(f"Frame {frame}: foot {side} exceeds sole contact tolerance")
         mesh_l = get_part_world_center("Foot_L")
         mesh_r = get_part_world_center("Foot_R")
 
@@ -145,11 +156,11 @@ def verify() -> None:
         for w_name, ts, te in l_windows:
             if ts <= tau <= te:
                 if tau == ts:
-                    ref_ankle_l[w_name] = state_l["foot_head_world"].copy()
+                    ref_sole_l[w_name] = state_l["sole_world"].copy()
                     ref_mesh_l[w_name] = mesh_l.copy()
-                max_stance_ankle_drift_l = max(
-                    max_stance_ankle_drift_l,
-                    (state_l["foot_head_world"] - ref_ankle_l[w_name]).length,
+                max_stance_sole_drift_l = max(
+                    max_stance_sole_drift_l,
+                    (state_l["sole_world"] - ref_sole_l[w_name]).length,
                 )
                 max_stance_mesh_drift_l = max(
                     max_stance_mesh_drift_l,
@@ -159,11 +170,11 @@ def verify() -> None:
         for w_name, ts, te in r_windows:
             if ts <= tau <= te:
                 if tau == ts:
-                    ref_ankle_r[w_name] = state_r["foot_head_world"].copy()
+                    ref_sole_r[w_name] = state_r["sole_world"].copy()
                     ref_mesh_r[w_name] = mesh_r.copy()
-                max_stance_ankle_drift_r = max(
-                    max_stance_ankle_drift_r,
-                    (state_r["foot_head_world"] - ref_ankle_r[w_name]).length,
+                max_stance_sole_drift_r = max(
+                    max_stance_sole_drift_r,
+                    (state_r["sole_world"] - ref_sole_r[w_name]).length,
                 )
                 max_stance_mesh_drift_r = max(
                     max_stance_mesh_drift_r,
@@ -221,8 +232,8 @@ def verify() -> None:
         f"  Step Schedule Y landings: {[s['swing_y_end'] for s in schedule]}\n"
         f"  Step Lengths (m)        : {[s['step_length'] for s in schedule]}\n"
         f"  Step Durations (frames) : {[s['duration_frames'] for s in schedule]}\n"
-        f"  Left Stance  max ankle_drift={max_stance_ankle_drift_l:.6f}m, max mesh_drift={max_stance_mesh_drift_l:.6f}m\n"
-        f"  Right Stance max ankle_drift={max_stance_ankle_drift_r:.6f}m, max mesh_drift={max_stance_mesh_drift_r:.6f}m\n"
+        f"  Left Stance  max sole displacement={max_stance_sole_drift_l:.6f}m, max mesh_drift={max_stance_mesh_drift_l:.6f}m\n"
+        f"  Right Stance max sole displacement={max_stance_sole_drift_r:.6f}m, max mesh_drift={max_stance_mesh_drift_r:.6f}m\n"
         f"  Final Stop Foot Y diff  : {final_foot_y_diff:.6f}m (L={final_l['foot_head_world'].y:.4f}m, R={final_r['foot_head_world'].y:.4f}m)\n"
         f"  Max Single-Frame Pose Delta: pelvis_dZ={max_pelvis_dz_jump:.5f}m, torso_pitch={max_torso_pitch_jump:.3f}deg, arm_rx={max_arm_jump:.3f}deg\n"
         f"  Min Foot Z: L={min_foot_l_z:+.6f}m, R={min_foot_r_z:+.6f}m\n"

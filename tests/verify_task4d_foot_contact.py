@@ -61,7 +61,7 @@ def verify() -> None:
     )
     if not reopened_l["is_locked"] or reopened_r["is_locked"]:
         _fail("Saved lock state in reopened .blend does not match expected L=locked, R=unlocked")
-    if not reopened_l["is_reachable"] or reopened_l["ankle_bone_drift"] > 0.001:
+    if not reopened_l["is_reachable"] or reopened_l["contact_error_m"] is None or reopened_l["contact_error_m"] > 0.001:
         _fail(f"Reopened locked foot L drifted excessively: {reopened_l['ankle_bone_drift']}")
     if abs(reopened_l["foot_min_z"]) > 1e-3:
         _fail(f"Reopened locked foot L not grounded: minZ={reopened_l['foot_min_z']}")
@@ -84,7 +84,7 @@ def verify() -> None:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -103,7 +103,7 @@ def verify() -> None:
         f"mesh_center_drift={horiz_l['mesh_center_drift']:.6f}m, Foot_L_minZ={horiz_l['foot_min_z']:.6f}m | "
         f"Free_R_err={free_r['target_error']:.6f}m"
     )
-    if not horiz_l["is_reachable"] or horiz_l["controller_drift"] > 1e-6 or horiz_l["ankle_bone_drift"] > 0.010:
+    if not horiz_l["is_reachable"] or horiz_l["controller_drift"] > 1e-6 or horiz_l["contact_error_m"] is None or horiz_l["contact_error_m"] > 0.010:
         _fail("Pure horizontal shift stability check failed on Left foot")
     if horiz_l["foot_min_z"] < -1e-3 or horiz_l["foot_min_z"] > 0.010:
         _fail(f"Support foot L left ground vicinity: minZ={horiz_l['foot_min_z']}")
@@ -128,7 +128,7 @@ def verify() -> None:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -146,7 +146,7 @@ def verify() -> None:
         f"R_ankle_drift={strict_r['ankle_bone_drift']:.6f}m, R_mesh_drift={strict_r['mesh_center_drift']:.6f}m, "
         f"Foot_R_minZ={strict_r['foot_min_z']:.6f}m | Free_L_err={free_l['target_error']:.6f}m"
     )
-    if not strict_r["strictly_in_reach"] or strict_r["ankle_bone_drift"] > 0.001 or free_l["target_error"] > 0.005:
+    if not strict_r["strictly_in_reach"] or strict_r["contact_error_m"] is None or strict_r["contact_error_m"] > 0.001 or free_l["target_error"] > 0.005:
         _fail("Right foot support lock or Left free IK check failed")
 
     # 5. Verify boundary and out-of-reach behavior (must report UNREACHABLE and never move locked point)
@@ -154,7 +154,7 @@ def verify() -> None:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )

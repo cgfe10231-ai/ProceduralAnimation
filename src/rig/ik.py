@@ -319,6 +319,11 @@ def get_leg_ik_state(
     knee_interior_deg = math.degrees(math.acos(cos_angle))
     knee_flexion_deg = 180.0 - knee_interior_deg
 
+    # [INTRODUCED 2026-12-01T17:23:35+08:00] TASK 7D-4. get_leg_ik_state
+    # Measure the anatomical sole separately from the native IK ankle endpoint.
+    from src.motion.contact_model import DEFAULT_LIMB_LOCAL_ANCHORS
+
+    sole_world = arm.matrix_world @ p_foot.matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[f"foot_{side}"])
     target_error = (ankle_world - target_world).length
     foot_min_z = world_min_z(foot_mesh)
 
@@ -327,6 +332,7 @@ def get_leg_ik_state(
         "hip_world": hip_world,
         "knee_world": knee_world,
         "ankle_world": ankle_world,
+        "sole_world": sole_world,
         "foot_head_world": foot_head_world,
         "foot_tail_world": foot_tail_world,
         "target_world": target_world,

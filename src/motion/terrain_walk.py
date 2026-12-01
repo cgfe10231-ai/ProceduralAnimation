@@ -1076,7 +1076,7 @@ class TerrainWalkAction(MotionAction):
                         surface_id=init_l_surf_id,
                         normal_world=init_l_norm,
                         clamp_ground=False,
-                        contact_anchor_world_xyz=(left_x, init_y, init_l_z),
+                        contact_anchor_reference_world_xyz=(left_x, init_y, init_l_z),
                     )
                     foot_r_tgt = PlannedFootTarget(
                         world_xyz=(right_x, init_y, init_r_z + ANKLE_REST_Z),
@@ -1085,7 +1085,7 @@ class TerrainWalkAction(MotionAction):
                         surface_id=init_r_surf_id,
                         normal_world=init_r_norm,
                         clamp_ground=False,
-                        contact_anchor_world_xyz=(right_x, init_y, init_r_z),
+                        contact_anchor_reference_world_xyz=(right_x, init_y, init_r_z),
                     )
                     root_x = init_corridor_x
                     root_y = init_y
@@ -1113,7 +1113,7 @@ class TerrainWalkAction(MotionAction):
                         rotation_deg=(fl_pitch, 0.0, 0.0),
                         normal_world=fl_norm,
                         clamp_ground=False,
-                        contact_anchor_world_xyz=(fl_xyz[0], fl_xyz[1], fl_xyz[2]),
+                        contact_anchor_reference_world_xyz=(fl_xyz[0], fl_xyz[1], fl_xyz[2]),
                     )
                     foot_r_tgt = PlannedFootTarget(
                         world_xyz=(fr_xyz[0], fr_xyz[1], fr_xyz[2] + ANKLE_REST_Z),
@@ -1121,7 +1121,7 @@ class TerrainWalkAction(MotionAction):
                         rotation_deg=(fr_pitch, 0.0, 0.0),
                         normal_world=fr_norm,
                         clamp_ground=False,
-                        contact_anchor_world_xyz=(fr_xyz[0], fr_xyz[1], fr_xyz[2]),
+                        contact_anchor_reference_world_xyz=(fr_xyz[0], fr_xyz[1], fr_xyz[2]),
                     )
                     root_x = init_corridor_x
                     root_y = 0.5 * (fl_xyz[1] + fr_xyz[1])
@@ -1149,7 +1149,7 @@ class TerrainWalkAction(MotionAction):
                     surface_id=active_step.stance_surface_id,
                     normal_world=active_step.stance_normal,
                     clamp_ground=False,
-                    contact_anchor_world_xyz=(st_xyz[0], st_xyz[1], st_xyz[2]),
+                    contact_anchor_reference_world_xyz=(st_xyz[0], st_xyz[1], st_xyz[2]),
                 )
 
                 # Swing foot trajectory: smooth horizontal interpolation
@@ -1396,10 +1396,10 @@ class TerrainWalkAction(MotionAction):
             eff_r = bridge_res.wbc_result.end_effectors.get("foot_R")
             eff_hand_l = bridge_res.wbc_result.end_effectors.get("hand_L")
             eff_hand_r = bridge_res.wbc_result.end_effectors.get("hand_R")
-            drift_l = eff_l.position_error_m if eff_l else 0.0
-            drift_r = eff_r.position_error_m if eff_r else 0.0
-            reach_l = eff_l.is_reachable if eff_l else True
-            reach_r = eff_r.is_reachable if eff_r else True
+            ik_error_l = eff_l.position_error_m if eff_l is not None else None
+            ik_error_r = eff_r.position_error_m if eff_r is not None else None
+            reach_l = eff_l.is_reachable if eff_l is not None else None
+            reach_r = eff_r.is_reachable if eff_r is not None else None
 
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, compose_diag, hist_arm_l_rx=arm_l_rx, hist_arm_r_rx=arm_r_rx
@@ -1491,8 +1491,10 @@ class TerrainWalkAction(MotionAction):
                 "actual_armature": {
                     "com_world": [round(v, 4) for v in bridge_res.com_world],
                     "mass_kg": round(bridge_res.wbc_result.com_result.total_mass_kg, 2) if bridge_res.wbc_result.com_result else 70.0,
-                    "ankle_L_world": [round(v, 4) for v in eff_l.actual_world_xyz] if eff_l else [0, 0, 0],
-                    "ankle_R_world": [round(v, 4) for v in eff_r.actual_world_xyz] if eff_r else [0, 0, 0],
+                    "foot_L_execution": ms.contacts["foot_L"].to_dict(),
+                    "ankle_L_world": [round(v, 4) for v in eff_l.actual_world_xyz] if eff_l is not None and eff_l.actual_world_xyz is not None else None,
+                    "foot_R_execution": ms.contacts["foot_R"].to_dict(),
+                    "ankle_R_world": [round(v, 4) for v in eff_r.actual_world_xyz] if eff_r is not None and eff_r.actual_world_xyz is not None else None,
                     "wrist_L_world": [round(v, 5) for v in eff_hand_l.actual_world_xyz] if eff_hand_l else None,
                     "wrist_R_world": [round(v, 5) for v in eff_hand_r.actual_world_xyz] if eff_hand_r else None,
                     "hand_ik_enabled_L": bool(eff_hand_l and eff_hand_l.enabled),
@@ -1505,11 +1507,15 @@ class TerrainWalkAction(MotionAction):
                 },
                 # Phase 6: Validation Metrics
                 "validation": {
-                    "drift_L_m": round(drift_l, 6),
-                    "drift_R_m": round(drift_r, 6),
+                    "ik_tracking_error_L_m": round(ik_error_l, 6) if ik_error_l is not None else None,
+                    "ik_tracking_error_R_m": round(ik_error_r, 6) if ik_error_r is not None else None,
                     "reach_L": reach_l,
                     "reach_R": reach_r,
-                    "pass": (drift_l < 1e-4 and drift_r < 1e-4 and reach_l and reach_r),
+                    "pass": (
+                        ik_error_l is not None and ik_error_r is not None
+                        and ik_error_l < 1e-4 and ik_error_r < 1e-4
+                        and reach_l is True and reach_r is True
+                    ),
                 },
             })
             # [INTRODUCED 2026-11-28T21:59:56+08:00]

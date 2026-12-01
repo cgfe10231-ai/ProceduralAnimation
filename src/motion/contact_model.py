@@ -163,7 +163,7 @@ class ContactRecord:
     surface_id: str
     contact_type: ContactType = ContactType.UNILATERAL
     lifecycle: ContactLifecycle = ContactLifecycle.ESTABLISHED
-    world_position: Optional[Tuple[float, float, float]] = (0.0, 0.0, 0.0)
+    world_position: Optional[Tuple[float, float, float]] = None
     world_normal: Tuple[float, float, float] = (0.0, 0.0, 1.0)
     body_local_anchor: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     env_local_anchor: Optional[Tuple[float, float, float]] = None
@@ -213,7 +213,7 @@ class ContactRecord:
     @property
     def is_effective_support(self) -> bool:
         """True if contact has valid lifecycle AND passed instantaneous geometric compliance check."""
-        if not self.is_lifecycle_active:
+        if not self.is_lifecycle_active or self.world_position is None:
             return False
         if self.last_compliance_result is None:
             # UNVALIDATED: unmeasured contacts cannot be assumed valid!
@@ -276,6 +276,12 @@ class ContactRecord:
                 measured_world_xyz=tuple(current_body_world_pos),
             )
 
+        if self.world_position is None:
+            return GeometricConstraintResult(
+                False, float("inf"), float("inf"), 0.0, 0.0,
+                violation_reason="MISSING_CONTACT_ANCHOR",
+                measured_world_xyz=tuple(current_body_world_pos),
+            )
         p_body = Vector(current_body_world_pos)
         p_target = Vector(self.world_position)
         n_surf = Vector(self.world_normal).normalized()
@@ -536,7 +542,20 @@ def contact_record_to_legacy_contact_point(record: ContactRecord) -> ContactPoin
         current_world_xyz=measured,
         surface_normal=record.world_normal if target is not None else None,
         drift_m=result.total_position_error_m if target is not None and measured is not None else None,
-        is_reachable=True,
+        lifecycle=record.lifecycle.value,
+        contact_type=record.contact_type.value,
+        geometric_compliance=record.metadata.get(
+            "legacy_geometric_compliance",
+            result.is_valid if target is not None and result is not None else None,
+        ),
+        is_reachable=record.metadata.get("is_reachable"),
+        strictly_in_reach=record.metadata.get("strictly_in_reach"),
+        hip_to_target_dist=record.metadata.get("hip_to_target_dist"),
+        target_rotation_deg=record.metadata.get("target_rotation_deg"),
+        ankle_target_world_xyz=record.metadata.get("ankle_target_world_xyz"),
+        actual_ankle_world_xyz=record.metadata.get("actual_ankle_world_xyz"),
+        knee_pole_world_xyz=record.metadata.get("knee_pole_world_xyz"),
+        ik_error_m=record.metadata.get("ik_error_m"),
     )
 
 
@@ -549,8 +568,11 @@ def legacy_contact_point_to_contact_record(
     has_target = legacy.contact_world_xyz is not None
     if legacy.is_locked and not has_target:
         raise ValueError(f"Locked contact '{legacy.limb}' has no physical anchor")
-    c_type = ContactType.UNILATERAL if has_target else ContactType.FREE
-    c_life = (ContactLifecycle.ESTABLISHED if legacy.is_locked else
+    c_type = (ContactType(legacy.contact_type) if legacy.contact_type is not None else
+              ContactType.UNILATERAL if has_target else ContactType.FREE)
+    c_life = (ContactLifecycle(legacy.lifecycle) if legacy.lifecycle is not None else
+              ContactLifecycle.ESTABLISHED if legacy.is_locked else
+              ContactLifecycle.BROKEN if has_target and legacy.geometric_compliance is False else
               ContactLifecycle.CANDIDATE if has_target else ContactLifecycle.RELEASED)
     cid = contact_id or f"{surface_id}_{legacy.limb}"
     anchor = DEFAULT_LIMB_LOCAL_ANCHORS.get(legacy.limb, (0.0, 0.0, 0.0))
@@ -564,8 +586,17 @@ def legacy_contact_point_to_contact_record(
         world_normal=legacy.surface_normal if legacy.surface_normal is not None else WORLD_UP_AXIS,
         body_local_anchor=anchor,
     )
+    for field_name in ("is_reachable", "strictly_in_reach", "hip_to_target_dist", "target_rotation_deg",
+                       "ankle_target_world_xyz", "actual_ankle_world_xyz", "knee_pole_world_xyz", "ik_error_m"):
+        record.metadata[field_name] = getattr(legacy, field_name)
+    record.metadata["legacy_geometric_compliance"] = legacy.geometric_compliance
     if legacy.current_world_xyz is not None:
-        record.set_compliance_result(record.check_geometric_compliance(legacy.current_world_xyz))
+        geometry = record.check_geometric_compliance(legacy.current_world_xyz)
+        record.set_compliance_result(replace(
+            geometry,
+            is_valid=legacy.geometric_compliance is True and geometry.is_valid,
+            total_position_error_m=legacy.drift_m if legacy.drift_m is not None else geometry.total_position_error_m,
+        ))
     return record
 
 
@@ -805,24 +836,15 @@ def evaluate_limb_contacts_from_armature(
     surfaces: Sequence[EnvironmentalSurface],
     active_limb_targets: Dict[str, Dict[str, Any]],
 ) -> MultiContactState:
-    """Evaluate contact states for specified limbs against environmental surfaces."""
+    """Build contact records from the supplied targets for subsequent geometry validation."""
     contacts: Dict[str, ContactRecord] = {}
 
     for limb, spec in active_limb_targets.items():
-        bone_name = LIMB_TO_BONE_NAME.get(limb)
-        pb = armature_obj.pose.bones.get(bone_name) if bone_name else None
         anchor_local = spec.get("local_anchor", DEFAULT_LIMB_LOCAL_ANCHORS.get(limb, (0.0, 0.0, 0.0)))
 
-        # Actual limb anchor world coordinate
-        if pb is not None:
-            bone_mat_world = armature_obj.matrix_world @ pb.matrix
-            actual_world_p = bone_mat_world @ Vector(anchor_local)
-        else:
-            actual_world_p = Vector(spec.get("target_world", (0.0, 0.0, 0.0)))
-
-        # Target surface
+        # The target comes from the environment. Real measurements arrive through check_all_contacts.
         surface_id = spec.get("surface_id", "ground")
-        target_pos = spec.get("target_world", (actual_world_p.x, actual_world_p.y, 0.0))
+        target_pos = spec.get("target_world")
         target_normal = spec.get("normal_world", (0.0, 0.0, 1.0))
         c_type = spec.get("contact_type", ContactType.UNILATERAL)
         c_life = spec.get("lifecycle", ContactLifecycle.ESTABLISHED)

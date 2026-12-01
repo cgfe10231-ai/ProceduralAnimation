@@ -259,14 +259,14 @@ class SprintStartAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['L'], sy, z_l),
+                    contact_anchor_reference_world_xyz=(x_of['L'], sy, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(x_of["R"], sy, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['R'], sy, z_r),
+                    contact_anchor_reference_world_xyz=(x_of['R'], sy, z_r),
                 )
                 ph_l = ph_r = "stance"
                 is_flight = False
@@ -282,7 +282,7 @@ class SprintStartAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw),
                         contact_intent=True,
-                        contact_anchor_world_xyz=(x_of[st_side], st_y, zg_st),
+                        contact_anchor_reference_world_xyz=(x_of[st_side], st_y, zg_st),
                     )
                     ph_st = "stance"
                     is_flight = False
@@ -410,20 +410,20 @@ class SprintStartAction(MotionAction):
                     })
 
             raw_l = {
-                "target_world": eff_l.requested_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "actual_world": eff_l.actual_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "is_reachable": eff_l.is_reachable if eff_l else True,
-                "strictly_in_reach": eff_l.strictly_in_reach if eff_l else True,
-                "hip_to_target_dist": eff_l.reach_distance_m if eff_l else 0.0,
-                "position_error_m": eff_l.position_error_m if eff_l else 0.0,
+                "target_world": eff_l.requested_world_xyz if eff_l is not None else None,
+                "actual_world": eff_l.actual_world_xyz if eff_l is not None else None,
+                "is_reachable": eff_l.is_reachable if eff_l is not None else None,
+                "strictly_in_reach": eff_l.strictly_in_reach if eff_l is not None else None,
+                "hip_to_target_dist": eff_l.requested_reach_distance_m if eff_l is not None else None,
+                "position_error_m": eff_l.position_error_m if eff_l is not None else None,
             }
             raw_r = {
-                "target_world": eff_r.requested_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "actual_world": eff_r.actual_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "is_reachable": eff_r.is_reachable if eff_r else True,
-                "strictly_in_reach": eff_r.strictly_in_reach if eff_r else True,
-                "hip_to_target_dist": eff_r.reach_distance_m if eff_r else 0.0,
-                "position_error_m": eff_r.position_error_m if eff_r else 0.0,
+                "target_world": eff_r.requested_world_xyz if eff_r is not None else None,
+                "actual_world": eff_r.actual_world_xyz if eff_r is not None else None,
+                "is_reachable": eff_r.is_reachable if eff_r is not None else None,
+                "strictly_in_reach": eff_r.strictly_in_reach if eff_r is not None else None,
+                "hip_to_target_dist": eff_r.requested_reach_distance_m if eff_r is not None else None,
+                "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
             upper_fb = build_upper_limb_feedback_metadata(

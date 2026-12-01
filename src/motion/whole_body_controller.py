@@ -263,16 +263,19 @@ class EndEffectorFeedback:
     effector_id: str
     enabled: bool
     weight: float
-    requested_world_xyz: Tuple[float, float, float]
-    actual_world_xyz: Tuple[float, float, float]
-    position_error_m: float
+    requested_world_xyz: Optional[Tuple[float, float, float]]
+    actual_world_xyz: Optional[Tuple[float, float, float]]
+    position_error_m: Optional[float]
     requested_rotation_deg: Optional[Tuple[float, float, float]] = None
     actual_rotation_deg: Optional[Tuple[float, float, float]] = None
     orientation_error_deg: Optional[float] = None
-    is_reachable: bool = True
-    strictly_in_reach: bool = True
-    reach_distance_m: float = 0.0
+    is_reachable: Optional[bool] = None
+    strictly_in_reach: Optional[bool] = None
+    reach_distance_m: Optional[float] = None
     max_reach_m: float = 0.0
+    requested_reach_distance_m: Optional[float] = None
+    contact_anchor_world_xyz: Optional[Tuple[float, float, float]] = None
+    knee_pole_world_xyz: Optional[Tuple[float, float, float]] = None
 
 
 @dataclass
@@ -946,18 +949,15 @@ class WholeBodyController:
             # PURPOSE: Treat zero or non-positive weight leg targets as inactive in EndEffectorFeedback and constraint checks, matching leg dispatch and hand feedback semantics.
             # REASON: TASK 12-A BUG-02
             if foot_tgt is None or not foot_tgt.enabled or foot_tgt.weight <= 0.0:
-                p_foot = arm.pose.bones.get(f"foot.{side}")
-                actual_pos = (arm.matrix_world @ p_foot.head).to_tuple() if p_foot else (0.0, 0.0, 0.0)
+                shin = arm.pose.bones.get(f"shin.{side}")
+                actual_pos = (arm.matrix_world @ shin.tail).to_tuple() if shin is not None else None
                 effectors_feedback[eff_id] = EndEffectorFeedback(
                     effector_id=eff_id,
                     enabled=False,
                     weight=0.0,
-                    requested_world_xyz=(0.0, 0.0, 0.0),
+                    requested_world_xyz=None,
                     actual_world_xyz=actual_pos,
-                    position_error_m=0.0,
-                    is_reachable=True,
-                    strictly_in_reach=True,
-                    reach_distance_m=0.0,
+                    position_error_m=None,
                     max_reach_m=MAX_LEG_REACH,
                 )
                 continue
@@ -995,10 +995,13 @@ class WholeBodyController:
                 actual_world_xyz=actual_pos,
                 position_error_m=pos_err,
                 requested_rotation_deg=foot_tgt.target_rotation_deg,
-                is_reachable=is_reach,
+                is_reachable=is_reach and pos_err <= tolerance_position_m,
                 strictly_in_reach=is_reach,
                 reach_distance_m=actual_dist_from_hip,
                 max_reach_m=MAX_LEG_REACH,
+                requested_reach_distance_m=req_dist_from_hip,
+                contact_anchor_world_xyz=foot_tgt.contact_anchor_world_xyz if foot_tgt.is_locked else None,
+                knee_pole_world_xyz=foot_tgt.pole_hint_world_xyz,
             )
 
         # Evaluate Hand IK tracking

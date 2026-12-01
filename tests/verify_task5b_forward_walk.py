@@ -7,10 +7,12 @@
 6. 100% of frames remain strictly within the 0.82m IK reach envelope (0 unreachable events).
 """
 
+import json
 import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
@@ -30,6 +32,7 @@ def verify() -> None:
     print("=== START TASK 5B FORWARD WALK REOPEN VERIFICATION ===")
     config = PipelineConfig()
     scene = bpy.context.scene
+    foot_execution = json.loads(scene["walk_foot_execution"])
     start_x, start_y, start_z = config.character_path_points[0]
     half_cycle = config.walk_cycle_frames // 2
 
@@ -51,9 +54,9 @@ def verify() -> None:
     print("Verified saved Blender Actions on CharacterRoot, CharacterArmature, FootIK.L/R, and KneePole.L/R")
 
     root_y_history = []
-    max_stance_ankle_drift_l = 0.0
+    max_stance_sole_drift_l = 0.0
     max_stance_mesh_drift_l = 0.0
-    max_stance_ankle_drift_r = 0.0
+    max_stance_sole_drift_r = 0.0
     max_stance_mesh_drift_r = 0.0
     min_foot_l_z = 999.0
     min_foot_r_z = 999.0
@@ -63,7 +66,7 @@ def verify() -> None:
     max_hip_dist_r = 0.0
     unreachable_count = 0
 
-    stance_ref_ankle = {}
+    stance_ref_sole = {}
     stance_ref_mesh = {}
     stance_step_y_l = []
     stance_step_y_r = []
@@ -81,6 +84,14 @@ def verify() -> None:
 
         state_l = get_leg_ik_state(arm_obj, "L")
         state_r = get_leg_ik_state(arm_obj, "R")
+        for side, state in (("L", state_l), ("R", state_r)):
+            execution = foot_execution[frame - 1][side]
+            ik_error = (state["ankle_world"] - Vector(execution["ankle_target_world_xyz"])).length
+            if ik_error > 0.002:
+                _fail(f"Frame {frame}: foot {side} IK tracking error {ik_error:.6f} m")
+            anchor = execution["contact_world_xyz"]
+            if anchor is not None and (state["sole_world"] - Vector(anchor)).length > 0.002:
+                _fail(f"Frame {frame}: foot {side} exceeds sole contact tolerance")
         mesh_l = get_part_world_center("Foot_L")
         mesh_r = get_part_world_center("Foot_R")
 
@@ -99,22 +110,22 @@ def verify() -> None:
         if k % 2 == 0:
             # Left foot is in Stance Phase during even half-step k
             if tau % half_cycle == 0:
-                stance_ref_ankle[("L", k)] = state_l["foot_head_world"].copy()
+                stance_ref_sole[("L", k)] = state_l["sole_world"].copy()
                 stance_ref_mesh[("L", k)] = mesh_l.copy()
                 stance_step_y_l.append(round(state_l["foot_head_world"].y, 4))
-            a_drift = (state_l["foot_head_world"] - stance_ref_ankle[("L", k)]).length
+            a_drift = (state_l["sole_world"] - stance_ref_sole[("L", k)]).length
             m_drift = (mesh_l - stance_ref_mesh[("L", k)]).length
-            max_stance_ankle_drift_l = max(max_stance_ankle_drift_l, a_drift)
+            max_stance_sole_drift_l = max(max_stance_sole_drift_l, a_drift)
             max_stance_mesh_drift_l = max(max_stance_mesh_drift_l, m_drift)
         else:
             # Right foot is in Stance Phase during odd half-step k
             if tau % half_cycle == 0:
-                stance_ref_ankle[("R", k)] = state_r["foot_head_world"].copy()
+                stance_ref_sole[("R", k)] = state_r["sole_world"].copy()
                 stance_ref_mesh[("R", k)] = mesh_r.copy()
                 stance_step_y_r.append(round(state_r["foot_head_world"].y, 4))
-            a_drift = (state_r["foot_head_world"] - stance_ref_ankle[("R", k)]).length
+            a_drift = (state_r["sole_world"] - stance_ref_sole[("R", k)]).length
             m_drift = (mesh_r - stance_ref_mesh[("R", k)]).length
-            max_stance_ankle_drift_r = max(max_stance_ankle_drift_r, a_drift)
+            max_stance_sole_drift_r = max(max_stance_sole_drift_r, a_drift)
             max_stance_mesh_drift_r = max(max_stance_mesh_drift_r, m_drift)
 
     # Verify continuous monotonic forward root motion
@@ -132,8 +143,8 @@ def verify() -> None:
         f"  Per-frame Root dY range: [{min_step_dy:.5f}m, {max_step_dy:.5f}m]\n"
         f"  Left Stance Foot World Y sequence (k=0,2,4): {stance_step_y_l}\n"
         f"  Right Stance Foot World Y sequence (k=1,3,5): {stance_step_y_r}\n"
-        f"  Left Stance  max ankle_bone_drift={max_stance_ankle_drift_l:.6f}m, max mesh_center_drift={max_stance_mesh_drift_l:.6f}m\n"
-        f"  Right Stance max ankle_bone_drift={max_stance_ankle_drift_r:.6f}m, max mesh_center_drift={max_stance_mesh_drift_r:.6f}m\n"
+        f"  Left Stance  max sole displacement={max_stance_sole_drift_l:.6f}m, max mesh_center_drift={max_stance_mesh_drift_l:.6f}m\n"
+        f"  Right Stance max sole displacement={max_stance_sole_drift_r:.6f}m, max mesh_center_drift={max_stance_mesh_drift_r:.6f}m\n"
         f"  Min Foot Z: L={min_foot_l_z:+.6f}m, R={min_foot_r_z:+.6f}m\n"
         f"  Min Knee Forward +Y: L={min_knee_fwd_l:+.4f}m, R={min_knee_fwd_r:+.4f}m\n"
         f"  Max Hip-to-Target Dist: L={max_hip_dist_l:.5f}m, R={max_hip_dist_r:.5f}m (limit={MAX_LEG_REACH:.2f}m)\n"

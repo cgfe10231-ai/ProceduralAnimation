@@ -5,6 +5,7 @@ penetration, forward knee flexion, and 100% IK reachability, and save isolated
 `output/character_start_stop_walk.blend` and 5 representative preview stills.
 """
 
+import json
 import os
 import sys
 
@@ -29,30 +30,30 @@ def run_start_stop_walk_prototype(config: PipelineConfig = None) -> dict:
     walk_data = generate_start_stop_walk(config, arm_obj)
     records = walk_data["frame_records"]
 
-    stance_l_ankle_drifts = [
-        r["state_l"]["ankle_bone_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_ik_errors = [
+        r["state_l"]["ankle_target_error"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_l_mesh_drifts = [
-        r["state_l"]["mesh_center_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_contact_errors = [
+        r["state_l"]["contact_error_m"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_r_ankle_drifts = [
-        r["state_r"]["ankle_bone_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_ik_errors = [
+        r["state_r"]["ankle_target_error"] for r in records if r["phase_r"] == "stance"
     ]
-    stance_r_mesh_drifts = [
-        r["state_r"]["mesh_center_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_contact_errors = [
+        r["state_r"]["contact_error_m"] for r in records if r["phase_r"] == "stance"
     ]
 
-    max_l_ankle_drift = max(stance_l_ankle_drifts)
-    max_l_mesh_drift = max(stance_l_mesh_drifts)
-    max_r_ankle_drift = max(stance_r_ankle_drifts)
-    max_r_mesh_drift = max(stance_r_mesh_drifts)
+    max_l_ik_error = max(stance_l_ik_errors)
+    max_l_contact_error = max(stance_l_contact_errors)
+    max_r_ik_error = max(stance_r_ik_errors)
+    max_r_contact_error = max(stance_r_contact_errors)
 
     print(
         f"[TASK5C] Start-Stop Walk Summary ({walk_data['total_frames']} frames / {walk_data['total_frames'] / config.fps:.2f}s):\n"
         f"  Total Root Displacement: {walk_data['total_root_displacement']:.4f} m (+Y)\n"
         f"  Peak Forward Speed     : {walk_data['peak_speed_mps']:.4f} m/s\n"
-        f"  Left Stance  max ankle_bone_drift={max_l_ankle_drift:.6f}m, max mesh_center_drift={max_l_mesh_drift:.6f}m\n"
-        f"  Right Stance max ankle_bone_drift={max_r_ankle_drift:.6f}m, max mesh_center_drift={max_r_mesh_drift:.6f}m\n"
+        f"  Left Stance  max ankle_target_error={max_l_ik_error:.6f}m, max sole_contact_error={max_l_contact_error:.6f}m\n"
+        f"  Right Stance max ankle_target_error={max_r_ik_error:.6f}m, max sole_contact_error={max_r_contact_error:.6f}m\n"
         f"  IK Unreachable Events  : {walk_data['unreachable_count']}"
     )
 
@@ -109,6 +110,16 @@ def run_start_stop_walk_prototype(config: PipelineConfig = None) -> dict:
         if os.path.normcase(os.path.abspath(blend_path)) == os.path.normcase(os.path.abspath(protected_path)):
             raise RuntimeError(f"Refusing to overwrite protected blend file: {protected_path}")
 
+    scene["walk_foot_execution"] = json.dumps([
+        {
+            side: {
+                "contact_world_xyz": tuple(state["contact_world"]) if state["contact_world"] is not None else None,
+                "ankle_target_world_xyz": tuple(state["ankle_target_world"]),
+            }
+            for side, state in (("L", record["state_l"]), ("R", record["state_r"]))
+        }
+        for record in records
+    ])
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print(f"[TASK5C] Start-stop walk blend written: {blend_path}")
     print("[TASK5C] COMPLETED SUCCESSFULLY")
@@ -117,10 +128,10 @@ def run_start_stop_walk_prototype(config: PipelineConfig = None) -> dict:
     return {
         "total_root_displacement": round(walk_data["total_root_displacement"], 4),
         "peak_speed_mps": round(walk_data["peak_speed_mps"], 4),
-        "max_l_ankle_drift": round(max_l_ankle_drift, 6),
-        "max_l_mesh_drift": round(max_l_mesh_drift, 6),
-        "max_r_ankle_drift": round(max_r_ankle_drift, 6),
-        "max_r_mesh_drift": round(max_r_mesh_drift, 6),
+        "max_l_ik_error": round(max_l_ik_error, 6),
+        "max_l_contact_error": round(max_l_contact_error, 6),
+        "max_r_ik_error": round(max_r_ik_error, 6),
+        "max_r_contact_error": round(max_r_contact_error, 6),
         "unreachable_count": walk_data["unreachable_count"],
         "blend_path": blend_path,
         "preview_paths": preview_paths,

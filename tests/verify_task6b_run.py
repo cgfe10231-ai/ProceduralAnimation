@@ -73,9 +73,9 @@ def verify() -> None:
     torso_pitch_history = []
     arm_l_rx_history = []
 
-    max_stance_ankle_drift_l = 0.0
+    max_stance_sole_drift_l = 0.0
     max_stance_mesh_drift_l = 0.0
-    max_stance_ankle_drift_r = 0.0
+    max_stance_sole_drift_r = 0.0
     max_stance_mesh_drift_r = 0.0
     max_landing_error = 0.0
 
@@ -92,9 +92,9 @@ def verify() -> None:
     unreachable_count = 0
 
     airborne_frames_per_cycle = [0 for _ in range(config.run_cycles)]
-    ref_ankle_l = {}
+    ref_sole_l = {}
     ref_mesh_l = {}
-    ref_ankle_r = {}
+    ref_sole_r = {}
     ref_mesh_r = {}
 
     mid_stance_pelvis_z = []
@@ -151,15 +151,15 @@ def verify() -> None:
                 if not locked_l or locked_r:
                     _fail(f"Frame {frame}: expected L locked and R unlocked, got L={locked_l}, R={locked_r}")
                 if local_f == 0:
-                    ref_ankle_l[k] = state_l["foot_head_world"].copy()
+                    ref_sole_l[k] = state_l["sole_world"].copy()
                     ref_mesh_l[k] = mesh_l.copy()
                     max_landing_error = max(
                         max_landing_error,
                         abs(state_l["foot_head_world"].y - expected_stance_y),
                     )
-                max_stance_ankle_drift_l = max(
-                    max_stance_ankle_drift_l,
-                    (state_l["foot_head_world"] - ref_ankle_l[k]).length,
+                max_stance_sole_drift_l = max(
+                    max_stance_sole_drift_l,
+                    (state_l["sole_world"] - ref_sole_l[k]).length,
                 )
                 max_stance_mesh_drift_l = max(
                     max_stance_mesh_drift_l,
@@ -169,15 +169,15 @@ def verify() -> None:
                 if not locked_r or locked_l:
                     _fail(f"Frame {frame}: expected R locked and L unlocked, got L={locked_l}, R={locked_r}")
                 if local_f == 0:
-                    ref_ankle_r[k] = state_r["foot_head_world"].copy()
+                    ref_sole_r[k] = state_r["sole_world"].copy()
                     ref_mesh_r[k] = mesh_r.copy()
                     max_landing_error = max(
                         max_landing_error,
                         abs(state_r["foot_head_world"].y - expected_stance_y),
                     )
-                max_stance_ankle_drift_r = max(
-                    max_stance_ankle_drift_r,
-                    (state_r["foot_head_world"] - ref_ankle_r[k]).length,
+                max_stance_sole_drift_r = max(
+                    max_stance_sole_drift_r,
+                    (state_r["sole_world"] - ref_sole_r[k]).length,
                 )
                 max_stance_mesh_drift_r = max(
                     max_stance_mesh_drift_r,
@@ -232,8 +232,8 @@ def verify() -> None:
         f"  Airborne Frames / Cycle: {airborne_frames_per_cycle} (expected 10 per 24f cycle = 0.4167s/cycle)\n"
         f"  Flight Foot Min Z   : L in [{min_flight_foot_l_z:+.4f}, {max_flight_foot_l_z:+.4f}] m, "
         f"R in [{min_flight_foot_r_z:+.4f}, {max_flight_foot_r_z:+.4f}] m\n"
-        f"  Left Stance  max ankle_drift={max_stance_ankle_drift_l:.6f}m, max mesh_drift={max_stance_mesh_drift_l:.6f}m\n"
-        f"  Right Stance max ankle_drift={max_stance_ankle_drift_r:.6f}m, max mesh_drift={max_stance_mesh_drift_r:.6f}m\n"
+        f"  Left Stance  max sole displacement={max_stance_sole_drift_l:.6f}m, max mesh_drift={max_stance_mesh_drift_l:.6f}m\n"
+        f"  Right Stance max sole displacement={max_stance_sole_drift_r:.6f}m, max mesh_drift={max_stance_mesh_drift_r:.6f}m\n"
         f"  Max Stance Landing Y Error : {max_landing_error:.6f}m\n"
         f"  Pelvis Vertical Bounce     : mid_stance_Z={avg_mid_stance_z:.4f}m -> mid_flight_Z={avg_mid_flight_z:.4f}m (lift={pelvis_flight_vs_stance_lift:+.4f}m)\n"
         f"  Max Single-Frame Pose Delta: pelvis_dZ={max_pelvis_dz_jump:.5f}m (cycle_boundary={max_boundary_pelvis_jump:.5f}m), "
@@ -250,8 +250,8 @@ def verify() -> None:
         _fail(f"Unexpected airborne frame count per cycle: {airborne_frames_per_cycle}")
     if min_flight_foot_l_z < 0.015 or min_flight_foot_r_z < 0.015:
         _fail(f"Insufficient dual-foot airborne clearance during flight: L={min_flight_foot_l_z}, R={min_flight_foot_r_z}")
-    if max_stance_ankle_drift_l > 0.001 or max_stance_ankle_drift_r > 0.001:
-        _fail(f"Stance foot drifted: L={max_stance_ankle_drift_l}, R={max_stance_ankle_drift_r}")
+    if max_stance_sole_drift_l > 0.001 or max_stance_sole_drift_r > 0.001:
+        _fail(f"Stance foot drifted: L={max_stance_sole_drift_l}, R={max_stance_sole_drift_r}")
     if max_landing_error > 0.001:
         _fail(f"Stance landing coordinate error too large: {max_landing_error}")
     if pelvis_flight_vs_stance_lift < 0.030:

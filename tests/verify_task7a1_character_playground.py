@@ -188,7 +188,8 @@ class TestTask7A1CharacterPlaygroundIntegration(unittest.TestCase):
         sd = stages["stage_D_support_foot_lock"]
         self.assertTrue(sd["all_steps_succeeded"])
         self.assertEqual(sd["max_controller_drift_m"], 0.0)
-        self.assertLess(sd["max_ankle_bone_drift_m"], 1e-4)
+        self.assertLess(sd["max_sole_contact_error_m"], 1e-4)
+        self.assertLess(sd["max_ik_tracking_error_m"], 1e-4)
         self.assertLess(sd["max_mesh_center_drift_m"], 1e-4)
 
         mc = self.report["mathematical_consistency"]
@@ -244,9 +245,9 @@ class TestTask7A1CharacterPlaygroundIntegration(unittest.TestCase):
         """Verify stance controller drift AND actual ankle bone drift across all 9 stance intervals & 8 transitions."""
         sc = self.live_reopen_validation["support_foot_and_contact_lifecycle"]
         self.assertTrue(sc["passed"])
-        self.assertEqual(sc["max_stance_controller_drift_m"], 0.0)
-        self.assertLess(sc["max_stance_ankle_bone_drift_m"], 1e-4)
-        self.assertLess(sc["max_stance_interframe_ankle_slip_m"], 1e-4)
+        self.assertEqual(sc["max_stance_controller_tracking_error_m"], 0.0)
+        self.assertLess(sc["max_stance_sole_contact_error_m"], 1e-4)
+        self.assertLess(sc["max_stance_interframe_sole_slip_m"], 1e-4)
         self.assertLess(sc["max_ik_tracking_error_L_m"], 1e-4)
         self.assertLess(sc["max_ik_tracking_error_R_m"], 1e-4)
         self.assertGreaterEqual(sc["stance_foot_L_mesh_min_z_range_m"][0], -1e-4)

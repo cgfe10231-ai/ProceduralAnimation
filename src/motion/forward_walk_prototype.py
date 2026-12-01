@@ -5,6 +5,7 @@ and 100% IK reachability, and save isolated `output/character_forward_walk.blend
 and 4 multi-frame preview stills.
 """
 
+import json
 import os
 import sys
 
@@ -66,30 +67,30 @@ def run_forward_walk_prototype(config: PipelineConfig = None) -> dict:
     walk_data = generate_forward_walk(config, arm_obj)
     records = walk_data["frame_records"]
 
-    stance_l_ankle_drifts = [
-        r["state_l"]["ankle_bone_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_ik_errors = [
+        r["state_l"]["ankle_target_error"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_l_mesh_drifts = [
-        r["state_l"]["mesh_center_drift"] for r in records if r["phase_l"] == "stance"
+    stance_l_contact_errors = [
+        r["state_l"]["contact_error_m"] for r in records if r["phase_l"] == "stance"
     ]
-    stance_r_ankle_drifts = [
-        r["state_r"]["ankle_bone_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_ik_errors = [
+        r["state_r"]["ankle_target_error"] for r in records if r["phase_r"] == "stance"
     ]
-    stance_r_mesh_drifts = [
-        r["state_r"]["mesh_center_drift"] for r in records if r["phase_r"] == "stance"
+    stance_r_contact_errors = [
+        r["state_r"]["contact_error_m"] for r in records if r["phase_r"] == "stance"
     ]
 
-    max_l_ankle_drift = max(stance_l_ankle_drifts)
-    max_l_mesh_drift = max(stance_l_mesh_drifts)
-    max_r_ankle_drift = max(stance_r_ankle_drifts)
-    max_r_mesh_drift = max(stance_r_mesh_drifts)
+    max_l_ik_error = max(stance_l_ik_errors)
+    max_l_contact_error = max(stance_l_contact_errors)
+    max_r_ik_error = max(stance_r_ik_errors)
+    max_r_contact_error = max(stance_r_contact_errors)
 
     print(
         f"[TASK5B] Forward Walk Summary (144 frames / 6.0s):\n"
         f"  Total Root Displacement: {walk_data['total_root_displacement']:.4f} m (+Y)\n"
         f"  Average Forward Speed  : {walk_data['average_speed_mps']:.4f} m/s\n"
-        f"  Left Stance  max ankle_bone_drift={max_l_ankle_drift:.6f}m, max mesh_center_drift={max_l_mesh_drift:.6f}m\n"
-        f"  Right Stance max ankle_bone_drift={max_r_ankle_drift:.6f}m, max mesh_center_drift={max_r_mesh_drift:.6f}m\n"
+        f"  Left Stance  max ankle_target_error={max_l_ik_error:.6f}m, max sole_contact_error={max_l_contact_error:.6f}m\n"
+        f"  Right Stance max ankle_target_error={max_r_ik_error:.6f}m, max sole_contact_error={max_r_contact_error:.6f}m\n"
         f"  IK Unreachable Events  : {walk_data['unreachable_count']}"
     )
 
@@ -99,8 +100,8 @@ def run_forward_walk_prototype(config: PipelineConfig = None) -> dict:
         sr = rec["state_r"]
         print(
             f"[TASK5B] Frame {rep_frame:03d} (k={rec['half_step_k']}, rootY={rec['root_y']:+.3f}m): "
-            f"L[{rec['phase_l']}] Y={sl['foot_head_world'].y:+.3f}m, minZ={sl['foot_min_z']:+.5f}m, drift={sl['mesh_center_drift']:.6f}m | "
-            f"R[{rec['phase_r']}] Y={sr['foot_head_world'].y:+.3f}m, minZ={sr['foot_min_z']:+.5f}m, drift={sr['mesh_center_drift']:.6f}m"
+            f"L[{rec['phase_l']}] Y={sl['foot_head_world'].y:+.3f}m, minZ={sl['foot_min_z']:+.5f}m, sole_contact_error={sl['contact_error_m']} | "
+            f"R[{rec['phase_r']}] Y={sr['foot_head_world'].y:+.3f}m, minZ={sr['foot_min_z']:+.5f}m, sole_contact_error={sr['contact_error_m']}"
         )
 
     # Set a stationary corridor camera framing the entire -8.0m -> -6.5m forward walk path
@@ -145,6 +146,16 @@ def run_forward_walk_prototype(config: PipelineConfig = None) -> dict:
         if os.path.normcase(os.path.abspath(blend_path)) == os.path.normcase(os.path.abspath(protected_path)):
             raise RuntimeError(f"Refusing to overwrite protected blend file: {protected_path}")
 
+    scene["walk_foot_execution"] = json.dumps([
+        {
+            side: {
+                "contact_world_xyz": tuple(state["contact_world"]) if state["contact_world"] is not None else None,
+                "ankle_target_world_xyz": tuple(state["ankle_target_world"]),
+            }
+            for side, state in (("L", record["state_l"]), ("R", record["state_r"]))
+        }
+        for record in records
+    ])
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     print(f"[TASK5B] Forward walk blend written: {blend_path}")
     print("[TASK5B] COMPLETED SUCCESSFULLY")
@@ -153,10 +164,10 @@ def run_forward_walk_prototype(config: PipelineConfig = None) -> dict:
     return {
         "total_root_displacement": round(walk_data["total_root_displacement"], 4),
         "average_speed_mps": round(walk_data["average_speed_mps"], 4),
-        "max_l_ankle_drift": round(max_l_ankle_drift, 6),
-        "max_l_mesh_drift": round(max_l_mesh_drift, 6),
-        "max_r_ankle_drift": round(max_r_ankle_drift, 6),
-        "max_r_mesh_drift": round(max_r_mesh_drift, 6),
+        "max_l_ik_error": round(max_l_ik_error, 6),
+        "max_l_contact_error": round(max_l_contact_error, 6),
+        "max_r_ik_error": round(max_r_ik_error, 6),
+        "max_r_contact_error": round(max_r_contact_error, 6),
         "unreachable_count": walk_data["unreachable_count"],
         "blend_path": blend_path,
         "preview_paths": preview_paths,

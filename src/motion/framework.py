@@ -199,12 +199,19 @@ class ContactPointState:
     is_locked: bool
     contact_world_xyz: Optional[Tuple[float, float, float]]
     current_world_xyz: Optional[Tuple[float, float, float]]
-    target_rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    target_rotation_deg: Optional[Tuple[float, float, float]] = None
     drift_m: Optional[float] = None
-    hip_to_target_dist: float = 0.0
-    is_reachable: bool = True
-    strictly_in_reach: bool = True
-    surface_normal: Optional[Tuple[float, float, float]] = WORLD_UP_AXIS
+    hip_to_target_dist: Optional[float] = None
+    is_reachable: Optional[bool] = None
+    strictly_in_reach: Optional[bool] = None
+    surface_normal: Optional[Tuple[float, float, float]] = None
+    lifecycle: Optional[str] = None
+    geometric_compliance: Optional[bool] = None
+    contact_type: Optional[str] = None
+    ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None
+    actual_ankle_world_xyz: Optional[Tuple[float, float, float]] = None
+    knee_pole_world_xyz: Optional[Tuple[float, float, float]] = None
+    ik_error_m: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -215,10 +222,17 @@ class ContactPointState:
             "current_world_xyz": self.current_world_xyz,
             "target_rotation_deg": self.target_rotation_deg,
             "drift_m": round(self.drift_m, 6) if self.drift_m is not None else None,
-            "hip_to_target_dist": round(self.hip_to_target_dist, 6),
+            "hip_to_target_dist": round(self.hip_to_target_dist, 6) if self.hip_to_target_dist is not None else None,
             "is_reachable": self.is_reachable,
             "strictly_in_reach": self.strictly_in_reach,
             "surface_normal": self.surface_normal,
+            "lifecycle": self.lifecycle,
+            "geometric_compliance": self.geometric_compliance,
+            "contact_type": self.contact_type,
+            "ankle_target_world_xyz": self.ankle_target_world_xyz,
+            "actual_ankle_world_xyz": self.actual_ankle_world_xyz,
+            "knee_pole_world_xyz": self.knee_pole_world_xyz,
+            "ik_error_m": self.ik_error_m,
         }
 
 
@@ -371,6 +385,11 @@ class ContactConstraintAdapter:
             is_reachable=bool(raw["is_reachable"]),
             strictly_in_reach=bool(raw["strictly_in_reach"]),
             surface_normal=normal,
+            lifecycle="established" if raw["is_locked"] else "released",
+            ankle_target_world_xyz=tuple(raw["ankle_target_world"]),
+            actual_ankle_world_xyz=tuple(raw["actual_ankle_world"]),
+            knee_pole_world_xyz=tuple(raw["pole_world"]),
+            ik_error_m=raw["ankle_target_error"],
         )
 
 
@@ -1116,14 +1135,14 @@ class StartStopWalkAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, start_y, z_l),
+                    contact_anchor_reference_world_xyz=(start_x - HIP_X_OFFSET, start_y, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(start_x + HIP_X_OFFSET, start_y, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, start_y, z_r),
+                    contact_anchor_reference_world_xyz=(start_x + HIP_X_OFFSET, start_y, z_r),
                 )
                 phase_l, phase_r = "stance", "stance"
                 step_idx = -1
@@ -1136,14 +1155,14 @@ class StartStopWalkAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, stop_y, z_l),
+                    contact_anchor_reference_world_xyz=(start_x - HIP_X_OFFSET, stop_y, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(start_x + HIP_X_OFFSET, stop_y, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, stop_y, z_r),
+                    contact_anchor_reference_world_xyz=(start_x + HIP_X_OFFSET, stop_y, z_r),
                 )
                 phase_l, phase_r = "stance", "stance"
                 step_idx = len(schedule)
@@ -1170,7 +1189,7 @@ class StartStopWalkAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
-                        contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, active_step['stance_y'], z_st),
+                        contact_anchor_reference_world_xyz=(start_x - HIP_X_OFFSET, active_step['stance_y'], z_st),
                     )
                     z_sw_ground = context.environment.ground_height_at(start_x + HIP_X_OFFSET, y_swing)
                     foot_tgt_r = PlannedFootTarget(
@@ -1189,7 +1208,7 @@ class StartStopWalkAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
-                        contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, active_step['stance_y'], z_st),
+                        contact_anchor_reference_world_xyz=(start_x + HIP_X_OFFSET, active_step['stance_y'], z_st),
                     )
                     z_sw_ground = context.environment.ground_height_at(start_x - HIP_X_OFFSET, y_swing)
                     foot_tgt_l = PlannedFootTarget(
@@ -1284,20 +1303,22 @@ class StartStopWalkAction(MotionAction):
                     })
 
             state_l = {
-                "target_world": eff_l.requested_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "actual_world": eff_l.actual_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "is_reachable": eff_l.is_reachable if eff_l else True,
-                "strictly_in_reach": eff_l.strictly_in_reach if eff_l else True,
-                "hip_to_target_dist": eff_l.reach_distance_m if eff_l else 0.0,
-                "position_error_m": eff_l.position_error_m if eff_l else 0.0,
+                **bridge_res.motion_state.contacts["foot_L"].to_dict(),
+                "target_world": eff_l.requested_world_xyz if eff_l is not None else None,
+                "actual_world": eff_l.actual_world_xyz if eff_l is not None else None,
+                "is_reachable": eff_l.is_reachable if eff_l is not None else None,
+                "strictly_in_reach": eff_l.strictly_in_reach if eff_l is not None else None,
+                "hip_to_target_dist": eff_l.requested_reach_distance_m if eff_l is not None else None,
+                "position_error_m": eff_l.position_error_m if eff_l is not None else None,
             }
             state_r = {
-                "target_world": eff_r.requested_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "actual_world": eff_r.actual_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "is_reachable": eff_r.is_reachable if eff_r else True,
-                "strictly_in_reach": eff_r.strictly_in_reach if eff_r else True,
-                "hip_to_target_dist": eff_r.reach_distance_m if eff_r else 0.0,
-                "position_error_m": eff_r.position_error_m if eff_r else 0.0,
+                **bridge_res.motion_state.contacts["foot_R"].to_dict(),
+                "target_world": eff_r.requested_world_xyz if eff_r is not None else None,
+                "actual_world": eff_r.actual_world_xyz if eff_r is not None else None,
+                "is_reachable": eff_r.is_reachable if eff_r is not None else None,
+                "strictly_in_reach": eff_r.strictly_in_reach if eff_r is not None else None,
+                "hip_to_target_dist": eff_r.requested_reach_distance_m if eff_r is not None else None,
+                "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
             upper_fb = build_upper_limb_feedback_metadata(
@@ -1421,7 +1442,7 @@ def create_initial_motion_state(
     contacts = {
         "foot_L": ContactPointState(
             limb="foot_L",
-            phase="stance",
+            phase="stance",  # Authored intent; execution has not established contact.
             is_locked=False,
             contact_world_xyz=None,
             current_world_xyz=None,
@@ -1430,7 +1451,7 @@ def create_initial_motion_state(
         ),
         "foot_R": ContactPointState(
             limb="foot_R",
-            phase="stance",
+            phase="stance",  # Authored intent; execution has not established contact.
             is_locked=False,
             contact_world_xyz=None,
             current_world_xyz=None,

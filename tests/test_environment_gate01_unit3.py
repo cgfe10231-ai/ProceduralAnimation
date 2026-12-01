@@ -342,7 +342,7 @@ class TestEnvironmentGate01Unit3(unittest.TestCase):
     def test_u3_t13_locked_foot_drift(self) -> None:
         """U3-T13: Locked stance foot drift < 0.1mm across all stance frames."""
         val = validate_dynamics_playground_environment_gate01_u3(self.u3_blend)
-        self.assertLess(val["max_locked_ankle_drift_m"], 1.0e-4)
+        self.assertLess(val["max_locked_sole_contact_error_m"], 1.0e-4)
 
     def test_u3_t14_baseline_file_protection(self) -> None:
         """U3-T14: Baseline file output/dynamics_playground.blend is 100% untouched and exists."""

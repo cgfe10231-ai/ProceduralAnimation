@@ -409,6 +409,7 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
     horiz_offset = Vector((hip_to_target_vec.x, hip_to_target_vec.y, 0.0)).length
 
     strictly_in_reach, is_reachable, reach_status = _classify_reach(hip_to_target_dist)
+    ankle_target_error = (ik_state["ankle_world"] - locked_ankle_world).length
 
     # [INTRODUCED 2026-11-30T16:29:43+08:00]
     # TASK: 7D-5
@@ -426,26 +427,26 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
             0.0,
         )).length
     else:
-        controller_drift = 0.0
-        ankle_bone_drift = ik_state["target_error"]
-        toe_bone_drift = 0.0
-        mesh_center_drift = 0.0
-        ankle_horiz_drift = 0.0
+        controller_drift = None
+        ankle_bone_drift = None
+        toe_bone_drift = None
+        mesh_center_drift = None
+        ankle_horiz_drift = None
 
     # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. get_foot_support_state
     # Report the measured sole in the same local frame as the Bridge's physical contact.
-    from src.motion.contact_model import DEFAULT_LIMB_LOCAL_ANCHORS
-
-    foot = arm.pose.bones[f"foot.{side}"]
-    sole_world = arm.matrix_world @ foot.matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[f"foot_{side}"])
+    sole_world = ik_state["sole_world"]
 
     return {
         "side": side,
         "is_locked": is_locked,
         "contact_world": contact_world,
         "sole_world": sole_world,
+        "actual_ankle_world": ik_state["ankle_world"],
+        "ankle_target_world": locked_ankle_world,
+        "pole_world": ik_state["pole_world"],
         "contact_error_m": (sole_world - contact_world).length if contact_world is not None else None,
-        "locked_ankle_world": locked_ankle_world,
+        "locked_ankle_world": locked_ankle_world if is_locked else None,
         "target_rotation_deg": target_rot_deg,
         "hip_world": hip_world,
         "hip_to_target_dist": hip_to_target_dist,
@@ -454,7 +455,7 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
         "max_effective_support_reach": MAX_EFFECTIVE_SUPPORT_REACH,
         "reach_margin_strict": MAX_LEG_REACH - hip_to_target_dist,
         "strictly_in_reach": strictly_in_reach,
-        "is_reachable": is_reachable,
+        "is_reachable": is_reachable and ankle_target_error <= MAX_SUPPORT_DRIFT_TOLERANCE,
         "reach_status": reach_status,
         "controller_world": current_controller_world,
         "foot_head_world": current_foot_head_world,
@@ -462,7 +463,7 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
         "foot_center_world": current_foot_center_world,
         "foot_min_z": current_foot_min_z,
         "controller_drift": controller_drift,
-        "ankle_target_error": (ik_state["ankle_world"] - locked_ankle_world).length,
+        "ankle_target_error": ankle_target_error,
         "ankle_bone_drift": ankle_bone_drift,
         "ankle_horiz_drift": ankle_horiz_drift,
         "toe_bone_drift": toe_bone_drift,

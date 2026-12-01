@@ -147,6 +147,8 @@ class PlannedFootTarget:
     # PURPOSE: Carry the environment-owned physical support point.
     # REASON: Keep it independent of native IK actuator commands.
     contact_anchor_world_xyz: Optional[Tuple[float, float, float]] = None
+    # An authored placement reference is only queried on contact entry.
+    contact_anchor_reference_world_xyz: Optional[Tuple[float, float, float]] = None
 
 
 @dataclass
@@ -261,7 +263,7 @@ def convert_planned_pose_to_wbc_targets(
     targets.foot_L = EndEffectorTarget(
         effector_id="foot_L",
         target_world_xyz=planned.foot_L.world_xyz,
-        contact_anchor_world_xyz=planned.foot_L.contact_anchor_world_xyz,
+        contact_anchor_world_xyz=planned.foot_L.contact_anchor_world_xyz if planned.foot_L.is_locked else None,
         target_rotation_deg=planned.foot_L.rotation_deg,
         is_locked=planned.foot_L.is_locked,
         enabled=True,
@@ -273,7 +275,7 @@ def convert_planned_pose_to_wbc_targets(
     targets.foot_R = EndEffectorTarget(
         effector_id="foot_R",
         target_world_xyz=planned.foot_R.world_xyz,
-        contact_anchor_world_xyz=planned.foot_R.contact_anchor_world_xyz,
+        contact_anchor_world_xyz=planned.foot_R.contact_anchor_world_xyz if planned.foot_R.is_locked else None,
         target_rotation_deg=planned.foot_R.rotation_deg,
         is_locked=planned.foot_R.is_locked,
         enabled=True,
@@ -2058,11 +2060,15 @@ class KinematicBridgeExecutor:
                     record = committed_contacts.get(limb)
                     requested = foot.contact_anchor_world_xyz
                     if record is not None:
+                        if record.world_position is None:
+                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
                         if requested is not None and not math.dist(requested, record.world_position) <= 1e-5:
                             raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
                         anchor = record.world_position
                     else:
-                        point = requested if requested is not None else foot.world_xyz
+                        point = requested
+                        if point is None:
+                            point = foot.contact_anchor_reference_world_xyz or foot.world_xyz
                         query = self.environment.query_ground_support_at(point[0], point[1])
                         if (not query.success or not query.allows_regular_support
                                 or query.surface_id in ("", "none", "default_ground")):
@@ -2260,12 +2266,16 @@ class KinematicBridgeExecutor:
                     requested = reference_foot.contact_anchor_world_xyz
                     previous = committed.get(limb)
                     if previous is not None:
+                        if previous.world_position is None:
+                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
                         if requested is not None and not math.dist(requested, previous.world_position) <= 1e-5:
                             raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
                         anchor = previous.world_position
                         surface_id, normal = previous.surface_id, previous.world_normal
                     else:
-                        point = requested if requested is not None else reference_foot.world_xyz
+                        point = requested
+                        if point is None:
+                            point = reference_foot.contact_anchor_reference_world_xyz or reference_foot.world_xyz
                         support = self.environment.query_ground_support_at(point[0], point[1])
                         if not support.success or not support.allows_regular_support:
                             raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
@@ -2613,7 +2623,7 @@ class KinematicBridgeExecutor:
                 # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor._prepare_frame_result
                 # Query environment metadata at the commanded anchor. The evaluated sole is measured separately.
                 lock = get_foot_support_state(arm, side)
-                if not lock["is_locked"]:
+                if not lock["is_locked"] or lock["contact_world"] is None:
                     raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
                 lock_position = tuple(lock["contact_world"])
                 commanded_anchor = ft.contact_anchor_world_xyz
@@ -2622,7 +2632,10 @@ class KinematicBridgeExecutor:
                 if (
                     commanded_anchor is None
                     or not math.dist(commanded_anchor, lock_position) <= 1e-5
-                    or (previous is not None and not math.dist(previous.world_position, lock_position) <= 1e-5)
+                    or (previous is not None and (
+                        previous.world_position is None
+                        or not math.dist(previous.world_position, lock_position) <= 1e-5
+                    ))
                 ):
                     raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb_key} executed lock differs from commanded or established anchor")
                 query_x, query_y = lock_position[:2]
@@ -2768,11 +2781,12 @@ class KinematicBridgeExecutor:
         # PURPOSE: Sample sole and palm anchors from final solved bone matrices once for contact admission and compliance.
         # REASON: Preserve separate measured and commanded points when contacts are locked.
         actual_positions: Dict[str, Tuple[float, float, float]] = {}
+        evaluated_arm = arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
         for side in ("L", "R"):
             limb_key = f"foot_{side}"
-            p_foot = arm.pose.bones.get(f"foot.{side}")
+            p_foot = evaluated_arm.pose.bones.get(f"foot.{side}")
             if p_foot is not None:
-                foot_mat_world = arm.matrix_world @ p_foot.matrix
+                foot_mat_world = evaluated_arm.matrix_world @ p_foot.matrix
                 anchor_local = active_limb_targets.get(limb_key, {}).get("local_anchor", DEFAULT_LIMB_LOCAL_ANCHORS.get(limb_key, (0.0, 0.0, 0.0)))
                 sole_world = foot_mat_world @ Vector(anchor_local)
                 actual_positions[limb_key] = (sole_world.x, sole_world.y, sole_world.z)
@@ -2960,6 +2974,21 @@ class KinematicBridgeExecutor:
             math.isfinite(component) for position in actual_positions.values() for component in position
         ):
             raise ValueError(f"Non-finite contact anchor measurement at frame {frame}")
+        for side in ("L", "R"):
+            limb = f"foot_{side}"
+            record = multi_contact.contacts.get(limb)
+            feedback = wbc_res.end_effectors.get(limb)
+            if record is not None and feedback is not None and feedback.enabled:
+                record.metadata.update(
+                    is_reachable=feedback.is_reachable,
+                    strictly_in_reach=feedback.strictly_in_reach,
+                    hip_to_target_dist=feedback.requested_reach_distance_m,
+                    ankle_target_world_xyz=feedback.requested_world_xyz,
+                    actual_ankle_world_xyz=feedback.actual_world_xyz,
+                    target_rotation_deg=feedback.requested_rotation_deg,
+                    knee_pole_world_xyz=feedback.knee_pole_world_xyz,
+                    ik_error_m=feedback.position_error_m,
+                )
         geom_compliance = multi_contact.check_all_contacts(actual_positions)
         for limb, geom_res in geom_compliance.items():
             rec = multi_contact.contacts.get(limb)

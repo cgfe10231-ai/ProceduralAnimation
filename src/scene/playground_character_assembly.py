@@ -748,8 +748,12 @@ def run_minimal_control_stages_verification(
             "wbc_success": bool(res_d.success),
             "foot_L_is_locked": bool(sup_l["is_locked"]),
             "foot_L_controller_parent": ik_l_obj.parent.name if ik_l_obj.parent else None,
-            "foot_L_locked_ankle_world_m": tuple(round(v, 5) for v in sup_l["locked_ankle_world"]),
-            "foot_L_actual_ankle_world_m": tuple(round(v, 5) for v in sup_l["foot_head_world"]),
+            "foot_L_contact_anchor_world_m": tuple(sup_l["contact_world"]) if sup_l["contact_world"] is not None else None,
+            "foot_L_ankle_target_world_m": res_d.wbc_result.end_effectors["foot_L"].requested_world_xyz,
+            "foot_L_actual_ankle_world_m": tuple(sup_l["actual_ankle_world"]),
+            "foot_L_actual_sole_world_m": tuple(sup_l["sole_world"]),
+            "foot_L_contact_error_m": sup_l["contact_error_m"],
+            "foot_L_ik_error_m": sup_l["ankle_target_error"],
             "controller_drift_m": round(float(sup_l["controller_drift"]), 6),
             "ankle_bone_drift_m": round(float(sup_l["ankle_bone_drift"]), 6),
             "mesh_center_drift_m": round(float(sup_l["mesh_center_drift"]), 6),
@@ -763,7 +767,10 @@ def run_minimal_control_stages_verification(
 
     stage_d_report = {
         "all_steps_succeeded": all(s["wbc_success"] and s["is_reachable"] for s in stage_d_steps),
-        "locked_anchor_world_m": locked_l_anchor_world,
+        "locked_anchor_world_m": stage_d_steps[0]["foot_L_contact_anchor_world_m"],
+        "max_sole_contact_error_m": max(step["foot_L_contact_error_m"] for step in stage_d_steps)
+        if all(step["foot_L_contact_error_m"] is not None for step in stage_d_steps) else None,
+        "max_ik_tracking_error_m": max(step["foot_L_ik_error_m"] for step in stage_d_steps),
         "max_controller_drift_m": round(max_ctrl_drift, 6),
         "max_ankle_bone_drift_m": round(max_ankle_drift, 6),
         "max_mesh_center_drift_m": round(max_mesh_drift, 6),
@@ -1397,12 +1404,12 @@ def run_stage_e_continuous_walk_in_playground(
         is_r_locked = bool(c_r.is_locked if c_r else False)
 
         anchor_l = (
-            [round(float(v), 6) for v in c_l.contact_world_xyz]
+            list(c_l.contact_world_xyz)
             if (is_l_locked and c_l and c_l.contact_world_xyz)
             else None
         )
         anchor_r = (
-            [round(float(v), 6) for v in c_r.contact_world_xyz]
+            list(c_r.contact_world_xyz)
             if (is_r_locked and c_r and c_r.contact_world_xyz)
             else None
         )
@@ -1438,6 +1445,10 @@ def run_stage_e_continuous_walk_in_playground(
             "support_side": support_side,
             "support_anchor_L": anchor_l,
             "support_anchor_R": anchor_r,
+            "ankle_target_world_L": c_l.ankle_target_world_xyz if c_l is not None else None,
+            "ankle_target_world_R": c_r.ankle_target_world_xyz if c_r is not None else None,
+            "foot_L_execution": c_l.to_dict() if c_l is not None else None,
+            "foot_R_execution": c_r.to_dict() if c_r is not None else None,
             "stage": rec.get("stage", ""),
             "step_k": rec.get("step_k", -1),
             "contact_event": event_type,

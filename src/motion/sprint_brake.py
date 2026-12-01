@@ -144,14 +144,14 @@ class SprintBrakeAction(MotionAction):
 
         initial_right = initial_state.contacts.get("foot_R")
         initial_left = initial_state.contacts.get("foot_L")
-        init_r_pos = (initial_right.current_world_xyz or initial_right.contact_world_xyz
-                      if initial_right is not None else None)
-        init_l_pos = (initial_left.current_world_xyz or initial_left.contact_world_xyz
-                      if initial_left is not None else None)
-        if init_r_pos is None:
-            init_r_pos = (x_of["R"], sy, initial_state.position[2])
-        if init_l_pos is None:
-            init_l_pos = (x_of["L"], sy, initial_state.position[2])
+        right_support = initial_right is not None and initial_right.lifecycle == "established"
+        right_anchor = initial_right.contact_world_xyz if right_support else None
+        init_r_pos = right_anchor if right_support else (
+            initial_right.current_world_xyz if initial_right is not None else None
+        )
+        init_l_pos = initial_left.current_world_xyz if initial_left is not None else None
+        if init_r_pos is None or init_l_pos is None:
+            raise ValueError("Sprint brake requires a committed right support anchor or a measured right foot, and a measured left foot")
 
         y_r0 = init_r_pos[1]
         y_l1 = sy + (4.0 / 9.0) * total_disp
@@ -213,7 +213,8 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['R'], y_r0, zg_r),
+                    contact_anchor_world_xyz=right_anchor,
+                    contact_anchor_reference_world_xyz=(x_of["R"], y_r0, zg_r),
                 )
                 s_l = (tau + 8) / 11.0
                 y_l, lift_l = compute_run_swing_point(init_l_pos[1] - 0.77, y_l1, s_l, 0.10)
@@ -233,7 +234,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['L'], y_l1, zg_l),
+                    contact_anchor_reference_world_xyz=(x_of['L'], y_l1, zg_l),
                 )
                 s_r = (tau - 3) / 9.0
                 y_r, lift_r = compute_run_swing_point(y_r0, y_r1, s_r, 0.08)
@@ -253,7 +254,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['R'], y_r1, zg_r),
+                    contact_anchor_reference_world_xyz=(x_of['R'], y_r1, zg_r),
                 )
                 s_l = (tau - 12) / 12.0
                 y_l, lift_l = compute_run_swing_point(y_l1, y_l2, s_l, 0.06)
@@ -273,7 +274,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['L'], y_l2, zg_l),
+                    contact_anchor_reference_world_xyz=(x_of['L'], y_l2, zg_l),
                 )
                 s_r = (tau - 24) / 10.0
                 y_r, lift_r = compute_run_swing_point(y_r1, y_r2, s_r, 0.04)
@@ -294,14 +295,14 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['R'], y_r2, zg_r),
+                    contact_anchor_reference_world_xyz=(x_of['R'], y_r2, zg_r),
                 )
                 foot_tgt_l = PlannedFootTarget(
                     world_xyz=(x_of["L"], y_l2, zg_l + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
-                    contact_anchor_world_xyz=(x_of['L'], y_l2, zg_l),
+                    contact_anchor_reference_world_xyz=(x_of['L'], y_l2, zg_l),
                 )
                 ph_l = ph_r = "stance"
 
@@ -392,20 +393,20 @@ class SprintBrakeAction(MotionAction):
                     })
 
             raw_l = {
-                "target_world": eff_l.requested_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "actual_world": eff_l.actual_world_xyz if eff_l else (0.0, 0.0, 0.0),
-                "is_reachable": eff_l.is_reachable if eff_l else True,
-                "strictly_in_reach": eff_l.strictly_in_reach if eff_l else True,
-                "hip_to_target_dist": eff_l.reach_distance_m if eff_l else 0.0,
-                "position_error_m": eff_l.position_error_m if eff_l else 0.0,
+                "target_world": eff_l.requested_world_xyz if eff_l is not None else None,
+                "actual_world": eff_l.actual_world_xyz if eff_l is not None else None,
+                "is_reachable": eff_l.is_reachable if eff_l is not None else None,
+                "strictly_in_reach": eff_l.strictly_in_reach if eff_l is not None else None,
+                "hip_to_target_dist": eff_l.requested_reach_distance_m if eff_l is not None else None,
+                "position_error_m": eff_l.position_error_m if eff_l is not None else None,
             }
             raw_r = {
-                "target_world": eff_r.requested_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "actual_world": eff_r.actual_world_xyz if eff_r else (0.0, 0.0, 0.0),
-                "is_reachable": eff_r.is_reachable if eff_r else True,
-                "strictly_in_reach": eff_r.strictly_in_reach if eff_r else True,
-                "hip_to_target_dist": eff_r.reach_distance_m if eff_r else 0.0,
-                "position_error_m": eff_r.position_error_m if eff_r else 0.0,
+                "target_world": eff_r.requested_world_xyz if eff_r is not None else None,
+                "actual_world": eff_r.actual_world_xyz if eff_r is not None else None,
+                "is_reachable": eff_r.is_reachable if eff_r is not None else None,
+                "strictly_in_reach": eff_r.strictly_in_reach if eff_r is not None else None,
+                "hip_to_target_dist": eff_r.requested_reach_distance_m if eff_r is not None else None,
+                "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
             upper_fb = build_upper_limb_feedback_metadata(

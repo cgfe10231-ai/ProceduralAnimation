@@ -120,7 +120,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -150,7 +150,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
         raise RuntimeError("Left foot should be locked and reachable under small horizontal shift")
     if support_l_horiz["controller_drift"] > 1e-6:
         raise RuntimeError(f"Locked controller drifted: {support_l_horiz['controller_drift']}")
-    if support_l_horiz["ankle_bone_drift"] > 0.010 or support_l_horiz["mesh_center_drift"] > 0.010:
+    if support_l_horiz["contact_error_m"] is None or support_l_horiz["contact_error_m"] > 0.010 or support_l_horiz["mesh_center_drift"] > 0.010:
         raise RuntimeError(f"Support foot drift exceeded 10mm: {support_l_horiz['ankle_bone_drift']}")
     if support_l_horiz["foot_min_z"] < -1e-3 or support_l_horiz["foot_min_z"] > 0.010:
         raise RuntimeError(f"Support foot sole left ground vicinity: minZ={support_l_horiz['foot_min_z']}")
@@ -164,7 +164,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -180,7 +180,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
         f"mesh_center_drift={support_l_strict['mesh_center_drift']:.6f}m, "
         f"Foot_L minZ={support_l_strict['foot_min_z']:.6f}m"
     )
-    if not support_l_strict["strictly_in_reach"] or support_l_strict["ankle_bone_drift"] > 0.001:
+    if not support_l_strict["strictly_in_reach"] or support_l_strict["contact_error_m"] is None or support_l_strict["contact_error_m"] > 0.001:
         raise RuntimeError(f"Expected sub-millimeter drift inside strict reach, got {support_l_strict['ankle_bone_drift']}")
 
     # -------------------------------------------------------------------------
@@ -202,7 +202,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -221,7 +221,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
         f"R mesh_center_drift={support_r['mesh_center_drift']:.6f}m, Foot_R minZ={support_r['foot_min_z']:.6f}m\n"
         f"  Unlocked Left Foot IK target error={swing_l['target_error']:.6f}m, Foot_L minZ={swing_l['foot_min_z']:.4f}m"
     )
-    if not support_r["is_locked"] or not support_r["is_reachable"] or support_r["ankle_bone_drift"] > 0.001:
+    if not support_r["is_locked"] or not support_r["is_reachable"] or support_r["contact_error_m"] is None or support_r["contact_error_m"] > 0.001:
         raise RuntimeError("Right foot support lock failed")
 
     # -------------------------------------------------------------------------
@@ -245,7 +245,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -264,7 +264,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )
@@ -324,7 +324,7 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     for leg in ("L", "R"):
         support = get_foot_support_state(arm_obj, leg)
         root_move.set_foot(
-            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            leg, tuple(support["ankle_target_world"]), rotation_deg=support["target_rotation_deg"],
             pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
             is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
         )

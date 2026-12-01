@@ -607,6 +607,9 @@ def test_14_motion_state_legacy_adapter_compatibility() -> bool:
         and roundtrip.current_world_xyz == left.current_world_xyz == measured_left
         and left.drift_m is not None and math.isclose(left.drift_m, 0.006, abs_tol=1e-7)
         and roundtrip.drift_m == left.drift_m
+        and roundtrip.lifecycle == ContactLifecycle.ESTABLISHED.value
+        and roundtrip.geometric_compliance is True
+        and roundtrip.is_reachable is None
     )
 
     passed = has_foot_l and has_foot_r and support_type == "double_stance" and has_poly and roundtrip_ok
@@ -752,26 +755,26 @@ def test_16_scene_a_walk_integration_acceptance() -> bool:
     # During frames 15..35 (Step 0), Left foot is strictly locked in stance
     scene.frame_set(15)
     bpy.context.view_layer.update()
-    l_ankle_15 = (arm.matrix_world @ arm.pose.bones["shin.L"].tail).copy()
+    l_sole_15 = arm.matrix_world @ arm.pose.bones["foot.L"].matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS["foot_L"])
 
     scene.frame_set(35)
     bpy.context.view_layer.update()
-    l_ankle_35 = (arm.matrix_world @ arm.pose.bones["shin.L"].tail).copy()
+    l_sole_35 = arm.matrix_world @ arm.pose.bones["foot.L"].matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS["foot_L"])
 
-    drift_l = (l_ankle_35 - l_ankle_15).length * 1000.0
-    print(f"  Left stance ankle drift across 20 frames (F15->F35): {drift_l:.4f} mm (expected < 0.05 mm)")
+    drift_l = (l_sole_35 - l_sole_15).length * 1000.0
+    print(f"  Left stance sole displacement across 20 frames (F15->F35): {drift_l:.4f} mm (expected < 0.05 mm)")
 
     # During frames 45..60 (Step 1), Right foot is strictly locked in stance
     scene.frame_set(45)
     bpy.context.view_layer.update()
-    r_ankle_45 = (arm.matrix_world @ arm.pose.bones["shin.R"].tail).copy()
+    r_sole_45 = arm.matrix_world @ arm.pose.bones["foot.R"].matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS["foot_R"])
 
     scene.frame_set(60)
     bpy.context.view_layer.update()
-    r_ankle_60 = (arm.matrix_world @ arm.pose.bones["shin.R"].tail).copy()
+    r_sole_60 = arm.matrix_world @ arm.pose.bones["foot.R"].matrix @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS["foot_R"])
 
-    drift_r = (r_ankle_60 - r_ankle_45).length * 1000.0
-    print(f"  Right stance ankle drift across 15 frames (F45->F60): {drift_r:.4f} mm (expected < 0.05 mm)")
+    drift_r = (r_sole_60 - r_sole_45).length * 1000.0
+    print(f"  Right stance sole displacement across 15 frames (F45->F60): {drift_r:.4f} mm (expected < 0.05 mm)")
 
     drift_passed = (drift_l < 0.050 and drift_r < 0.050)
 

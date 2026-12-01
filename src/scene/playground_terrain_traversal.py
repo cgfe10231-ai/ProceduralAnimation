@@ -300,7 +300,9 @@ def update_debug_hud(scene):
     val_txt = bpy.data.objects.get("HUD_Stage_06_Validation")
     if val_txt:
         v = rec.get("validation", {})
-        val_txt.data.body = f"[6. VALIDATION METRICS]\\nDrift L: {v.get('drift_L_m'):.6f}m | Reach: L={v.get('reach_L')} R={v.get('reach_R')}\\nSTATUS: {'PASS' if v.get('pass') else 'FAIL'}"
+        tracking_l = v.get("ik_tracking_error_L_m")
+        tracking_text = f"{tracking_l:.6f}m" if tracking_l is not None else "unmeasured"
+        val_txt.data.body = f"[6. VALIDATION METRICS]\\nIK error L: {tracking_text} | Reach: L={v.get('reach_L')} R={v.get('reach_R')}\\nSTATUS: {'PASS' if v.get('pass') else 'FAIL'}"
 
 if update_debug_hud not in bpy.app.handlers.frame_change_post:
     bpy.app.handlers.frame_change_post.append(update_debug_hud)
@@ -458,12 +460,18 @@ def generate_dynamics_playground_task7a2_corrected_blend(
                 limb: {
                     "is_locked": c.is_locked,
                     "phase": c.phase,
-                    "contact_xyz": ([round(v, 4) for v in c.contact_world_xyz]
+                    "contact_xyz": (list(c.contact_world_xyz)
                                     if c.contact_world_xyz is not None else None),
-                    "current_world_xyz": ([round(v, 4) for v in c.current_world_xyz]
+                    "current_world_xyz": (list(c.current_world_xyz)
                                           if c.current_world_xyz is not None else None),
                     "drift_m": round(c.drift_m, 6) if c.drift_m is not None else None,
                     "is_reachable": c.is_reachable,
+                    "lifecycle": c.lifecycle,
+                    "ankle_target_world_xyz": c.ankle_target_world_xyz,
+                    "actual_ankle_world_xyz": c.actual_ankle_world_xyz,
+                    "target_rotation_deg": c.target_rotation_deg,
+                    "knee_pole_world_xyz": c.knee_pole_world_xyz,
+                    "ik_error_m": c.ik_error_m,
                 }
                 for limb, c in s.contacts.items()
             },
@@ -486,7 +494,7 @@ def generate_dynamics_playground_task7a2_corrected_blend(
     summary_data = {
         "task": "Task 7A-2 Corrected",
         "total_frames": total_frames,
-        "max_locked_ankle_drift_m": max_drift,
+        "max_locked_sole_contact_error_m": max_drift,
         "unreachable_count": planner_result["unreachable_count"],
         "route": {
             "start_pos": list(route.start_pos),
@@ -527,7 +535,7 @@ def generate_dynamics_playground_task7a2_corrected_blend(
     return {
         "output_blend_path": abs_blend_out,
         "total_frames": total_frames,
-        "max_locked_ankle_drift_m": max_drift,
+        "max_locked_sole_contact_error_m": max_drift,
         "summary": summary_data,
         "planner_result": planner_result,
     }
@@ -746,12 +754,18 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
                 limb: {
                     "is_locked": c.is_locked,
                     "phase": c.phase,
-                    "contact_xyz": ([round(v, 4) for v in c.contact_world_xyz]
+                    "contact_xyz": (list(c.contact_world_xyz)
                                     if c.contact_world_xyz is not None else None),
-                    "current_world_xyz": ([round(v, 4) for v in c.current_world_xyz]
+                    "current_world_xyz": (list(c.current_world_xyz)
                                           if c.current_world_xyz is not None else None),
                     "drift_m": round(c.drift_m, 6) if c.drift_m is not None else None,
                     "is_reachable": c.is_reachable,
+                    "lifecycle": c.lifecycle,
+                    "ankle_target_world_xyz": c.ankle_target_world_xyz,
+                    "actual_ankle_world_xyz": c.actual_ankle_world_xyz,
+                    "target_rotation_deg": c.target_rotation_deg,
+                    "knee_pole_world_xyz": c.knee_pole_world_xyz,
+                    "ik_error_m": c.ik_error_m,
                 }
                 for limb, c in s.contacts.items()
             },
@@ -778,7 +792,7 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
         "environment_source": "blender_mesh_bvh",
         "mesh_collection": "Playground_Surfaces",
         "total_frames": total_frames,
-        "max_locked_ankle_drift_m": max_drift,
+        "max_locked_sole_contact_error_m": max_drift,
         "unreachable_count": planner_result["unreachable_count"],
         "route": {
             "start_pos": list(route.start_pos),
@@ -822,7 +836,7 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
     return {
         "output_blend_path": abs_blend_out,
         "total_frames": total_frames,
-        "max_locked_ankle_drift_m": max_drift,
+        "max_locked_sole_contact_error_m": max_drift,
         "summary": summary_data,
         "planner_result": planner_result,
         "step_schedule": planner_result["step_schedule"],
