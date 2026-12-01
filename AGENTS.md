@@ -11,3 +11,18 @@
 7. 禁止第二套姿态控制器、恢复状态机、虚假物理指标、硬编码特殊错误帧、静默错误及历史动作无关改写。
 8. 禁止自动推送或合并 master，必须先由负责人批准。只暂存获授权文件，严禁盲目暂存。
 9. 任何任务或历史文件都不得为某一执行 Agent、模块、BUG 或测试设立例外条款。
+
+## ChatGPT 永久审计文档读取规则
+
+从2026-12-01起，ChatGPT接受任何仓库审计、代码验收、任务完成核查及下一阶段审计指令时，必须首先核对目标分支最新Git HEAD，并完整读取该HEAD对应的以下六份文档：
+
+- ARCHITECTURE.md
+- ARCHITECTURE_SYNC.md
+- PROJECT_STATE.md
+- docs/audit/production_interface/OPEN_FINDINGS.md
+- AI_SYNC.md
+- HANDOFF.md
+
+禁止以历史聊天记录、旧交接摘要、缓存文档或单独读取某一份文档替代。
+
+既有审计与执行治理规则保持不变。本项是永久文档读取规则，不增加生产运行门禁或测试门禁。
