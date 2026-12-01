@@ -1,12 +1,38 @@
 # ARCHITECTURE_SYNC：工程动态架构与模块调用同步
 
+> 2026-12-01 当前唯一准入状态：
+>
+> 7D-4 全系统闭环一致性审计。
+> 7D-5 FROZEN。
+>
+> 当前生产源码及实验冻结基线为：
+> b523f2bc4d3136c99dc61224790f215a5fcd8d27
+>
+> 仅授权文档同步。
+>
+> 不修代码、不新增门禁、不新增测试、
+> 不执行测试、不下发局部补丁、不合并 master。
+>
+> 四场景最新 A/B 实验均未完成，
+> 不存在共同有效非零时间区间，
+> 未取得数学验收通过结论。
+>
+> 当前目标为唯一全身协调控制、
+> 统一人体数学模型、唯一生产执行路径、
+> 完整上下游关系与全生命周期一致性。
+>
+> 现存系统性偏离尚未完成收归，
+> 全仓库逐文件审计尚未完成。
+>
+> 历史任务及测试 PASS 不产生当前执行授权。
+
 > **核验日期**：2026-11-30
 > **核验源码及证据收归基线**：**Task 12 / PKG-5** 冻结生产源码基线 `eee276b39d204ccd46f4c17f37a09ec483bfcbae`、冻结测试基线 `90f4628a0c4212f4bb0468941cdde362cd68bef2`、最终验收证据提交 `e15d342b805ef45e7d54db2edf1c2804973e81a7`（BUG-01 过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`），经 `task/12` 合并收归 `master`；**Task 7B-1** 专项验收提交 `fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`、**Task 7B-2** 专项验收提交 `a92280bbcb2243f0b43edd10b61bbadb39c72869`（保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线 `added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`（收归 `task/11`）；Task 10-D 历史基线 `824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`（收归 `task/10-d`）；10-B 历史合入 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`（回归基线 `2f248bf4b98776222e37bc3228506a4fb85f7c32`、证据提交 `dcf305738aa9191daeab0f002f97cf4975c12498`）；10-C 历史合入 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`（集成复验基线 `2e65a9463ab88714cfb864b4d63f1547135c29ae`）。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
 > **文档职责**：记录真实存在的模块、调用链、职责和当前任务进度；不修改 `ARCHITECTURE.md` 的永久规则或既有合同正文。
 > **10-A**：`COMPLETED — ARCHIVED`；**10-B / 10-C / 10-D / Task 10（整体）**：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。
 > **Task 11（`11-A` + `11-B`）**：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（`FIND-R3-03` 与 `FIND-R3-04` 正式关闭，原 16 项历史 Finding 已全部关闭：16 CLOSED / 0 OPEN）。
 > **Task 12 / PKG-5**：**`Task 12-A/B/C/D` `COMPLETED`，`Task 12-D BUG-01` `CLOSED`，`Task 12 / PKG-5` `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**。
-> **当前节点与阶段门禁**：**`Task 7B-1` — `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 专项 `T01–T12` `12/12 PASS`，`BUG-01 CLOSED`，生产源码零修改，证据提交 `fcb35bd5`，已合入 `master`）；**`Task 7B-2` — `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 专项 `T01–T14` `14/14 PASS`，`BUG-01、BUG-02 CLOSED`、`src/motion/contact_model.py` Blob `267c6c99`、证据提交 `a92280bb`、`docs/evidence/7b-2/verification/`，已合入 `master`）；`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
+> **历史节点记录**：**`Task 7B-1` — `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 专项 `T01–T12` `12/12 PASS`，`BUG-01 CLOSED`，生产源码零修改，证据提交 `fcb35bd5`，已合入 `master`）；**`Task 7B-2` — `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 专项 `T01–T14` `14/14 PASS`，`BUG-01、BUG-02 CLOSED`、`src/motion/contact_model.py` Blob `267c6c99`、证据提交 `a92280bb`、`docs/evidence/7b-2/verification/`，已合入 `master`）；`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
 > **现行实现核对**：`src/motion/whole_body_controller.py` (`230a86acaa92b580c5c0aad0e0cdacd7df224a7a`) 在 Task 12-A 收归 ROM 截断后最终四肢/CoM 重测、`ROM_CONFLICT` 真实请求误差及单帧失败原子恢复；`src/motion/kinematic_bridge.py` (`4f9cc856b9c9b34c59dd4c6a4f0cee1e1d86ef96`) 在 Task 12-B/C 收敛 `effective_dt` 准入门禁、失败帧不提交 7 项跨帧状态，并移除废弃 `_reconcile_post_rom_feedback()`（ROM 后最终反馈归 WBC 独占）；`src/motion/body_kinematics.py` (`e204793ca3a326a798f75a66e24e98a945e53be7`) 与 `src/motion/body_inertia.py` (`0cd7efadf265072fd1665615815792f41b792f1b`) 在 Task 12-C 收敛有效支撑接触测量与时空快照一致性；`src/rig/ik.py` 与 `src/rig/foot_contact.py`、`src/rig/arm_ik.py` 与 `src/scene_transaction_integrity/`、`src/motion/upper_limb_trajectory.py` 维持既有已验收实现。
 > **证据边界**：Task 12 最终联合验收见 `docs/evidence/12/final_acceptance/`（BUG-01 过程保全见 `docs/evidence/12/unified_verification/`，Task 12 人工视觉验收登记为 `OWNER WAIVED`）；Task 11 见 `docs/evidence/11/unified_verification/`；10-D 见 `docs/evidence/10-d/final_acceptance/` 与 `docs/evidence/10-d/10-d-5/centralized_verification/`；10-B 见 `docs/evidence/10b_sixlayer_split/regression/`（九项历史视觉待办独立保留；10-D 人工验收仅登记 `task10d_centralized_whole_body.blend` 与 `task10d_running_whole_body.blend`；10-D 复验 JSON 的 `head` 引用旧常量但实际 Worker 运行于当前仓库，原始报告未篡改；B19 保留部分 F-Curve 写故障残余风险）。
 > **跨管线状态**：Phase 7C 已完成19骨骼运动学生产管线与既有6-DOF质心动力学管线的合流验收。动力学采用显式配置准入，历史纯运动学兼容路径继续保留。
@@ -1019,7 +1045,7 @@ Task 12 的作用是核对各模块组合以后是否仍满足真实的数据流
 
 Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（已合入 master）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。
 
-> **Task 12 / PKG-5**（`12-A` / `12-B` / `12-C` / `12-D`，`BUG-01 CLOSED`）已完成全部独立审计、Blender 5.1.1 联合验收与四级 `--fail-fast` 最终回归并收归 `master`（冻结生产基线 `eee276b39d`，冻结测试基线 `90f4628a0c`，最终验收证据 `e15d342b80`，主干合并 `d1645452`，`docs/evidence/12/final_acceptance/`）。**`Task 7B-1`**（`fcb35bd5`）与 **`Task 7B-2`**（`a92280bb`）均已完成独立验收并保留于 Phase 7B 子分支（已合入 `master`）。`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
+> **Task 12 / PKG-5**（`12-A` / `12-B` / `12-C` / `12-D`，`BUG-01 CLOSED`）已完成全部独立审计、Blender 5.1.1 联合验收与四级 `--fail-fast` 最终回归并收归 `master`（冻结生产基线 `eee276b39d`，冻结测试基线 `90f4628a0c`，最终验收证据 `e15d342b80`，主干合并 `d1645452`，`docs/evidence/12/final_acceptance/`）。**`Task 7B-1`**（`fcb35bd5`）与 **`Task 7B-2`**（`a92280bb`）均已完成独立验收并保留于 Phase 7B 子分支（已合入 `master`）。`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
 
 ## 5. 后续 Phase 阶段门禁
 
@@ -1042,7 +1068,7 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 | Task 7B-3 | 现有独立上肢轨迹与生产控制链集成验证（`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`，20/20 PASS，BUG-01、BUG-02、BUG-03 CLOSED，生产源码零修改，`d9862ada`） |
 | Task 7B-4 | 联合专项验收与完整回归（`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`；Blender 5.1.1 联合专项 46/46 PASS（7B-1 12/12、7B-2 14/14、7B-3 20/20），独立相关回归 47/47 PASS；四级回归 quick 19/19、physics 27/27、motion 12/12、full 42/42，最终各组 rc=0、FAILED=SKIPPED=NOT_RUN=0。第一轮 physics 因隔离资产遗漏停止，补齐后通过，原始失败证据保留。源训练场 SHA-256 不变；AUTOMATED_PASS 不等于人工视觉验收。冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。） |
 
-> Phase 7B 优先复用已有真实 Mesh 查询、手掌目标几何转换、独立上肢轨迹、中央 MotionPlanner 调度、KinematicBridge、WBC、Arm IK/FK 与 ROM 校验能力。禁止重新实现已有模块。7B-1 已通过 Blender 5.1.1 T01–T12（`12 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`, `rc=0`）；7B-2 已通过 Blender 5.1.1 T01–T14（`14 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`, `rc=0`）；7B-3 已完成生产链集成专项。Blender 5.1.1 专项 T01–T20 两轮累计 20/20 PASS；第一轮 T01–T15 PASS、T16 FAIL、T17–T20 NOT_RUN，退出码 1；BUG-03 修复后第二轮 T16–T20 全部 PASS，退出码 0；BUG-01、BUG-02、BUG-03 CLOSED；生产源码零修改。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
+> Phase 7B 优先复用已有真实 Mesh 查询、手掌目标几何转换、独立上肢轨迹、中央 MotionPlanner 调度、KinematicBridge、WBC、Arm IK/FK 与 ROM 校验能力。禁止重新实现已有模块。7B-1 已通过 Blender 5.1.1 T01–T12（`12 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`, `rc=0`）；7B-2 已通过 Blender 5.1.1 T01–T14（`14 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`, `rc=0`）；7B-3 已完成生产链集成专项。Blender 5.1.1 专项 T01–T20 两轮累计 20/20 PASS；第一轮 T01–T15 PASS、T16 FAIL、T17–T20 NOT_RUN，退出码 1；BUG-03 修复后第二轮 T16–T20 全部 PASS，退出码 0；BUG-01、BUG-02、BUG-03 CLOSED；生产源码零修改。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
 
 前置条件核验情况：
 
@@ -1053,7 +1079,7 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 5. `Task 7B-1` 专项验证通过并获负责人验收（`12/12 PASS`, `fcb35bd5`, `docs/evidence/7b-1/verification/`）。（已满足）
 6. `Task 7B-2` 专项验证通过并获负责人验收（`14/14 PASS`, `BUG-01、BUG-02 CLOSED`, `a92280bb`, `docs/evidence/7b-2/verification/`）；项目负责人已基于 `task/7b-2` 开启 `Task 7B-3`（`task/7b-3`，仅限集成验证脚本准备及文档同步，禁止运行测试）。
 7. `Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Blender 5.1.1 专项 T01–T20 两轮累计 20/20 PASS；第一轮 T01–T15 PASS、T16 FAIL、T17–T20 NOT_RUN，退出码 1；BUG-03 修复后第二轮 T16–T20 全部 PASS，退出码 0；BUG-01、BUG-02、BUG-03 CLOSED；生产源码零修改。第一轮证据提交 `238383869203aaa39218d2695c2592bd80d44a2e`，`docs/evidence/7b-3/verification/`；第二轮证据提交 `d9862ada5c392080a03efb38ea7f2e90201580d2`，`docs/evidence/7b-3/verification_round2/`。`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。
-8. `Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Blender 5.1.1 联合专项 46/46 PASS（7B-1 12/12、7B-2 14/14、7B-3 20/20），独立相关回归 47/47 PASS；四级回归 quick 19/19、physics 27/27、motion 12/12、full 42/42，最终各组 rc=0、FAILED=SKIPPED=NOT_RUN=0。第一轮 physics 因隔离资产遗漏停止，补齐后通过，原始失败证据保留。源训练场 SHA-256 不变；AUTOMATED_PASS 不等于人工视觉验收。冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
+8. `Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Blender 5.1.1 联合专项 46/46 PASS（7B-1 12/12、7B-2 14/14、7B-3 20/20），独立相关回归 47/47 PASS；四级回归 quick 19/19、physics 27/27、motion 12/12、full 42/42，最终各组 rc=0、FAILED=SKIPPED=NOT_RUN=0。第一轮 physics 因隔离资产遗漏停止，补齐后通过，原始失败证据保留。源训练场 SHA-256 不变；AUTOMATED_PASS 不等于人工视觉验收。冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
 
 ### Phase 7C：Pipeline A / Pipeline B Confluence
 
@@ -1061,7 +1087,7 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 
 7C-1：实际人体状态至动力学状态转换；7C-2：有效接触至受力约束转换；7C-3：动力学结果至运动目标转换；7C-4：唯一生产链与统一帧提交合流；7C-5：连续反馈闭环验证及联合回归。
 
-`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
+`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。
 
 定位：
 
@@ -1073,15 +1099,513 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 
 ### Phase 7D：多关节动态协调
 
-7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。
+历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。
 
-本次状态核对基线为 `task/7d-5` 的 `a8f4d837ac85d4f573354e5446159aa6118a76e2`。历史分支名称及证据目录不代表节点准入。
+历史状态核对基线为 `task/7d-5` 的 `a8f4d837ac85d4f573354e5446159aa6118a76e2`。历史分支名称及证据目录不代表节点准入。
 
 7D-1 至 7D-3 静态审查完成，共 42 项专项测试待集中执行。
 
 #### 负责人确认的控制权目标架构
 
 以下为负责人确认的目标架构，尚未完成生产实现。全身协调器是人体运动状态的唯一决策主体。环境、接触、ROM、骨骼长度、可达性、动力学预测及运动规划均作为协调输入。几何重建负责表达协调结果。WBC 负责调度、执行及实际反馈。IK/FK 负责执行协调器下发的目标。其他模块不得独立改变人体运动目标、骨骼姿态或运动增量。物理足底接触不等于固定脚踝。
+
+#### 2026-12-01：全身唯一上下游闭环、数学及生命周期统一合同
+
+本节属于负责人确认的目标架构及当前审计方向。生产代码的实现状态以实际审计与验证证据为准。
+
+##### 4.1 完整控制链与生命周期
+
+资产及角色创建
+→ 骨架拓扑、静止几何和控制器绑定
+→ 统一解剖、质量、惯性及执行器模型
+→ 环境感知初始化
+→ 初始人体构型求解
+→ 真实初始状态建立
+→ 读取上一帧已提交状态
+→ 运动规划及参考意图
+→ 环境查询
+→ 接触身份及接触生命周期
+→ 本区间有效外力与约束
+→ 接触力和力矩求解
+→ Newton–Euler 动力学预测
+→ 全身协调器唯一决定可执行人体构型
+→ 有限构型表达与无损控制指令转换
+→ WBC 唯一执行调度
+→ 原生 IK/FK
+→ Blender depsgraph 实际求值
+→ 实际人体状态测量
+→ ROM、可达性、接触和跟踪一致性验证
+→ 完整逻辑帧提交
+→ 下一帧状态反馈
+→ 连续运动、动作衔接或结束
+→ 动画及场景资产持久化。
+
+现有六层事务体系作为外层工程完整性保障，不参与运动策略。
+
+初始化和连续帧共用构型空间与执行映射。
+
+初始化不得虚构上一帧历史、速度或角动量。
+
+动作衔接不得重建第二套执行器或丢弃连续状态历史。
+
+接触切换必须区分源时间区间与目标端点。
+
+已经解除的接触不得继续施加支撑力。
+
+新建立的接触不得倒灌至已经完成的时间区间。
+
+尚未实现的冲击模型必须如实记录，不得伪造冲量结果。
+
+##### 4.2 统一人体构型数学模型
+
+定义：
+
+q = (p_root, R_root, p_pelvis, theta)
+
+其中：
+
+p_root：浮动基座世界位置。
+R_root：SO(3) 根部旋转。
+p_pelvis：骨盆平移自由度。
+theta：人体关节构型。
+nu：与上述构型一致的广义速度。
+
+统一有限构型映射：
+
+Phi(q) = 全部骨骼世界变换集合。
+
+Phi 必须由相同的骨骼拓扑、静止矩阵、
+局部坐标轴及实际继承和约束语义决定。
+
+对于合法构型 q、编码 E 和解码 D：
+
+D(E(q)) 必须与 q 在物理构型上等价。
+
+禁止将欧拉角直接相减或任意截取旋转向量分量，
+当作有限三维旋转的无损转换。
+
+人体可执行域：
+
+Q_executable
+= Q_anatomical
+∩ Q_actuator
+∩ Q_contact
+
+其中：
+
+Q_anatomical：人体解剖、骨长、DOF、ROM 合法域。
+Q_actuator：原生执行器能够实际实现的构型域。
+Q_contact：当前有效接触与环境约束域。
+
+JointModel 是人体解剖约束的权威来源。
+
+执行器能力必须明确表达并与 JointModel 建立一致关系。
+
+禁止 ROM、Bridge 和 IK 分别维护互相冲突的人体定义。
+
+本轮不确定或修改任何具体关节参数。
+
+##### 4.3 统一微分运动学
+
+分段位置：
+
+p_i = p_i(q)
+
+分段旋转：
+
+R_i = R_i(q)
+
+分段线速度：
+
+v_i = J_vi(q) nu
+
+分段角速度：
+
+omega_i = J_wi(q) nu
+
+雅可比矩阵必须对应所声明的统一构型映射：
+
+J(q) = D Phi(q)
+
+须区分无约束几何雅可比与实际受约束执行器映射。
+
+几何雅可比中的列不等于独立执行权限。
+
+不得以普通父子层级假设直接替代实际 Blender
+旋转继承、IK 约束和 COPY_ROTATION 语义。
+
+##### 4.4 统一质量、惯性及动量模型
+
+总质量：
+
+M = sum(m_i)
+
+全身质心：
+
+c = sum(m_i * p_i) / M
+
+全身线动量：
+
+P = M * dc/dt
+
+全身关于质心的角动量：
+
+H_c = sum(
+    I_i_world * omega_i
+    + (p_i - c) × (m_i * v_i)
+)
+
+质心动量矩阵：
+
+[P, H_c] = A_G(q) * nu
+
+候选构型与实际构型必须使用同一套：
+
+- 分段身份；
+- 分段质量；
+- 局部质心；
+- 分段惯性；
+- 坐标空间；
+- 广义速度定义。
+
+不得存在候选人体与实际人体分别使用不同质量或惯性定义的情况。
+
+##### 4.5 整体角动量与内部关节运动
+
+在一致的浮动基座与内部运动定义下：
+
+H_c = I_locked * omega_root + H_internal
+
+因此：
+
+omega_root
+= inverse(I_locked) * (H_c - H_internal)
+
+整体等效角速度：
+
+omega_equiv = inverse(I_locked) * H_c
+
+omega_equiv 不等于实际 Root 角速度。
+
+人在腾空时改变四肢构型，即使总角动量守恒，
+也可以发生躯干和四肢之间的反向角动量重新分配。
+
+内部运动不得被解释为新增外部力矩。
+
+已有整体刚体动力学内核可以保留其明确限定的数值职责。
+
+但不得成为第二个人体 Root 运动决策主体，
+不得将等效刚体角速度冒充人体真实 Root 角速度。
+
+优先复用已有质心动量矩阵及整体/内部运动分解。
+
+不提前扩展为完整关节力矩级多刚体动力学引擎。
+
+##### 4.6 真实外界物理条件
+
+Newton–Euler 动量关系：
+
+dP/dt = M*g + sum(f_external)
+
+dH_c/dt
+= sum((r_k-c) × f_k + tau_k)
+
+外部力矩必须具有真实且合法的物理来源。
+
+外界接触和真实物理条件优先于动作参考。
+
+无新接触信息时，可以以上一次有效外力作为参考，
+但前提是该外力的物理来源仍然有效。
+
+不得延续已经解除接触的地面反作用力。
+
+无有效地面接触不等于无外力。
+腾空状态仍须考虑重力。
+
+完全无合外力时，线动量守恒。
+
+无关于质心的合外力矩时，总角动量守恒。
+
+静止初始状态在无相应作用时保持静止；
+已有运动状态按照物理规律演化，不得硬编码停止。
+
+外力扩展通过已有统一物理接口预留。
+
+不得将物理条件写死在单一模块。
+
+当前白盒无摩擦合同保持不变。
+
+不扩大摩擦、抓握、训练场及地形范围。
+
+##### 4.7 足底接触与踝部执行关系
+
+定义：
+
+r_s：足部局部接触锚点偏移。
+R_f：足部世界旋转。
+p_a：踝部世界位置。
+a_s：环境提供的有效足底世界锚点。
+
+持续接触时：
+
+p_a + R_f * r_s = a_s
+
+因此：
+
+p_a = a_s - R_f * r_s
+
+足底接触约束与踝部执行目标必须分离。
+
+环境负责真实接触几何。
+
+全身协调器决定人体构型、踝部位置、
+足部方向、膝盖弯曲平面及 Pole。
+
+IK 负责执行该结果。
+
+人在下蹲时，足底贴地不代表双腿必须保持固定开合状态。
+
+双腿打开、并拢及膝髋协调均由全身构型决定。
+
+跳跃、攀爬及离开支撑面后，
+IK 仍须接受完整上游控制，不得保留失效足底约束。
+
+手掌接触与腕部执行使用同样的职责原则。
+
+##### 4.8 直腿奇异性与有限人体几何
+
+对于等长两段连杆，每段长度 L，
+膝关节屈曲角 theta：
+
+腿部端点距离：
+
+d(theta) = 2L*cos(theta/2)
+
+相对完全伸直的缩短量：
+
+Delta_d = 2L*(1-cos(theta/2))
+
+在 theta 接近 0 时：
+
+Delta_d ≈ L*theta^2/4
+
+因此：
+
+d(Delta_d)/dtheta 在 theta=0 时为 0。
+
+直腿屈膝的竖向缩短在一阶雅可比中不可见。
+
+必须在统一全身构型求解过程中处理有限几何
+与二阶关系。
+
+允许一次投影与二次有限几何重建，
+前提是它们属于同一协调候选求解过程，
+并重新验证全部相关人体及物理约束。
+
+禁止在全身协调完成后，
+由腿部几何模块独立重建并改变人体构型。
+
+禁止以预弯、固定角度或硬编码姿势绕过该数学问题。
+
+##### 4.9 时间语义
+
+统一物理状态：
+
+S_k = 已提交的 t_k 时刻真实状态。
+
+区间：
+
+[t_k, t_(k+1)]
+
+平均速度：
+
+v_average = (c_(k+1)-c_k)/dt
+
+端点角动量：
+
+H_(k+1) = H_k + integral(tau dt)
+
+必须明确区分：
+
+- 动作参考状态；
+- 真实源状态；
+- 动力学预测状态；
+- 协调候选状态；
+- 区间测量量；
+- 端点估计量；
+- 实际执行结果。
+
+独立参考历史可以保留，但不是第二份实际人体历史。
+
+区间量转换为端点估计必须具有明确数学及物理依据。
+
+不得以预测值覆盖真实人体反馈，
+或将估计值标记为直接测量结果。
+
+##### 4.10 完整逻辑帧提交
+
+统一状态演化表达：
+
+S_(k+1)
+= Commit(
+    Measure(
+        Execute(
+            Solve(S_k, u_k, E_k)
+        )
+    )
+)
+
+其中：
+
+S_k：上一已提交实际状态。
+u_k：动作意图与参考。
+E_k：环境及当前有效物理条件。
+
+协调结果必须属于统一可执行域。
+
+数学构型与 Blender 实际执行构型
+必须在已批准误差范围内保持等价。
+
+场景姿态、控制器、关键帧、接触状态、
+Tracker 和 Bridge 历史必须具有统一逻辑成功/失败语义。
+
+未提交状态不得污染下一帧。
+
+局部模块执行成功不等于完整逻辑帧成功。
+
+现有事务体系继续承担工程完整性职责。
+
+具体事务覆盖调整须后续另行审定。
+
+不得新增第二套事务和恢复状态机。
+
+##### 4.11 各模块边界
+
+| 模块或接口 | 权威输入 | 权威输出及职责 | 禁止越权行为 |
+| --- | --- | --- | --- |
+| `config` / `character` / `rig.builder` | 资产配置 | 骨架创建、静止几何和控制器绑定 | 不得决定生产帧运动。 |
+| `rigid_link` / `BodyMassDistribution` | 人体分段 | 分段质量、质量比例和局部 CoM | 不得另立人体质量定义。 |
+| `joint_limits` / `JointModel` | 人体解剖约束与待验证构型 | 解剖自由度、ROM 上下界及约束验证 | 不得独立决定运动或二次改写姿态。 |
+| `body_kinematics` / `BodyPoseSnapshot` / Tracker | 人体构型和实际状态 | 构型采样、运动学、速度及 Jacobian | 不得写入人体姿态或伪造速度。 |
+| `body_inertia` / CMM | 人体构型、质量及广义速度 | 惯性、总动量及整体与内部运动分解 | 不得独立修改运动状态。 |
+| `environment_query` / `blender_mesh_query_adapter` | 真实环境几何 | 真实环境几何、表面身份、高度及法线查询 | 不得决定人体构型或用虚构平地替代真实环境。 |
+| `contact_model` / `MultiContactState` | 真实环境几何和接触状态 | 接触有效性、接触身份及生命周期 | 不得独立移动骨骼或创造不存在的支撑。 |
+| `contact_dynamics` / `contact_force_solver` | 受力约束及当前有效物理条件 | 外力、力矩及可行性数学求解 | 不得独立改变人体姿态。不得擅自扩展摩擦或抓握范围。 |
+| `forward_dynamics` / `closed_loop_dynamics` | 真实状态、外力和参考 | 物理预测 | 不得直接控制实际 Root 或替代全身协调器。 |
+| `framework` / `MotionPlanner` / `MotionAction` | 动作意图和时间 | 参考轨迹、时间及动作衔接 | 不得直接写入生产姿态，不得自行建立第二个生产执行器。 |
+| 全身协调器 | 规划、环境、接触、ROM、运动学、动力学及真实历史状态 | 唯一决定全身可执行构型、运动增量及协调目标 | 不得绕过 WBC 直接写入实际骨骼。 |
+| `KinematicBridgeExecutor` | 上下游数据合同及跨帧状态 | 协调调用、目标转换、跨帧状态及发布 | 不得独立建立人体模型或修改协调结果。 |
+| `WholeBodyController` | 明确的上游协调指令 | 唯一执行调度、IK/FK 分发及真实最终反馈 | 不得独立决定人体运动或用局部截断取代全身协调。 |
+| `rig.ik` / `arm_ik` / `foot_contact` | 显式踝腕、方向、Pole 和接触控制指令 | 执行上游控制指令 | 不得自行选择目标、预弯、独立投影或固定踝部。 |
+| `scene_transaction_integrity` 六层 | 资源授权及事务请求 | 授权、资源身份、事务、快照、隔离、回滚及清理 | 不得参与运动策略。 |
+| scene assembly / pipeline / camera / render | 合法场景资产及实际已提交动画 | 场景装配、动画及输出 | 不得建立生产姿态旁路或伪造场景证据。 |
+| validation / tests / 隔离原型 | 真实实现及实测结果 | 独立验证 | 不得作为正式生产备用路径，不得为通过测试而改变数学或物理条件。 |
+
+##### 后续审计方向
+
+后续必须按完整生命周期，
+逐一追踪全仓库全部模块的：
+
+- 上游输入；
+- 下游消费者；
+- 状态读写权；
+- 人体数学定义；
+- 关节及执行器模型；
+- 时间语义；
+- 坐标转换；
+- 接触及外力语义；
+- 实际执行映射；
+- 生命周期；
+- 备用路径；
+- 重复实现；
+- 提交及恢复边界。
+
+目标是将不一致的上下游及重复生产实现
+统一收归已有权威模块。
+
+不能继续按单独报错发补丁。
+
+上述内容仅确定审计方向，
+不授权 Codex 开展该审计，
+不授权任何生产代码修改。
+
+##### 最新 A/B 实验证据
+
+最新证据：
+
+docs/evidence/7d-4/math_comparison/comparison.json
+
+A 组冻结 SHA：
+1f48ca39c2d293da9c927782e682e02fa0ed52d2
+
+B 组交付 SHA：
+b523f2bc4d3136c99dc61224790f215a5fcd8d27
+
+B 组源码清单 SHA-256：
+a03d66196489c4311bd8c3853362012066b502e5051da68ee94fa1f404ecdb36
+
+Blender 5.1.1，24 FPS。
+
+各场景实际成功提交帧：
+
+下蹲：
+A 1/481，B 3/481。
+
+重心转移：
+A 1/481，B 3/481。
+
+单腿支撑：
+A 0/481，B 0/481。
+
+腾空：
+A 1/13，B 9/13。
+
+四个场景均未完成预定时长。
+
+不存在共同有效非零时间区间，
+不得计算 A/B 误差改善比例，
+不得宣布数学验收通过。
+
+B 组下蹲、重心转移、腾空失败位置：
+
+kinematic_bridge.py:1462
+
+coordinate_articulated_planned_pose()
+
+ARTICULATED_INFEASIBLE:
+finite initializer outside ROM after projection
+
+三个场景均在有限构型初始化时失败，
+没有进入后续有限构型迭代。
+
+evaluate_candidate() 返回 None
+存在 ROM、Pole 退化及非有限残差等不同原因。
+
+因此不得将异常文字直接认定为
+某一个具体关节 ROM 根因已经证实。
+
+单腿支撑在第一帧 WBC 反馈准备阶段失败。
+
+右足请求距离：0.760m。
+实际距离：0.820m。
+允许距离范围：0.160m 至 0.820m。
+末端跟踪误差：60mm。
+允许跟踪误差：5mm。
+
+请求距离本身处于允许范围。
+
+原生 IK 未实现请求构型的确切根因尚未确认。
+
+已枚举冻结版本目录树 2762 条目，
+其中 tests Python 文件 89 个。
+
+已经静态核对核心生产调用链。
+
+但全仓库逐文件审计、全部原型入口、
+全部测试覆盖及数学等价性证明尚未完成。
+
+不得宣称所有第二套实现已经找齐，
+不得宣称问题已经修复。
 
 #### 7D-4 收尾审计顺序
 
@@ -1097,9 +1621,9 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 
 六项问题及各自审计状态见 [7D-4 收尾控制权问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#7d-4-收尾控制权问题登记)。
 
-#### 数学对照实验记录
+#### 上一轮历史数学对照实验记录
 
-数学对照实验证据提交为 `a8f4d837ac85d4f573354e5446159aa6118a76e2`。A 组完成 29/1440 个区间，第 31 帧 ROM 失败。B 组完成 25/1440 个区间，第 27 帧角动量跟踪失败。共同 25 个区间内，角动量误差模长 RMS 为 A 组 0.591681 kg·m²/s、B 组 0.091596 kg·m²/s。两组均未完成 60 秒实验，本轮未取得数学验收通过结论。
+上一轮历史数学对照实验证据提交为 `a8f4d837ac85d4f573354e5446159aa6118a76e2`。A 组完成 29/1440 个区间，第 31 帧 ROM 失败。B 组完成 25/1440 个区间，第 27 帧角动量跟踪失败。共同 25 个区间内，角动量误差模长 RMS 为 A 组 0.591681 kg·m²/s、B 组 0.091596 kg·m²/s。两组均未完成 60 秒实验，该历史轮次未取得数学验收通过结论。
 
 #### 已有能力与复用边界
 
@@ -1201,7 +1725,7 @@ Task 7B-1、Task 7B-2、Task 7B-3：`COMPLETED — OWNER ACCEPTED — MERGED TO 
 
 - PKG-5 / 09-B、Task 10（`10-A/B/C/D`）、Task 11（`11-A/B`）及 **Task 12（`12-A/B/C/D`，`BUG-01 CLOSED`）**均已完成独立验收并合入 `master`（Task 12 冻结生产基线 `eee276b39d`，冻结测试基线 `90f4628a0c`，最终验收证据 `e15d342b80`，`docs/evidence/12/final_acceptance/`）。**PKG-5 已完成并合入主干。**
 - 原 16 项历史 Finding `16 CLOSED / 0 OPEN`；21 项冻结记录与 12 项架构合同定义保持不变。
-- Task 7B-1、Task 7B-2、Task 7B-3 均为 `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。19 骨骼运动学管线与 6-DOF 质心动力学管线已完成 Phase 7C 生产合流及连续实际状态反馈验证；当前仍保留历史纯运动学兼容入口，Phase 7D 的当前准入以 7D-4 收尾和 7D-5 冻结状态为准。
+- Task 7B-1、Task 7B-2、Task 7B-3 均为 `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。19 骨骼运动学管线与 6-DOF 质心动力学管线已完成 Phase 7C 生产合流及连续实际状态反馈验证；当前仍保留历史纯运动学兼容入口，Phase 7D 的当前准入以文首 2026-12-01 状态声明为准。
 - Pipeline A 与 Pipeline B 已完成7C合流，数学内核与Blender宿主边界继续保持独立。
 - 7C系统级动力学合流已验收，不再重新打开。
 - CoM、BodyKinematics、BodyInertia 已参与实际状态动力学反馈；多关节动态协调及主动平衡补偿尚未完成。
@@ -1596,4 +2120,4 @@ Post-Commit Cleanup (Coordinator dispatches Layer 6 retry_cleanup -> evaluates C
 3. **后续受控原子实施路线与准入边界**：
    - **Task 10-B**：已于 2026-11-20 获项目负责人正式验收，并已完成六层架构物理拆分、拆分后全量回归（`2f248bf4b98776222e37bc3228506a4fb85f7c32` / `dcf305738aa9191daeab0f002f97cf4975c12498`）及双父节点主干收归（`c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`，`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`），不再重新打开；禁止把历史“继续按原子阶段实施”解释为新修复授权。
    - **历史计划：Task 10-B-11**：当时聚焦 `Collection ↔ Object` 关系所有权；该轮已不再是当前执行节点。当前不因该旧计划自行新增代码或重复修复。
-   - **Task 10-C、Task 10-D、Task 11 与 Task 12 / PKG-5 状态**：Task 10-C（`f2501ddc`）、Task 10-D（`824c52ec` / `7f14ff72`）、Task 11（`added88a7e` / `07aec5d8`）与 **Task 12 / PKG-5**（`12-A/B/C/D` `COMPLETED`、`12-D BUG-01 CLOSED`，冻结生产基线 `eee276b39d`、冻结测试基线 `90f4628a0c`、最终验收证据 `e15d342b80`、主干合并 `d1645452`，`docs/evidence/12/final_acceptance/`）均已收归 `master`；原 16 项历史 Finding `16 CLOSED / 0 OPEN`；`Task 7B-1`（`fcb35bd5`）与 `Task 7B-2`（`a92280bb`）均 `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（已合入 `master`）；`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。7D-4 处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验暂停，上一轮有限人体迭代修正 TASK 已撤销，当前不授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。本次文档同步不改变任何已批准架构合同定义。
+   - **Task 10-C、Task 10-D、Task 11 与 Task 12 / PKG-5 状态**：Task 10-C（`f2501ddc`）、Task 10-D（`824c52ec` / `7f14ff72`）、Task 11（`added88a7e` / `07aec5d8`）与 **Task 12 / PKG-5**（`12-A/B/C/D` `COMPLETED`、`12-D BUG-01 CLOSED`，冻结生产基线 `eee276b39d`、冻结测试基线 `90f4628a0c`、最终验收证据 `e15d342b80`、主干合并 `d1645452`，`docs/evidence/12/final_acceptance/`）均已收归 `master`；原 16 项历史 Finding `16 CLOSED / 0 OPEN`；`Task 7B-1`（`fcb35bd5`）与 `Task 7B-2`（`a92280bb`）均 `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（已合入 `master`）；`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`（20/20 PASS，`d9862ada`）；`Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Phase 7B 已收归 `master`。`Phase 7C` 五节点划分已获负责人批准。`Task 7C-1`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T12 全部通过（12 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `9311cfef22ac8c8651d97bcd9d00dca41dbb57fa`，证据提交 `7820fe9aec9d9831ec986ec2e3558777e48c7dc8`，证据目录 `docs/evidence/7c-1/verification/`。缓存导致的证据交付阻塞已完成完整性复核，不登记生产 BUG。`Task 7C-2`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T16 全部通过（16 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），`BUG-01 CLOSED`。冻结生产提交 `51ea7a61a9e0fe86569649b2bef0da5592e8eefb`，证据提交 `b8564d64f47567084b714ec955cb5e203953b224`，证据目录 `docs/evidence/7c-2/verification/`。有效接触至单边受力约束转换已通过专项验收；有效 GRASP 仍明确拒绝，不宣称已实现双边抓握动力学。`Task 7C-3`：`SPECIALIZED VERIFIED — OWNER ACCEPTED`，Blender 5.1.1 专项 T01–T20 全部通过（20 PASS / 0 FAIL / 0 ERROR / 0 SKIP / 0 NOT_RUN，退出码 0），冻结生产提交 `51aa68f5ad53d09efa202e207509cffe141b7831`，证据提交 `36c816f215d9d2a7f5aa9a8068ea9eb2034d3101`，证据目录 `docs/evidence/7c-3/verification/`。完整 SE(3) 候选运动目标及数学准入合同已通过专项验收。7C-1 至7C-3累计专项48/48 PASS。`Task 7C-4`：`COMPLETED — OWNER ACCEPTED`，冻结生产提交 `0082b3d775cb14b61d724432a71c98f3c02a2f16`，专项 T01–T30 全部通过（30/30 PASS），FIX-1 BUG-01、BUG-02、BUG-03 CLOSED。完整Root四元数姿态、ROOT_LOCAL三维映射、真实接触几何、白盒无摩擦单边接触、唯一生产链动力学接入及实际人体反馈均已通过验收。`Task 7C-5`：`COMPLETED — OWNER ACCEPTED`。Blender 5.1.1（Build Hash `b70da489d7f4`）全部 G01–G23 最终通过：7C联合专项78/78，7B联合专项46/46，独立历史合同47/47，FootLock 38/38，WBC 20/20，Bridge 19/19，遥测所有权17/17，连续动作3/3，独立进程重开2/2；四级统一回归 quick 19/19、physics 27/27、motion 12/12、full 42/42。专项及独立历史合同合计270项，四级回归100套次，分别统计；最终全部必要测试通过，FAIL/ERROR/SKIP/NOT_RUN均为0。第一轮T05测试初始条件BUG-01 CLOSED；第二轮G19启动封装错误已纠正，不登记生产BUG。三轮原始证据完整保留，目录 `docs/evidence/7c-5/final_acceptance/`、`docs/evidence/7c-5/final_acceptance_round2/`、`docs/evidence/7c-5/final_acceptance_round3/`；证据提交 `46f12fd30f10132b03648c7c91d38b99f6bfe982`、`4e18b0adb27f201886e8c55d40e09af8f03a383d`、`6d60bd58089598771a53fb59068ce5c0e3c6d12e`。原始404份output资产及训练场SHA-256保持不变。Phase 7C五节点全部完成并获负责人批准收归master，实际收归状态以Git引用核验为准。Phase 7D多关节动态协调已完成阶段级独立架构审计，五节点划分获项目负责人批准。7D-1负责广义姿态与真实关节空间数据合同；7D-2负责关节至分段运动及全身CoM微分映射；7D-3负责关节动量映射与整体/内部运动分解；7D-4负责约束下多关节协调及唯一生产链接入；7D-5负责真实连续动态协调及独立Blender场景验收。优先复用现有骨架、质量模型、运动学、惯性、ROM、IK/FK、Bridge、WBC及动力学求解器，仅对经独立审计确认的必要能力缺口进行最小补充。7D-1至7D-4逐节点实施并接受静态审查，不逐节点执行专项测试；全部专项脚本及7D-5验收脚本准备完成并经静态审查后，集中执行7D-1至7D-4专项、独立外部测试、对抗测试及四级统一回归。7D-5真实场景验证单独启动Blender执行，不纳入四级统一回归，不重复计数。Task 7D-1已完成实施及独立静态审查，冻结提交71e5e9ad29b6e6e08be42478bc9682214dc34a64，BUG-01代码修复完成，18项专项测试待最终集中执行。Task 7D-2已完成实施及独立静态审查，冻结提交4260a7cfdd405c7a13c76a9377dc25ea92124b31，BUG-01代码修复完成，12项专项测试待最终集中执行。Task 7D-3已完成实施及独立静态审查，冻结提交f2a6d86e4bc1be2c5ae578f288ab0cd1c08b2464，12项专项测试待最终集中执行。历史状态记录：7D-4 当时处于收尾阶段，控制权依赖审计中。7D-5 为 `FROZEN`，尚未正式进入。数学对照实验当时暂停，此前有限人体迭代修正 TASK 已撤销，当时未授权任何 BUG 代码修复。AUTOMATED_PASS不等于人工视觉验收；不得宣称完整多关节动力学、双边抓握动力学、摩擦动力学或连续跑酷已经实现。本次文档同步不改变任何已批准架构合同定义。
