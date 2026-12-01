@@ -1,0 +1,22 @@
+{
+  "group": "B",
+  "source_version": "a03d66196489c4311bd8c3853362012066b502e5051da68ee94fa1f404ecdb36",
+  "source_tree": "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation",
+  "blender": "5.1.1",
+  "build_hash": "b70da489d7f4",
+  "source_asset_sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "reference_sha256": "50b65512dd426ecc6e4a5d92e93287936d018468728a5607de289245219c5345",
+  "command": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "21",
+    "--python",
+    "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py",
+    "--",
+    "B",
+    "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation",
+    "a03d66196489c4311bd8c3853362012066b502e5051da68ee94fa1f404ecdb36"
+  ]
+}

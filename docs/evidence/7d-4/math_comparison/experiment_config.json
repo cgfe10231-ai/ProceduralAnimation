@@ -1,0 +1,31 @@
+{
+  "baseline_sha": "1f48ca39c2d293da9c927782e682e02fa0ed52d2",
+  "blender_version": "5.1.1",
+  "fps": 24,
+  "dt": 0.041666666666666664,
+  "gravity_world": [
+    0,
+    0,
+    -9.81
+  ],
+  "friction": 0.65,
+  "source_asset": "output\\dynamics_playground.blend",
+  "source_asset_sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+  "reference": {
+    "squat_root_amplitude_m": 0.04,
+    "squat_pelvis_amplitude_m": 0.04,
+    "weight_shift_amplitude_m": 0.035,
+    "free_leg_lift_m": 0.06,
+    "flight_start_height_m": 1.5
+  },
+  "groups": {
+    "A": "frozen baseline",
+    "B": "finite coordinated candidate"
+  },
+  "reference_sha256": "50b65512dd426ecc6e4a5d92e93287936d018468728a5607de289245219c5345",
+  "B_source_manifest_sha256": "a03d66196489c4311bd8c3853362012066b502e5051da68ee94fa1f404ecdb36",
+  "B_source_files_sha256": {
+    "src/motion/kinematic_bridge.py": "3d4e117f5daa7790ee3c3937c8c46ccd104476a0a93e0de3cbbedf6fbd7a95d2",
+    "src/motion/joint_limits.py": "fab74dd97a3a0536b7d9aa4329ddca3ea283812a94d3fc4a033215d78669a2b7"
+  }
+}

@@ -1,0 +1,4778 @@
+{
+  "squat": {
+    "expected": 481,
+    "attempted": 2,
+    "committed": 1,
+    "first_failure": {
+      "frame": 2,
+      "stage": "coordinate_articulated_planned_pose",
+      "reason": "ARTICULATED_INFEASIBLE: candidate ROM violations {'thigh.L': JointViolation(joint_id='thigh_L', bone_name='thigh.L', axis_violations=(AxisViolation(axis='Y', requested_deg=-89.83503294545486, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=49.835032945454856), AxisViolation(axis='Z', requested_deg=-90.0045035991412, limit_min_deg=-25.0, limit_max_deg=50.0, excess_deg=65.0045035991412)), compound_violation_deg=62.014194478113, compound_limit_deg=125.0, compound_requested_deg=127.28558966456353, disallowed_dof_violations=()), 'foot.L': JointViolation(joint_id='foot_L', bone_name='foot.L', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=()), 'thigh.R': JointViolation(joint_id='thigh_R', bone_name='thigh.R', axis_violations=(AxisViolation(axis='Y', requested_deg=-89.83503294545486, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=49.835032945454856), AxisViolation(axis='Z', requested_deg=-90.0045035991412, limit_min_deg=-50.0, limit_max_deg=25.0, excess_deg=40.0045035991412)), compound_violation_deg=62.014194478113, compound_limit_deg=125.0, compound_requested_deg=127.28558966456353, disallowed_dof_violations=()), 'foot.R': JointViolation(joint_id='foot_R', bone_name='foot.R', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=())}",
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py\", line 96, in run_group\n    result = bridge.execute_frame(command, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2106, in execute_frame\n    _, reference_evidence = self._reconstruct_reference(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        None, self.controller.joint_model, ref_dist,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        source_endpoint_state=source_state, inertia_model=self.inertia_model,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 1570, in coordinate_articulated_planned_pose\n    raise ValueError(f\"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}\")\nValueError: ARTICULATED_INFEASIBLE: candidate ROM violations {'thigh.L': JointViolation(joint_id='thigh_L', bone_name='thigh.L', axis_violations=(AxisViolation(axis='Y', requested_deg=-89.83503294545486, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=49.835032945454856), AxisViolation(axis='Z', requested_deg=-90.0045035991412, limit_min_deg=-25.0, limit_max_deg=50.0, excess_deg=65.0045035991412)), compound_violation_deg=62.014194478113, compound_limit_deg=125.0, compound_requested_deg=127.28558966456353, disallowed_dof_violations=()), 'foot.L': JointViolation(joint_id='foot_L', bone_name='foot.L', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=()), 'thigh.R': JointViolation(joint_id='thigh_R', bone_name='thigh.R', axis_violations=(AxisViolation(axis='Y', requested_deg=-89.83503294545486, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=49.835032945454856), AxisViolation(axis='Z', requested_deg=-90.0045035991412, limit_min_deg=-50.0, limit_max_deg=25.0, excess_deg=40.0045035991412)), compound_violation_deg=62.014194478113, compound_limit_deg=125.0, compound_requested_deg=127.28558966456353, disallowed_dof_violations=()), 'foot.R': JointViolation(joint_id='foot_R', bone_name='foot.R', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=())}\n",
+      "production_diagnostics": {
+        "execute_frame": {
+          "coordination_evidence": null,
+          "motion_target": null
+        },
+        "coordinate_articulated_planned_pose": {
+          "residuals": {},
+          "motion_target": null
+        }
+      }
+    },
+    "final_valid_state": {
+      "time_sec": 0.0,
+      "frame": 1,
+      "root_position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "root_orientation_quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "root_orientation_euler_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "pelvis_position": [
+        0.0,
+        -8.0,
+        0.8899999856948853
+      ],
+      "pelvis_orientation_quat": [
+        0.7071067690849304,
+        0.7071067690849304,
+        0.0,
+        0.0
+      ],
+      "com_world": [
+        1.1641532182693481e-09,
+        -7.997890949249268,
+        1.0478808879852295
+      ],
+      "segment_positions": {
+        "head": [
+          0.0,
+          -8.0,
+          1.7100000381469727
+        ],
+        "torso": [
+          0.0,
+          -8.0,
+          1.3339999914169312
+        ],
+        "pelvis": [
+          0.0,
+          -8.0,
+          0.9800000190734863
+        ],
+        "upper_arm_L": [
+          -0.23999997973442078,
+          -8.0,
+          1.4091999530792236
+        ],
+        "upper_arm_R": [
+          0.23999997973442078,
+          -8.0,
+          1.4091999530792236
+        ],
+        "forearm_L": [
+          -0.23999997973442078,
+          -8.0,
+          1.1282000541687012
+        ],
+        "forearm_R": [
+          0.23999997973442078,
+          -8.0,
+          1.1282000541687012
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          0.9294000267982483
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          0.9294000267982483
+        ],
+        "thigh_L": [
+          -0.10999999940395355,
+          -8.0,
+          0.7081400156021118
+        ],
+        "thigh_R": [
+          0.10999999940395355,
+          -8.0,
+          0.7081400156021118
+        ],
+        "shin_L": [
+          -0.10999999195337296,
+          -8.0,
+          0.29680001735687256
+        ],
+        "shin_R": [
+          0.11000000685453415,
+          -8.0,
+          0.29680001735687256
+        ],
+        "foot_L": [
+          -0.10999999195337296,
+          -7.927272319793701,
+          0.042761608958244324
+        ],
+        "foot_R": [
+          0.11000000685453415,
+          -7.927272319793701,
+          0.042761608958244324
+        ]
+      },
+      "segment_orientations": {
+        "head": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "torso": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "pelvis": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "upper_arm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.1238229014054468e-08,
+          1.1238228125876049e-08
+        ],
+        "upper_arm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.1238229014054468e-08,
+          -1.1238228125876049e-08
+        ],
+        "forearm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          1.7473125031553741e-15
+        ],
+        "forearm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          -1.7473125031553741e-15
+        ],
+        "hand_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.2560740513293481e-15,
+          4.912386635842628e-16
+        ],
+        "hand_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.2560740513293481e-15,
+          -4.912386635842628e-16
+        ],
+        "thigh_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.0166184338800122e-08,
+          -1.6591009455169115e-08
+        ],
+        "thigh_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.0166184338800122e-08,
+          -1.6591009455169115e-08
+        ],
+        "shin_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -4.321889335301421e-08,
+          3.6794070013002056e-08
+        ],
+        "shin_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -4.321889335301421e-08,
+          3.6794070013002056e-08
+        ],
+        "foot_L": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ],
+        "foot_R": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ]
+      },
+      "joint_rotations_rad": {
+        "spine": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "neck": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "head": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "thigh.L": [
+          1.3719592758211691e-15,
+          -1.1315541570411369e-07,
+          -9.086075003494898e-09
+        ],
+        "shin.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.329492071988625e-14,
+          3.456066366425148e-08,
+          -1.0813077722104936e-07
+        ],
+        "thigh.R": [
+          1.3719592758211691e-15,
+          -1.1315541570411369e-07,
+          -9.086075003494898e-09
+        ],
+        "shin.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.329492071988625e-14,
+          3.456066366425148e-08,
+          -1.0813077722104936e-07
+        ]
+      },
+      "joint_quats": {
+        "spine": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "neck": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "thigh.L": [
+          1.0,
+          4.2894500190698457e-16,
+          -5.6577707852056847e-08,
+          -4.543037501747449e-09
+        ],
+        "shin.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.0,
+          7.581728383402198e-15,
+          1.728033183212574e-08,
+          -5.406538861052468e-08
+        ],
+        "thigh.R": [
+          1.0,
+          4.2894500190698457e-16,
+          -5.6577707852056847e-08,
+          -4.543037501747449e-09
+        ],
+        "shin.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.0,
+          7.581728383402198e-15,
+          1.728033183212574e-08,
+          -5.406538861052468e-08
+        ]
+      },
+      "end_effectors": {
+        "foot_L": [
+          -0.10999999195337296,
+          -8.0,
+          0.07000002264976501
+        ],
+        "foot_R": [
+          0.11000000685453415,
+          -8.0,
+          0.07000002264976501
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          0.9800000190734863
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          0.9800000190734863
+        ]
+      },
+      "contacts": {
+        "foot_L": true,
+        "foot_R": true,
+        "hand_L": false,
+        "hand_R": false
+      },
+      "commanded_velocity": null,
+      "source": "evaluated_armature",
+      "bone_world_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.0700000524520874
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.5499999523162842
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.600000023841858
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.1786509424591713e-08,
+            -0.23999997973442078
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.552713678800501e-15,
+            -0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.2400000095367432
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -2.117582368135751e-22,
+            -0.23999997973442078
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            0.9800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            -1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.1786509424591713e-08,
+            0.23999997973442078
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.552713678800501e-15,
+            0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.2400000095367432
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            2.117582368135751e-22,
+            0.23999997973442078
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            0.9800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            3.784038682397295e-08,
+            -0.10999999940395355
+          ],
+          [
+            -3.784038682397295e-08,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            3.4382059945787114e-16,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            -1.1315541570411369e-07,
+            -0.10999999195337296
+          ],
+          [
+            1.1315541570411369e-07,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            -1.0281385440144e-15,
+            0.4700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            -0.10999999195337296
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            0.07000002264976501
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            3.784038682397295e-08,
+            0.10999999940395355
+          ],
+          [
+            -3.784038682397295e-08,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            3.4382059945787114e-16,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            -1.1315541570411369e-07,
+            0.11000000685453415
+          ],
+          [
+            1.1315541570411369e-07,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            -1.0281385440144e-15,
+            0.4700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.11000000685453415
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            0.07000002264976501
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_rest_parent_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.18000006675720215
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.4799998998641968
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.05000007152557373
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            -1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            3.1786509424591713e-08,
+            4.371138828673793e-08,
+            1.0,
+            0.0
+          ],
+          [
+            -1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            1.0,
+            0.0,
+            3.1786509424591713e-08,
+            -1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            1.0,
+            0.0,
+            3.552713678800501e-15,
+            -1.4901161193847656e-08
+          ],
+          [
+            1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            3.1786509424591713e-08,
+            -4.371138828673793e-08,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            1.0,
+            0.0,
+            -3.1786509424591713e-08,
+            1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            1.0,
+            0.0,
+            -3.552713678800501e-15,
+            1.4901161193847656e-08
+          ],
+          [
+            -1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            -0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_parent_names": {
+        "root": null,
+        "pelvis": "root",
+        "spine": "pelvis",
+        "neck": "spine",
+        "head": "neck",
+        "shoulder.L": "spine",
+        "upper_arm.L": "shoulder.L",
+        "forearm.L": "upper_arm.L",
+        "hand.L": "forearm.L",
+        "shoulder.R": "spine",
+        "upper_arm.R": "shoulder.R",
+        "forearm.R": "upper_arm.R",
+        "hand.R": "forearm.R",
+        "thigh.L": "pelvis",
+        "shin.L": "thigh.L",
+        "foot.L": "shin.L",
+        "thigh.R": "pelvis",
+        "shin.R": "thigh.R",
+        "foot.R": "shin.R"
+      },
+      "joint_allowed_dofs": {
+        "root": [],
+        "pelvis": [],
+        "spine": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "neck": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "head": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.L": [
+          "X",
+          "Y"
+        ],
+        "hand.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.R": [
+          "X",
+          "Y"
+        ],
+        "hand.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.L": [
+          "X"
+        ],
+        "foot.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.R": [
+          "X"
+        ],
+        "foot.R": [
+          "X",
+          "Y",
+          "Z"
+        ]
+      },
+      "limb_constraint_influences": {
+        "hand_L": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "hand_R": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "foot_L": {
+          "ik": 1.0,
+          "rotation": 1.0
+        },
+        "foot_R": {
+          "ik": 1.0,
+          "rotation": 1.0
+        }
+      },
+      "joint_control_modes": {
+        "root": "FIXED_ROOT_BONE",
+        "pelvis": "PELVIS_CANDIDATE",
+        "spine": "AXIAL_FK_CANDIDATE",
+        "neck": "AXIAL_FK_CANDIDATE",
+        "head": "AXIAL_FK_CANDIDATE",
+        "shoulder.L": "ARM_FK_CANDIDATE",
+        "upper_arm.L": "ARM_FK_CANDIDATE",
+        "forearm.L": "ARM_FK_CANDIDATE",
+        "hand.L": "ARM_FK_CANDIDATE",
+        "shoulder.R": "ARM_FK_CANDIDATE",
+        "upper_arm.R": "ARM_FK_CANDIDATE",
+        "forearm.R": "ARM_FK_CANDIDATE",
+        "hand.R": "ARM_FK_CANDIDATE",
+        "thigh.L": "LEG_IK_RESERVED",
+        "shin.L": "LEG_IK_RESERVED",
+        "foot.L": "LEG_IK_RESERVED",
+        "thigh.R": "LEG_IK_RESERVED",
+        "shin.R": "LEG_IK_RESERVED",
+        "foot.R": "LEG_IK_RESERVED"
+      }
+    },
+    "blend": "group_A\\squat.blend",
+    "blend_status": "partial"
+  },
+  "weight_shift": {
+    "expected": 481,
+    "attempted": 2,
+    "committed": 1,
+    "first_failure": {
+      "frame": 2,
+      "stage": "coordinate_articulated_planned_pose",
+      "reason": "ARTICULATED_INFEASIBLE: candidate ROM violations {'thigh.L': JointViolation(joint_id='thigh_L', bone_name='thigh.L', axis_violations=(AxisViolation(axis='X', requested_deg=-89.96962182304995, limit_min_deg=-25.0, limit_max_deg=120.0, excess_deg=64.96962182304995), AxisViolation(axis='Y', requested_deg=-90.02446141189598, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=50.024461411895984), AxisViolation(axis='Z', requested_deg=89.96962865323913, limit_min_deg=-25.0, limit_max_deg=50.0, excess_deg=39.96962865323913)), compound_violation_deg=61.964870771534535, compound_limit_deg=125.0, compound_requested_deg=127.2362642134088, disallowed_dof_violations=()), 'foot.L': JointViolation(joint_id='foot_L', bone_name='foot.L', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=()), 'thigh.R': JointViolation(joint_id='thigh_R', bone_name='thigh.R', axis_violations=(AxisViolation(axis='X', requested_deg=-89.96962182304995, limit_min_deg=-25.0, limit_max_deg=120.0, excess_deg=64.96962182304995), AxisViolation(axis='Y', requested_deg=-90.02446141189598, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=50.024461411895984), AxisViolation(axis='Z', requested_deg=89.96962865323913, limit_min_deg=-50.0, limit_max_deg=25.0, excess_deg=64.96962865323913)), compound_violation_deg=61.964870771534535, compound_limit_deg=125.0, compound_requested_deg=127.2362642134088, disallowed_dof_violations=()), 'foot.R': JointViolation(joint_id='foot_R', bone_name='foot.R', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=())}",
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py\", line 96, in run_group\n    result = bridge.execute_frame(command, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2106, in execute_frame\n    _, reference_evidence = self._reconstruct_reference(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        None, self.controller.joint_model, ref_dist,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        source_endpoint_state=source_state, inertia_model=self.inertia_model,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 1570, in coordinate_articulated_planned_pose\n    raise ValueError(f\"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}\")\nValueError: ARTICULATED_INFEASIBLE: candidate ROM violations {'thigh.L': JointViolation(joint_id='thigh_L', bone_name='thigh.L', axis_violations=(AxisViolation(axis='X', requested_deg=-89.96962182304995, limit_min_deg=-25.0, limit_max_deg=120.0, excess_deg=64.96962182304995), AxisViolation(axis='Y', requested_deg=-90.02446141189598, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=50.024461411895984), AxisViolation(axis='Z', requested_deg=89.96962865323913, limit_min_deg=-25.0, limit_max_deg=50.0, excess_deg=39.96962865323913)), compound_violation_deg=61.964870771534535, compound_limit_deg=125.0, compound_requested_deg=127.2362642134088, disallowed_dof_violations=()), 'foot.L': JointViolation(joint_id='foot_L', bone_name='foot.L', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=()), 'thigh.R': JointViolation(joint_id='thigh_R', bone_name='thigh.R', axis_violations=(AxisViolation(axis='X', requested_deg=-89.96962182304995, limit_min_deg=-25.0, limit_max_deg=120.0, excess_deg=64.96962182304995), AxisViolation(axis='Y', requested_deg=-90.02446141189598, limit_min_deg=-40.0, limit_max_deg=40.0, excess_deg=50.024461411895984), AxisViolation(axis='Z', requested_deg=89.96962865323913, limit_min_deg=-50.0, limit_max_deg=25.0, excess_deg=64.96962865323913)), compound_violation_deg=61.964870771534535, compound_limit_deg=125.0, compound_requested_deg=127.2362642134088, disallowed_dof_violations=()), 'foot.R': JointViolation(joint_id='foot_R', bone_name='foot.R', axis_violations=(AxisViolation(axis='Z', requested_deg=-90.0000161648565, limit_min_deg=-15.0, limit_max_deg=15.0, excess_deg=75.0000161648565),), compound_violation_deg=None, compound_limit_deg=None, compound_requested_deg=None, disallowed_dof_violations=())}\n",
+      "production_diagnostics": {
+        "execute_frame": {
+          "coordination_evidence": null,
+          "motion_target": null
+        },
+        "coordinate_articulated_planned_pose": {
+          "residuals": {},
+          "motion_target": null
+        }
+      }
+    },
+    "final_valid_state": {
+      "time_sec": 0.0,
+      "frame": 1,
+      "root_position": [
+        0.0,
+        -8.0,
+        0.0
+      ],
+      "root_orientation_quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "root_orientation_euler_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "pelvis_position": [
+        0.0,
+        -8.0,
+        0.8899999856948853
+      ],
+      "pelvis_orientation_quat": [
+        0.7071067690849304,
+        0.7071067690849304,
+        0.0,
+        0.0
+      ],
+      "com_world": [
+        1.1641532182693481e-09,
+        -7.997890949249268,
+        1.0478808879852295
+      ],
+      "segment_positions": {
+        "head": [
+          0.0,
+          -8.0,
+          1.7100000381469727
+        ],
+        "torso": [
+          0.0,
+          -8.0,
+          1.3339999914169312
+        ],
+        "pelvis": [
+          0.0,
+          -8.0,
+          0.9800000190734863
+        ],
+        "upper_arm_L": [
+          -0.23999997973442078,
+          -8.0,
+          1.4091999530792236
+        ],
+        "upper_arm_R": [
+          0.23999997973442078,
+          -8.0,
+          1.4091999530792236
+        ],
+        "forearm_L": [
+          -0.23999997973442078,
+          -8.0,
+          1.1282000541687012
+        ],
+        "forearm_R": [
+          0.23999997973442078,
+          -8.0,
+          1.1282000541687012
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          0.9294000267982483
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          0.9294000267982483
+        ],
+        "thigh_L": [
+          -0.10999999940395355,
+          -8.0,
+          0.7081400156021118
+        ],
+        "thigh_R": [
+          0.10999999940395355,
+          -8.0,
+          0.7081400156021118
+        ],
+        "shin_L": [
+          -0.10999999195337296,
+          -8.0,
+          0.29680001735687256
+        ],
+        "shin_R": [
+          0.11000000685453415,
+          -8.0,
+          0.29680001735687256
+        ],
+        "foot_L": [
+          -0.10999999195337296,
+          -7.927272319793701,
+          0.042761608958244324
+        ],
+        "foot_R": [
+          0.11000000685453415,
+          -7.927272319793701,
+          0.042761608958244324
+        ]
+      },
+      "segment_orientations": {
+        "head": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "torso": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "pelvis": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "upper_arm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.1238229014054468e-08,
+          1.1238228125876049e-08
+        ],
+        "upper_arm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.1238229014054468e-08,
+          -1.1238228125876049e-08
+        ],
+        "forearm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          1.7473125031553741e-15
+        ],
+        "forearm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          -1.7473125031553741e-15
+        ],
+        "hand_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.2560740513293481e-15,
+          4.912386635842628e-16
+        ],
+        "hand_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.2560740513293481e-15,
+          -4.912386635842628e-16
+        ],
+        "thigh_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.0166184338800122e-08,
+          -1.6591009455169115e-08
+        ],
+        "thigh_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.0166184338800122e-08,
+          -1.6591009455169115e-08
+        ],
+        "shin_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -4.321889335301421e-08,
+          3.6794070013002056e-08
+        ],
+        "shin_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -4.321889335301421e-08,
+          3.6794070013002056e-08
+        ],
+        "foot_L": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ],
+        "foot_R": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ]
+      },
+      "joint_rotations_rad": {
+        "spine": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "neck": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "head": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "thigh.L": [
+          1.3719592758211691e-15,
+          -1.1315541570411369e-07,
+          -9.086075003494898e-09
+        ],
+        "shin.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.329492071988625e-14,
+          3.456066366425148e-08,
+          -1.0813077722104936e-07
+        ],
+        "thigh.R": [
+          1.3719592758211691e-15,
+          -1.1315541570411369e-07,
+          -9.086075003494898e-09
+        ],
+        "shin.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.329492071988625e-14,
+          3.456066366425148e-08,
+          -1.0813077722104936e-07
+        ]
+      },
+      "joint_quats": {
+        "spine": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "neck": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "thigh.L": [
+          1.0,
+          4.2894500190698457e-16,
+          -5.6577707852056847e-08,
+          -4.543037501747449e-09
+        ],
+        "shin.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.0,
+          7.581728383402198e-15,
+          1.728033183212574e-08,
+          -5.406538861052468e-08
+        ],
+        "thigh.R": [
+          1.0,
+          4.2894500190698457e-16,
+          -5.6577707852056847e-08,
+          -4.543037501747449e-09
+        ],
+        "shin.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.0,
+          7.581728383402198e-15,
+          1.728033183212574e-08,
+          -5.406538861052468e-08
+        ]
+      },
+      "end_effectors": {
+        "foot_L": [
+          -0.10999999195337296,
+          -8.0,
+          0.07000002264976501
+        ],
+        "foot_R": [
+          0.11000000685453415,
+          -8.0,
+          0.07000002264976501
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          0.9800000190734863
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          0.9800000190734863
+        ]
+      },
+      "contacts": {
+        "foot_L": true,
+        "foot_R": true,
+        "hand_L": false,
+        "hand_R": false
+      },
+      "commanded_velocity": null,
+      "source": "evaluated_armature",
+      "bone_world_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.0700000524520874
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.5499999523162842
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.600000023841858
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.1786509424591713e-08,
+            -0.23999997973442078
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.552713678800501e-15,
+            -0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.2400000095367432
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -2.117582368135751e-22,
+            -0.23999997973442078
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            0.9800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            -1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.1786509424591713e-08,
+            0.23999997973442078
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.5399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.552713678800501e-15,
+            0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            1.2400000095367432
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            2.117582368135751e-22,
+            0.23999997973442078
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            0.9800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            3.784038682397295e-08,
+            -0.10999999940395355
+          ],
+          [
+            -3.784038682397295e-08,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            3.4382059945787114e-16,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            -1.1315541570411369e-07,
+            -0.10999999195337296
+          ],
+          [
+            1.1315541570411369e-07,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            -1.0281385440144e-15,
+            0.4700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            -0.10999999195337296
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            0.07000002264976501
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            3.784038682397295e-08,
+            0.10999999940395355
+          ],
+          [
+            -3.784038682397295e-08,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            3.4382059945787114e-16,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            9.086075003494898e-09,
+            -1.1315541570411369e-07,
+            0.11000000685453415
+          ],
+          [
+            1.1315541570411369e-07,
+            1.0587911840678754e-22,
+            1.0,
+            -8.0
+          ],
+          [
+            9.086075003494898e-09,
+            -1.0,
+            -1.0281385440144e-15,
+            0.4700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.11000000685453415
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            0.07000002264976501
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_rest_parent_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.18000006675720215
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.4799998998641968
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.05000007152557373
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            -1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            3.1786509424591713e-08,
+            4.371138828673793e-08,
+            1.0,
+            0.0
+          ],
+          [
+            -1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            1.0,
+            0.0,
+            3.1786509424591713e-08,
+            -1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            1.0,
+            0.0,
+            3.552713678800501e-15,
+            -1.4901161193847656e-08
+          ],
+          [
+            1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            3.1786509424591713e-08,
+            -4.371138828673793e-08,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            1.0,
+            0.0,
+            -3.1786509424591713e-08,
+            1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            1.0,
+            0.0,
+            -3.552713678800501e-15,
+            1.4901161193847656e-08
+          ],
+          [
+            -1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            -0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_parent_names": {
+        "root": null,
+        "pelvis": "root",
+        "spine": "pelvis",
+        "neck": "spine",
+        "head": "neck",
+        "shoulder.L": "spine",
+        "upper_arm.L": "shoulder.L",
+        "forearm.L": "upper_arm.L",
+        "hand.L": "forearm.L",
+        "shoulder.R": "spine",
+        "upper_arm.R": "shoulder.R",
+        "forearm.R": "upper_arm.R",
+        "hand.R": "forearm.R",
+        "thigh.L": "pelvis",
+        "shin.L": "thigh.L",
+        "foot.L": "shin.L",
+        "thigh.R": "pelvis",
+        "shin.R": "thigh.R",
+        "foot.R": "shin.R"
+      },
+      "joint_allowed_dofs": {
+        "root": [],
+        "pelvis": [],
+        "spine": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "neck": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "head": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.L": [
+          "X",
+          "Y"
+        ],
+        "hand.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.R": [
+          "X",
+          "Y"
+        ],
+        "hand.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.L": [
+          "X"
+        ],
+        "foot.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.R": [
+          "X"
+        ],
+        "foot.R": [
+          "X",
+          "Y",
+          "Z"
+        ]
+      },
+      "limb_constraint_influences": {
+        "hand_L": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "hand_R": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "foot_L": {
+          "ik": 1.0,
+          "rotation": 1.0
+        },
+        "foot_R": {
+          "ik": 1.0,
+          "rotation": 1.0
+        }
+      },
+      "joint_control_modes": {
+        "root": "FIXED_ROOT_BONE",
+        "pelvis": "PELVIS_CANDIDATE",
+        "spine": "AXIAL_FK_CANDIDATE",
+        "neck": "AXIAL_FK_CANDIDATE",
+        "head": "AXIAL_FK_CANDIDATE",
+        "shoulder.L": "ARM_FK_CANDIDATE",
+        "upper_arm.L": "ARM_FK_CANDIDATE",
+        "forearm.L": "ARM_FK_CANDIDATE",
+        "hand.L": "ARM_FK_CANDIDATE",
+        "shoulder.R": "ARM_FK_CANDIDATE",
+        "upper_arm.R": "ARM_FK_CANDIDATE",
+        "forearm.R": "ARM_FK_CANDIDATE",
+        "hand.R": "ARM_FK_CANDIDATE",
+        "thigh.L": "LEG_IK_RESERVED",
+        "shin.L": "LEG_IK_RESERVED",
+        "foot.L": "LEG_IK_RESERVED",
+        "thigh.R": "LEG_IK_RESERVED",
+        "shin.R": "LEG_IK_RESERVED",
+        "foot.R": "LEG_IK_RESERVED"
+      }
+    },
+    "blend": "group_A\\weight_shift.blend",
+    "blend_status": "partial"
+  },
+  "single_support": {
+    "expected": 481,
+    "attempted": 1,
+    "committed": 0,
+    "first_failure": {
+      "frame": 1,
+      "stage": "_prepare_frame_result",
+      "reason": "WBC frame 1 failed before dynamics source preparation: [UnmetConstraint(category='REACHABILITY', target_name='foot_R', description='Foot R reach 0.760m outside [0.160, 0.820]m or tracking error 60.0mm exceeds 5.0mm', error_amount=0.0599999723210867, details={'requested_reach': 0.7600000015058016, 'applied_reach': 0.8199999259157845, 'max_reach': 0.8200000000000001})]",
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py\", line 96, in run_group\n    result = bridge.execute_frame(command, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2347, in execute_frame\n    self.controller.execute_frame(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        targets=wbc_targets,\n        ^^^^^^^^^^^^^^^^^^^^\n    ...<2 lines>...\n        precommit_validate=prepare_before_commit,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\whole_body_controller.py\", line 647, in execute_frame\n    precommit_validate(outcome)\n    ~~~~~~~~~~~~~~~~~~^^^^^^^^^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2340, in prepare_before_commit\n    prepared = self._prepare_frame_result(\n        effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,\n        **({\"coordination_evidence\": coordination_evidence} if coordination_evidence is not None else {}),\n    )\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2595, in _prepare_frame_result\n    raise RuntimeError(f\"WBC frame {frame} failed before dynamics source preparation: {unmet!r}\")\nRuntimeError: WBC frame 1 failed before dynamics source preparation: [UnmetConstraint(category='REACHABILITY', target_name='foot_R', description='Foot R reach 0.760m outside [0.160, 0.820]m or tracking error 60.0mm exceeds 5.0mm', error_amount=0.0599999723210867, details={'requested_reach': 0.7600000015058016, 'applied_reach': 0.8199999259157845, 'max_reach': 0.8200000000000001})]\n",
+      "production_diagnostics": {
+        "execute_frame": {
+          "coordination_evidence": null,
+          "motion_target": null
+        },
+        "_prepare_frame_result": {
+          "coordination_evidence": null,
+          "motion_target": null
+        }
+      }
+    },
+    "final_valid_state": null,
+    "blend": null,
+    "blend_status": "no_committed_frames"
+  },
+  "flight": {
+    "expected": 13,
+    "attempted": 2,
+    "committed": 1,
+    "first_failure": {
+      "frame": 2,
+      "stage": "coordinate_articulated_planned_pose",
+      "reason": "ARTICULATED_INFEASIBLE: foot_L ankle exceeds native two-bone reach",
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py\", line 96, in run_group\n    result = bridge.execute_frame(command, keyframe=True)\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 2106, in execute_frame\n    _, reference_evidence = self._reconstruct_reference(\n                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        None, self.controller.joint_model, ref_dist,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        source_endpoint_state=source_state, inertia_model=self.inertia_model,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\64701\\AppData\\Local\\Temp\\ProceduralAnimation-7d4-A-1f48ca3\\src\\motion\\kinematic_bridge.py\", line 1536, in coordinate_articulated_planned_pose\n    raise ValueError(f\"ARTICULATED_INFEASIBLE: {limb} ankle exceeds native two-bone reach\")\nValueError: ARTICULATED_INFEASIBLE: foot_L ankle exceeds native two-bone reach\n",
+      "production_diagnostics": {
+        "execute_frame": {
+          "coordination_evidence": null,
+          "motion_target": null
+        },
+        "coordinate_articulated_planned_pose": {
+          "residuals": {},
+          "motion_target": null
+        }
+      }
+    },
+    "final_valid_state": {
+      "time_sec": 0.0,
+      "frame": 1,
+      "root_position": [
+        0.0,
+        -8.0,
+        1.5
+      ],
+      "root_orientation_quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "root_orientation_euler_deg": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "pelvis_position": [
+        0.0,
+        -8.0,
+        2.3899998664855957
+      ],
+      "pelvis_orientation_quat": [
+        0.7071067690849304,
+        0.7071067690849304,
+        0.0,
+        0.0
+      ],
+      "com_world": [
+        0.0,
+        -7.997890949249268,
+        2.5478808879852295
+      ],
+      "segment_positions": {
+        "head": [
+          0.0,
+          -8.0,
+          3.2100000381469727
+        ],
+        "torso": [
+          0.0,
+          -8.0,
+          2.8340001106262207
+        ],
+        "pelvis": [
+          0.0,
+          -8.0,
+          2.4800000190734863
+        ],
+        "upper_arm_L": [
+          -0.23999997973442078,
+          -8.0,
+          2.9091999530792236
+        ],
+        "upper_arm_R": [
+          0.23999997973442078,
+          -8.0,
+          2.9091999530792236
+        ],
+        "forearm_L": [
+          -0.23999997973442078,
+          -8.0,
+          2.628200054168701
+        ],
+        "forearm_R": [
+          0.23999997973442078,
+          -8.0,
+          2.628200054168701
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          2.4293999671936035
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          2.4293999671936035
+        ],
+        "thigh_L": [
+          -0.10999999940395355,
+          -8.0,
+          2.2081398963928223
+        ],
+        "thigh_R": [
+          0.10999999940395355,
+          -8.0,
+          2.2081398963928223
+        ],
+        "shin_L": [
+          -0.10999999940395355,
+          -8.0,
+          1.7968000173568726
+        ],
+        "shin_R": [
+          0.10999999940395355,
+          -8.0,
+          1.7968000173568726
+        ],
+        "foot_L": [
+          -0.10999999940395355,
+          -7.927272319793701,
+          1.5427615642547607
+        ],
+        "foot_R": [
+          0.10999999940395355,
+          -7.927272319793701,
+          1.5427615642547607
+        ]
+      },
+      "segment_orientations": {
+        "head": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "torso": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "pelvis": [
+          0.7071067690849304,
+          0.7071067690849304,
+          0.0,
+          0.0
+        ],
+        "upper_arm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.1238229014054468e-08,
+          1.1238228125876049e-08
+        ],
+        "upper_arm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.1238229014054468e-08,
+          -1.1238228125876049e-08
+        ],
+        "forearm_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          1.7473125031553741e-15
+        ],
+        "forearm_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -0.0,
+          -1.7473125031553741e-15
+        ],
+        "hand_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.2560740513293481e-15,
+          4.912386635842628e-16
+        ],
+        "hand_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -1.2560740513293481e-15,
+          -4.912386635842628e-16
+        ],
+        "thigh_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.5454309831852697e-08,
+          -1.5454309831852697e-08
+        ],
+        "thigh_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          1.5454309831852697e-08,
+          -1.5454309831852697e-08
+        ],
+        "shin_L": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -3.7930767859961634e-08,
+          3.7930767859961634e-08
+        ],
+        "shin_R": [
+          0.7071067690849304,
+          -0.7071067690849304,
+          -3.7930767859961634e-08,
+          3.7930767859961634e-08
+        ],
+        "foot_L": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ],
+        "foot_R": [
+          0.9934387803077698,
+          -0.11436516791582108,
+          6.103595495687841e-08,
+          -7.026490500550153e-09
+        ]
+      },
+      "joint_rotations_rad": {
+        "spine": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "neck": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "head": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "forearm.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "hand.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "thigh.L": [
+          0.0,
+          -1.0728441424134871e-07,
+          0.0
+        ],
+        "shin.L": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.2850831510036187e-14,
+          2.4378195462304575e-08,
+          -1.0447797649248969e-07
+        ],
+        "thigh.R": [
+          0.0,
+          -1.0728441424134871e-07,
+          0.0
+        ],
+        "shin.R": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.2850831510036187e-14,
+          2.4378195462304575e-08,
+          -1.0447797649248969e-07
+        ]
+      },
+      "joint_quats": {
+        "spine": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "neck": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "head": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shoulder.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "upper_arm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "forearm.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "hand.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "thigh.L": [
+          1.0,
+          0.0,
+          -5.364220712067436e-08,
+          0.0
+        ],
+        "shin.L": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.L": [
+          1.0,
+          7.0621617616881995e-15,
+          1.2189097731152287e-08,
+          -5.2238988246244844e-08
+        ],
+        "thigh.R": [
+          1.0,
+          0.0,
+          -5.364220712067436e-08,
+          0.0
+        ],
+        "shin.R": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot.R": [
+          1.0,
+          7.0621617616881995e-15,
+          1.2189097731152287e-08,
+          -5.2238988246244844e-08
+        ]
+      },
+      "end_effectors": {
+        "foot_L": [
+          -0.10999999940395355,
+          -8.0,
+          1.5700000524520874
+        ],
+        "foot_R": [
+          0.10999999940395355,
+          -8.0,
+          1.5700000524520874
+        ],
+        "hand_L": [
+          -0.23999997973442078,
+          -8.0,
+          2.4800000190734863
+        ],
+        "hand_R": [
+          0.23999997973442078,
+          -8.0,
+          2.4800000190734863
+        ]
+      },
+      "contacts": {
+        "foot_L": false,
+        "foot_R": false,
+        "hand_L": false,
+        "hand_R": false
+      },
+      "commanded_velocity": null,
+      "source": "evaluated_armature",
+      "bone_world_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            1.5
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            2.3899998664855957
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            2.570000171661377
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            3.049999952316284
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            3.0999999046325684
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            3.0399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.1786509424591713e-08,
+            -0.23999997973442078
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            3.0399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -3.552713678800501e-15,
+            -0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            2.740000009536743
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            0.9999999403953552,
+            0.0,
+            -2.117582368135751e-22,
+            -0.23999997973442078
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            -1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            2.4800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            -1.0,
+            0.0,
+            4.371138828673793e-08,
+            -8.0
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            3.0399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.1786509424591713e-08,
+            0.23999997973442078
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894325067318413e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            3.0399999618530273
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            3.552713678800501e-15,
+            0.23999997973442078
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            2.740000009536743
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            0.9999999403953552,
+            0.0,
+            2.117582368135751e-22,
+            0.23999997973442078
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            1.3894324008527229e-15,
+            -1.0,
+            -3.552713678800501e-15,
+            2.4800000190734863
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            0.0,
+            4.371138828673793e-08,
+            -0.10999999940395355
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            2.3899998664855957
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            0.0,
+            -1.0728441424134871e-07,
+            -0.10999999940395355
+          ],
+          [
+            1.0728441424134871e-07,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            1.9700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            -0.10999999940395355
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            1.5700000524520874
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            0.0,
+            4.371138828673793e-08,
+            0.10999999940395355
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            2.3899998664855957
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            0.0,
+            -1.0728441424134871e-07,
+            0.10999999940395355
+          ],
+          [
+            1.0728441424134871e-07,
+            0.0,
+            1.0,
+            -8.0
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            1.9700000286102295
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.10999999940395355
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            -8.0
+          ],
+          [
+            -1.1966379531713756e-07,
+            -0.22722962498664856,
+            0.9738412499427795,
+            1.5700000524520874
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_rest_parent_matrices": {
+        "root": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "pelvis": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.8899999856948853
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "spine": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.18000006675720215
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "neck": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.4799998998641968
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "head": [
+          [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.05000007152557373
+          ],
+          [
+            0.0,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.L": [
+          [
+            0.0,
+            -0.9999999403953552,
+            0.0,
+            -0.05999999865889549
+          ],
+          [
+            -4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            -1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.L": [
+          [
+            3.1786509424591713e-08,
+            4.371138828673793e-08,
+            1.0,
+            0.0
+          ],
+          [
+            -1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.L": [
+          [
+            1.0,
+            0.0,
+            3.1786509424591713e-08,
+            -1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            -3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.L": [
+          [
+            1.0,
+            0.0,
+            3.552713678800501e-15,
+            -1.4901161193847656e-08
+          ],
+          [
+            1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            -3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shoulder.R": [
+          [
+            0.0,
+            0.9999999403953552,
+            0.0,
+            0.05999999865889549
+          ],
+          [
+            4.371138828673793e-08,
+            0.0,
+            1.0,
+            0.46999990940093994
+          ],
+          [
+            1.0,
+            0.0,
+            -4.371138828673793e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "upper_arm.R": [
+          [
+            3.1786509424591713e-08,
+            -4.371138828673793e-08,
+            -1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0,
+            3.178651297730539e-08,
+            0.18000000715255737
+          ],
+          [
+            0.0,
+            -1.0,
+            4.371138473402425e-08,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "forearm.R": [
+          [
+            1.0,
+            0.0,
+            -3.1786509424591713e-08,
+            1.4901161193847656e-08
+          ],
+          [
+            0.0,
+            1.0,
+            5.127595883936577e-30,
+            0.2999999523162842
+          ],
+          [
+            3.1786509424591713e-08,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "hand.R": [
+          [
+            1.0,
+            0.0,
+            -3.552713678800501e-15,
+            1.4901161193847656e-08
+          ],
+          [
+            -1.262177448353619e-29,
+            1.0,
+            0.0,
+            0.25999999046325684
+          ],
+          [
+            3.552713678800501e-15,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.L": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            -0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.L": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.L": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "thigh.R": [
+          [
+            1.0,
+            0.0,
+            1.5099580252808664e-07,
+            0.10999999940395355
+          ],
+          [
+            0.0,
+            -1.0,
+            0.0,
+            0.0
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "shin.R": [
+          [
+            1.0,
+            0.0,
+            -1.5099580252808664e-07,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0,
+            0.41999995708465576
+          ],
+          [
+            1.5099580252808664e-07,
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "foot.R": [
+          [
+            1.0,
+            0.0,
+            1.228781485451691e-07,
+            0.0
+          ],
+          [
+            1.1966379531713756e-07,
+            0.22722962498664856,
+            -0.9738412499427795,
+            0.4000000059604645
+          ],
+          [
+            -2.7921553069631955e-08,
+            0.9738412499427795,
+            0.2272295355796814,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      },
+      "bone_parent_names": {
+        "root": null,
+        "pelvis": "root",
+        "spine": "pelvis",
+        "neck": "spine",
+        "head": "neck",
+        "shoulder.L": "spine",
+        "upper_arm.L": "shoulder.L",
+        "forearm.L": "upper_arm.L",
+        "hand.L": "forearm.L",
+        "shoulder.R": "spine",
+        "upper_arm.R": "shoulder.R",
+        "forearm.R": "upper_arm.R",
+        "hand.R": "forearm.R",
+        "thigh.L": "pelvis",
+        "shin.L": "thigh.L",
+        "foot.L": "shin.L",
+        "thigh.R": "pelvis",
+        "shin.R": "thigh.R",
+        "foot.R": "shin.R"
+      },
+      "joint_allowed_dofs": {
+        "root": [],
+        "pelvis": [],
+        "spine": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "neck": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "head": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.L": [
+          "X",
+          "Y"
+        ],
+        "hand.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shoulder.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "upper_arm.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "forearm.R": [
+          "X",
+          "Y"
+        ],
+        "hand.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.L": [
+          "X"
+        ],
+        "foot.L": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "thigh.R": [
+          "X",
+          "Y",
+          "Z"
+        ],
+        "shin.R": [
+          "X"
+        ],
+        "foot.R": [
+          "X",
+          "Y",
+          "Z"
+        ]
+      },
+      "limb_constraint_influences": {
+        "hand_L": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "hand_R": {
+          "ik": 0.0,
+          "rotation": 0.0
+        },
+        "foot_L": {
+          "ik": 1.0,
+          "rotation": 1.0
+        },
+        "foot_R": {
+          "ik": 1.0,
+          "rotation": 1.0
+        }
+      },
+      "joint_control_modes": {
+        "root": "FIXED_ROOT_BONE",
+        "pelvis": "PELVIS_CANDIDATE",
+        "spine": "AXIAL_FK_CANDIDATE",
+        "neck": "AXIAL_FK_CANDIDATE",
+        "head": "AXIAL_FK_CANDIDATE",
+        "shoulder.L": "ARM_FK_CANDIDATE",
+        "upper_arm.L": "ARM_FK_CANDIDATE",
+        "forearm.L": "ARM_FK_CANDIDATE",
+        "hand.L": "ARM_FK_CANDIDATE",
+        "shoulder.R": "ARM_FK_CANDIDATE",
+        "upper_arm.R": "ARM_FK_CANDIDATE",
+        "forearm.R": "ARM_FK_CANDIDATE",
+        "hand.R": "ARM_FK_CANDIDATE",
+        "thigh.L": "LEG_IK_RESERVED",
+        "shin.L": "LEG_IK_RESERVED",
+        "foot.L": "LEG_IK_RESERVED",
+        "thigh.R": "LEG_IK_RESERVED",
+        "shin.R": "LEG_IK_RESERVED",
+        "foot.R": "LEG_IK_RESERVED"
+      }
+    },
+    "blend": "group_A\\flight.blend",
+    "blend_status": "partial"
+  }
+}

@@ -946,7 +946,7 @@ def coordinate_articulated_planned_pose(
     planned_reference_pose: Optional[BodyPoseSnapshot] = None,
     inertia_model: Optional[BodyInertiaModel] = None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
-    """Project an action reference onto the instantaneous articulated constraints."""
+    """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
 
     from src.motion.framework import validate_root_orientation_quat_world
@@ -992,7 +992,7 @@ def coordinate_articulated_planned_pose(
     columns, _, angular_columns = compute_body_centroidal_momentum_matrix(
         pose, source_inertia, mass_distribution,
     )
-    jac_columns, segment_jv, segment_jw, com_columns = compute_body_geometric_jacobians(
+    jac_columns, _, _, com_columns = compute_body_geometric_jacobians(
         pose, mass_distribution,
     )
     if columns != jac_columns:
@@ -1222,10 +1222,6 @@ def coordinate_articulated_planned_pose(
     inertia_scale = source_inertia.inertia_tensor_body_com.trace() / 3.0
     if not math.isfinite(inertia_scale) or inertia_scale <= 0.0:
         raise ValueError("ARTICULATED_INFEASIBLE: invalid momentum scaling")
-    equations = [] if reference_only else [
-        ("com_displacement", jc @ basis, delta_c, 1e-6, 1.0),
-        ("angular_momentum_integral", ah @ basis, h_mid * dt, 1e-5, inertia_scale),
-    ]
     active_contacts = source_contacts.effective_contacts
     force_by_id = {constraint.contact_id: constraint for constraint in source_constraints}
     if (len(force_by_id) != len(source_constraints)
@@ -1239,339 +1235,351 @@ def coordinate_articulated_planned_pose(
                 or constraint.contact_point_world != record.world_position):
             raise ValueError(f"ARTICULATED_INFEASIBLE: mismatched committed contact {limb}")
 
-    segment_bones = {spec.segment_id: spec.bone_name for spec in mass_distribution.segments}
-    bone_segments = {bone: segment for segment, bone in segment_bones.items()}
     source_arm_world = Matrix(world["root"]) @ Matrix(rest["root"]).inverted()
-    rest_absolute = {"root": Matrix(rest["root"])}
+    rest_matrices = {name: Matrix(matrix) for name, matrix in rest.items()}
+    rest_absolute = {"root": rest_matrices["root"]}
     for bone, parent in parents.items():
         if parent is not None:
-            rest_absolute[bone] = rest_absolute[parent] @ Matrix(rest[bone])
-
-    # [INTRODUCED 2026-11-29T22:04:51+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: coordinate_articulated_planned_pose.point_jacobian
-    # PURPOSE: Evaluate a geometric Jacobian at a joint or contact point.
-    # REASON: Express controller dependencies on the same geometric basis as the CMM.
-    def point_jacobian(bone, point):
-        segment = bone_segments[bone]
-        lever = point - np.asarray(pose.segment_positions[segment])
-        return (np.asarray(segment_jv[segment]) + np.cross(segment_jw[segment], lever)).T
-
-    anchored_hands = set()
-    for limb, target in targets.items():
-        is_hand = limb.startswith("hand")
-        if is_hand and (target is None or not target.enabled or target.weight <= 0.0):
-            continue
-        if reference_only and not is_hand:
-            continue
-        record = active_contacts.get(limb)
-        explicit_anchor = target.contact_anchor_world_xyz if not is_hand else None
-        if is_hand:
-            anchored = record is not None and (target.is_locked or target.contact_intent)
-            if anchored:
-                anchored_hands.add(limb)
-        else:
-            anchored = target.is_locked and (record is not None or explicit_anchor is not None)
-        bone = LIMB_TO_BONE_NAME[limb]
-        if segment_bones.get(limb) != bone:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: missing segment {limb} on {bone}")
-        if anchored:
-            local_anchor = record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]
-            point = np.asarray(tuple(Matrix(world[bone]) @ Vector(local_anchor)))
-            goal = np.asarray(record.world_position if explicit_anchor is None else explicit_anchor, dtype=float)
-            equation_name = f"{limb}_anchor"
-        else:
-            point = np.asarray(pose.end_effectors.get(limb, ()), dtype=float)
-            goal = np.asarray(target.world_xyz, dtype=float)
-            equation_name = f"{limb}_endpoint"
-        if point.shape != (3,) or goal.shape != (3,) or not np.isfinite(point).all() or not np.isfinite(goal).all():
-            raise ValueError(f"ARTICULATED_INFEASIBLE: invalid measured or target point for {limb}")
-        point_map = point_jacobian(bone, point)
-        if is_hand and target.position_space == "ROOT_LOCAL":
-            grip_local = q_plan.conjugated() @ Vector(goal - plan_root)
-            lever_from_root = np.asarray(tuple(q_source @ grip_local))
-            goal = source_root + lever_from_root
-            point_map[:, :3] -= np.eye(3)
-            point_map[:, 3:6] -= np.cross(np.eye(3), lever_from_root).T
-        equations.append((equation_name, point_map @ basis, goal - point, 1e-5, 1.0))
-
-        # [INTRODUCED 2026-11-29T22:04:51+08:00]
-        # TASK: 7D-5 FIX-2
-        # FUNCTION: coordinate_articulated_planned_pose
-        # PURPOSE: Constrain dependent orientation and explicit bend planes within the projection.
-        # REASON: Apply native FootIK and HandIK ownership before evaluating momentum.
-        if limb not in chains:
-            continue
-        upper, hinge, endpoint = chains[limb]
-        start, joint, end = (
-            np.asarray(tuple(Matrix(world[name]).translation))
-            for name in (upper, hinge, endpoint)
-        )
-        arm = joint - start
-        axis = end - start
-        reach = np.linalg.norm(axis)
-        if reach <= 1e-6:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate source {limb} chain axis")
-        if np.linalg.norm(np.cross(arm, axis)) / reach <= 1e-6:
-            # A straight chain has no observable axial twist from endpoint position.
-            upper_y = columns.index(("JOINT_ROTATION", upper, "Y"))
-            equations.append((f"{limb}_straight_twist", basis[upper_y:upper_y + 1], np.zeros(1), 1e-5, 1.0))
-
-        if target.rotation_deg is not None and (is_hand or not anchored):
-            command = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
-            angular_map = np.asarray(segment_jw[limb]).T.copy()
-            if not is_hand:
-                # FootRotation copies WORLD into LOCAL, with bone rotation inheritance disabled.
-                command = source_arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion() @ command
-                angular_map[:, 3:6] -= np.eye(3)
-            angular_goal = relative_angular_velocity(
-                Matrix(world[endpoint]).to_quaternion(), command, 1.0, frame="world",
-            )
-            equations.append((f"{limb}_rotation", angular_map @ basis, np.asarray(angular_goal), 1e-5, 1.0))
-
-        if target.pole_hint_world_xyz is not None:
-            start_map = point_jacobian(upper, start)
-            joint_map = point_jacobian(hinge, joint)
-            end_map = point_jacobian(endpoint, end)
-            pole = np.asarray(target.pole_hint_world_xyz, dtype=float)
-            pole_map = np.zeros_like(start_map)
-            if is_hand and target.position_space == "ROOT_LOCAL":
-                local_pole = q_plan.conjugated() @ Vector(pole - plan_root)
-                lever_from_root = np.asarray(tuple(q_source @ local_pole))
-                pole = source_root + lever_from_root
-                pole_map[:, :3] = np.eye(3)
-                pole_map[:, 3:6] = np.cross(np.eye(3), lever_from_root).T
-            pole_vector = pole - start
-            normal = np.cross(axis, pole_vector)
-            scale = np.linalg.norm(normal)
-            if scale <= 1e-8:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} Pole plane")
-            plane_map = (
-                normal @ (joint_map - start_map)
-                + np.cross(pole_vector, arm) @ (end_map - start_map)
-                + np.cross(arm, axis) @ (pole_map - start_map)
-            ) / scale
-            equations.append((f"{limb}_pole_plane", (plane_map @ basis)[None, :],
-                              np.asarray([-float(arm @ normal) / scale]), 1e-5, 1.0))
-
-    # [INTRODUCED 2026-11-29T16:35:01+08:00]
-    # TASK: 7D-4
-    # FUNCTION: coordinate_articulated_planned_pose.projection
-    # PURPOSE: Project the reference in the authorized variables and verify each original-unit residual.
-    # REASON: Support redundant equalities while rejecting unsatisfied constraints before WBC runs.
-    # [INTRODUCED 2026-11-30T16:26:39+08:00]
-    # TASK: 7D-5
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Use the existing projection for constrained commands.
-    # REASON: Allow an unconstrained reference to retain authored motion without a manufactured wrench.
-    if equations:
-        c = np.concatenate([matrix / scale for _, matrix, _, _, scale in equations])
-        b = np.concatenate([goal / scale for _, _, goal, _, scale in equations])
-        if not all(np.isfinite(array).all() for array in (c, b, reference)):
-            raise ValueError("ARTICULATED_INFEASIBLE: non-finite equality inputs")
-        try:
-            correction, _, rank, singular_values = np.linalg.lstsq(c, b - c @ reference, rcond=1e-10)
-        except np.linalg.LinAlgError as exc:
-            raise ValueError("ARTICULATED_INFEASIBLE: equality projection failed") from exc
-        u = reference + correction
-        geometric = basis @ u
-        geometric_reference = basis @ reference
-        if not all(np.isfinite(array).all() for array in (u, geometric, geometric_reference, singular_values)):
-            raise ValueError("ARTICULATED_INFEASIBLE: non-finite solution")
-        residuals = {}
-        failures = {}
-        for name, matrix, goal, tolerance, _ in equations:
-            residual = float(np.linalg.norm(matrix @ u - goal))
-            residuals[name] = residual
-            if not math.isfinite(residual) or residual > tolerance:
-                failures[name] = residual
-        if failures:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: constraint residuals {failures!r}")
-    else:
-        u = reference
-        geometric = basis @ u
-        geometric_reference = geometric
-        rank = 0
-        residuals = {}
-
-    # [INTRODUCED 2026-11-29T16:35:01+08:00]
-    # TASK: 7D-4
-    # FUNCTION: coordinate_articulated_planned_pose.targets
-    # PURPOSE: Construct the finite Root and admitted Euler candidates before producing WBC targets.
-    # REASON: Apply existing ROM validation before converting to native controller targets.
-    eulers = {}
-    for bone, actual in angles.items():
-        candidate = list(actual)
-        for axis_index, variable_index in variable_axes[bone]:
-            candidate[axis_index] += float(u[variable_index])
-        eulers[bone] = tuple(candidate)
-    if not all(math.isfinite(x) for values in eulers.values() for x in values):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite candidate Euler rotation")
-    root_position = tuple(float(x) for x in source_root + u[:3])
-    rotation_vector = u[3:6]
-    theta = math.hypot(*rotation_vector)
-    delta_q = Quaternion(tuple(rotation_vector / theta), theta) if theta != 0.0 else Quaternion()
-    q_new = (delta_q @ q_source).normalized()
-    if q_new.dot(q_source) < 0.0:
-        q_new.negate()
-    orientation = tuple(q_new)
-    pelvis_location = tuple(float(x) for x in linear_pelvis + u[6:9])
-    if not all(math.isfinite(x) for x in (*root_position, *orientation, *pelvis_location)):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite Root or pelvis target")
-    candidate_degrees = {bone: tuple(math.degrees(x) for x in values) for bone, values in eulers.items()}
-    if not all(math.isfinite(x) for values in candidate_degrees.values() for x in values):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite Euler target")
-    fk = {
-        bone: values for bone, values in planned.fk_joint_rotations_deg.items()
-        if bone not in fields and modes[bone] == "ARM_FK_CANDIDATE"
+            rest_absolute[bone] = rest_absolute[parent] @ rest_matrices[bone]
+    source_rotations = {bone: Euler(value, "XYZ").to_quaternion() for bone, value in angles.items()}
+    segments = tuple(mass_distribution.segments)
+    local_centers = {
+        segment.segment_id: Matrix(world[segment.bone_name]).inverted() @ Vector(pose.segment_positions[segment.segment_id])
+        for segment in segments
     }
+    limits = {bone: joint_model.get_spec(bone) for bone in angles if bone != "pelvis"}
+    anchor_targets = {}
+    anchored_hands = set()
+    for limb in chains:
+        target = targets[limb]
+        record = active_contacts.get(limb)
+        hand = limb.startswith("hand")
+        explicit = None if hand else target.contact_anchor_world_xyz
+        if hand and record is not None and (target.is_locked or target.contact_intent):
+            anchored_hands.add(limb)
+        if limb in anchored_hands or (not hand and target.is_locked and (record is not None or explicit is not None)):
+            anchor_targets[limb] = (
+                Vector(explicit if explicit is not None else record.world_position),
+                Vector(record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]),
+            )
+
+    specs = []
+    if not reference_only:
+        specs.extend((("com_displacement", 1e-6, 1.0), ("angular_momentum_integral", 1e-5, inertia_scale)))
+    for limb in chains:
+        specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
+        if targets[limb].rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
+            specs.append((f"{limb}_rotation", 1e-5, 1.0))
+        if targets[limb].pole_hint_world_xyz is not None:
+            specs.append((f"{limb}_pole_plane", 1e-5, 1.0))
+    widths = [1 if name.endswith("_pole_plane") else 3 for name, _, _ in specs]
+    boundaries = np.cumsum([0, *widths])
+    tolerances = np.asarray([tol for _, tol, _ in specs])
+    scales = np.concatenate([np.full(1 if name.endswith("_pole_plane") else 3, scale)
+                             for name, _, scale in specs])
+    # Translation and rotation use the existing characteristic inertia scale.
+    weights = np.sqrt(np.sum(basis * basis, axis=0))
+    weights[3:6] *= inertia_scale
+    weights[9:] *= inertia_scale
+
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.evaluate_candidate
+    # Reconstruct and measure one finite candidate without touching the scene.
+    def evaluate_candidate(values, *, initial=False):
+        rotation_vector = Vector(values[3:6])
+        delta_rotation = (Quaternion(rotation_vector.normalized(), rotation_vector.length)
+                          if rotation_vector.length else Quaternion())
+        root_position = tuple(source_root + values[:3])
+        orientation = (delta_rotation @ q_source).normalized()
+        if orientation.dot(q_source) < 0.0:
+            orientation.negate()
+        pelvis_location = tuple(linear_pelvis + values[6:9])
+        displacement = (Matrix.Translation(Vector(root_position)) @ delta_rotation.to_matrix().to_4x4()
+                        @ Matrix.Translation(-Vector(pose.root_position)))
+        arm_world = displacement @ source_arm_world
+        matrices = {"root": displacement @ Matrix(world["root"])}
+        eulers = {}
+        for bone, parent in parents.items():
+            if parent is None:
+                continue
+            axes = variable_axes[bone]
+            vector = [0.0, 0.0, 0.0]
+            for axis, index in axes:
+                vector[axis] = float(values[index])
+            tangent = Vector(vector)
+            delta = Quaternion(tangent.normalized(), tangent.length) if tangent.length else Quaternion()
+            local_rotation = source_rotations[bone] @ delta
+            euler = list(local_rotation.to_euler("XYZ", Euler(angles[bone], "XYZ")))
+            allowed = {axis for axis, _ in axes}
+            spec = limits.get(bone)
+            if spec is not None:
+                for axis in range(3):
+                    if axis not in allowed:
+                        euler[axis] = 0.0
+                if initial:
+                    euler = list(spec.clamp_euler_rad(*euler)[0])
+                    if bone.startswith("shin."):
+                        euler[0] = min(0.0, euler[0])
+                if (any(value < low - 1e-7 or value > high + 1e-7
+                        for value, low, high in zip(euler, spec.min_rad, spec.max_rad))
+                        or (bone.startswith("shin.") and euler[0] > 0.0)
+                        or spec.validate_euler_rad(*euler, tolerance_deg=math.degrees(1e-7)) is not None):
+                    return None
+            eulers[bone] = tuple(euler)
+            translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
+            matrices[bone] = (matrices[parent] @ rest_matrices[bone] @ Matrix.Translation(translation)
+                              @ Euler(euler, "XYZ").to_matrix().to_4x4())
+        positions = {seg.segment_id: tuple(matrices[seg.bone_name] @ local_centers[seg.segment_id]) for seg in segments}
+        rotations = {seg.segment_id: tuple(matrices[seg.bone_name].to_quaternion().normalized()) for seg in segments}
+        com = tuple(math.fsum(seg.mass_ratio * positions[seg.segment_id][axis] for seg in segments) for axis in range(3))
+        candidate = replace(
+            pose, frame=planned.frame, time_sec=planned.time_seconds, root_position=root_position,
+            root_orientation_quat=tuple(orientation),
+            root_orientation_euler_deg=tuple(math.degrees(v) for v in orientation.to_euler("XYZ")),
+            pelvis_position=tuple(matrices["pelvis"].translation),
+            pelvis_orientation_quat=tuple(matrices["pelvis"].to_quaternion()),
+            bone_world_matrices={name: tuple(map(tuple, matrix)) for name, matrix in matrices.items()},
+            segment_positions=positions, segment_orientations=rotations, com_world=com,
+            joint_rotations_rad=eulers,
+            joint_quats={name: tuple(Euler(v, "XYZ").to_quaternion()) for name, v in eulers.items()},
+            end_effectors={limb: tuple(matrices[bone].translation) for limb, bone in LIMB_TO_BONE_NAME.items()},
+        )
+        velocity = compute_differential_velocity(candidate, pose, dt)
+        inertia = compute_whole_body_inertia_from_snapshots(candidate, velocity, inertia_model)
+        displacement_com = np.asarray(candidate.com_world) - np.asarray(pose.com_world)
+        momentum = np.asarray(inertia.angular_momentum_body_com)
+        residual = [] if reference_only else [displacement_com - delta_c, (momentum - h_mid) * dt]
+        for limb, (upper, hinge, endpoint) in chains.items():
+            target = targets[limb]
+            is_hand = limb.startswith("hand")
+            start, knee, ankle = (matrices[name].translation for name in (upper, hinge, endpoint))
+            if limb in anchor_targets:
+                anchor, offset = anchor_targets[limb]
+                residual.append(tuple(matrices[endpoint] @ offset - anchor))
+            else:
+                goal = Vector(target.world_xyz)
+                if is_hand and target.position_space == "ROOT_LOCAL":
+                    goal = Vector(root_position) + orientation @ (q_plan.conjugated() @ (goal - Vector(plan_root)))
+                residual.append(tuple(ankle - goal))
+            if target.rotation_deg is not None and (is_hand or limb not in anchor_targets):
+                goal = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
+                if not is_hand:
+                    goal = arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion() @ goal
+                residual.append(tuple(relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")))
+            if target.pole_hint_world_xyz is not None:
+                pole = Vector(target.pole_hint_world_xyz)
+                if is_hand and target.position_space == "ROOT_LOCAL":
+                    pole = Vector(root_position) + orientation @ (q_plan.conjugated() @ (pole - Vector(plan_root)))
+                plane = (ankle - start).cross(pole - start)
+                if plane.length <= 1e-8:
+                    return None
+                residual.append(((knee - start).dot(plane.normalized()),))
+        residual = np.concatenate(residual)
+        if not np.isfinite(residual).all():
+            return None
+        return residual, candidate, velocity, inertia, matrices, eulers, arm_world
+
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.chart_coordinates
+    # Express a finite local rotation in the existing admitted tangent coordinates.
+    def chart_coordinates(values, bone, local_rotation):
+        tangent = relative_angular_velocity(source_rotations[bone], local_rotation, 1.0, frame="local")
+        for axis, index in variable_axes[bone]:
+            values[index] = tangent[axis]
+
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.analytic_seed
+    # Seed knee flexion with finite two-bone lengths, including at the straight-leg singularity.
+    def analytic_seed(values, evaluated):
+        trial = values.copy()
+        matrices, eulers, arm_world = evaluated[4:]
+        for limb in ("foot_L", "foot_R"):
+            target = targets[limb]
+            upper, hinge, foot = chains[limb]
+            hip, knee, ankle = (matrices[name].translation for name in (upper, hinge, foot))
+            foot_rotation = matrices[foot].to_quaternion()
+            if reference_only or limb not in anchor_targets:
+                foot_rotation = (arm_world.to_quaternion() @ rest_absolute[foot].to_quaternion()
+                                 @ Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion())
+            if limb in anchor_targets:
+                anchor, offset = anchor_targets[limb]
+                goal = anchor - foot_rotation @ offset
+            else:
+                goal = Vector(target.world_xyz)
+            axis = goal - hip
+            distance = axis.length
+            l1, l2 = rest_matrices[hinge].translation.length, rest_matrices[foot].translation.length
+            if distance <= 1e-6 or distance < abs(l1 - l2) - 1e-7 or distance > l1 + l2 + 1e-7:
+                continue
+            direction = axis.normalized()
+            axis_x = matrices[hinge].to_3x3().col[0].normalized()
+            bend_hint = (Vector(target.pole_hint_world_xyz) - hip
+                         if target.pole_hint_world_xyz is not None else knee - hip)
+            bend = bend_hint - direction * bend_hint.dot(direction)
+            if bend.length <= 1e-6:
+                bend = axis_x.cross(direction)
+            if bend.length <= 1e-6:
+                continue
+            bend.normalize()
+            along = (l1*l1 - l2*l2 + distance*distance) / (2.0 * distance)
+            height2 = l1*l1 - along*along
+            if height2 < -1e-7:
+                continue
+            knee = hip + along * direction + math.sqrt(max(0.0, height2)) * bend
+            theta = math.acos(max(-1.0, min(1.0, (distance*distance - l1*l1 - l2*l2) / (2*l1*l2))))
+            if -theta < limits[hinge].min_rad[0]:
+                continue
+            normal = direction.cross(bend).normalized()
+            upper_y = (knee - hip).normalized()
+            # With negative local X at the knee, the bend fixes the native hinge frame.
+            upper_rot = Matrix((normal, upper_y, normal.cross(upper_y))).transposed().to_quaternion()
+            hinge_local = Quaternion((1.0, 0.0, 0.0), -theta)
+            parent_rest = matrices[parents[upper]] @ rest_matrices[upper]
+            upper_local = parent_rest.to_quaternion().inverted() @ upper_rot
+            hinge_rotation = upper_rot @ rest_matrices[hinge].to_quaternion() @ hinge_local
+            foot_local = (hinge_rotation @ rest_matrices[foot].to_quaternion()).inverted() @ foot_rotation
+            for bone, rotation in ((upper, upper_local), (hinge, hinge_local), (foot, foot_local)):
+                chart_coordinates(trial, bone, rotation)
+        return trial
+
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose
+    # Search the shared finite pose domain; only a verified iterate is dispatched.
+    # Replace the authored Euler differences by finite local rotation differences.
+    for bone, axes in variable_axes.items():
+        values = list(angles[bone])
+        for axis, index in axes:
+            values[axis] = normalize_angle_rad(values[axis] + float(reference[index]))
+        chart_coordinates(reference, bone, Euler(values, "XYZ").to_quaternion())
+    initial = evaluate_candidate(reference, initial=True)
+    if initial is None:
+        raise ValueError("ARTICULATED_INFEASIBLE: authored finite initializer has no valid geometry")
+    u = reference.copy()
+    for bone, local in initial[5].items():
+        chart_coordinates(u, bone, Euler(local, "XYZ").to_quaternion())
+    evaluated = evaluate_candidate(u)
+    seed = analytic_seed(u, initial)
+    seeded = evaluate_candidate(seed)
+    if seeded is not None and (evaluated is None or np.linalg.norm(seeded[0]/scales) < np.linalg.norm(evaluated[0]/scales)):
+        u, evaluated = seed, seeded
+    if evaluated is None:
+        raise ValueError("ARTICULATED_INFEASIBLE: finite initializer outside ROM after projection")
+
+    rank = 0
+    iterations = 0
+    termination = "iteration_budget"
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.residual_norms
+    # Keep convergence in the same original-unit block norms as final verification.
+    def residual_norms(values):
+        return np.asarray([np.linalg.norm(values[a:b]) for a, b in zip(boundaries, boundaries[1:])])
+
+    authored_head = q_plan @ q_source.conjugated() @ Matrix(world["root"]).to_quaternion()
+    for bone in ("pelvis", "spine", "neck", "head"):
+        local = Euler(tuple(math.radians(value) for value in getattr(planned, fields[bone])), "XYZ")
+        authored_head = authored_head @ rest_matrices[bone].to_quaternion() @ local.to_quaternion()
+    authored_head.normalize()
+    for iteration in range(64):
+        f = evaluated[0]
+        feasible = bool(np.all(residual_norms(f) <= tolerances))
+        if feasible and np.linalg.norm(weights * (reference - u)) <= 1e-9:
+            termination = "finite_constraints_satisfied"
+            break
+        jacobian = np.zeros((len(f), len(u)))
+        directions = np.zeros(len(u), dtype=int)
+        head_jacobian = np.zeros((3, len(u)))
+        current_head = evaluated[4]["head"].to_quaternion()
+        head_error = np.asarray(tuple(relative_angular_velocity(
+            current_head, authored_head, 1.0, frame="world",
+        )))
+        for index in range(len(u)):
+            shift = np.zeros(len(u))
+            shift[index] = 1e-4
+            minus, plus = evaluate_candidate(u - shift), evaluate_candidate(u + shift)
+            if minus is not None and plus is not None:
+                jacobian[:, index] = (plus[0] - minus[0]) / (2e-4)
+            elif plus is not None:
+                directions[index] = 1
+                jacobian[:, index] = (plus[0] - f) / 1e-4
+            elif minus is not None:
+                directions[index] = -1
+                jacobian[:, index] = (f - minus[0]) / 1e-4
+            else:
+                directions[index] = 2
+            if plus is not None or minus is not None:
+                q0 = minus[4]["head"].to_quaternion() if minus is not None else current_head
+                q1 = plus[4]["head"].to_quaternion() if plus is not None else current_head
+                head_jacobian[:, index] = tuple(relative_angular_velocity(
+                    q0, q1, 2e-4 if minus is not None and plus is not None else 1e-4, frame="world",
+                ))
+        if not reference_only:
+            _, _, _, candidate_com_columns = compute_body_geometric_jacobians(evaluated[1], mass_distribution)
+            jacobian[:3, :3] = np.asarray(candidate_com_columns, dtype=float).T[:, :3]
+        free = directions != 2
+        step = np.zeros_like(u)
+        for _ in range(len(u)):
+            if not np.any(free):
+                break
+            matrix = jacobian[:, free] / scales[:, None]
+            d_ref = reference[free] - u[free]
+            # Consider the world head intent in the same angular scale as the joint reference.
+            # Equality correction still has priority over this soft reference.
+            preference_map = np.vstack((np.diag(weights[free]), inertia_scale * head_jacobian[:, free]))
+            preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error))
+            reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
+            correction, _, rank, _ = np.linalg.lstsq(
+                matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
+            )
+            step[free] = reference_step + correction / weights[free]
+            outward = free & (directions != 0) & (directions * step < 0)
+            if not np.any(outward):
+                break
+            step[outward] = 0.0
+            free[outward] = False
+        error = np.linalg.norm(f/scales)
+        distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error)))
+        for halving in range(16):
+            trial = u + step * (0.5 ** halving)
+            candidate = evaluate_candidate(trial)
+            if candidate is None:
+                continue
+            trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
+            trial_head = candidate[4]["head"].to_quaternion()
+            trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
+            trial_distance = np.linalg.norm(np.concatenate((
+                weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)),
+            )))
+            if ((feasible and trial_feasible and trial_distance < distance)
+                    or (not feasible and np.linalg.norm(candidate[0]/scales) < error)):
+                u, evaluated = trial, candidate
+                break
+        else:
+            termination = "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
+            break
+        iterations = iteration + 1
+    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, candidate_arm_world = evaluated
+    residuals = {}
+    start = 0
+    failures = {}
+    for name, tolerance, _ in specs:
+        stop = start + (1 if name.endswith("_pole_plane") else 3)
+        residuals[name] = float(np.linalg.norm(raw_residual[start:stop]))
+        if residuals[name] > tolerance:
+            failures[name] = residuals[name]
+        start = stop
+    if failures:
+        raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+    termination = "finite_constraints_satisfied"
+    validation = joint_model.validate_rotations({bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False)
+    if not validation.is_valid:
+        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+    root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat
+    pelvis_location = tuple(linear_pelvis + u[6:9])
+    candidate_degrees = {bone: tuple(math.degrees(value) for value in local) for bone, local in eulers.items()}
+    fk = {bone: values for bone, values in planned.fk_joint_rotations_deg.items()
+          if bone not in fields and modes[bone] == "ARM_FK_CANDIDATE"}
     for bone in direct:
         if modes[bone] == "ARM_FK_CANDIDATE":
             fk[bone] = candidate_degrees[bone]
     remapped = {}
-    # [INTRODUCED 2026-11-29T22:04:51+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Reconstruct finite candidate geometry and map it into the existing limb controllers.
-    # REASON: Use authoritative rest-parent transforms without staging a Blender pose or dispatching WBC twice.
-    root_delta = (
-        Matrix.Translation(Vector(root_position))
-        @ delta_q.to_matrix().to_4x4()
-        @ Matrix.Translation(-Vector(pose.root_position))
-    )
-    # [INTRODUCED 2026-11-29T22:21:26+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Reconstruct equivalent evaluated parent-relative rotations.
-    # REASON: These coordinates differ from PoseBone.matrix_basis and native FootRotation inputs.
-    candidate_world = {"root": root_delta @ Matrix(world["root"])}
-    for bone, parent in parents.items():
-        if parent is not None:
-            translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
-            candidate_world[bone] = (
-                candidate_world[parent] @ Matrix(rest[bone]) @ Matrix.Translation(translation)
-                @ Euler(eulers[bone], "XYZ").to_matrix().to_4x4()
-            )
-
-    # [INTRODUCED 2026-11-29T22:21:26+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Check finite foot orientation against the native constraint.
-    # REASON: FootRotation copies WORLD to LOCAL with parent rotation inheritance disabled.
-    candidate_arm_world = root_delta @ source_arm_world
-    for limb in ("foot_L", "foot_R"):
-        side = limb[-1]
-        bone = f"foot.{side}"
-        target = targets[limb]
-        if reference_only or (target.is_locked and (limb in active_contacts or target.contact_anchor_world_xyz is not None)):
-            continue
-        command_rotation = Euler(
-            tuple(math.radians(v) for v in target.rotation_deg), "XYZ",
-        ).to_quaternion()
-        expected_rotation = (
-            candidate_arm_world.to_quaternion()
-            @ rest_absolute[bone].to_quaternion()
-            @ command_rotation
-        ).normalized()
-        candidate_rotation = candidate_world[bone].to_quaternion().normalized()
-        rotation_error = relative_angular_velocity(
-            candidate_rotation, expected_rotation, 1.0, frame="world",
-        ).length
-        if not math.isfinite(rotation_error) or rotation_error > math.radians(1.0):
-            raise ValueError(
-                f"ARTICULATED_INFEASIBLE: {limb} finite orientation mismatch "
-                f"{math.degrees(rotation_error):.9g} deg"
-            )
-
-    # [INTRODUCED 2026-11-30T16:26:39+08:00]
-    # TASK: 7D-5
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Reconstruct leg geometry about the environment-owned sole point.
-    # REASON: Keep the finite hip, knee, ankle and foot rotation consistent with the native actuator targets.
-    foot_commands = {}
-    for limb in ("foot_L", "foot_R"):
-        target = targets[limb]
-        record = active_contacts.get(limb)
-        anchored = target.is_locked and (record is not None or target.contact_anchor_world_xyz is not None)
-        if not reference_only and not anchored:
-            continue
-        upper, hinge, foot = chains[limb]
-        hip = candidate_world[upper].translation
-        candidate_ankle = candidate_world[foot].translation
-        candidate_knee = candidate_world[hinge].translation
-        foot_rotation = candidate_world[foot].to_quaternion().normalized()
-        world_rest = candidate_arm_world.to_quaternion() @ rest_absolute[foot].to_quaternion()
-        if reference_only:
-            command = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
-            foot_rotation = (world_rest @ command).normalized()
-        anchor = None
-        if anchored:
-            anchor = (target.contact_anchor_world_xyz if target.contact_anchor_world_xyz is not None
-                      else record.world_position)
-            local_anchor = record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]
-            ankle = Vector(anchor) - foot_rotation @ Vector(local_anchor)
-        else:
-            ankle = Vector(target.world_xyz)
-
-        old_axis = candidate_ankle - hip
-        axis = ankle - hip
-        l1 = Matrix(rest[hinge]).translation.length
-        l2 = Matrix(rest[foot]).translation.length
-        if axis.length <= 1e-6 or old_axis.length <= 1e-6:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} chain axis")
-        direction = axis.normalized()
-        old_direction = old_axis.normalized()
-        radial = candidate_knee - hip
-        bend = radial - old_direction * radial.dot(old_direction)
-        if target.pole_hint_world_xyz is not None and reference_only:
-            pole_offset = Vector(target.pole_hint_world_xyz) - hip
-            bend = pole_offset - direction * pole_offset.dot(direction)
-        else:
-            bend = old_direction.rotation_difference(direction) @ bend
-        if bend.length <= 1e-6:
-            bend = candidate_world[hinge].to_3x3().col[0].cross(direction)
-        along = (axis.length_squared + l1*l1 - l2*l2) / (2 * axis.length)
-        height_squared = l1*l1 - along*along
-        if height_squared < 0.0:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} ankle exceeds native two-bone reach")
-        bend.normalize()
-        knee = hip + direction * along + bend * math.sqrt(height_squared)
-        new_normal = direction.cross(bend).normalized()
-        old_normal = old_direction.cross(radial).normalized()
-        if old_normal.length <= 1e-6:
-            old_normal = candidate_world[hinge].to_3x3().col[0].normalized()
-        for name, position, segment in ((upper, hip, knee - hip), (hinge, knee, ankle - knee)):
-            rotation = candidate_world[name].to_quaternion()
-            previous_y = rotation @ Vector((0.0, 1.0, 0.0))
-            next_y = segment.normalized()
-            old_x = (old_normal - previous_y * old_normal.dot(previous_y)).normalized()
-            new_x = (new_normal - next_y * new_normal.dot(next_y)).normalized()
-            old_basis = Matrix((old_x, previous_y, old_x.cross(previous_y))).transposed()
-            new_basis = Matrix((new_x, next_y, new_x.cross(next_y))).transposed()
-            candidate_world[name] = (new_basis @ old_basis.transposed() @ rotation.to_matrix()).to_4x4()
-            candidate_world[name].translation = position
-        candidate_world[foot] = foot_rotation.to_matrix().to_4x4()
-        candidate_world[foot].translation = ankle
-        for name in (upper, hinge, foot):
-            local = (Matrix(rest[name]).inverted() @ candidate_world[parents[name]].inverted()
-                     @ candidate_world[name])
-            eulers[name] = tuple(local.to_euler("XYZ", Euler(eulers[name], "XYZ")))
-        rotation = (world_rest.inverted() @ foot_rotation).to_euler("XYZ")
-        foot_commands[limb] = replace(
-            target, contact_anchor_world_xyz=None if anchor is None else tuple(anchor),
-            world_xyz=tuple(ankle), pole_hint_world_xyz=tuple(knee if height_squared else knee + bend),
-            rotation_deg=tuple(math.degrees(value) for value in rotation),
-        )
-
-    validation = joint_model.validate_rotations(
-        {bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False,
-    )
-    if not validation.is_valid:
-        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
-
     controller_targets = {}
     for limb, (upper, hinge, endpoint) in chains.items():
-        target = foot_commands.get(limb, targets[limb])
+        target = targets[limb]
         start = candidate_world[upper].translation
         joint = candidate_world[hinge].translation
         candidate_endpoint = candidate_world[endpoint].translation
@@ -1602,35 +1610,27 @@ def coordinate_articulated_planned_pose(
                     raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} finite contact: {compliance.violation_reason}")
             target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
                              pole_hint_world_xyz=pole, position_space="WORLD")
-        elif limb not in foot_commands:
+        else:
             axis = candidate_endpoint - start
-            command_axis = Vector(target.world_xyz) - start
-            if axis.length <= 1e-6 or command_axis.length <= 1e-6:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} chain axis")
+            if axis.length <= 1e-6:
+                raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} final chain")
             axis_unit = axis.normalized()
             radial = joint - start
             bend = radial - radial.dot(axis_unit) * axis_unit
-            straight = bend.length <= 1e-6
-            if straight:
-                # At extension the hinge still defines the admissible flexion plane.
-                # Native knee flexion is negative X, while elbow flexion is positive X.
-                hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
-                flexion_sign = 1.0 if limb.startswith("foot") else -1.0
-                bend = flexion_sign * radial.length * hinge_axis.cross(axis_unit)
-            # The authored endpoint remains authoritative. Transport the finite bend plane
-            # onto its axis, rather than letting the linearization error move the endpoint.
-            bend = axis_unit.rotation_difference(command_axis.normalized()) @ bend
-            pole = target.pole_hint_world_xyz
-            if pole is None:
-                pole = tuple(start + bend + radial.dot(axis_unit) * command_axis.normalized())
+            if bend.length <= 1e-6:
+                hinge_axis = candidate_world[hinge].to_3x3().col[0]
+                pole = joint + radial.length * hinge_axis.cross(axis_unit).normalized()
             else:
-                pole_offset = Vector(pole) - start
-                if not straight and bend.dot(pole_offset) <= 0.0:
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects the opposite bend")
-            rotation = target.rotation_deg
-            target = replace(target, pole_hint_world_xyz=pole, rotation_deg=rotation)
-        else:
-            pole, rotation = target.pole_hint_world_xyz, target.rotation_deg
+                pole = joint
+                if target.pole_hint_world_xyz is not None and bend.dot(Vector(target.pole_hint_world_xyz) - start) <= 0.0:
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects opposite flexion")
+            pole = tuple(pole)
+            world_rest = candidate_arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion()
+            controller_rotation = (world_rest.inverted() @ candidate_world[endpoint].to_quaternion()).to_euler("XYZ")
+            rotation = tuple(math.degrees(value) for value in controller_rotation)
+            anchor = tuple(anchor_targets[limb][0]) if limb in anchor_targets else None
+            target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
+                             pole_hint_world_xyz=pole, contact_anchor_world_xyz=anchor)
         remapped[limb] = target
         controller_targets[limb] = {
             "mode": "NATIVE_TWO_BONE_IK",
@@ -1649,42 +1649,15 @@ def coordinate_articulated_planned_pose(
         pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
         **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
     )
-    # [INTRODUCED 2026-11-30T16:26:39+08:00]
-    # TASK: 7D-5
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Measure the finite candidate with the same segment and inertia models as the source.
-    # REASON: Keep finite mathematical measurements separate from actual Blender tracking.
-    segment_positions = {}
-    segment_orientations = {}
-    for segment in mass_distribution.segments:
-        sid, bone = segment.segment_id, segment.bone_name
-        local_com = Matrix(world[bone]).inverted() @ Vector(pose.segment_positions[sid])
-        segment_positions[sid] = tuple(candidate_world[bone] @ local_com)
-        segment_orientations[sid] = tuple(candidate_world[bone].to_quaternion().normalized())
-    com_world = tuple(
-        math.fsum(segment.mass_ratio * segment_positions[segment.segment_id][axis]
-                  for segment in mass_distribution.segments)
-        for axis in range(3)
-    )
-    candidate_pose = replace(
-        pose, frame=planned.frame, time_sec=planned.time_seconds,
-        root_position=root_position, root_orientation_quat=orientation,
-        root_orientation_euler_deg=tuple(math.degrees(v) for v in q_new.to_euler("XYZ")),
-        pelvis_position=tuple(candidate_world["pelvis"].translation),
-        pelvis_orientation_quat=tuple(candidate_world["pelvis"].to_quaternion()),
-        bone_world_matrices={name: tuple(map(tuple, matrix)) for name, matrix in candidate_world.items()},
-        segment_positions=segment_positions, segment_orientations=segment_orientations, com_world=com_world,
-        joint_rotations_rad=eulers, joint_quats={name: tuple(Euler(angles, "XYZ").to_quaternion())
-                                                for name, angles in eulers.items()},
-        end_effectors={limb: tuple(candidate_world[bone].translation)
-                       for limb, bone in LIMB_TO_BONE_NAME.items()},
-    )
-    candidate_velocity = compute_differential_velocity(candidate_pose, pose, dt)
-    candidate_inertia = compute_whole_body_inertia_from_snapshots(candidate_pose, candidate_velocity, inertia_model)
-    candidate_displacement = jc @ geometric
-    candidate_h = (ah @ geometric) / dt
-    if not all(np.isfinite(array).all() for array in (candidate_displacement, candidate_h)):
-        raise ValueError("ARTICULATED_INFEASIBLE: non-finite candidate feedback")
+    geometric = basis @ u
+    geometric_reference = basis @ reference
+    for bone in eulers:
+        row = columns.index(("JOINT_ROTATION", bone, "X"))
+        geometric[row:row + 3] = tuple(relative_angular_velocity(
+            source_rotations[bone], Euler(eulers[bone], "XYZ").to_quaternion(), 1.0, frame="local",
+        ))
+    candidate_displacement = np.asarray(candidate_pose.com_world) - np.asarray(pose.com_world)
+    candidate_h = np.asarray(candidate_inertia.angular_momentum_body_com)
     return effective, {
         "source_frame": pose.frame,
         "target_frame": planned.frame,
@@ -1696,6 +1669,10 @@ def coordinate_articulated_planned_pose(
         "ik_controller_targets": controller_targets,
         "constraint_rank": int(rank),
         "constraint_residuals": residuals,
+        "iterations": iterations,
+        "termination_reason": termination,
+        "linear_com_displacement": tuple(jc @ geometric),
+        "linear_angular_momentum": tuple((ah @ geometric) / dt),
         "candidate_root_position": root_position,
         "candidate_root_orientation": orientation,
         "candidate_com_displacement": tuple(float(x) for x in candidate_displacement),

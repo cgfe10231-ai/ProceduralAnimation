@@ -255,23 +255,25 @@ class JointLimitSpec:
                 excess = val_deg - high_deg
                 axis_violations.append(AxisViolation(axis, val_deg, low_deg, high_deg, excess))
 
-        # 3. Check compound swing cone limit (if applicable, e.g. for shoulder/hip)
+        # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. JointLimitSpec.validate_euler_rad
+        # Evaluate both the normalized ellipse and the declared finite compound limit.
         compound_excess_deg: Optional[float] = None
         compound_req_deg: Optional[float] = None
-        if self.compound_cone_max_deg is not None and self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
-            # Elliptical normalized swing magnitude:
-            # rx contributes along sagittal axis, rz contributes along coronal axis
-            max_swing_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
-            max_swing_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
-            if max_swing_x > 1e-4 and max_swing_z > 1e-4:
-                # Radial elliptical ratio:
-                ratio_sq = (nx_deg / max_swing_x) ** 2 + (nz_deg / max_swing_z) ** 2
-                raw_swing = math.sqrt(nx_deg ** 2 + nz_deg ** 2)
-                compound_req_deg = raw_swing
-                if ratio_sq > 1.0 + 1e-4:
-                    # Excess in effective degrees beyond the ellipse boundary
-                    effective_boundary = raw_swing / math.sqrt(ratio_sq)
-                    compound_excess_deg = raw_swing - effective_boundary
+        if self.compound_cone_max_deg is not None:
+            boundary = self.compound_cone_max_deg
+            if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
+                max_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
+                max_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
+                compound_req_deg = math.hypot(nx_deg, nz_deg)
+                if max_x > 0.0 and max_z > 0.0:
+                    ratio = math.hypot(nx_deg / max_x, nz_deg / max_z)
+                    if ratio > 1.0:
+                        boundary = min(boundary, compound_req_deg / ratio)
+            else:
+                rotation = Euler((nx_rad, ny_rad, nz_rad), "XYZ").to_quaternion().normalized()
+                compound_req_deg = math.degrees(2.0 * math.acos(min(1.0, abs(rotation.w))))
+            if compound_req_deg > boundary + tolerance_deg:
+                compound_excess_deg = compound_req_deg - boundary
 
         if axis_violations or compound_excess_deg is not None or disallowed_dof_violations:
             return JointViolation(
@@ -317,17 +319,37 @@ class JointLimitSpec:
 
         clamped_x_deg, clamped_y_deg, clamped_z_deg = vals_deg
 
-        # 3. Apply compound swing cone projection if applicable
+        # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. JointLimitSpec.clamp_euler_rad
+        # Project onto the same ellipse and finite angular bounds used by validation.
         compound_adjusted = False
-        if self.compound_cone_max_deg is not None and self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
-            max_swing_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
-            max_swing_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
-            if max_swing_x > 1e-4 and max_swing_z > 1e-4:
-                ratio_sq = (clamped_x_deg / max_swing_x) ** 2 + (clamped_z_deg / max_swing_z) ** 2
-                if ratio_sq > 1.0:
-                    scale = 1.0 / math.sqrt(ratio_sq)
+        if self.compound_cone_max_rad is not None:
+            if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
+                max_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
+                max_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
+                magnitude = math.hypot(clamped_x_deg, clamped_z_deg)
+                if magnitude > 0.0:
+                    ratio = math.hypot(clamped_x_deg / max_x, clamped_z_deg / max_z) if max_x > 0.0 and max_z > 0.0 else 0.0
+                    scale = 1.0 / max(1.0, ratio, magnitude / self.compound_cone_max_deg)
                     clamped_x_deg *= scale
                     clamped_z_deg *= scale
+                    compound_adjusted = scale < 1.0
+            else:
+                angles = tuple(math.radians(value) for value in (clamped_x_deg, clamped_y_deg, clamped_z_deg))
+                rotation = Euler(angles, "XYZ").to_quaternion().normalized()
+                angle = 2.0 * math.acos(min(1.0, abs(rotation.w)))
+                if angle > self.compound_cone_max_rad:
+                    # Along the Euler ray, axis bounds and forbidden-axis zeros remain feasible.
+                    low, high = 0.0, 1.0
+                    for _ in range(48):
+                        scale = (low + high) * 0.5
+                        trial = Euler(tuple(scale * value for value in angles), "XYZ").to_quaternion().normalized()
+                        if 2.0 * math.acos(min(1.0, abs(trial.w))) <= self.compound_cone_max_rad:
+                            low = scale
+                        else:
+                            high = scale
+                    clamped_x_deg *= low
+                    clamped_y_deg *= low
+                    clamped_z_deg *= low
                     compound_adjusted = True
 
         # 4. Compare clamped against original and record any modifications

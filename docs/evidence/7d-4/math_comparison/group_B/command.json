@@ -1,0 +1,16 @@
+{
+  "executable": "C:/Program Files/Blender Foundation/Blender 5.1/blender.exe",
+  "arguments": [
+    "--background",
+    "--factory-startup",
+    "--python-exit-code",
+    "21",
+    "--python",
+    "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\docs\\evidence\\7d-4\\math_comparison\\experiment.py",
+    "--",
+    "B",
+    "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation",
+    "a03d66196489c4311bd8c3853362012066b502e5051da68ee94fa1f404ecdb36"
+  ],
+  "working_directory": "C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation"
+}

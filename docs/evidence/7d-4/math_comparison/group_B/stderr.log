@@ -1,0 +1,4 @@
+B squat failed at 4: ARTICULATED_INFEASIBLE: finite initializer outside ROM after projection
+B weight_shift failed at 4: ARTICULATED_INFEASIBLE: finite initializer outside ROM after projection
+B single_support failed at 1: WBC frame 1 failed before dynamics source preparation: [UnmetConstraint(category='REACHABILITY', target_name='foot_R', description='Foot R reach 0.760m outside [0.160, 0.820]m or tracking error 60.0mm exceeds 5.0mm', error_amount=0.0599999723210867, details={'requested_reach': 0.7600000015058016, 'applied_reach': 0.8199999259157845, 'max_reach': 0.8200000000000001})]
+B flight failed at 10: ARTICULATED_INFEASIBLE: finite initializer outside ROM after projection
