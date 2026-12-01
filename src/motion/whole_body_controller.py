@@ -842,6 +842,11 @@ class WholeBodyController:
                     if anchor is None:
                         raise ValueError(f"foot_{side} lock requires an explicit physical anchor")
                     if was_locked:
+                        # [INTRODUCED 2026-12-01T13:31:56+08:00] TASK 7D-4. _execute_frame_dispatch
+                        # Check anchor identity before applying the independent ankle command.
+                        established_anchor = tuple(ik_obj.get("contact_world_xyz", ()))
+                        if len(established_anchor) != 3 or not math.dist(anchor, established_anchor) <= 1e-5:
+                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: foot_{side} command anchor differs from established lock")
                         evaluate_foot_support(
                             arm, side, ankle_target_world_xyz=foot_tgt.target_world_xyz,
                             target_rotation_deg=foot_tgt.target_rotation_deg,

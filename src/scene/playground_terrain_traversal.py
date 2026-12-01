@@ -440,11 +440,11 @@ def generate_dynamics_playground_task7a2_corrected_blend(
     debug_scene = setup_control_chain_debug_scene(scene, char_col, all_frame_records)
 
     # 8. Check locked foot contact drift
-    max_drift = 0.0
-    for s in all_states:
-        for limb, c in s.contacts.items():
-            if c.is_locked:
-                max_drift = max(max_drift, c.drift_m)
+    max_drift = max(
+        (c.drift_m for state in all_states for c in state.contacts.values()
+         if c.is_locked and c.drift_m is not None),
+        default=None,
+    )
 
     # 9. Serialize and embed metadata into scene ID properties on BOTH scenes
     contact_records_serialized = []
@@ -458,8 +458,11 @@ def generate_dynamics_playground_task7a2_corrected_blend(
                 limb: {
                     "is_locked": c.is_locked,
                     "phase": c.phase,
-                    "contact_xyz": [round(v, 4) for v in c.contact_world_xyz],
-                    "drift_m": round(c.drift_m, 6),
+                    "contact_xyz": ([round(v, 4) for v in c.contact_world_xyz]
+                                    if c.contact_world_xyz is not None else None),
+                    "current_world_xyz": ([round(v, 4) for v in c.current_world_xyz]
+                                          if c.current_world_xyz is not None else None),
+                    "drift_m": round(c.drift_m, 6) if c.drift_m is not None else None,
                     "is_reachable": c.is_reachable,
                 }
                 for limb, c in s.contacts.items()
@@ -725,11 +728,11 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
     debug_scene = setup_control_chain_debug_scene(scene, char_col, all_frame_records)
 
     # 10. Check locked foot contact drift
-    max_drift = 0.0
-    for s in all_states:
-        for limb, c in s.contacts.items():
-            if c.is_locked:
-                max_drift = max(max_drift, c.drift_m)
+    max_drift = max(
+        (c.drift_m for state in all_states for c in state.contacts.values()
+         if c.is_locked and c.drift_m is not None),
+        default=None,
+    )
 
     # 11. Serialize and embed metadata into scene ID properties on BOTH scenes
     contact_records_serialized = []
@@ -743,8 +746,11 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
                 limb: {
                     "is_locked": c.is_locked,
                     "phase": c.phase,
-                    "contact_xyz": [round(v, 4) for v in c.contact_world_xyz],
-                    "drift_m": round(c.drift_m, 6),
+                    "contact_xyz": ([round(v, 4) for v in c.contact_world_xyz]
+                                    if c.contact_world_xyz is not None else None),
+                    "current_world_xyz": ([round(v, 4) for v in c.current_world_xyz]
+                                          if c.current_world_xyz is not None else None),
+                    "drift_m": round(c.drift_m, 6) if c.drift_m is not None else None,
                     "is_reachable": c.is_reachable,
                 }
                 for limb, c in s.contacts.items()

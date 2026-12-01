@@ -190,16 +190,17 @@ class ContactPointState:
     """State of a single limb contact point (foot_L, foot_R, or future hand_L, hand_R).
 
     All spatial coordinates (`contact_world_xyz`, `current_world_xyz`, `surface_normal`)
-    are expressed in Blender World Space (meters).
+    are expressed in Blender World Space. The target, measurement and error
+    are each absent when their corresponding data is unavailable.
     """
 
     limb: str  # e.g. "foot_L", "foot_R", "hand_L", "hand_R"
     phase: str  # "stance", "swing", "support", or "free"
     is_locked: bool
     contact_world_xyz: Optional[Tuple[float, float, float]]
-    current_world_xyz: Tuple[float, float, float]
+    current_world_xyz: Optional[Tuple[float, float, float]]
     target_rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0)
-    drift_m: float = 0.0
+    drift_m: Optional[float] = None
     hip_to_target_dist: float = 0.0
     is_reachable: bool = True
     strictly_in_reach: bool = True
@@ -213,7 +214,7 @@ class ContactPointState:
             "contact_world_xyz": self.contact_world_xyz,
             "current_world_xyz": self.current_world_xyz,
             "target_rotation_deg": self.target_rotation_deg,
-            "drift_m": round(self.drift_m, 6),
+            "drift_m": round(self.drift_m, 6) if self.drift_m is not None else None,
             "hip_to_target_dist": round(self.hip_to_target_dist, 6),
             "is_reachable": self.is_reachable,
             "strictly_in_reach": self.strictly_in_reach,
@@ -360,12 +361,12 @@ class ContactConstraintAdapter:
         normal = self.environment.surface_normal_at(*contact_xyz[:2]) if contact_xyz is not None else None
         return ContactPointState(
             limb=f"foot_{side}",
-            phase=phase,
+            phase=phase if raw["is_locked"] else "swing",
             is_locked=bool(raw["is_locked"]),
             contact_world_xyz=contact_xyz,
             current_world_xyz=tuple(raw["sole_world"]),
             target_rotation_deg=tuple(float(v) for v in raw["target_rotation_deg"]),
-            drift_m=float(raw["contact_error_m"] or 0.0),
+            drift_m=raw["contact_error_m"],
             hip_to_target_dist=float(raw["hip_to_target_dist"]),
             is_reachable=bool(raw["is_reachable"]),
             strictly_in_reach=bool(raw["strictly_in_reach"]),
@@ -1421,17 +1422,19 @@ def create_initial_motion_state(
         "foot_L": ContactPointState(
             limb="foot_L",
             phase="stance",
-            is_locked=True,
-            contact_world_xyz=(sx - HIP_X_OFFSET, sy, sz),
-            current_world_xyz=(sx - HIP_X_OFFSET, sy, sz),
+            is_locked=False,
+            contact_world_xyz=None,
+            current_world_xyz=None,
+            surface_normal=None,
             target_rotation_deg=(0.0, 0.0, yaw_deg),
         ),
         "foot_R": ContactPointState(
             limb="foot_R",
             phase="stance",
-            is_locked=True,
-            contact_world_xyz=(sx + HIP_X_OFFSET, sy, sz),
-            current_world_xyz=(sx + HIP_X_OFFSET, sy, sz),
+            is_locked=False,
+            contact_world_xyz=None,
+            current_world_xyz=None,
+            surface_normal=None,
             target_rotation_deg=(0.0, 0.0, yaw_deg),
         ),
     }

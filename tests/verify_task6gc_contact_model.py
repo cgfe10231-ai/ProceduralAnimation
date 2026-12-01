@@ -577,7 +577,8 @@ def test_14_motion_state_legacy_adapter_compatibility() -> bool:
     c_r = ContactRecord("c_r", "foot_R", "ground", ContactType.UNILATERAL, ContactLifecycle.ESTABLISHED, (0.11, -8.0, 0.0), (0, 0, 1))
     mc = MultiContactState(contacts={"foot_L": c_l, "foot_R": c_r})
     # Evaluate geometric compliance
-    mc.check_all_contacts({"foot_L": (-0.11, -8.0, 0.0), "foot_R": (0.11, -8.0, 0.0)})
+    measured_left = (-0.11, -8.0, 0.006)
+    mc.check_all_contacts({"foot_L": measured_left, "foot_R": (0.11, -8.0, 0.0)})
 
     enriched = enrich_motion_state_with_contacts(m_state, mc)
 
@@ -596,8 +597,17 @@ def test_14_motion_state_legacy_adapter_compatibility() -> bool:
     print(f"MotionState.params support_polygon_2d present: {has_poly}")
 
     # Reverse conversion test: ContactPointState -> ContactRecord
-    rec_converted = legacy_contact_point_to_contact_record(enriched.contacts["foot_L"])
-    roundtrip_ok = rec_converted.limb == "foot_L" and rec_converted.is_lifecycle_active
+    left = enriched.contacts["foot_L"]
+    rec_converted = legacy_contact_point_to_contact_record(left)
+    roundtrip = contact_record_to_legacy_contact_point(rec_converted)
+    roundtrip_ok = (
+        rec_converted.limb == "foot_L"
+        and rec_converted.is_lifecycle_active
+        and roundtrip.contact_world_xyz == left.contact_world_xyz == c_l.world_position
+        and roundtrip.current_world_xyz == left.current_world_xyz == measured_left
+        and left.drift_m is not None and math.isclose(left.drift_m, 0.006, abs_tol=1e-7)
+        and roundtrip.drift_m == left.drift_m
+    )
 
     passed = has_foot_l and has_foot_r and support_type == "double_stance" and has_poly and roundtrip_ok
     print(f"MotionState bidirectional adapter: {'PASSED' if passed else 'FAILED'}")

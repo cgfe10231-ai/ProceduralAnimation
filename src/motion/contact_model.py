@@ -129,6 +129,7 @@ class GeometricConstraintResult:
     tangential_slip_m: float
     violation_reason: Optional[str] = None
     details: Dict[str, Any] = field(default_factory=dict)
+    measured_world_xyz: Optional[Tuple[float, float, float]] = None
 
 
 # =============================================================================
@@ -145,7 +146,7 @@ class ContactRecord:
         surface_id: Identifier of the environmental surface or obstacle (e.g. 'ground_plane', 'wall_01').
         contact_type: UNILATERAL, GRASP, or FREE.
         lifecycle: CANDIDATE, ESTABLISHED, RELEASED, or BROKEN.
-        world_position: World-space position of target contact point (m).
+        world_position: World-space target contact point (m), absent for a free limb.
         world_normal: Outward unit normal vector in World Space (pointing out from surface).
         body_local_anchor: Local anchor offset in bone local frame (m).
         env_local_anchor: Optional local anchor offset in environment object space (m).
@@ -162,7 +163,7 @@ class ContactRecord:
     surface_id: str
     contact_type: ContactType = ContactType.UNILATERAL
     lifecycle: ContactLifecycle = ContactLifecycle.ESTABLISHED
-    world_position: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    world_position: Optional[Tuple[float, float, float]] = (0.0, 0.0, 0.0)
     world_normal: Tuple[float, float, float] = (0.0, 0.0, 1.0)
     body_local_anchor: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     env_local_anchor: Optional[Tuple[float, float, float]] = None
@@ -272,6 +273,7 @@ class ContactRecord:
                 distance_normal_m=0.0,
                 penetration_depth_m=0.0,
                 tangential_slip_m=0.0,
+                measured_world_xyz=tuple(current_body_world_pos),
             )
 
         p_body = Vector(current_body_world_pos)
@@ -319,6 +321,7 @@ class ContactRecord:
             penetration_depth_m=penetration,
             tangential_slip_m=slip,
             violation_reason=reason,
+            measured_world_xyz=tuple(current_body_world_pos),
         )
 
 
@@ -424,7 +427,7 @@ class MultiContactState:
             if limb in current_limb_positions:
                 res = c.check_geometric_compliance(current_limb_positions[limb])
             elif c.contact_type == ContactType.FREE or c.lifecycle == ContactLifecycle.RELEASED:
-                res = c.check_geometric_compliance((0.0, 0.0, 0.0))
+                res = GeometricConstraintResult(True, 0.0, 0.0, 0.0, 0.0)
             else:
                 # Deterministic failure for missing limb measurement on non-free/non-released contact
                 res = GeometricConstraintResult(
@@ -520,14 +523,19 @@ def contact_record_to_legacy_contact_point(record: ContactRecord) -> ContactPoin
     """Convert a modern ContactRecord to a legacy ContactPointState for MotionState compatibility."""
     is_effective = record.is_effective_support
     phase = "stance" if is_effective else "swing"
+    target = (record.world_position
+              if record.contact_type != ContactType.FREE and record.lifecycle != ContactLifecycle.RELEASED
+              else None)
+    result = record.last_compliance_result
+    measured = result.measured_world_xyz if result is not None else None
     return ContactPointState(
         limb=record.limb,
         phase=phase,
         is_locked=is_effective,
-        contact_world_xyz=record.world_position,
-        current_world_xyz=record.world_position,
-        surface_normal=record.world_normal,
-        drift_m=0.0,
+        contact_world_xyz=target,
+        current_world_xyz=measured,
+        surface_normal=record.world_normal if target is not None else None,
+        drift_m=result.total_position_error_m if target is not None and measured is not None else None,
         is_reachable=True,
     )
 
@@ -538,27 +546,34 @@ def legacy_contact_point_to_contact_record(
     surface_id: str = "ground_plane",
 ) -> ContactRecord:
     """Convert a legacy ContactPointState to a full ContactRecord."""
-    c_type = ContactType.UNILATERAL if legacy.is_locked else ContactType.FREE
-    c_life = ContactLifecycle.ESTABLISHED if legacy.is_locked else ContactLifecycle.RELEASED
+    has_target = legacy.contact_world_xyz is not None
+    if legacy.is_locked and not has_target:
+        raise ValueError(f"Locked contact '{legacy.limb}' has no physical anchor")
+    c_type = ContactType.UNILATERAL if has_target else ContactType.FREE
+    c_life = (ContactLifecycle.ESTABLISHED if legacy.is_locked else
+              ContactLifecycle.CANDIDATE if has_target else ContactLifecycle.RELEASED)
     cid = contact_id or f"{surface_id}_{legacy.limb}"
     anchor = DEFAULT_LIMB_LOCAL_ANCHORS.get(legacy.limb, (0.0, 0.0, 0.0))
-    return ContactRecord(
+    record = ContactRecord(
         contact_id=cid,
         limb=legacy.limb,
         surface_id=surface_id,
         contact_type=c_type,
         lifecycle=c_life,
         world_position=legacy.contact_world_xyz,
-        world_normal=legacy.surface_normal,
+        world_normal=legacy.surface_normal if legacy.surface_normal is not None else WORLD_UP_AXIS,
         body_local_anchor=anchor,
     )
+    if legacy.current_world_xyz is not None:
+        record.set_compliance_result(record.check_geometric_compliance(legacy.current_world_xyz))
+    return record
 
 
 def enrich_motion_state_with_contacts(
     motion_state: MotionState,
     multi_contact: MultiContactState,
 ) -> MotionState:
-    """Enrich a MotionState with multi-contact telemetry, updating contacts dict and params."""
+    """Publish the current contact results, including absent targets and measurements."""
     legacy_contacts: Dict[str, ContactPointState] = {}
     for limb, rec in multi_contact.contacts.items():
         canonical_limb = KNOWN_LEGACY_LIMB_MAP.get(limb, limb)
@@ -567,8 +582,7 @@ def enrich_motion_state_with_contacts(
                 f"Conflicting contact input for canonical limb '{canonical_limb}': "
                 f"attempted to register '{limb}' but '{canonical_limb}' is already present in contacts."
             )
-        legacy_point = contact_record_to_legacy_contact_point(rec)
-        legacy_contacts[canonical_limb] = legacy_point
+        legacy_contacts[canonical_limb] = contact_record_to_legacy_contact_point(rec)
 
     is_flight = multi_contact.is_flight
     support_str = multi_contact.support_type.value
@@ -813,6 +827,8 @@ def evaluate_limb_contacts_from_armature(
         c_type = spec.get("contact_type", ContactType.UNILATERAL)
         c_life = spec.get("lifecycle", ContactLifecycle.ESTABLISHED)
 
+        if limb in ("foot_L", "foot_R", "foot_l", "foot_r") and c_type == ContactType.FREE:
+            target_pos = None
         rec = ContactRecord(
             contact_id=f"{surface_id}_{limb}",
             limb=limb,

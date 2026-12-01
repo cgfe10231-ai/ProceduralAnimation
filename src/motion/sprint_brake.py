@@ -142,8 +142,16 @@ class SprintBrakeAction(MotionAction):
         total_disp = (0.5 * v0 / fps) * t_brake
         final_y = sy + total_disp
 
-        init_r_pos = initial_state.contacts["foot_R"].current_world_xyz
-        init_l_pos = initial_state.contacts["foot_L"].current_world_xyz
+        initial_right = initial_state.contacts.get("foot_R")
+        initial_left = initial_state.contacts.get("foot_L")
+        init_r_pos = (initial_right.current_world_xyz or initial_right.contact_world_xyz
+                      if initial_right is not None else None)
+        init_l_pos = (initial_left.current_world_xyz or initial_left.contact_world_xyz
+                      if initial_left is not None else None)
+        if init_r_pos is None:
+            init_r_pos = (x_of["R"], sy, initial_state.position[2])
+        if init_l_pos is None:
+            init_l_pos = (x_of["L"], sy, initial_state.position[2])
 
         y_r0 = init_r_pos[1]
         y_l1 = sy + (4.0 / 9.0) * total_disp
