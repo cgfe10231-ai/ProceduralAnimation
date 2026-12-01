@@ -12,6 +12,8 @@ import sys
 
 import bpy
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
+from mathutils import Vector
 from src.character.builder import REQUIRED_PARTS, build_character, world_min_z
 from src.config import PipelineConfig
 from src.render import configure_render
@@ -122,7 +124,13 @@ def run_ik_prototype(config: PipelineConfig = None) -> dict:
     # 3. Pose 2: Left Foot Lifted (forward +0.18m, up to Z=0.28m)
     reset_leg_ik(arm_obj)
     lift_l_target = (start_x - HIP_X_OFFSET, start_y + 0.18, start_z + 0.28)
-    state_lift_l = set_foot_ik_target(arm_obj, "L", lift_l_target)
+    state_lift_l = set_foot_ik_target(
+        arm_obj, 'L', lift_l_target,
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     state_stay_r = get_leg_ik_state(arm_obj, "R")
     r_thigh_disp = (get_part_world_center("UpperLeg_R") - neutral_centers["UpperLeg_R"]).length
     r_shin_disp = (get_part_world_center("LowerLeg_R") - neutral_centers["LowerLeg_R"]).length
@@ -145,7 +153,13 @@ def run_ik_prototype(config: PipelineConfig = None) -> dict:
     # 4. Pose 3: Right Foot Lifted (forward +0.18m, up to Z=0.28m)
     reset_leg_ik(arm_obj)
     lift_r_target = (start_x + HIP_X_OFFSET, start_y + 0.18, start_z + 0.28)
-    state_lift_r = set_foot_ik_target(arm_obj, "R", lift_r_target)
+    state_lift_r = set_foot_ik_target(
+        arm_obj, 'R', lift_r_target,
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     state_stay_l = get_leg_ik_state(arm_obj, "L")
     l_thigh_disp = (get_part_world_center("UpperLeg_L") - neutral_centers["UpperLeg_L"]).length
     l_shin_disp = (get_part_world_center("LowerLeg_L") - neutral_centers["LowerLeg_L"]).length
@@ -165,41 +179,54 @@ def run_ik_prototype(config: PipelineConfig = None) -> dict:
     if abs(state_stay_l["foot_min_z"]) > 1e-3:
         raise RuntimeError(f"Planted Foot_L penetrated or lifted: minZ={state_stay_l['foot_min_z']:.6f}m")
 
-    # 5. Test 4: Out-of-reach & Sub-ground target clamping
+    # 5. Test 4: Out-of-reach and sub-ground command diagnostics
     reset_leg_ik(arm_obj)
     extreme_target = (start_x - HIP_X_OFFSET, start_y + 2.0, start_z - 0.50)
-    clamped_state = set_foot_ik_target(arm_obj, "L", extreme_target, clamp_reach=True, clamp_ground=True)
-    hip_dist = (clamped_state["applied_world"] - clamped_state["hip_world"]).length
-    print(
-        f"[TASK4C] Pose 4 (Out-of-reach & Sub-ground clamp): "
-        f"requested={tuple(round(v, 3) for v in extreme_target)} -> "
-        f"applied={tuple(round(v, 4) for v in clamped_state['applied_world'])}, "
-        f"hip_dist={hip_dist:.4f}m (max={MAX_LEG_REACH:.2f}m), "
-        f"clamped_reach={clamped_state['clamped_reach']}, clamped_ground={clamped_state['clamped_ground']}, "
-        f"target_err={clamped_state['target_error']:.5f}m, Foot_L minZ={clamped_state['foot_min_z']:.6f}m"
+    infeasible_state = set_foot_ik_target(
+        arm_obj, 'L', extreme_target,
+        clamp_reach=True,
+        clamp_ground=True,
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
-    if not clamped_state["clamped_reach"] or not clamped_state["clamped_ground"]:
-        raise RuntimeError("Out-of-reach/sub-ground target was not flagged as clamped")
-    if hip_dist > MAX_LEG_REACH + 1e-4:
-        raise RuntimeError(f"Clamped target distance {hip_dist:.4f}m exceeds MAX_LEG_REACH {MAX_LEG_REACH}m")
-    if clamped_state["foot_min_z"] < -1e-3:
-        raise RuntimeError(f"Clamped target penetrated ground: Foot_L minZ={clamped_state['foot_min_z']:.6f}m")
+    hip_dist = (infeasible_state["applied_world"] - infeasible_state["hip_world"]).length
+    print(
+        f"[TASK4C] Pose 4 (Out-of-reach and sub-ground command): "
+        f"requested={tuple(round(v, 3) for v in extreme_target)} -> "
+        f"applied={tuple(round(v, 4) for v in infeasible_state['applied_world'])}, "
+        f"hip_dist={hip_dist:.4f}m (max={MAX_LEG_REACH:.2f}m), "
+        f"clamped_reach={infeasible_state['clamped_reach']}, clamped_ground={infeasible_state['clamped_ground']}, "
+        f"target_err={infeasible_state['target_error']:.5f}m, Foot_L minZ={infeasible_state['foot_min_z']:.6f}m"
+    )
+    if infeasible_state["clamped_reach"] or infeasible_state["clamped_ground"] or infeasible_state["constraints_satisfied"]:
+        raise RuntimeError("An infeasible explicit command was reported as corrected or feasible")
+    if (infeasible_state["applied_world"] - Vector(extreme_target)).length > 1e-5:
+        raise RuntimeError("Leg IK changed the explicit command")
+    actual_reach = (infeasible_state["ankle_world"] - infeasible_state["hip_world"]).length
+    if actual_reach > MAX_LEG_REACH + 1e-4 or infeasible_state["target_error"] <= 0.005:
+        raise RuntimeError("Native IK did not report the expected physical reach and tracking error")
+    if infeasible_state["ground_clearance_m"] >= 0.0:
+        raise RuntimeError("The requested ground violation was missing from the diagnostics")
 
     # 6. Set final showcase IK pose for saved .blend and preview image:
     # Left leg raised in clear stepping/marching knee-lift pose, right foot planted on Z=0,
     # with subtle upper-body counter-arm pose for visual clarity.
     reset_leg_ik(arm_obj)
     showcase_l = set_foot_ik_target(
-        arm_obj,
-        "L",
-        (start_x - HIP_X_OFFSET, start_y + 0.18, start_z + 0.28),
+        arm_obj, 'L', (start_x - HIP_X_OFFSET, start_y + 0.18, start_z + 0.28),
         foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     showcase_r = set_foot_ik_target(
-        arm_obj,
-        "R",
-        (start_x + HIP_X_OFFSET, start_y, start_z + ANKLE_REST_Z),
+        arm_obj, 'R', (start_x + HIP_X_OFFSET, start_y, start_z + ANKLE_REST_Z),
         foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     set_bone_rotation(arm_obj, "upper_arm.L", (-22.0, 0.0, -8.0), update=False)
     set_bone_rotation(arm_obj, "forearm.L", (20.0, 0.0, 0.0), update=False)

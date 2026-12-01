@@ -196,14 +196,14 @@ class ContactPointState:
     limb: str  # e.g. "foot_L", "foot_R", "hand_L", "hand_R"
     phase: str  # "stance", "swing", "support", or "free"
     is_locked: bool
-    contact_world_xyz: Tuple[float, float, float]
+    contact_world_xyz: Optional[Tuple[float, float, float]]
     current_world_xyz: Tuple[float, float, float]
     target_rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     drift_m: float = 0.0
     hip_to_target_dist: float = 0.0
     is_reachable: bool = True
     strictly_in_reach: bool = True
-    surface_normal: Tuple[float, float, float] = WORLD_UP_AXIS
+    surface_normal: Optional[Tuple[float, float, float]] = WORLD_UP_AXIS
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -356,17 +356,16 @@ class ContactConstraintAdapter:
         raw: Dict[str, Any],
     ) -> ContactPointState:
         contact_vec = raw["contact_world"]
-        fh_vec = raw["foot_head_world"]
-        cx, cy, cz = float(contact_vec.x), float(contact_vec.y), float(contact_vec.z)
-        normal = self.environment.surface_normal_at(cx, cy)
+        contact_xyz = tuple(float(value) for value in contact_vec) if contact_vec is not None else None
+        normal = self.environment.surface_normal_at(*contact_xyz[:2]) if contact_xyz is not None else None
         return ContactPointState(
             limb=f"foot_{side}",
             phase=phase,
             is_locked=bool(raw["is_locked"]),
-            contact_world_xyz=(cx, cy, cz),
-            current_world_xyz=(float(fh_vec.x), float(fh_vec.y), float(fh_vec.z)),
+            contact_world_xyz=contact_xyz,
+            current_world_xyz=tuple(raw["sole_world"]),
             target_rotation_deg=tuple(float(v) for v in raw["target_rotation_deg"]),
-            drift_m=float(raw["ankle_bone_drift"]),
+            drift_m=float(raw["contact_error_m"] or 0.0),
             hip_to_target_dist=float(raw["hip_to_target_dist"]),
             is_reachable=bool(raw["is_reachable"]),
             strictly_in_reach=bool(raw["strictly_in_reach"]),
@@ -1116,12 +1115,14 @@ class StartStopWalkAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, start_y, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(start_x + HIP_X_OFFSET, start_y, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, start_y, z_r),
                 )
                 phase_l, phase_r = "stance", "stance"
                 step_idx = -1
@@ -1134,12 +1135,14 @@ class StartStopWalkAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, stop_y, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(start_x + HIP_X_OFFSET, stop_y, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw_deg),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, stop_y, z_r),
                 )
                 phase_l, phase_r = "stance", "stance"
                 step_idx = len(schedule)
@@ -1166,6 +1169,7 @@ class StartStopWalkAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
+                        contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, active_step['stance_y'], z_st),
                     )
                     z_sw_ground = context.environment.ground_height_at(start_x + HIP_X_OFFSET, y_swing)
                     foot_tgt_r = PlannedFootTarget(
@@ -1184,6 +1188,7 @@ class StartStopWalkAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
+                        contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, active_step['stance_y'], z_st),
                     )
                     z_sw_ground = context.environment.ground_height_at(start_x - HIP_X_OFFSET, y_swing)
                     foot_tgt_l = PlannedFootTarget(

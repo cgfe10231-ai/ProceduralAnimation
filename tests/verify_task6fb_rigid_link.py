@@ -22,6 +22,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.rig.ik import HIP_X_OFFSET, KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.rigid_link import (
@@ -215,7 +216,13 @@ def verify_rigid_link_com() -> None:
     print("\n[Test 7] Testing CoM calculation under active IK poses (leg + arm IK)...")
     start_y = -8.0
     # Lift Left foot by 0.20m via Leg IK
-    set_foot_ik_target(arm, "L", (-0.11, start_y + 0.15, 0.27))
+    set_foot_ik_target(
+        arm, 'L', (-0.11, start_y + 0.15, 0.27),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     # Reach Left hand forward via Arm IK
     set_hand_ik_target(arm, "L", (-0.24, start_y + 0.25, 1.30), influence=1.0)
     # Reach Right hand outward via Arm IK

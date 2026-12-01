@@ -33,6 +33,7 @@ if PROJECT_ROOT not in sys.path:
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.framework import (
@@ -516,8 +517,24 @@ def test_13_whole_body_controller_pose_compatibility() -> bool:
     controller = WholeBodyController(armature_obj=arm_obj)
     targets = WholeBodyControlTargets()
     # Place feet on ground (ankle at Z=0.07), set right hand target on obstacle at reachable pos (0.25, -7.85, 1.05)
-    targets.set_foot("L", (-0.11, -8.0, 0.07), is_locked=True)
-    targets.set_foot("R", (0.11, -8.0, 0.07), is_locked=True)
+    targets.set_foot(
+        'L', (-0.11, -8.0, 0.07),
+        is_locked=True,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        contact_anchor_world_xyz=tuple(Vector((-0.11, -8.0, 0.07)) - Vector((0.0, 0.0, ANKLE_REST_Z))),
+    )
+    targets.set_foot(
+        'R', (0.11, -8.0, 0.07),
+        is_locked=True,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        contact_anchor_world_xyz=tuple(Vector((0.11, -8.0, 0.07)) - Vector((0.0, 0.0, ANKLE_REST_Z))),
+    )
     targets.set_hand("R", (0.25, -7.85, 1.05), clamp_reach=True)
 
     res = controller.execute_frame(targets)

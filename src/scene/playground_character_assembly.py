@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import REQUIRED_PARTS, build_character, character_start_location, world_min_z
 from src.config import PipelineConfig
 from src.motion.body_kinematics import sample_body_pose_snapshot
@@ -86,7 +87,6 @@ from src.rig.builder import (
 from src.rig.foot_contact import (
     get_foot_support_state,
     lock_foot_contact,
-    move_character_root_with_support,
     unlock_foot_contact,
 )
 from src.rig.ik import (
@@ -418,12 +418,14 @@ def run_minimal_control_stages_verification(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, start_y, gz_l),
         ),
         foot_R=PlannedFootTarget(
             world_xyz=(start_x + HIP_X_OFFSET, start_y, gz_r + ANKLE_REST_Z),
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, start_y, gz_r),
         ),
         hand_L=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
         hand_R=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
@@ -708,6 +710,7 @@ def run_minimal_control_stages_verification(
                 is_locked=True,
                 rotation_deg=(0.0, 0.0, 0.0),
                 contact_intent=True,
+                contact_anchor_world_xyz=(locked_l_anchor_world[0], locked_l_anchor_world[1], 0.0),
             ),
             foot_R=PlannedFootTarget(
                 world_xyz=sw_r_xyz,
@@ -848,6 +851,7 @@ def run_mathematical_consistency_verifications(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(world_foot_l[0], world_foot_l[1], 0.0),
         ),
         foot_R=PlannedFootTarget(
             world_xyz=world_foot_r,
@@ -946,12 +950,14 @@ def run_mathematical_consistency_verifications(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(-HIP_X_OFFSET, -8.0, 0.0),
         ),
         foot_R=PlannedFootTarget(
             world_xyz=(HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(HIP_X_OFFSET, -8.0, 0.0),
         ),
         hand_L=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
         hand_R=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
@@ -1001,12 +1007,14 @@ def run_mathematical_consistency_verifications(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(-HIP_X_OFFSET, -8.0, 0.0),
         ),
         foot_R=PlannedFootTarget(
             world_xyz=(HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(HIP_X_OFFSET, -8.0, 0.0),
         ),
         hand_L=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
         hand_R=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
@@ -1101,6 +1109,7 @@ def run_mathematical_consistency_verifications(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(-HIP_X_OFFSET, -8.0, 0.0),
         ),
         foot_R=PlannedFootTarget(
             world_xyz=(HIP_X_OFFSET, -7.88, ANKLE_REST_Z + 0.12),
@@ -1139,6 +1148,7 @@ def run_mathematical_consistency_verifications(
             is_locked=True,
             rotation_deg=(0.0, 0.0, 0.0),
             contact_intent=True,
+            contact_anchor_world_xyz=(HIP_X_OFFSET, -8.0, 0.0),
         ),
         hand_L=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
         hand_R=PlannedHandTarget(world_xyz=(0.0, 0.0, 0.0), enabled=False, contact_intent=False),
@@ -1204,15 +1214,44 @@ def run_mathematical_consistency_verifications(
     tgt_valid = WholeBodyControlTargets()
     tgt_valid.set_root((0.0, -8.0, 0.0), yaw_deg=0.0)
     tgt_valid.set_pelvis(location=(0.0, -0.02, 0.0), rotation_deg=(0.0, 0.0, 0.0))
-    tgt_valid.set_foot("L", (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z), rotation_deg=(0.0, 0.0, 0.0), is_locked=False)
-    tgt_valid.set_foot("R", (HIP_X_OFFSET, -8.0, ANKLE_REST_Z), rotation_deg=(0.0, 0.0, 0.0), is_locked=False)
+    tgt_valid.set_foot(
+        'L', (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        rotation_deg=(0.0, 0.0, 0.0),
+        is_locked=False,
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_valid.set_foot(
+        'R', (HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        rotation_deg=(0.0, 0.0, 0.0),
+        is_locked=False,
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_valid = wbc.execute_frame(tgt_valid, enforce_rom_clamping=False)
 
     # Case 4B: Unreachable Foot Target (1.60m forward of hip > MAX_LEG_REACH = 0.82m)
     tgt_unreach = WholeBodyControlTargets()
     tgt_unreach.set_root((0.0, -8.0, 0.0), yaw_deg=0.0)
-    tgt_unreach.set_foot("L", (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z), is_locked=False)
-    tgt_unreach.set_foot("R", (HIP_X_OFFSET, -6.30, 0.50), is_locked=False, clamp_reach=True)
+    tgt_unreach.set_foot(
+        'L', (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        is_locked=False,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_unreach.set_foot(
+        'R', (HIP_X_OFFSET, -6.3, 0.5),
+        is_locked=False,
+        clamp_reach=True,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_unreach = wbc.execute_frame(tgt_unreach, enforce_rom_clamping=False)
 
     # Case 4C: Anatomical ROM Violation (spine flexion -85 deg < min -30 deg; upper_arm.L Z +175 deg > max +150 deg)
@@ -1221,8 +1260,22 @@ def run_mathematical_consistency_verifications(
     tgt_rom_viol.set_root((0.0, -8.0, 0.0), yaw_deg=0.0)
     tgt_rom_viol.set_trunk_posture(spine_deg=(-85.0, 0.0, 0.0))
     tgt_rom_viol.fk_joint_rotations_deg["upper_arm.L"] = (0.0, 0.0, 175.0)
-    tgt_rom_viol.set_foot("L", (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z), is_locked=False)
-    tgt_rom_viol.set_foot("R", (HIP_X_OFFSET, -8.0, ANKLE_REST_Z), is_locked=False)
+    tgt_rom_viol.set_foot(
+        'L', (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        is_locked=False,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_rom_viol.set_foot(
+        'R', (HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        is_locked=False,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_rom_viol = wbc.execute_frame(tgt_rom_viol, enforce_rom_clamping=False)
 
     # Case 4D: ROM Clamping Conflict (spine bent excessively while HandIK.L targets point dependent on unclamped spine)
@@ -1230,8 +1283,22 @@ def run_mathematical_consistency_verifications(
     tgt_conflict = WholeBodyControlTargets()
     tgt_conflict.set_root((0.0, -8.0, 0.0), yaw_deg=0.0)
     tgt_conflict.set_trunk_posture(spine_deg=(85.0, 0.0, 0.0))  # Exceeds max +60 deg
-    tgt_conflict.set_foot("L", (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z), is_locked=False)
-    tgt_conflict.set_foot("R", (HIP_X_OFFSET, -8.0, ANKLE_REST_Z), is_locked=False)
+    tgt_conflict.set_foot(
+        'L', (-HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        is_locked=False,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_conflict.set_foot(
+        'R', (HIP_X_OFFSET, -8.0, ANKLE_REST_Z),
+        is_locked=False,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_clamped = wbc.execute_frame(tgt_conflict, enforce_rom_clamping=True)
 
     wbc.reset_all_controls()

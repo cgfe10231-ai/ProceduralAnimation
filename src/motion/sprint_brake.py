@@ -205,6 +205,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['R'], y_r0, zg_r),
                 )
                 s_l = (tau + 8) / 11.0
                 y_l, lift_l = compute_run_swing_point(init_l_pos[1] - 0.77, y_l1, s_l, 0.10)
@@ -224,6 +225,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['L'], y_l1, zg_l),
                 )
                 s_r = (tau - 3) / 9.0
                 y_r, lift_r = compute_run_swing_point(y_r0, y_r1, s_r, 0.08)
@@ -243,6 +245,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['R'], y_r1, zg_r),
                 )
                 s_l = (tau - 12) / 12.0
                 y_l, lift_l = compute_run_swing_point(y_l1, y_l2, s_l, 0.06)
@@ -262,6 +265,7 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['L'], y_l2, zg_l),
                 )
                 s_r = (tau - 24) / 10.0
                 y_r, lift_r = compute_run_swing_point(y_r1, y_r2, s_r, 0.04)
@@ -282,12 +286,14 @@ class SprintBrakeAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['R'], y_r2, zg_r),
                 )
                 foot_tgt_l = PlannedFootTarget(
                     world_xyz=(x_of["L"], y_l2, zg_l + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['L'], y_l2, zg_l),
                 )
                 ph_l = ph_r = "stance"
 

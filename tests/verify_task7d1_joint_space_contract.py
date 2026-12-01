@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.motion import body_kinematics as kinematics
 from src.motion.body_kinematics import (
     BodyKinematicsTracker,
@@ -324,7 +325,14 @@ class TestTask7D1JointSpaceContract(unittest.TestCase):
     # REASON: Cover T10 in the frozen 7D-1 acceptance plan.
     def test_t10_legs_reserved_in_stance_and_swing(self):
         for side, x in (("L", -HIP_X_OFFSET), ("R", HIP_X_OFFSET)):
-            lock_foot_contact(self.arm, side, (x, -8.0, 0.0))
+            lock_foot_contact(
+                self.arm, side, (x, -8.0, 0.0),
+                target_rotation_deg=(0.0, 0.0, 0.0),
+                pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
+                ankle_target_world_xyz=tuple(Vector((x, -8.0, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+            )
             bpy.context.view_layer.update()
             stance = self._sample()
             self.assertTrue(stance.contacts[f"foot_{side}"])

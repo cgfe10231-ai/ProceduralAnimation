@@ -259,12 +259,14 @@ class SprintStartAction(MotionAction):
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['L'], sy, z_l),
                 )
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(x_of["R"], sy, z_r + ANKLE_REST_Z),
                     is_locked=True,
                     rotation_deg=(0.0, 0.0, yaw),
                     contact_intent=True,
+                    contact_anchor_world_xyz=(x_of['R'], sy, z_r),
                 )
                 ph_l = ph_r = "stance"
                 is_flight = False
@@ -280,6 +282,7 @@ class SprintStartAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw),
                         contact_intent=True,
+                        contact_anchor_world_xyz=(x_of[st_side], st_y, zg_st),
                     )
                     ph_st = "stance"
                     is_flight = False

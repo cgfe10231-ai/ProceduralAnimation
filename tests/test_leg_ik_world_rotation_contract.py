@@ -4,7 +4,7 @@ Validates Lower-Limb IK World Rotation Contract and Controller Lifecycle Closure
 - TEST-01: Parentless world rotation (parent=None, non-zero XYZ rotation matches world request).
 - TEST-02: Non-zero parent Yaw (parent has yaw rotation, controller world orientation matches world request).
 - TEST-03: Composite rotation (composite parent yaw/pitch/roll + composite target yaw/pitch/roll).
-- TEST-04: World rotation composition order (proper 3D rotation math, no Euler subtraction, foot_rotation_deg=None level neutral).
+- TEST-04: World rotation composition order (proper 3D rotation math, no Euler subtraction, foot_rotation_deg=(0.0, 0.0, 0.0) level neutral).
 - TEST-05: Unlock world matrix preservation (FootIK location/rotation/scale and KneePole location/rotation/scale preserved, parentless).
 - TEST-06: Bilateral lifecycle (setup -> lock -> unlock -> normal IK target -> reset preserves parentless invariant).
 - TEST-07: Legacy compatibility default call (unlock_foot_contact without reparent_to_root defaults to parentless).
@@ -45,6 +45,7 @@ if repo_root not in sys.path:
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.rig.builder import bind_character_to_rig, build_rig
@@ -231,12 +232,13 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             req_rot_deg = (15.0, -20.0, 35.0)
 
             res = set_foot_ik_target(
-                self.armature,
-                side,
-                target_pos,
+                self.armature, side, target_pos,
                 foot_rotation_deg=req_rot_deg,
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
             bpy.context.view_layer.update()
 
@@ -281,12 +283,13 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             req_rot_deg = (0.0, 0.0, 30.0)  # World yaw target of 30 deg
 
             set_foot_ik_target(
-                self.armature,
-                side,
-                target_pos,
+                self.armature, side, target_pos,
                 foot_rotation_deg=req_rot_deg,
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
             bpy.context.view_layer.update()
 
@@ -342,12 +345,13 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             req_rot_deg = (-10.0, 25.0, -30.0)
 
             set_foot_ik_target(
-                self.armature,
-                side,
-                target_pos,
+                self.armature, side, target_pos,
                 foot_rotation_deg=req_rot_deg,
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
             bpy.context.view_layer.update()
 
@@ -370,7 +374,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         bpy.data.objects.remove(parent_empty)
 
     def test_04_world_rotation_composition_order_and_none_default(self) -> None:
-        """TEST-04: Verify proper 3D rotation matrix inversion (not Euler subtraction) and foot_rotation_deg=None level neutral."""
+        """TEST-04: Verify proper 3D rotation matrix inversion (not Euler subtraction) and foot_rotation_deg=(0.0, 0.0, 0.0) level neutral."""
         parent_empty = bpy.data.objects.new("TestParentOrder", None)
         bpy.context.scene.collection.objects.link(parent_empty)
         # Highly non-trivial non-commuting Euler angles
@@ -398,6 +402,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             foot_rotation_deg=target_rot_deg,
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -418,14 +423,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             "Naïve Euler subtraction must differ significantly from true non-commutative 3D rotation",
         )
 
-        # Part B: With foot_rotation_deg=None, foot must adhere to neutral level world orientation (0, 0, 0)
+        # Part B: With foot_rotation_deg=(0.0, 0.0, 0.0), foot must adhere to neutral level world orientation (0, 0, 0)
         set_foot_ik_target(
             self.armature,
             "L",
             (-HIP_X_OFFSET, -7.9, 0.15),
-            foot_rotation_deg=None,
+            foot_rotation_deg=(0.0, 0.0, 0.0),
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -435,7 +441,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         self.assertLess(
             neutral_diff_rad,
             1e-4,
-            f"foot_rotation_deg=None must produce neutral world rotation (0,0,0), got error={math.degrees(neutral_diff_rad):.4f} deg",
+            f"foot_rotation_deg=(0.0, 0.0, 0.0) must produce neutral world rotation (0,0,0), got error={math.degrees(neutral_diff_rad):.4f} deg",
         )
 
         ik_obj.parent = None
@@ -450,10 +456,13 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
             # Lock foot in ground support
             lock_res = lock_foot_contact(
-                self.armature,
-                side,
+                self.armature, side,
                 contact_world_xyz=contact_xyz,
                 target_rotation_deg=target_rot_deg,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
+                ankle_target_world_xyz=tuple(Vector(contact_xyz) + Vector((0.0, 0.0, ANKLE_REST_Z))),
             )
             bpy.context.view_layer.update()
 
@@ -515,7 +524,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
             # 2. Lock
             contact_xyz = (-HIP_X_OFFSET if side == "L" else HIP_X_OFFSET, -8.0, 0.0)
-            lock_foot_contact(self.armature, side, contact_world_xyz=contact_xyz)
+            lock_foot_contact(
+                self.armature, side,
+                contact_world_xyz=contact_xyz,
+                target_rotation_deg=(0.0, 0.0, 0.0),
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
+                ankle_target_world_xyz=tuple(Vector(contact_xyz) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+            )
             bpy.context.view_layer.update()
             self.assertIsNone(ik_obj.parent, "Lock phase: FootIK must be parentless")
             self.assertIsNone(pole_obj.parent, "Lock phase: KneePole must be parentless")
@@ -528,10 +545,11 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
             # 4. Normal IK target
             set_foot_ik_target(
-                self.armature,
-                side,
-                (-HIP_X_OFFSET if side == "L" else HIP_X_OFFSET, -7.85, 0.15),
+                self.armature, side, (-HIP_X_OFFSET if side == 'L' else HIP_X_OFFSET, -7.85, 0.15),
                 foot_rotation_deg=(10.0, 0.0, 0.0),
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
             bpy.context.view_layer.update()
             self.assertIsNone(ik_obj.parent, "Normal IK phase: FootIK must be parentless")
@@ -549,7 +567,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
         pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
 
-        lock_foot_contact(self.armature, side, contact_world_xyz=(-HIP_X_OFFSET, -8.0, 0.0))
+        lock_foot_contact(
+            self.armature, side,
+            contact_world_xyz=(-HIP_X_OFFSET, -8.0, 0.0),
+            target_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            ankle_target_world_xyz=tuple(Vector((-HIP_X_OFFSET, -8.0, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
         self.assertTrue(ik_obj.get("is_locked", False))
 
         # Call with only armature and side (omitting reparent_to_root parameter)
@@ -566,7 +592,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
         pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
 
-        lock_foot_contact(self.armature, side, contact_world_xyz=(HIP_X_OFFSET, -8.0, 0.0))
+        lock_foot_contact(
+            self.armature, side,
+            contact_world_xyz=(HIP_X_OFFSET, -8.0, 0.0),
+            target_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            ankle_target_world_xyz=tuple(Vector((HIP_X_OFFSET, -8.0, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
 
         locked_ik_mat = ik_obj.matrix_world.copy()
         locked_pole_mat = pole_obj.matrix_world.copy()
@@ -607,10 +641,11 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         # Failure Case 1: Non-finite rotation input
         with self.assertRaises(ValueError):
             set_foot_ik_target(
-                self.armature,
-                side,
-                (-HIP_X_OFFSET, -8.0, 0.15),
-                foot_rotation_deg=(float("nan"), 0.0, 0.0),
+                self.armature, side, (-HIP_X_OFFSET, -8.0, 0.15),
+                foot_rotation_deg=(float('nan'), 0.0, 0.0),
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
         bpy.context.view_layer.update()
         _assert_state_pristine("Case 1 (NaN rotation)")
@@ -618,10 +653,11 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         # Failure Case 2: Invalid rotation type
         with self.assertRaises(TypeError):
             set_foot_ik_target(
-                self.armature,
-                side,
-                (-HIP_X_OFFSET, -8.0, 0.15),
-                foot_rotation_deg="invalid",
+                self.armature, side, (-HIP_X_OFFSET, -8.0, 0.15),
+                foot_rotation_deg='invalid',
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
         bpy.context.view_layer.update()
         _assert_state_pristine("Case 2 (Invalid type)")
@@ -629,10 +665,11 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         # Failure Case 3: Non-finite world_xyz
         with self.assertRaises(ValueError):
             set_foot_ik_target(
-                self.armature,
-                side,
-                (-HIP_X_OFFSET, float("inf"), 0.15),
+                self.armature, side, (-HIP_X_OFFSET, float('inf'), 0.15),
                 foot_rotation_deg=(0.0, 0.0, 0.0),
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                    ((-1.0 if side == 'L' else 1.0) * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                )),
             )
         bpy.context.view_layer.update()
         _assert_state_pristine("Case 3 (Inf position)")
@@ -653,12 +690,14 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             "L",
             (-HIP_X_OFFSET, -7.80, 0.20),
             foot_rotation_deg=rot_l_deg,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         set_foot_ik_target(
             self.armature,
             "R",
             (HIP_X_OFFSET, -7.70, 0.25),
             foot_rotation_deg=rot_r_deg,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -669,7 +708,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
         self.assertLess(_quat_angle_diff(q_r_expected, ik_r.matrix_world.to_quaternion()), 1e-4)
 
         # Lock Left, Right remains free and can still receive normal IK targets
-        lock_foot_contact(self.armature, "L", contact_world_xyz=(-HIP_X_OFFSET, -7.80, 0.0))
+        lock_foot_contact(
+            self.armature, 'L',
+            contact_world_xyz=(-HIP_X_OFFSET, -7.8, 0.0),
+            target_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            ankle_target_world_xyz=tuple(Vector((-HIP_X_OFFSET, -7.8, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
         self.assertTrue(ik_l.get("is_locked", False))
         self.assertFalse(ik_r.get("is_locked", False))
 
@@ -681,6 +728,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             "R",
             (HIP_X_OFFSET, -7.60, 0.30),
             foot_rotation_deg=new_r_rot_deg,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -726,6 +774,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             foot_rotation_deg=req_rot_deg,
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -762,6 +811,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             foot_rotation_deg=req_rot_deg,
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -797,6 +847,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(10.0, 20.0, -15.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("Phase A effective parent transform validation failed", str(ctx.exception))
@@ -917,6 +968,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(10.0, 20.0, -15.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("Phase A effective parent transform validation failed", str(ctx.exception))
@@ -959,6 +1011,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(0.0, 0.0, 0.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("Phase A effective parent transform validation failed", str(ctx.exception))
@@ -1002,6 +1055,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(0.0, 0.0, 0.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("Phase A effective parent transform validation failed", str(ctx.exception))
@@ -1026,6 +1080,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(15.0, -20.0, 35.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("INJECTED_PHASE_B_FAILURE", str(ctx.exception))
@@ -1065,6 +1120,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             foot_rotation_deg=req_rot_deg,
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -1118,6 +1174,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(10.0, 20.0, -15.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         self.assertIn("Phase A effective parent transform validation failed", str(ctx.exception))
@@ -1168,6 +1225,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
             foot_rotation_deg=req_rot_deg,
             clamp_ground=False,
             clamp_reach=False,
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
         )
         bpy.context.view_layer.update()
 
@@ -1239,6 +1297,7 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
                 foot_rotation_deg=(10.0, 20.0, -15.0),
                 clamp_ground=False,
                 clamp_reach=False,
+                pole_world_xyz=tuple(self.root.matrix_world @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
             )
 
         # 5. Assertions on the rejection path
@@ -1257,7 +1316,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
     def test_22_unlock_foot_contact_ik_shear_rejection(self) -> None:
         """TEST-22: unlock_foot_contact rejects FootIK non-TRS shear and preserves pristine locked state."""
-        lock_foot_contact(self.armature, "L")
+        lock_foot_contact(
+            self.armature, 'L',
+            target_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            contact_world_xyz=tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z))),
+            ankle_target_world_xyz=tuple(Vector(tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z)))) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
         ik_obj = bpy.data.objects[IK_TARGET_NAMES["L"]]
         self.assertTrue(ik_obj.get("is_locked"), "FootIK.L must be locked initially")
 
@@ -1311,7 +1378,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
     def test_23_unlock_foot_contact_pole_shear_rejection(self) -> None:
         """TEST-23: unlock_foot_contact rejects KneePole non-TRS shear independently while FootIK is valid."""
-        lock_foot_contact(self.armature, "L")
+        lock_foot_contact(
+            self.armature, 'L',
+            target_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            contact_world_xyz=tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z))),
+            ankle_target_world_xyz=tuple(Vector(tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z)))) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
         ik_obj = bpy.data.objects[IK_TARGET_NAMES["L"]]
         pole_obj = bpy.data.objects[POLE_TARGET_NAMES["L"]]
         self.assertTrue(ik_obj.get("is_locked"), "FootIK.L must be locked initially")
@@ -1359,7 +1434,15 @@ class TestLegIKWorldRotationContract(unittest.TestCase):
 
     def test_24_unlock_foot_contact_post_commit_fault_injection(self) -> None:
         """TEST-24: unlock_foot_contact rolls back all state atomically upon post-commit fault injection."""
-        lock_foot_contact(self.armature, "L", target_rotation_deg=(12.0, -15.0, 25.0))
+        lock_foot_contact(
+            self.armature, 'L',
+            target_rotation_deg=(12.0, -15.0, 25.0),
+            pole_world_xyz=tuple(self.root.matrix_world @ Vector(
+                (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+            contact_world_xyz=tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z))),
+            ankle_target_world_xyz=tuple(Vector(tuple(bpy.data.objects[IK_TARGET_NAMES['L']].matrix_world.translation - Vector((0.0, 0.0, ANKLE_REST_Z)))) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+        )
         ik_obj = bpy.data.objects[IK_TARGET_NAMES["L"]]
         self.assertTrue(ik_obj.get("is_locked"), "FootIK.L must be locked initially")
 

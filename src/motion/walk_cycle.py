@@ -160,6 +160,7 @@ def generate_walk_cycle(
                 (x, start_y + y_offset, ANKLE_REST_Z if stance else start_z + ANKLE_REST_Z + lift),
                 is_locked=stance,
                 contact_intent=stance,
+                contact_anchor_world_xyz=(x, start_y + y_offset, 0.0) if stance else None,
             )
 
         planned = KinematicPlannedPose(

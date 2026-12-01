@@ -28,6 +28,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.framework import (
@@ -119,8 +120,23 @@ def verify_whole_body_controller() -> None:
     # -------------------------------------------------------------------------
     print("\n[Test 2] Testing simultaneous bilateral Foot IK control with distinct targets...")
     tgt_2 = WholeBodyControlTargets()
-    tgt_2.set_foot("L", (-0.11, start_y + 0.00, 0.07), is_locked=True)
-    tgt_2.set_foot("R", (0.11, start_y + 0.25, 0.22), is_locked=False, rotation_deg=(10.0, 0.0, 0.0))
+    tgt_2.set_foot(
+        'L', (-0.11, start_y + 0.0, 0.07),
+        is_locked=True,
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        contact_anchor_world_xyz=tuple(Vector((-0.11, start_y + 0.0, 0.07)) - Vector((0.0, 0.0, ANKLE_REST_Z))),
+    )
+    tgt_2.set_foot(
+        'R', (0.11, start_y + 0.25, 0.22),
+        is_locked=False,
+        rotation_deg=(10.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
 
     res_2 = controller.execute_frame(tgt_2)
     print(f"  Foot L error: {res_2.end_effectors['foot_L'].position_error_m * 1000:.3f} mm (ground rest)")
@@ -141,8 +157,20 @@ def verify_whole_body_controller() -> None:
     tgt_3 = WholeBodyControlTargets()
     tgt_3.set_hand("L", (-0.24, start_y + 0.25, 1.30))
     tgt_3.set_hand("R", (0.24, start_y + 0.15, 1.20))
-    tgt_3.set_foot("L", (-0.11, start_y, 0.07))
-    tgt_3.set_foot("R", (0.11, start_y + 0.20, 0.18))
+    tgt_3.set_foot(
+        'L', (-0.11, start_y, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_3.set_foot(
+        'R', (0.11, start_y + 0.2, 0.18),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
 
     res_3 = controller.execute_frame(tgt_3)
     for eff_id in ("hand_L", "hand_R", "foot_L", "foot_R"):
@@ -164,8 +192,20 @@ def verify_whole_body_controller() -> None:
     tgt_4.set_hand("L", (-0.24, start_y + 0.25, 1.30), enabled=False)
     # Keep Hand R, Foot L, Foot R active
     tgt_4.set_hand("R", (0.24, start_y + 0.15, 1.20))
-    tgt_4.set_foot("L", (-0.11, start_y, 0.07))
-    tgt_4.set_foot("R", (0.11, start_y + 0.20, 0.18))
+    tgt_4.set_foot(
+        'L', (-0.11, start_y, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_4.set_foot(
+        'R', (0.11, start_y + 0.2, 0.18),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
 
     res_4 = controller.execute_frame(tgt_4)
     if res_4.end_effectors["hand_L"].enabled:
@@ -191,8 +231,20 @@ def verify_whole_body_controller() -> None:
     tgt_5.set_trunk_posture(spine_deg=(10.0, 0.0, 0.0))
     # Specify absolute world target for hands and feet
     tgt_5.set_hand("L", (-0.24, start_y + 0.20, 1.25))
-    tgt_5.set_foot("L", (-0.11, start_y + 0.05, 0.07))
-    tgt_5.set_foot("R", (0.11, start_y + 0.05, 0.07))
+    tgt_5.set_foot(
+        'L', (-0.11, start_y + 0.05, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    tgt_5.set_foot(
+        'R', (0.11, start_y + 0.05, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
 
     res_5 = controller.execute_frame(tgt_5)
     print(f"  Pelvis world Z: {res_5.pelvis_world_position[2]:.4f} m (crouched)")
@@ -282,7 +334,13 @@ def verify_whole_body_controller() -> None:
     controller.reset_all_controls()
     tgt_9 = WholeBodyControlTargets()
     tgt_9.set_hand("L", (-0.24, start_y + 0.30, 1.30))
-    tgt_9.set_foot("L", (-0.11, start_y + 0.15, 0.20))
+    tgt_9.set_foot(
+        'L', (-0.11, start_y + 0.15, 0.2),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_9 = controller.execute_frame(tgt_9)
 
     # Compute CoM independently
@@ -338,8 +396,20 @@ def verify_whole_body_controller() -> None:
                 wave_z = 1.20 + 0.20 * math.sin(t * math.pi)
                 targets = WholeBodyControlTargets()
                 targets.set_hand("L", (-0.24, cur_pos[1] + 0.25, wave_z))
-                targets.set_foot("L", (-0.11, cur_pos[1], 0.07))
-                targets.set_foot("R", (0.11, cur_pos[1], 0.07))
+                targets.set_foot(
+                    'L', (-0.11, cur_pos[1], 0.07),
+                    rotation_deg=(0.0, 0.0, 0.0),
+                    pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+                        (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                    )),
+                )
+                targets.set_foot(
+                    'R', (0.11, cur_pos[1], 0.07),
+                    rotation_deg=(0.0, 0.0, 0.0),
+                    pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+                        (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                    )),
+                )
 
                 ctrl_res = wbc.execute_frame(targets)
                 if not ctrl_res.success:

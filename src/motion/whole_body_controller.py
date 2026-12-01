@@ -60,7 +60,6 @@ from src.rig.foot_contact import (
     unlock_foot_contact,
 )
 from src.rig.ik import (
-    ANKLE_REST_Z,
     IK_TARGET_NAMES,
     MAX_LEG_REACH,
     MIN_LEG_REACH,
@@ -187,6 +186,8 @@ class WholeBodyControlTargets:
         enabled: bool = True,
         clamp_reach: bool = True,
         clamp_ground: bool = True,
+        *,
+        contact_anchor_world_xyz: Optional[Tuple[float, float, float]] = None,
     ) -> WholeBodyControlTargets:
         side_upper = side.upper()
         eff_id = f"foot_{side_upper}"
@@ -200,6 +201,7 @@ class WholeBodyControlTargets:
             is_locked=is_locked,
             clamp_reach=clamp_reach,
             clamp_ground=clamp_ground,
+            contact_anchor_world_xyz=contact_anchor_world_xyz,
         )
         if side_upper == "L":
             self.foot_L = target
@@ -797,6 +799,12 @@ class WholeBodyController:
             for side, hand in arm_targets if hand is not None and hand.enabled and hand.weight > 0.0
             for bone in ("upper_arm", "forearm", "hand")
         }
+        leg_targets = [("L", targets.foot_L), ("R", targets.foot_R)]
+        ik_owned_bones.update(
+            f"{bone}.{side}"
+            for side, foot in leg_targets if foot is not None and foot.enabled and foot.weight > 0.0
+            for bone in ("thigh", "shin", "foot")
+        )
         for b_name, rot_deg in targets.fk_joint_rotations_deg.items():
             if b_name in ik_owned_bones:
                 continue
@@ -812,8 +820,7 @@ class WholeBodyController:
         # TASK: 7D-5 FIX-4
         # FUNCTION: WholeBodyController._execute_frame_dispatch
         # PURPOSE: Seed both native leg chains before either leg dispatches.
-        # REASON: Prevent per-leg fixed prebend from overwriting the coordinated inputs.
-        prebend_kwargs = {}
+        # REASON: Preserve the coordinated initial configuration for both native chains.
         seeds = targets.leg_ik_seed_rotations_deg
         if seeds is not None:
             for side in ("L", "R"):
@@ -821,95 +828,35 @@ class WholeBodyController:
                     pose_bone = arm.pose.bones[bone]
                     pose_bone.rotation_mode = "XYZ"
                     pose_bone.rotation_euler = Euler(tuple(math.radians(v) for v in seeds[bone]), "XYZ")
-            prebend_kwargs["use_legacy_prebend"] = False
 
-        leg_targets = [("L", targets.foot_L), ("R", targets.foot_R)]
         for side, foot_tgt in leg_targets:
             if foot_tgt is not None and foot_tgt.enabled and foot_tgt.weight > 0.0:
                 ik_name = IK_TARGET_NAMES.get(side)
                 ik_obj = bpy.data.objects.get(ik_name) if ik_name else None
                 was_locked = bool(ik_obj.get("is_locked", False)) if ik_obj is not None else False
 
-                # [INTRODUCED 2026-11-29T22:03:07+08:00]
-                # TASK: 7D-5 FIX-2
-                # FUNCTION: WholeBodyController._execute_frame_dispatch
-                # PURPOSE: Forward the world Pole through all leg paths.
-                # REASON: Use the existing WBC transaction and keep legacy calls unchanged when omitted.
-                pole_kwargs = dict(prebend_kwargs)
-                if foot_tgt.pole_hint_world_xyz is not None:
-                    pole_kwargs["pole_world_xyz"] = foot_tgt.pole_hint_world_xyz
-
-                # [INTRODUCED 2026-11-30T16:22:37+08:00]
-                # TASK: 7D-5
-                # FUNCTION: WholeBodyController._execute_frame_dispatch
-                # PURPOSE: Maintain an established explicit support by its physical anchor.
-                # REASON: Route changing actuator commands through the existing WBC transaction without rebinding the lock.
-                anchor = foot_tgt.contact_anchor_world_xyz
-                if foot_tgt.is_locked and anchor is not None:
-                    previous = tuple(ik_obj.get("contact_world_xyz", ())) if was_locked else ()
-                    same_anchor = len(previous) == 3 and math.dist(previous, anchor) <= 1e-5
-                    if same_anchor:
+                # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. WholeBodyController._execute_frame_dispatch
+                # Dispatch the same explicit actuator fields on contact entry and maintenance.
+                if foot_tgt.is_locked:
+                    anchor = foot_tgt.contact_anchor_world_xyz
+                    if anchor is None:
+                        raise ValueError(f"foot_{side} lock requires an explicit physical anchor")
+                    if was_locked:
                         evaluate_foot_support(
                             arm, side, ankle_target_world_xyz=foot_tgt.target_world_xyz,
-                            target_rotation_deg=foot_tgt.target_rotation_deg, **pole_kwargs,
+                            target_rotation_deg=foot_tgt.target_rotation_deg,
+                            pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                         )
                     else:
                         lock_foot_contact(
                             arm, side, contact_world_xyz=anchor,
                             ankle_target_world_xyz=foot_tgt.target_world_xyz,
-                            target_rotation_deg=foot_tgt.target_rotation_deg, **pole_kwargs,
-                        )
-                elif foot_tgt.is_locked:
-                    contact_ground_xyz = (
-                        foot_tgt.target_world_xyz[0],
-                        foot_tgt.target_world_xyz[1],
-                        foot_tgt.target_world_xyz[2] - ANKLE_REST_Z,
-                    )
-                    raw_pt = ik_obj.get("contact_world_xyz") if ik_obj is not None else None
-                    cur_locked_pt = tuple(raw_pt) if raw_pt is not None else ()
-                    loc_diff = math.dist(cur_locked_pt, contact_ground_xyz) if len(cur_locked_pt) == 3 else 999.0
-                    # [INTRODUCED 2026-11-27T20:37:14+08:00]
-                    # FUNCTION: WholeBodyController._execute_frame_dispatch.foot_lock_rotation_check
-                    # PURPOSE: Compare locked foot target orientation against ik_obj target_rotation_deg in normalized SO(3) space so rotation changes trigger re-locking instead of reusing stale support.
-                    # REASON: TASK 12-A BUG-03
-                    rot_diff_deg = 0.0
-                    if foot_tgt.target_rotation_deg is not None:
-                        raw_rot = ik_obj.get("target_rotation_deg") if ik_obj is not None else None
-                        cur_locked_rot = tuple(raw_rot) if raw_rot is not None else ()
-                        if len(cur_locked_rot) == 3:
-                            cur_quat: Quaternion = Euler(
-                                (
-                                    math.radians(float(cur_locked_rot[0])),
-                                    math.radians(float(cur_locked_rot[1])),
-                                    math.radians(float(cur_locked_rot[2])),
-                                ),
-                                "XYZ",
-                            ).to_quaternion().normalized()
-                            req_quat: Quaternion = Euler(
-                                (
-                                    math.radians(float(foot_tgt.target_rotation_deg[0])),
-                                    math.radians(float(foot_tgt.target_rotation_deg[1])),
-                                    math.radians(float(foot_tgt.target_rotation_deg[2])),
-                                ),
-                                "XYZ",
-                            ).to_quaternion().normalized()
-                            dot_abs = min(1.0, abs(cur_quat.dot(req_quat)))
-                            rot_diff_deg = math.degrees(2.0 * math.acos(dot_abs))
-                        else:
-                            rot_diff_deg = tolerance_rotation_deg + 1.0
-                    if not was_locked or loc_diff > 0.001 or rot_diff_deg > tolerance_rotation_deg:
-                        lock_foot_contact(
-                            arm,
-                            side,
-                            contact_world_xyz=contact_ground_xyz,
                             target_rotation_deg=foot_tgt.target_rotation_deg,
-                            **pole_kwargs,
+                            pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                         )
-                    else:
-                        evaluate_foot_support(arm, side, **pole_kwargs)
                 else:
                     if was_locked:
-                        unlock_foot_contact(arm, side, reparent_to_root=False, **prebend_kwargs)
+                        unlock_foot_contact(arm, side, reparent_to_root=False)
                     set_foot_ik_target(
                         arm,
                         side,
@@ -917,7 +864,7 @@ class WholeBodyController:
                         foot_rotation_deg=foot_tgt.target_rotation_deg,
                         clamp_reach=foot_tgt.clamp_reach,
                         clamp_ground=foot_tgt.clamp_ground,
-                        **pole_kwargs,
+                        pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                     )
 
         # ---------------------------------------------------------------------
@@ -1017,7 +964,7 @@ class WholeBodyController:
             hip_pos = leg_state["hip_world"]
             req_dist_from_hip = (Vector(req_pos) - hip_pos).length
             actual_dist_from_hip = (leg_state["ankle_world"] - hip_pos).length
-            is_reach = (req_dist_from_hip <= MAX_LEG_REACH + 1e-4)
+            is_reach = MIN_LEG_REACH <= req_dist_from_hip <= MAX_LEG_REACH + 1e-4
 
             max_effector_error = max(max_effector_error, pos_err)
             if not is_reach or pos_err > tolerance_position_m:
@@ -1026,7 +973,7 @@ class WholeBodyController:
                     UnmetConstraint(
                         category="REACHABILITY",
                         target_name=eff_id,
-                        description=f"Foot {side} target exceeds maximum leg reach ({req_dist_from_hip:.3f}m > {MAX_LEG_REACH:.3f}m) or tracking error {pos_err*1000:.1f}mm > {tolerance_position_m*1000:.1f}mm",
+                        description=f"Foot {side} reach {req_dist_from_hip:.3f}m outside [{MIN_LEG_REACH:.3f}, {MAX_LEG_REACH:.3f}]m or tracking error {pos_err*1000:.1f}mm exceeds {tolerance_position_m*1000:.1f}mm",
                         error_amount=pos_err,
                         details={"requested_reach": req_dist_from_hip, "applied_reach": actual_dist_from_hip, "max_reach": MAX_LEG_REACH},
                     )
@@ -1044,7 +991,7 @@ class WholeBodyController:
                 position_error_m=pos_err,
                 requested_rotation_deg=foot_tgt.target_rotation_deg,
                 is_reachable=is_reach,
-                strictly_in_reach=(req_dist_from_hip <= MAX_LEG_REACH + 1e-4),
+                strictly_in_reach=is_reach,
                 reach_distance_m=actual_dist_from_hip,
                 max_reach_m=MAX_LEG_REACH,
             )

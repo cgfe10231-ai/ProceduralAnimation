@@ -1076,6 +1076,7 @@ class TerrainWalkAction(MotionAction):
                         surface_id=init_l_surf_id,
                         normal_world=init_l_norm,
                         clamp_ground=False,
+                        contact_anchor_world_xyz=(left_x, init_y, init_l_z),
                     )
                     foot_r_tgt = PlannedFootTarget(
                         world_xyz=(right_x, init_y, init_r_z + ANKLE_REST_Z),
@@ -1084,6 +1085,7 @@ class TerrainWalkAction(MotionAction):
                         surface_id=init_r_surf_id,
                         normal_world=init_r_norm,
                         clamp_ground=False,
+                        contact_anchor_world_xyz=(right_x, init_y, init_r_z),
                     )
                     root_x = init_corridor_x
                     root_y = init_y
@@ -1111,6 +1113,7 @@ class TerrainWalkAction(MotionAction):
                         rotation_deg=(fl_pitch, 0.0, 0.0),
                         normal_world=fl_norm,
                         clamp_ground=False,
+                        contact_anchor_world_xyz=(fl_xyz[0], fl_xyz[1], fl_xyz[2]),
                     )
                     foot_r_tgt = PlannedFootTarget(
                         world_xyz=(fr_xyz[0], fr_xyz[1], fr_xyz[2] + ANKLE_REST_Z),
@@ -1118,6 +1121,7 @@ class TerrainWalkAction(MotionAction):
                         rotation_deg=(fr_pitch, 0.0, 0.0),
                         normal_world=fr_norm,
                         clamp_ground=False,
+                        contact_anchor_world_xyz=(fr_xyz[0], fr_xyz[1], fr_xyz[2]),
                     )
                     root_x = init_corridor_x
                     root_y = 0.5 * (fl_xyz[1] + fr_xyz[1])
@@ -1145,6 +1149,7 @@ class TerrainWalkAction(MotionAction):
                     surface_id=active_step.stance_surface_id,
                     normal_world=active_step.stance_normal,
                     clamp_ground=False,
+                    contact_anchor_world_xyz=(st_xyz[0], st_xyz[1], st_xyz[2]),
                 )
 
                 # Swing foot trajectory: smooth horizontal interpolation

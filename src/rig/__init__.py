@@ -14,7 +14,6 @@ from src.rig.foot_contact import (
     evaluate_foot_support,
     get_foot_support_state,
     lock_foot_contact,
-    move_character_root_with_support,
     unlock_foot_contact,
 )
 from src.rig.ik import (
@@ -104,7 +103,6 @@ __all__ = [
     "unlock_foot_contact",
     "evaluate_foot_support",
     "get_foot_support_state",
-    "move_character_root_with_support",
     "ARM_IK_TARGET_NAMES",
     "ARM_POLE_TARGET_NAMES",
     "ARM_IK_CONSTRAINT_NAMES",

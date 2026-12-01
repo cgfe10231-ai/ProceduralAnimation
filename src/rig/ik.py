@@ -11,7 +11,7 @@ Builds on the existing 19-bone CharacterArmature and 13 rigidly-bound body parts
   and native `COPY_ROTATION` constraints targeting `FootIK.L` / `FootIK.R`, keeping feet level
   by default while allowing explicit world/local foot orientation control.
 - Provides a world-coordinate programmatic API (`set_foot_ik_target`, `reset_leg_ik`, `get_leg_ik_state`)
-  with automatic reach clamping (`[MIN_LEG_REACH, MAX_LEG_REACH]`) and ground penetration clamping.
+  with explicit orientation and knee Pole plus reach and ground diagnostics.
 """
 
 import copy
@@ -108,30 +108,6 @@ def _get_or_create_empty(
             obj.matrix_parent_inverse = Matrix.Identity(4)
 
     return obj
-
-
-def _apply_ik_prebend_hint(arm: bpy.types.Object) -> None:
-    """Apply a small sagittal pre-bend hint before IK constraint evaluation.
-
-    In Edit Mode, `thigh` and `shin` are strictly vertical (180 deg collinear).
-    Blender's iterative IK solver uses the PoseBone's pre-constraint basis transform
-    as the initial configuration. A small forward thigh (+X) / backward shin (-X)
-    basis angle guarantees deterministic forward (+Y) knee flexion even when the
-    foot target moves vertically along the hip-ankle axis, while still extending
-    to 180 deg when the target is at full standing reach (0.82 m).
-    """
-    for side in ("L", "R"):
-        p_thigh = arm.pose.bones[f"thigh.{side}"]
-        p_shin = arm.pose.bones[f"shin.{side}"]
-        p_foot = arm.pose.bones[f"foot.{side}"]
-
-        p_thigh.rotation_mode = "XYZ"
-        p_shin.rotation_mode = "XYZ"
-        p_foot.rotation_mode = "XYZ"
-
-        p_thigh.rotation_euler = Euler((math.radians(2.0), 0.0, 0.0), "XYZ")
-        p_shin.rotation_euler = Euler((math.radians(-4.0), 0.0, 0.0), "XYZ")
-        p_foot.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
 
 
 def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, bpy.types.Object]:
@@ -240,7 +216,6 @@ def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, b
         rot_con.owner_space = "LOCAL"
         rot_con.mix_mode = "REPLACE"
 
-    _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
 
     # Auto-verify whether pole_angle = +90 deg or -90 deg aligns bone +X with World +X
@@ -291,7 +266,6 @@ def reset_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> None:
             pole_obj.location = root_mat @ pole_local
             pole_obj.rotation_euler = root_rot
 
-    _apply_ik_prebend_hint(arm)
     bpy.context.view_layer.update()
 
 
@@ -680,20 +654,10 @@ def set_foot_ik_target(
     ground_z: Optional[float] = None,
     *,
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
-    # [INTRODUCED 2026-11-30T00:34:12+08:00]
-    # TASK: 7D-5 FIX-4
-    # FUNCTION: set_foot_ik_target.use_legacy_prebend
-    # PURPOSE: Allow callers to retain a supplied native IK seed.
-    # REASON: Avoid replacing coordinated leg inputs with fixed prebend.
-    use_legacy_prebend: bool = True,
 ) -> dict:
-    """Set the left ('L') or right ('R') foot IK target in world coordinates.
+    """Execute an explicit world-space ankle, controller rotation and knee Pole.
 
-    Automatically clamps unreachable targets to `[MIN_LEG_REACH, MAX_LEG_REACH]` from
-    the hip joint and prevents foot ground penetration (`Z >= ground_z + ANKLE_REST_Z`)
-    when `clamp_ground=True`. When `ground_z` is None, defaults to historical flat ground
-    at Z = 0.0m (decoupled from CharacterRoot elevation). Also positions the knee pole target
-    strictly forward (+Y) of the hip-ankle plane to prevent knee flipping.
+    Clamp flags are retained for compatibility. Ground height is diagnostic only.
     """
     # =========================================================================
     # Phase A: Read / Resolve / Validate
@@ -702,8 +666,7 @@ def set_foot_ik_target(
     if side not in ("L", "R"):
         raise ValueError(f"Invalid leg side '{side}', expected 'L' or 'R'")
 
-    if pole_world_xyz is not None:
-        _explicit_knee_pole(pole_world_xyz)
+    _explicit_knee_pole(pole_world_xyz)
 
     try:
         req_coords = (float(world_xyz[0]), float(world_xyz[1]), float(world_xyz[2]))
@@ -723,22 +686,18 @@ def set_foot_ik_target(
     else:
         effective_ground_z = 0.0
 
-    rot_coords: Optional[Tuple[float, float, float]] = None
-    if foot_rotation_deg is not None:
-        try:
-            rot_coords = (float(foot_rotation_deg[0]), float(foot_rotation_deg[1]), float(foot_rotation_deg[2]))
-        except (TypeError, ValueError, IndexError) as exc:
-            raise TypeError(f"foot_rotation_deg must be a sequence of 3 floats or None, got {foot_rotation_deg}") from exc
-        if not (math.isfinite(rot_coords[0]) and math.isfinite(rot_coords[1]) and math.isfinite(rot_coords[2])):
-            raise ValueError(f"foot_rotation_deg coordinates must be finite, got {foot_rotation_deg}")
+    try:
+        rot_coords = (float(foot_rotation_deg[0]), float(foot_rotation_deg[1]), float(foot_rotation_deg[2]))
+    except (TypeError, ValueError, IndexError) as exc:
+        raise TypeError("foot_rotation_deg must supply three finite coordinates") from exc
+    if not all(math.isfinite(v) for v in rot_coords):
+        raise ValueError(f"foot_rotation_deg coordinates must be finite, got {foot_rotation_deg}")
 
     arm = _resolve_armature(armature_obj)
     ik_obj = bpy.data.objects.get(IK_TARGET_NAMES[side])
     pole_obj = bpy.data.objects.get(POLE_TARGET_NAMES[side])
     if ik_obj is None or pole_obj is None:
-        setup_leg_ik(arm)
-        ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
-        pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
+        raise RuntimeError(f"FootIK.{side} and KneePole.{side} must be initialized before execution")
 
     if bool(ik_obj.get("is_locked", False)):
         raise RuntimeError(
@@ -762,260 +721,18 @@ def set_foot_ik_target(
     if not (math.isfinite(hip_world.x) and math.isfinite(hip_world.y) and math.isfinite(hip_world.z)):
         raise RuntimeError(f"hip_world has non-finite coordinates: {hip_world}")
 
-    min_ankle_z = effective_ground_z + ANKLE_REST_Z
-    zeta_min = min_ankle_z - hip_world.z
-
+    # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. set_foot_ik_target
+    # Preserve the upstream command while reporting its reach and ground clearance.
     requested = Vector(req_coords)
-    vec_from_hip = requested - hip_world
-    dist_req = vec_from_hip.length
-    horiz_vec = Vector((vec_from_hip.x, vec_from_hip.y, 0.0))
-    rho_r = horiz_vec.length
-    z_r = vec_from_hip.z
-
-    TOL = 1e-6
-
-    # =========================================================================
-    # Constraint Resolution
-    # =========================================================================
-    if not clamp_reach and not clamp_ground:
-        # Mode A: Both constraints disabled -> strictly unchanged
-        applied = requested.copy()
-        clamped_reach = False
-        clamped_ground = False
-        constraints_satisfied = True
-
-    elif clamp_ground and not clamp_reach:
-        # Mode B: Only Ground enabled -> reach never restricted
-        applied = requested.copy()
-        clamped_reach = False
-        if applied.z < min_ankle_z:
-            applied.z = min_ankle_z
-            clamped_ground = True
-        else:
-            clamped_ground = False
-        constraints_satisfied = (applied.z >= min_ankle_z - 1e-5)
-
-    elif clamp_reach and not clamp_ground:
-        # Mode C: Only Reach enabled -> ground never restricted
-        clamped_ground = False
-        if MIN_LEG_REACH - TOL <= dist_req <= MAX_LEG_REACH + TOL:
-            applied = requested.copy()
-            clamped_reach = False
-        elif dist_req > MAX_LEG_REACH + TOL:
-            clamped_reach = True
-            if dist_req > TOL:
-                applied = hip_world + (vec_from_hip / dist_req) * MAX_LEG_REACH
-            else:
-                applied = hip_world + Vector((0.0, 0.0, -1.0)) * MAX_LEG_REACH
-        elif dist_req < MIN_LEG_REACH - TOL:
-            clamped_reach = True
-            if dist_req > TOL:
-                applied = hip_world + (vec_from_hip / dist_req) * MIN_LEG_REACH
-            else:
-                applied = hip_world + Vector((0.0, 0.0, -1.0)) * MIN_LEG_REACH
-        else:
-            applied = requested.copy()
-            clamped_reach = False
-
-        final_dist = (applied - hip_world).length
-        constraints_satisfied = (MIN_LEG_REACH - 1e-4 <= final_dist <= MAX_LEG_REACH + 1e-4)
-
-    else:
-        # Mode D: Both clamp_reach and clamp_ground enabled (joint optimal projection)
-        # ---------------------------------------------------------------------
-        # CASE-1: Feasibility Check (zeta_min > MAX_LEG_REACH + TOL)
-        # ---------------------------------------------------------------------
-        if zeta_min > MAX_LEG_REACH + TOL:
-            raise ValueError(
-                f"GROUND_REACH_INFEASIBLE: min_ankle_z ({min_ankle_z:.6f}m) exceeds "
-                f"hip_world.z ({hip_world.z:.6f}m) + MAX_LEG_REACH ({MAX_LEG_REACH:.6f}m). "
-                f"Requested: {tuple(requested)}, hip: {tuple(hip_world)}, "
-                f"min_ankle_z: {min_ankle_z:.6f}, actual distance: {dist_req:.6f}, "
-                f"MIN_LEG_REACH: {MIN_LEG_REACH:.6f}, MAX_LEG_REACH: {MAX_LEG_REACH:.6f}, "
-                f"clamp_reach={clamp_reach}, clamp_ground={clamp_ground}"
-            )
-
-        # CASE-2: Tangent to top apex (|zeta_min - MAX_LEG_REACH| <= TOL)
-        if abs(zeta_min - MAX_LEG_REACH) <= TOL:
-            applied = hip_world + Vector((0.0, 0.0, MAX_LEG_REACH))
-            clamped_ground = abs(applied.z - requested.z) > 1e-6
-            clamped_reach = abs((applied - hip_world).length - dist_req) > 1e-6
-            constraints_satisfied = True
-
-        # CASE-5: Ground is strictly below the entire outer sphere (zeta_min < -MAX_LEG_REACH - TOL)
-        elif zeta_min < -MAX_LEG_REACH - TOL:
-            # Ground constraint imposes zero restriction on the reach shell. Degenerates to Reach-only.
-            if MIN_LEG_REACH - TOL <= dist_req <= MAX_LEG_REACH + TOL:
-                applied = requested.copy()
-                clamped_reach = False
-            elif dist_req > MAX_LEG_REACH + TOL:
-                clamped_reach = True
-                applied = hip_world + (vec_from_hip / dist_req) * MAX_LEG_REACH if dist_req > TOL else hip_world + Vector((0.0, 0.0, -1.0)) * MAX_LEG_REACH
-            else:
-                clamped_reach = True
-                applied = hip_world + (vec_from_hip / dist_req) * MIN_LEG_REACH if dist_req > TOL else hip_world + Vector((0.0, 0.0, -1.0)) * MIN_LEG_REACH
-            clamped_ground = False
-            constraints_satisfied = True
-
-        # Check if requested is already strictly inside the feasible set
-        elif requested.z >= min_ankle_z - TOL and MIN_LEG_REACH - TOL <= dist_req <= MAX_LEG_REACH + TOL:
-            applied = requested.copy()
-            clamped_reach = False
-            clamped_ground = False
-            constraints_satisfied = True
-
-        else:
-            # Deterministic unit horizontal direction from hip
-            if rho_r > 1e-6:
-                u_horiz = horiz_vec / rho_r
-            else:
-                u_horiz = Vector((0.0, 1.0, 0.0))
-
-            # Outer ground intersection radius (交圆真实存在或在数值公差内相切判定)
-            if -MAX_LEG_REACH - TOL <= zeta_min <= MAX_LEG_REACH + TOL:
-                rho_ground_max = math.sqrt(max(0.0, MAX_LEG_REACH * MAX_LEG_REACH - zeta_min * zeta_min))
-            else:
-                rho_ground_max = 0.0
-
-            # Inner ground intersection radius
-            if -MIN_LEG_REACH - TOL <= zeta_min <= MIN_LEG_REACH + TOL:
-                rho_ground_min = math.sqrt(max(0.0, MIN_LEG_REACH * MIN_LEG_REACH - zeta_min * zeta_min))
-            else:
-                rho_ground_min = 0.0
-
-            # Collect candidate points (rho, z) relative to hip
-            candidates: List[Tuple[float, float, str]] = []
-
-            # Candidate 1: Ground line segment [rho_ground_min, rho_ground_max] at z = zeta_min
-            rho_c1 = max(rho_ground_min, min(rho_ground_max, rho_r))
-            candidates.append((rho_c1, zeta_min, "ground_segment"))
-
-            # Candidate 2: Outer circle arc r = MAX_LEG_REACH with z >= zeta_min
-            if dist_req > TOL:
-                rho_c2 = MAX_LEG_REACH * (rho_r / dist_req)
-                z_c2 = MAX_LEG_REACH * (z_r / dist_req)
-            else:
-                rho_c2 = 0.0
-                z_c2 = MAX_LEG_REACH if zeta_min <= MAX_LEG_REACH else -MAX_LEG_REACH
-
-            if z_c2 >= zeta_min - TOL:
-                z_c2_clean = max(zeta_min, z_c2)
-                candidates.append((rho_c2, z_c2_clean, "outer_arc"))
-
-            # Candidate 3: Inner circle arc r = MIN_LEG_REACH with z >= zeta_min
-            if zeta_min <= MIN_LEG_REACH + TOL:
-                if dist_req > TOL:
-                    rho_c3 = MIN_LEG_REACH * (rho_r / dist_req)
-                    z_c3 = MIN_LEG_REACH * (z_r / dist_req)
-                else:
-                    if -MIN_LEG_REACH >= zeta_min - TOL:
-                        rho_c3 = 0.0
-                        z_c3 = -MIN_LEG_REACH
-                    elif zeta_min <= 0:
-                        rho_c3 = rho_ground_min
-                        z_c3 = zeta_min
-                    else:
-                        rho_c3 = 0.0
-                        z_c3 = MIN_LEG_REACH
-
-                if z_c3 >= zeta_min - TOL:
-                    z_c3_clean = max(zeta_min, z_c3)
-                    candidates.append((rho_c3, z_c3_clean, "inner_arc"))
-
-            # Evaluate best candidate by Euclidean distance to (rho_r, z_r)
-            best_candidate: Optional[Tuple[float, float, str]] = None
-            min_dist_sq = float('inf')
-
-            for rho_c, z_c, tag in candidates:
-                rho_clean = max(0.0, rho_c)
-                z_clean = max(zeta_min, z_c)
-                r_c = math.sqrt(rho_clean * rho_clean + z_clean * z_clean)
-
-                if z_clean < zeta_min - 1e-5:
-                    continue
-                if r_c > MAX_LEG_REACH + 1e-5 or r_c < MIN_LEG_REACH - 1e-5:
-                    continue
-
-                d_sq = (rho_clean - rho_r) * (rho_clean - rho_r) + (z_clean - z_r) * (z_clean - z_r)
-                if d_sq < min_dist_sq - 1e-9:
-                    min_dist_sq = d_sq
-                    best_candidate = (rho_clean, z_clean, tag)
-
-            if best_candidate is None:
-                raise RuntimeError(
-                    f"GROUND_REACH_CONSTRAINT_UNSATISFIED: solver failed to find a feasible target. "
-                    f"Requested: {tuple(requested)}, hip: {tuple(hip_world)}, "
-                    f"min_ankle_z: {min_ankle_z:.6f}, actual distance: {dist_req:.6f}, "
-                    f"MIN_LEG_REACH: {MIN_LEG_REACH:.6f}, MAX_LEG_REACH: {MAX_LEG_REACH:.6f}, "
-                    f"clamp_reach={clamp_reach}, clamp_ground={clamp_ground}"
-                )
-
-            best_rho, best_z, _ = best_candidate
-            applied = Vector((
-                hip_world.x + u_horiz.x * best_rho,
-                hip_world.y + u_horiz.y * best_rho,
-                hip_world.z + best_z,
-            ))
-
-            final_dist = (applied - hip_world).length
-            constraints_satisfied = (
-                applied.z >= min_ankle_z - 1e-5
-                and MIN_LEG_REACH - 1e-4 <= final_dist <= MAX_LEG_REACH + 1e-4
-            )
-
-            if not constraints_satisfied:
-                raise RuntimeError(
-                    f"GROUND_REACH_CONSTRAINT_UNSATISFIED: solver produced target violating constraints. "
-                    f"Applied: {tuple(applied)}, final_dist: {final_dist:.6f}, z: {applied.z:.6f}, min_z: {min_ankle_z:.6f}. "
-                    f"Requested: {tuple(requested)}, hip: {tuple(hip_world)}, "
-                    f"MIN_LEG_REACH: {MIN_LEG_REACH:.6f}, MAX_LEG_REACH: {MAX_LEG_REACH:.6f}, "
-                    f"clamp_reach={clamp_reach}, clamp_ground={clamp_ground}"
-                )
-
-            # Determine participation flags
-            clamped_ground = abs(applied.z - requested.z) > 1e-6
-            p_ground_only_z = max(requested.z, min_ankle_z)
-            p_ground_only_dist = math.sqrt(rho_r * rho_r + (p_ground_only_z - hip_world.z) ** 2)
-            clamped_reach = (
-                (applied - Vector((requested.x, requested.y, p_ground_only_z))).length > 1e-6
-                or dist_req > MAX_LEG_REACH + 1e-6
-                or dist_req < MIN_LEG_REACH - 1e-6
-                or p_ground_only_dist > MAX_LEG_REACH + 1e-6
-                or p_ground_only_dist < MIN_LEG_REACH - 1e-6
-            )
-
-    # Compute truthfulness telemetry and constraint satisfaction flags
-    final_dist = (applied - hip_world).length
-    ground_clearance_m = applied.z - min_ankle_z
-    hip_to_target_dist_m = final_dist
-
-    if not (math.isfinite(applied.x) and math.isfinite(applied.y) and math.isfinite(applied.z)):
-        raise RuntimeError(f"applied_world has non-finite coordinates: {applied}")
-
-    # Keep knee pole target strictly forward (+Y) of both hip and foot target to prevent knee flip
-    pole_world = Vector((
-        hip_world.x,
-        max(hip_world.y, applied.y) + POLE_FORWARD_OFFSET,
-        0.5 * (hip_world.z + applied.z),
-    ))
-    # [INTRODUCED 2026-11-29T22:03:07+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: set_foot_ik_target
-    # PURPOSE: Apply the explicit Pole to the resolved ankle geometry.
-    # REASON: Use the existing placement transaction and preserve the legacy default.
-    if pole_world_xyz is not None:
-        pole_world = _explicit_knee_pole(pole_world_xyz, hip_world=hip_world, ankle_world=applied)
-    if not (math.isfinite(pole_world.x) and math.isfinite(pole_world.y) and math.isfinite(pole_world.z)):
-        raise RuntimeError(f"pole_world has non-finite coordinates: {pole_world}")
-
-    # =========================================================================
-    # Phase A: Target Pre-computation and Feasibility Verification
-    # =========================================================================
-    # Compute target local Euler rotation from world foot_rotation_deg
-    if rot_coords is not None:
-        world_rot_euler = Euler((math.radians(v) for v in rot_coords), "XYZ")
-    else:
-        world_rot_euler = Euler((0.0, 0.0, 0.0), "XYZ")
+    applied = requested.copy()
+    hip_to_target_dist_m = (applied - hip_world).length
+    ground_clearance_m = applied.z - (effective_ground_z + ANKLE_REST_Z)
+    constraints_satisfied = (
+        MIN_LEG_REACH - 1e-6 <= hip_to_target_dist_m <= MAX_LEG_REACH + 1e-6
+        and ground_clearance_m >= -1e-6
+    )
+    pole_world = _explicit_knee_pole(pole_world_xyz, hip_world=hip_world, ankle_world=applied)
+    world_rot_euler = Euler(tuple(math.radians(v) for v in rot_coords), "XYZ")
 
     world_rot_mat = world_rot_euler.to_matrix()
 
@@ -1040,15 +757,6 @@ def set_foot_ik_target(
     ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
 
     try:
-        # Apply prebend hint and write targets only after successful feasibility check and clamping
-        # [INTRODUCED 2026-11-30T00:34:12+08:00]
-        # TASK: 7D-5 FIX-4
-        # FUNCTION: set_foot_ik_target
-        # PURPOSE: Apply the historical seed only when requested.
-        # REASON: Retain precomputed leg seeds and still evaluate native IK normally.
-        if use_legacy_prebend:
-            _apply_ik_prebend_hint(arm)
-
         # Convert applied world position to ik_obj parent space
         if ik_obj.parent is not None:
             eff_parent_mat = ik_obj.parent.matrix_world @ ik_obj.matrix_parent_inverse
@@ -1066,15 +774,15 @@ def set_foot_ik_target(
 
         bpy.context.view_layer.update()
 
-        if pole_world_xyz is not None and math.dist(pole_obj.matrix_world.translation, pole_world) > 1e-5:
+        if math.dist(pole_obj.matrix_world.translation, pole_world) > 1e-5:
             raise ValueError("KneePole world target could not be placed")
         state = get_leg_ik_state(arm, side)
     except Exception as primary_exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, primary_exc)
     state["requested_world"] = requested
     state["applied_world"] = applied
-    state["clamped_reach"] = clamped_reach
-    state["clamped_ground"] = clamped_ground
+    state["clamped_reach"] = False
+    state["clamped_ground"] = False
     state["ground_z"] = effective_ground_z
     state["constraints_satisfied"] = constraints_satisfied
     state["ground_clearance_m"] = ground_clearance_m

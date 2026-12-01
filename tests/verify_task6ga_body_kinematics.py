@@ -27,6 +27,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.rig.ik import HIP_X_OFFSET, KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.body_kinematics import (
@@ -379,8 +380,20 @@ def verify_body_kinematics() -> None:
     t_base = WholeBodyControlTargets()
     t_base.set_hand("L", (-0.24, -7.80, 1.25))
     t_base.set_hand("R", (0.24, -7.80, 1.25))
-    t_base.set_foot("L", (-0.11, -8.00, 0.07))
-    t_base.set_foot("R", (0.11, -8.00, 0.07))
+    t_base.set_foot(
+        'L', (-0.11, -8.0, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    t_base.set_foot(
+        'R', (0.11, -8.0, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     res_base = wbc.execute_frame(t_base)
     snap_base = sample_body_pose_snapshot(arm, root, time_sec=0.0, frame=1)
 
@@ -389,8 +402,20 @@ def verify_body_kinematics() -> None:
     t_moved = WholeBodyControlTargets()
     t_moved.set_hand("L", (-0.24, -7.70, 1.25))  # +0.10m in Y
     t_moved.set_hand("R", (0.24, -7.80, 1.25))  # unchanged
-    t_moved.set_foot("L", (-0.11, -8.00, 0.07))  # unchanged
-    t_moved.set_foot("R", (0.11, -8.00, 0.07))  # unchanged
+    t_moved.set_foot(
+        'L', (-0.11, -8.0, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )  # unchanged
+    t_moved.set_foot(
+        'R', (0.11, -8.0, 0.07),
+        rotation_deg=(0.0, 0.0, 0.0),
+        pole_hint_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )  # unchanged
     res_moved = wbc.execute_frame(t_moved)
     snap_moved = sample_body_pose_snapshot(arm, root, time_sec=dt_7, frame=2)
 

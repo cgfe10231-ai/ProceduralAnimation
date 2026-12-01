@@ -165,7 +165,10 @@ def generate_forward_walk(
             stance = phase == "stance"
             world_xyz = ((x, y_stance_k, ANKLE_REST_Z) if stance
                          else (x, y_swing, start_z + ANKLE_REST_Z + z_lift))
-            foot_targets[side] = PlannedFootTarget(world_xyz, is_locked=stance, contact_intent=stance)
+            foot_targets[side] = PlannedFootTarget(
+                world_xyz, is_locked=stance, contact_intent=stance,
+                contact_anchor_world_xyz=(x, y_stance_k, 0.0) if stance else None,
+            )
 
         planned = KinematicPlannedPose(
             frame=frame,

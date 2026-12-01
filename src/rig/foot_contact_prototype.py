@@ -13,6 +13,8 @@ import sys
 import bpy
 from mathutils import Vector
 
+from src.rig.ik import ANKLE_REST_Z, KNEE_REST_Z, POLE_FORWARD_OFFSET, POLE_TARGET_NAMES
+from src.motion.whole_body_controller import WholeBodyController, WholeBodyControlTargets
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.render import configure_render
@@ -21,7 +23,6 @@ from src.rig.foot_contact import (
     evaluate_foot_support,
     get_foot_support_state,
     lock_foot_contact,
-    move_character_root_with_support,
     unlock_foot_contact,
 )
 from src.rig.ik import (
@@ -85,10 +86,13 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     bpy.context.view_layer.update()
 
     lock_l_init = lock_foot_contact(
-        arm_obj,
-        "L",
+        arm_obj, 'L',
         contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0),
         target_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        ankle_target_world_xyz=tuple(Vector((start_x - HIP_X_OFFSET, start_y, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
     )
     state_r_free = get_foot_support_state(arm_obj, "R")
     if not lock_l_init["is_locked"] or state_r_free["is_locked"]:
@@ -97,7 +101,13 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     # Verify locked foot rejects direct set_foot_ik_target
     guard_triggered = False
     try:
-        set_foot_ik_target(arm_obj, "L", (start_x - HIP_X_OFFSET, start_y + 0.2, 0.25))
+        set_foot_ik_target(
+            arm_obj, 'L', (start_x - HIP_X_OFFSET, start_y + 0.2, 0.25),
+            foot_rotation_deg=(0.0, 0.0, 0.0),
+            pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+                (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+            )),
+        )
     except RuntimeError:
         guard_triggered = True
     if not guard_triggered:
@@ -106,12 +116,23 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     # -------------------------------------------------------------------------
     # Test 2A: Pure horizontal root shift (+0.03m X, +0.08m Y, 0.0m Z) with Left Foot locked
     # -------------------------------------------------------------------------
-    states_horiz = move_character_root_with_support(
-        arm_obj, (start_x + 0.03, start_y + 0.08, start_z)
-    )
+    root_move = WholeBodyControlTargets(root_position=(start_x + 0.03, start_y + 0.08, start_z))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
+    states_horiz = {leg: get_foot_support_state(arm_obj, leg) for leg in ("L", "R")}
     # Unlocked right foot can still be freely posed via IK while left foot stays locked
     swing_r = set_foot_ik_target(
-        arm_obj, "R", (start_x + HIP_X_OFFSET + 0.03, start_y + 0.24, start_z + 0.25)
+        arm_obj, 'R', (start_x + HIP_X_OFFSET + 0.03, start_y + 0.24, start_z + 0.25),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     support_l_horiz = evaluate_foot_support(arm_obj, "L")
     print(
@@ -139,9 +160,15 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     # -------------------------------------------------------------------------
     # Test 2B: Horizontal root shift (+0.02m X, +0.10m Y) with slight natural crouch (-0.015m Z)
     # -------------------------------------------------------------------------
-    move_character_root_with_support(
-        arm_obj, (start_x + 0.02, start_y + 0.10, start_z - 0.015)
-    )
+    root_move = WholeBodyControlTargets(root_position=(start_x + 0.02, start_y + 0.1, start_z - 0.015))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
     support_l_strict = evaluate_foot_support(arm_obj, "L")
     print(
         f"[TASK4D] Test 2B (Root Shift +0.02X, +0.10Y, -0.015Z | Strict Reach):\n"
@@ -163,16 +190,29 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     root_obj.location = Vector((start_x, start_y, start_z))
     reset_leg_ik(arm_obj)
     lock_foot_contact(
-        arm_obj,
-        "R",
+        arm_obj, 'R',
         contact_world_xyz=(start_x + HIP_X_OFFSET, start_y, 0.0),
         target_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        ankle_target_world_xyz=tuple(Vector((start_x + HIP_X_OFFSET, start_y, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
     )
-    move_character_root_with_support(
-        arm_obj, (start_x - 0.02, start_y + 0.10, start_z - 0.015)
-    )
+    root_move = WholeBodyControlTargets(root_position=(start_x - 0.02, start_y + 0.1, start_z - 0.015))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
     swing_l = set_foot_ik_target(
-        arm_obj, "L", (start_x - HIP_X_OFFSET - 0.02, start_y + 0.24, start_z + 0.25)
+        arm_obj, 'L', (start_x - HIP_X_OFFSET - 0.02, start_y + 0.24, start_z + 0.25),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     support_r = evaluate_foot_support(arm_obj, "R")
     print(
@@ -191,14 +231,25 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     root_obj.location = Vector((start_x, start_y, start_z))
     reset_leg_ik(arm_obj)
     lock_foot_contact(
-        arm_obj,
-        "L",
+        arm_obj, 'L',
         contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0),
         target_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        ankle_target_world_xyz=tuple(Vector((start_x - HIP_X_OFFSET, start_y, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
     )
 
     # 3A: At horizontal support boundary (d_y = +0.15m at Z = 0.0, hip_dist = 0.8336m <= 0.8350m)
-    move_character_root_with_support(arm_obj, (start_x, start_y + 0.15, start_z))
+    root_move = WholeBodyControlTargets(root_position=(start_x, start_y + 0.15, start_z))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
     boundary_l = evaluate_foot_support(arm_obj, "L")
     print(
         f"[TASK4D] Test 3A (At Reach Boundary +0.15m Y): "
@@ -209,7 +260,15 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
         raise RuntimeError("Boundary case (+0.15m Y) should still be within effective support reach")
 
     # 3B: Exceeding reach boundary (d_y = +0.45m at Z = 0.0, hip_dist = 0.9354m >> 0.82m)
-    move_character_root_with_support(arm_obj, (start_x, start_y + 0.45, start_z))
+    root_move = WholeBodyControlTargets(root_position=(start_x, start_y + 0.45, start_z))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
     exceed_l = evaluate_foot_support(arm_obj, "L")
     print(
         f"[TASK4D] Test 3B (Exceeding Reach Boundary +0.45m Y):\n"
@@ -234,7 +293,13 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
         raise RuntimeError("unlock_foot_contact failed to clear is_locked")
     root_obj.location = Vector((start_x, start_y, start_z))
     reset_leg_ik(arm_obj)
-    free_test_l = set_foot_ik_target(arm_obj, "L", (start_x - HIP_X_OFFSET, start_y + 0.16, start_z + 0.22))
+    free_test_l = set_foot_ik_target(
+        arm_obj, 'L', (start_x - HIP_X_OFFSET, start_y + 0.16, start_z + 0.22),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     if free_test_l["target_error"] > 0.005:
         raise RuntimeError("Released foot L failed to accept normal IK target after unlock")
 
@@ -247,19 +312,29 @@ def run_foot_contact_prototype(config: PipelineConfig = None) -> dict:
     root_obj.location = Vector((start_x, start_y, start_z))
     reset_leg_ik(arm_obj)
     lock_foot_contact(
-        arm_obj,
-        "L",
+        arm_obj, 'L',
         contact_world_xyz=(start_x - HIP_X_OFFSET, start_y, 0.0),
         target_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        ankle_target_world_xyz=tuple(Vector((start_x - HIP_X_OFFSET, start_y, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
     )
-    move_character_root_with_support(
-        arm_obj, (start_x + 0.02, start_y + 0.10, start_z - 0.015)
-    )
+    root_move = WholeBodyControlTargets(root_position=(start_x + 0.02, start_y + 0.1, start_z - 0.015))
+    for leg in ("L", "R"):
+        support = get_foot_support_state(arm_obj, leg)
+        root_move.set_foot(
+            leg, tuple(support["locked_ankle_world"]), rotation_deg=support["target_rotation_deg"],
+            pole_hint_xyz=tuple(bpy.data.objects[POLE_TARGET_NAMES[leg]].matrix_world.translation),
+            is_locked=support["is_locked"], contact_anchor_world_xyz=support["contact_world"],
+        )
+    WholeBodyController(arm_obj).execute_frame(root_move, update_scene=True)
     showcase_r = set_foot_ik_target(
-        arm_obj,
-        "R",
-        (start_x + HIP_X_OFFSET + 0.02, start_y + 0.32, start_z + 0.24),
+        arm_obj, 'R', (start_x + HIP_X_OFFSET + 0.02, start_y + 0.32, start_z + 0.24),
         foot_rotation_deg=(8.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     showcase_l = evaluate_foot_support(arm_obj, "L")
 

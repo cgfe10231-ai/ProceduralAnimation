@@ -13,6 +13,8 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
+from mathutils import Vector
 from src.character.builder import REQUIRED_PARTS, world_min_z
 from src.config import PipelineConfig
 from src.rig.builder import BONE_HIERARCHY, PART_TO_BONE_MAP
@@ -108,7 +110,13 @@ def verify() -> None:
 
     # 5. Pose Test 2: Left Foot Lifted (verify L bends forward, R stays completely stationary)
     reset_leg_ik(arm_obj)
-    lift_l = set_foot_ik_target(arm_obj, "L", (start_x - HIP_X_OFFSET, start_y + 0.18, start_z + 0.28))
+    lift_l = set_foot_ik_target(
+        arm_obj, 'L', (start_x - HIP_X_OFFSET, start_y + 0.18, start_z + 0.28),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     stay_r = get_leg_ik_state(arm_obj, "R")
     r_disp = max(
         (get_part_world_center(p) - neutral_centers[p]).length
@@ -134,7 +142,13 @@ def verify() -> None:
 
     # 6. Pose Test 3: Right Foot Lifted (verify R bends forward, L stays completely stationary)
     reset_leg_ik(arm_obj)
-    lift_r = set_foot_ik_target(arm_obj, "R", (start_x + HIP_X_OFFSET, start_y + 0.18, start_z + 0.28))
+    lift_r = set_foot_ik_target(
+        arm_obj, 'R', (start_x + HIP_X_OFFSET, start_y + 0.18, start_z + 0.28),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     stay_l = get_leg_ik_state(arm_obj, "L")
     l_stay_disp = max(
         (get_part_world_center(p) - neutral_centers[p]).length
@@ -158,21 +172,32 @@ def verify() -> None:
     if l_stay_disp > 1e-4 or abs(stay_l["foot_min_z"]) > 1e-3:
         _fail(f"Left leg moved or lost grounding during Right foot lift: l_disp={l_stay_disp}, minZ={stay_l['foot_min_z']}")
 
-    # 7. Pose Test 4: Out-of-reach & Sub-ground target clamping
+    # 7. Pose Test 4: Out-of-reach and sub-ground command diagnostics
     reset_leg_ik(arm_obj)
     extreme = set_foot_ik_target(
-        arm_obj, "L", (start_x - HIP_X_OFFSET, start_y + 2.5, start_z - 0.60), clamp_reach=True, clamp_ground=True
+        arm_obj, 'L', (start_x - HIP_X_OFFSET, start_y + 2.5, start_z - 0.6),
+        clamp_reach=True,
+        clamp_ground=True,
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
     )
     hip_dist = (extreme["applied_world"] - extreme["hip_world"]).length
     print(
-        f"Pose 4 (Out-of-reach clamp): hip_dist={hip_dist:.4f}m (max={MAX_LEG_REACH:.2f}m), "
+        f"Pose 4 (Out-of-reach diagnostic): hip_dist={hip_dist:.4f}m (max={MAX_LEG_REACH:.2f}m), "
         f"clamped_reach={extreme['clamped_reach']}, clamped_ground={extreme['clamped_ground']}, "
         f"target_err={extreme['target_error']:.5f}m, Foot_L_minZ={extreme['foot_min_z']:.6f}m"
     )
-    if not extreme["clamped_reach"] or not extreme["clamped_ground"]:
-        _fail("Out-of-reach/sub-ground target was not clamped")
-    if hip_dist > MAX_LEG_REACH + 1e-4 or extreme["target_error"] > 0.005 or extreme["foot_min_z"] < -1e-3:
-        _fail(f"Clamped target produced invalid result: dist={hip_dist}, err={extreme['target_error']}, minZ={extreme['foot_min_z']}")
+    if extreme["clamped_reach"] or extreme["clamped_ground"] or extreme["constraints_satisfied"]:
+        _fail("An infeasible explicit command was reported as corrected or feasible")
+    if (extreme["applied_world"] - extreme["requested_world"]).length > 1e-5:
+        _fail("Leg IK changed the explicit command")
+    actual_reach = (extreme["ankle_world"] - extreme["hip_world"]).length
+    if actual_reach > MAX_LEG_REACH + 1e-4 or extreme["target_error"] <= 0.005:
+        _fail(f"Measured IK reach or tracking error is invalid: dist={actual_reach}, err={extreme['target_error']}")
+    if extreme["ground_clearance_m"] >= 0.0:
+        _fail("The requested ground violation was missing from the diagnostics")
 
     print("[VERIFY_PASSED] Task 4C two-bone leg IK and pose control verification completed.")
     print("=== END TASK 4C LEG IK REOPEN VERIFICATION ===")

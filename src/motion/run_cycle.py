@@ -214,6 +214,7 @@ class RunAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
+                        contact_anchor_world_xyz=(start_x - HIP_X_OFFSET, st_y_l, z_l),
                     )
                     phase_l = "stance"
                     phase_r = "swing"
@@ -270,6 +271,7 @@ class RunAction(MotionAction):
                         is_locked=True,
                         rotation_deg=(0.0, 0.0, yaw_deg),
                         contact_intent=True,
+                        contact_anchor_world_xyz=(start_x + HIP_X_OFFSET, st_y_r, z_r),
                     )
                     phase_r = "stance"
                     phase_l = "swing"

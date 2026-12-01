@@ -26,6 +26,7 @@ if PROJECT_ROOT not in sys.path:
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.body_inertia import compute_whole_body_inertia
@@ -124,8 +125,15 @@ def test_01_lossless_input_mapping() -> bool:
         spine_rotation_deg=(-3.5, 1.0, -1.2),
         neck_rotation_deg=(1.5, -0.4, 0.5),
         head_rotation_deg=(1.5, -0.4, 0.5),
-        foot_L=PlannedFootTarget(world_xyz=(-0.11, -7.50, 0.07), is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -7.35, 0.17), is_locked=False),
+        foot_L=PlannedFootTarget(
+            world_xyz=(-0.11, -7.5, 0.07), is_locked=True,
+            pole_hint_world_xyz=tuple(Vector((0.0, -7.5, 0.0)) + Euler((0.0, 0.0, math.radians(5.0))).to_matrix() @ Vector((-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
+            contact_anchor_world_xyz=(-0.11, -7.5, 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -7.35, 0.17), is_locked=False,
+            pole_hint_world_xyz=tuple(Vector((0.0, -7.5, 0.0)) + Euler((0.0, 0.0, math.radians(5.0))).to_matrix() @ Vector((+HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))),
+        ),
         fk_joint_rotations_deg={
             "upper_arm.L": (15.0, 0.0, -5.0),
             "forearm.L": (0.0, 30.0, 0.0),
@@ -176,8 +184,16 @@ def test_02_fk_ik_arbitration_and_ownership() -> bool:
         frame=1,
         time_seconds=0.0,
         root_position=(0.0, -8.0, 0.0),
-        foot_L=PlannedFootTarget(world_xyz=(-0.11, -8.0, 0.07), is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -8.0, 0.07), is_locked=True),
+        foot_L=PlannedFootTarget(
+            world_xyz=(-0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(-0.11, -8.0, 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(0.11, -8.0, 0.0),
+        ),
         fk_joint_rotations_deg={
             "upper_arm.L": (30.0, 0.0, 0.0),
             "upper_arm.R": (-30.0, 0.0, 0.0),
@@ -198,8 +214,16 @@ def test_02_fk_ik_arbitration_and_ownership() -> bool:
         frame=2,
         time_seconds=0.04167,
         root_position=(0.0, -8.0, 0.0),
-        foot_L=PlannedFootTarget(world_xyz=(-0.11, -8.0, 0.07), is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -8.0, 0.07), is_locked=True),
+        foot_L=PlannedFootTarget(
+            world_xyz=(-0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(-0.11, -8.0, 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(0.11, -8.0, 0.0),
+        ),
         hand_L=PlannedHandTarget(world_xyz=(-0.24, -7.65, 1.35), enabled=True, weight=1.0),
     )
     res_ik = wbc.execute_frame(convert_planned_pose_to_wbc_targets(planned_ik), update_scene=True)
@@ -227,8 +251,16 @@ def test_03_root_motion_stance_foot_preservation() -> bool:
         frame=1,
         time_seconds=0.0,
         root_position=(0.0, -8.000, 0.0),
-        foot_L=PlannedFootTarget(world_xyz=locked_ankle, is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -8.000, 0.07), is_locked=True),
+        foot_L=PlannedFootTarget(
+            world_xyz=locked_ankle, is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(locked_ankle[0], locked_ankle[1], 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(0.11, -8.0, 0.0),
+        ),
     )
     wbc.execute_frame(convert_planned_pose_to_wbc_targets(planned_f1), update_scene=True)
 
@@ -242,8 +274,15 @@ def test_03_root_motion_stance_foot_preservation() -> bool:
         frame=2,
         time_seconds=0.04167,
         root_position=(0.0, -7.980, 0.0),  # +0.020 m forward
-        foot_L=PlannedFootTarget(world_xyz=locked_ankle, is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -7.960, 0.10), is_locked=False),  # swing
+        foot_L=PlannedFootTarget(
+            world_xyz=locked_ankle, is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -7.98 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(locked_ankle[0], locked_ankle[1], 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -7.96, 0.1), is_locked=False,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -7.98 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+        ),  # swing
     )
     wbc.execute_frame(convert_planned_pose_to_wbc_targets(planned_f2), update_scene=True)
 
@@ -275,8 +314,15 @@ def test_04_truthful_rom_and_reach_failure_reporting() -> bool:
         frame=1,
         time_seconds=0.0,
         root_position=(0.0, -8.0, 0.0),
-        foot_L=PlannedFootTarget(world_xyz=(-0.11, -8.0, 0.07), is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -6.5, 0.07), is_locked=False),  # 1.5 m away!
+        foot_L=PlannedFootTarget(
+            world_xyz=(-0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(-0.11, -8.0, 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -6.5, 0.07), is_locked=False,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+        ),  # 1.5 m away!
     )
     res = wbc.execute_frame(convert_planned_pose_to_wbc_targets(planned_unreachable), update_scene=True)
 
@@ -291,8 +337,16 @@ def test_04_truthful_rom_and_reach_failure_reporting() -> bool:
         time_seconds=0.04167,
         root_position=(0.0, -8.0, 0.0),
         spine_rotation_deg=(85.0, 0.0, 0.0),  # Max anatomical flexion is +60 deg
-        foot_L=PlannedFootTarget(world_xyz=(-0.11, -8.0, 0.07), is_locked=True),
-        foot_R=PlannedFootTarget(world_xyz=(0.11, -8.0, 0.07), is_locked=True),
+        foot_L=PlannedFootTarget(
+            world_xyz=(-0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 - HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(-0.11, -8.0, 0.0),
+        ),
+        foot_R=PlannedFootTarget(
+            world_xyz=(0.11, -8.0, 0.07), is_locked=True,
+            pole_hint_world_xyz=(0.0 + HIP_X_OFFSET, -8.0 + POLE_FORWARD_OFFSET, 0.0 + KNEE_REST_Z),
+            contact_anchor_world_xyz=(0.11, -8.0, 0.0),
+        ),
     )
     res_rom = wbc.execute_frame(convert_planned_pose_to_wbc_targets(planned_rom_viol), update_scene=True)
 
@@ -342,9 +396,23 @@ def test_05_quantitative_pose_comparison_old_vs_bridge() -> bool:
     )
     # Stance left, swing right
     locked_ankle = (-0.11, -8.0, ANKLE_REST_Z)
-    lock_foot_contact(arm_old, "L", contact_world_xyz=(-0.11, -8.0, 0.0))
+    lock_foot_contact(
+        arm_old, 'L',
+        contact_world_xyz=(-0.11, -8.0, 0.0),
+        target_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+        ankle_target_world_xyz=tuple(Vector((-0.11, -8.0, 0.0)) + Vector((0.0, 0.0, ANKLE_REST_Z))),
+    )
     swing_ankle = (0.11, -8.0 + 0.15, ANKLE_REST_Z + 0.10)
-    set_foot_ik_target(arm_old, "R", swing_ankle)
+    set_foot_ik_target(
+        arm_old, 'R', swing_ankle,
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     bpy.context.view_layer.update()
 
     # Extract old bone transforms before resetting scene

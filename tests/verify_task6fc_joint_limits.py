@@ -34,6 +34,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.rig.ik import HIP_X_OFFSET, KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.joint_limits import (
@@ -390,8 +391,20 @@ def verify_joint_limits() -> None:
 
     # 10A: Normal Standing with active Leg IK
     # Feet on ground at rest position
-    set_foot_ik_target(arm, "L", (-0.11, start_y + 0.0, 0.07))
-    set_foot_ik_target(arm, "R", (0.11, start_y + 0.0, 0.07))
+    set_foot_ik_target(
+        arm, 'L', (-0.11, start_y + 0.0, 0.07),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
+    set_foot_ik_target(
+        arm, 'R', (0.11, start_y + 0.0, 0.07),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     bpy.context.view_layer.update()
 
     res_leg_rest = model.validate_armature_pose(arm, use_evaluated_ik=True)
@@ -402,7 +415,13 @@ def verify_joint_limits() -> None:
         print("       All leg joints within anatomical ROM limits (PASSED)")
 
     # 10B: Leg IK Walking/Marching Lift (Left foot raised 0.20m, forward 0.25m)
-    set_foot_ik_target(arm, "L", (-0.11, start_y + 0.25, 0.27))
+    set_foot_ik_target(
+        arm, 'L', (-0.11, start_y + 0.25, 0.27),
+        foot_rotation_deg=(0.0, 0.0, 0.0),
+        pole_world_xyz=tuple(bpy.data.objects['CharacterRoot'].matrix_world @ Vector(
+            (-HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+        )),
+    )
     bpy.context.view_layer.update()
 
     thigh_l_rot = extract_evaluated_bone_rotation_rad(arm.pose.bones["thigh.L"])

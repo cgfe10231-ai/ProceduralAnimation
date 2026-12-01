@@ -110,6 +110,8 @@ from src.rig.foot_contact import (
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
+    KNEE_REST_Z,
+    POLE_FORWARD_OFFSET,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
 )
@@ -2055,10 +2057,7 @@ class KinematicBridgeExecutor:
                         continue
                     record = committed_contacts.get(limb)
                     requested = foot.contact_anchor_world_xyz
-                    if record is not None and (
-                        requested is None or not foot.contact_intent
-                        or math.dist(requested, record.world_position) <= 1e-5
-                    ):
+                    if record is not None:
                         anchor = record.world_position
                     else:
                         point = requested if requested is not None else foot.world_xyz
@@ -2225,6 +2224,61 @@ class KinematicBridgeExecutor:
                             for curve in channelbag.fcurves
                         ):
                             raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
+
+        # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor.execute_frame
+        # Convert authored initialization and compatibility references into explicit leg commands.
+        # Coordinated leg commands bypass this conversion.
+        if coordination_evidence is None:
+            root_rotation = (
+                Quaternion(effective_planned.root_orientation_quat_world)
+                if effective_planned.root_orientation_quat_world is not None
+                else Quaternion((0.0, 0.0, 1.0), math.radians(effective_planned.root_yaw_deg))
+            )
+            planned_root_rotation = (
+                Quaternion(planned.root_orientation_quat_world)
+                if planned.root_orientation_quat_world is not None
+                else Quaternion((0.0, 0.0, 1.0), math.radians(planned.root_yaw_deg))
+            )
+            arm_rotation = (
+                root_rotation @ (arm.matrix_parent_inverse @ arm.matrix_basis).to_quaternion()
+                if root is not None and arm.parent == root else arm.matrix_world.to_quaternion()
+            )
+            committed = self.last_multi_contact.effective_contacts if self.last_multi_contact else {}
+            commands = {}
+            for side, sign in (("L", -1.0), ("R", 1.0)):
+                limb = f"foot_{side}"
+                foot = getattr(effective_planned, limb)
+                pole = foot.pole_hint_world_xyz
+                if pole is None:
+                    pole = tuple(Vector(planned.root_position) + planned_root_rotation @ Vector(
+                        (sign * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
+                    ))
+                if foot.is_locked:
+                    reference_foot = getattr(planned, limb)
+                    point = reference_foot.contact_anchor_world_xyz or reference_foot.world_xyz
+                    previous = committed.get(limb)
+                    if previous is not None:
+                        anchor = previous.world_position
+                        surface_id, normal = previous.surface_id, previous.world_normal
+                    else:
+                        support = self.environment.query_ground_support_at(point[0], point[1])
+                        if not support.success or not support.allows_regular_support:
+                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
+                        anchor = support.contact_point_world
+                        surface_id, normal = support.surface_id, support.surface_normal_world
+                    rest_rotation = arm.data.bones[f"foot.{side}"].matrix_local.to_quaternion()
+                    controller_rotation = Euler(
+                        tuple(math.radians(v) for v in foot.rotation_deg), "XYZ",
+                    ).to_quaternion()
+                    # FootRotation copies the world controller into the foot's local channel.
+                    foot_rotation = arm_rotation @ rest_rotation @ controller_rotation
+                    ankle = Vector(anchor) - foot_rotation @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb])
+                    foot = replace(
+                        foot, world_xyz=tuple(ankle), contact_anchor_world_xyz=tuple(anchor),
+                        surface_id=surface_id, normal_world=tuple(normal),
+                    )
+                commands[limb] = replace(foot, pole_hint_world_xyz=pole)
+            effective_planned = replace(effective_planned, **commands)
 
         wbc_targets = convert_planned_pose_to_wbc_targets(effective_planned)
         # [INTRODUCED 2026-11-30T00:34:12+08:00]
@@ -2548,33 +2602,16 @@ class KinematicBridgeExecutor:
         # Foot contact intent & locking
         for side, ft in [("L", planned.foot_L), ("R", planned.foot_R)]:
             limb_key = f"foot_{side}"
-            local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS.get(limb_key, (0.0, 0.015906, -0.068169))
-            p_foot = arm.pose.bones.get(f"foot.{side}")
+            local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
 
             if ft.is_locked:
-                # Query ground support at the evaluated foot sole XY (or planned XY if bone missing)
-                # [INTRODUCED 2026-11-28T21:59:56+08:00]
-                # TASK: 7C-4
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.locked_foot_surface
-                # PURPOSE: Query the real surface at the fixed world lock, separately from measured sole geometry.
-                # REASON: Preserve tangential drift diagnostics and reject fallback ground for dynamics.
-                if dynamics_enabled:
-                    lock = get_foot_support_state(arm, side)
-                    if not lock["is_locked"]:
-                        raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
-                    # [INTRODUCED 2026-11-30T16:28:34+08:00]
-                    # TASK: 7D-5
-                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                    # PURPOSE: Query support at the explicit physical contact point.
-                    # REASON: Measure the actual sole through ContactModel independently of the moving ankle.
-                    lock_position = ft.contact_anchor_world_xyz or lock["contact_world"]
-                    query_x, query_y = lock_position[0], lock_position[1]
-                elif p_foot is not None:
-                    foot_mat_world = arm.matrix_world @ p_foot.matrix
-                    sole_world_p = foot_mat_world @ Vector(local_anchor)
-                    query_x, query_y = sole_world_p.x, sole_world_p.y
-                else:
-                    query_x, query_y = ft.world_xyz[0], ft.world_xyz[1]
+                # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor._prepare_frame_result
+                # Query environment metadata at the commanded anchor. The evaluated sole is measured separately.
+                lock = get_foot_support_state(arm, side)
+                if not lock["is_locked"]:
+                    raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
+                lock_position = tuple(lock["contact_world"])
+                query_x, query_y = lock_position[:2]
 
                 query_res = self.environment.query_ground_support_at(query_x, query_y)
                 # [INTRODUCED 2026-11-28T22:19:49+08:00]
@@ -2612,8 +2649,11 @@ class KinematicBridgeExecutor:
                     if type(query_res.allows_regular_support) is not bool:
                         raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
                 real_surface = query_res.surface_id not in ("", "none", "default_ground")
-                if query_res.success and query_res.allows_regular_support and (real_surface or not dynamics_enabled):
-                    target_pos = query_res.contact_point_world
+                previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
+                same_surface = previous is None or query_res.surface_id == previous.surface_id
+                if (query_res.success and query_res.allows_regular_support and same_surface
+                        and (real_surface or not dynamics_enabled)):
+                    target_pos = lock_position
                     target_normal = query_res.surface_normal_world
                     surf_id = query_res.surface_id if query_res.surface_id not in ("none", "") else ft.surface_id
                     # [INTRODUCED 2026-11-30T14:58:43+08:00]
@@ -2666,11 +2706,12 @@ class KinematicBridgeExecutor:
                     err_reason = query_res.error_reason or (
                         f"NON_SUPPORT_SURFACE: surface '{query_res.surface_id}' does not allow regular support"
                         if not query_res.allows_regular_support
-                        else "No valid ground support surface intersected"
+                        else "Persistent foot support surface changed"
+                        if not same_surface else "No valid ground support surface intersected"
                     )
                     active_limb_targets[limb_key] = {
                         "surface_id": "none",
-                        "target_world": query_res.contact_point_world,
+                        "target_world": lock_position,
                         "normal_world": query_res.surface_normal_world,
                         "contact_type": ContactType.FREE,
                         "lifecycle": ContactLifecycle.BROKEN,
@@ -2983,17 +3024,6 @@ class KinematicBridgeExecutor:
 
                 old = previous_contacts[limb]
                 current = effective_contacts.get(limb)
-                # [INTRODUCED 2026-11-30T16:28:34+08:00]
-                # TASK: 7D-5
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                # PURPOSE: Distinguish explicit new support from maintenance of an existing anchor.
-                # REASON: Preserve the original geometry and identity check for persistent contacts.
-                requested = getattr(reference_planned, limb)
-                if (requested.contact_intent and requested.contact_anchor_world_xyz is not None
-                        and foot.contact_anchor_world_xyz is not None
-                        and math.dist(foot.contact_anchor_world_xyz, old.world_position) > 1e-5):
-                    continue
-
                 if (
                     current is None
                     or current.surface_id != old.surface_id
