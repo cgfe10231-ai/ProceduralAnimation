@@ -57,7 +57,7 @@ class ConstraintMode(Enum):
     """Mathematical constraint formulation applied to a joint."""
     BOX_EULER = "box_euler"           # Independent clamping along each allowed axis
     ELLIPTICAL_CONE = "elliptical_cone" # Compound 2D swing cone (X, Z) + axial twist (Y)
-    HINGE_1D = "hinge_1d"             # Strict 1-DOF hinge; disallowed minor axes clamped to slack
+    HINGE_1D = "hinge_1d"             # Primary hinge constraint; independent axes come from allowed_dofs
 
 
 @dataclass(frozen=True)
@@ -177,8 +177,8 @@ class JointLimitSpec:
     """
     joint_id: str
     bone_name: str
-    allowed_dofs: Tuple[str, ...]                   # Subset of ("X", "Y", "Z")
-    constraint_mode: ConstraintMode
+    allowed_dofs: Tuple[str, ...]                   # Independent anatomical axes; other axes are nominally zero.
+    constraint_mode: ConstraintMode                # Constraint formulation, independent of axis selection.
     min_deg: Tuple[float, float, float]             # (min_X, min_Y, min_Z) in degrees
     max_deg: Tuple[float, float, float]             # (max_X, max_Y, max_Z) in degrees
     compound_cone_max_deg: Optional[float] = None   # Elliptical/spherical swing cone limit in deg
@@ -239,17 +239,23 @@ class JointLimitSpec:
         coords_deg = (nx_deg, ny_deg, nz_deg)
         axes = ("X", "Y", "Z")
 
-        # 2. Check individual axis boundaries and allowed DOFs
+        # 2. Check independent-axis ROM and non-independent-axis measurement deviation
         for i, axis in enumerate(axes):
             val_deg = coords_deg[i]
             low_deg = self.min_deg[i]
             high_deg = self.max_deg[i]
 
-            # Disallowed DOF check: if axis is not allowed, angle outside tiny slack is flagged
+            # [INTRODUCED 2026-12-02T17:05:25+08:00]
+            # TASK: 全身统一架构收敛 / 3-4
+            # FUNCTION: JointLimitSpec.validate_euler_rad
+            # PURPOSE: Check the default model's non-independent axes against the existing measurement slack.
+            # REASON: Keep nominal zero separate from measured error while preserving legacy custom limits.
             if axis not in self.allowed_dofs:
-                slack = 2.0  # 2 degree slack for numerical/IK noise
+                slack = 2.0  # Existing measurement and execution deviation in degrees.
                 if abs(val_deg) > slack:
                     disallowed_dof_violations.append(f"{axis}({val_deg:+.1f}deg)")
+                if low_deg == high_deg == 0.0 and self is DEFAULT_HUMANOID_ROM_MODEL.get_spec(self.bone_name):
+                    continue
 
             if val_deg < low_deg - tolerance_deg:
                 excess = low_deg - val_deg
@@ -313,9 +319,13 @@ class JointLimitSpec:
         axes = ("X", "Y", "Z")
         vals_deg = [orig_x_deg, orig_y_deg, orig_z_deg]
 
-        # 2. Component-wise clamp to individual axis bounds (and 0 for disallowed DOFs if HINGE_1D)
+        # [INTRODUCED 2026-12-02T17:05:25+08:00]
+        # TASK: 全身统一架构收敛 / 3-4
+        # FUNCTION: JointLimitSpec.clamp_euler_rad
+        # PURPOSE: Project non-independent axes to their zero nominal value.
+        # REASON: Measurement slack and the constraint classification do not add mathematical pose coordinates.
         for i, axis in enumerate(axes):
-            if axis not in self.allowed_dofs and self.constraint_mode == ConstraintMode.HINGE_1D:
+            if axis not in self.allowed_dofs:
                 vals_deg[i] = 0.0
             else:
                 vals_deg[i] = max(self.min_deg[i], min(self.max_deg[i], vals_deg[i]))
@@ -669,7 +679,7 @@ def extract_evaluated_bone_rotation_rad(pose_bone: bpy.types.PoseBone) -> Tuple[
 # - Pelvis & Root are base floating frames (not anatomical human joints), therefore excluded from ROM joint checks.
 # - Multi-vertebra spine is modeled as a single effective joint (`spine`) with aggregate lumbar+thoracic flexibility.
 # - Shoulder complex is divided into clavicular scapulothoracic elevation (`shoulder.L/R`) and glenohumeral 3-DOF (`upper_arm.L/R`).
-# - Elbow and knee are modeled as primary 1-DOF hinges with tiny physiological slack on minor axes.
+# - Elbows and knees use a primary hinge constraint. Non-independent axes have a zero nominal angle.
 # - Left/right abduction has opposite local Z signs in the parallel upper-arm and thigh rest frames.
 
 def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
@@ -783,15 +793,20 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             # forearm.L: Y=(0,0,-1) down, X=(1,0,0) right, Z=(0,1,0) forward
             # X: Straight (0 deg) to elbow flexion (+145 deg)
             # Y: Forearm pronation/supination (+/-85 deg)
-            # Z: Varus/valgus carry angle slack (+/-3 deg)
+            # Z: Non-independent axis with a zero nominal angle
             # [INTRODUCED 2026-12-02T16:12:12+08:00]
             # TASK: 全身统一架构收敛 / 3-2
             # FUNCTION: _build_default_humanoid_rom_joints
             # PURPOSE: Set the forearm.L X interval to the existing anatomy and actuator intersection.
             # REASON: Keep neutral extension and the existing flexion direction.
-            min_deg=(0.0, -85.0, -3.0),
-            max_deg=(145.0, 85.0, 3.0),
-            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Carry slack",
+            # [INTRODUCED 2026-12-02T17:05:25+08:00]
+            # TASK: 全身统一架构收敛 / 3-4
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Use zero nominal bounds for forearm.L's non-independent axes.
+            # REASON: Execution and measurement slack are separate from anatomical rotation coordinates.
+            min_deg=(0.0, -85.0, 0.0),
+            max_deg=(145.0, 85.0, 0.0),
+            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Non-independent, nominal zero",
             source="Morrey et al. (1985); Kapandji Vol 1 p. 78",
             engineering_notes="Elbow hinge with radioulnar axial pronation/supination.",
         ),
@@ -864,9 +879,14 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             # FUNCTION: _build_default_humanoid_rom_joints
             # PURPOSE: Set the forearm.R X interval to the existing anatomy and actuator intersection.
             # REASON: Keep neutral extension and the existing flexion direction.
-            min_deg=(0.0, -85.0, -3.0),
-            max_deg=(145.0, 85.0, 3.0),
-            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Carry slack",
+            # [INTRODUCED 2026-12-02T17:05:25+08:00]
+            # TASK: 全身统一架构收敛 / 3-4
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Use zero nominal bounds for forearm.R's non-independent axes.
+            # REASON: Execution and measurement slack are separate from anatomical rotation coordinates.
+            min_deg=(0.0, -85.0, 0.0),
+            max_deg=(145.0, 85.0, 0.0),
+            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Non-independent, nominal zero",
             source="Morrey et al. (1985); Kapandji Vol 1 p. 78",
             engineering_notes="Mirrored right elbow hinge.",
         ),
@@ -914,16 +934,20 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             constraint_mode=ConstraintMode.HINGE_1D,
             # shin.L: Y=(0,0,-1) down, X=(1,0,0) right, Z=(0,1,0) forward
             # X: Knee flexion backward (-145 deg) to straight (0 deg)
-            # Y: Tibial axial rotation slack (+/-8 deg)
-            # Z: Varus/valgus carry slack (+/-3 deg)
+            # Y and Z: Non-independent axes with zero nominal angles
             # [INTRODUCED 2026-12-02T16:12:12+08:00]
             # TASK: 全身统一架构收敛 / 3-2
             # FUNCTION: _build_default_humanoid_rom_joints
             # PURPOSE: Set the shin.L X interval to the existing anatomy and actuator intersection.
             # REASON: Keep neutral extension and the existing flexion direction.
-            min_deg=(-145.0, -8.0, -3.0),
-            max_deg=(0.0, 8.0, 3.0),
-            local_axis_description="X=Knee flexion (-145 to 0 deg), Y=Tibial twist slack, Z=Varus slack",
+            # [INTRODUCED 2026-12-02T17:05:25+08:00]
+            # TASK: 全身统一架构收敛 / 3-4
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Use zero nominal bounds for shin.L's non-independent axes.
+            # REASON: Execution and measurement slack are separate from anatomical rotation coordinates.
+            min_deg=(-145.0, 0.0, 0.0),
+            max_deg=(0.0, 0.0, 0.0),
+            local_axis_description="X=Knee flexion (-145 to 0 deg), Y and Z=Non-independent, nominal zero",
             source="Kapandji Vol 2 p. 76; Winter (2009)",
             engineering_notes="Tibiofemoral knee hinge with neutral extension at zero.",
         ),
@@ -977,9 +1001,14 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             # FUNCTION: _build_default_humanoid_rom_joints
             # PURPOSE: Set the shin.R X interval to the existing anatomy and actuator intersection.
             # REASON: Keep neutral extension and the existing flexion direction.
-            min_deg=(-145.0, -8.0, -3.0),
-            max_deg=(0.0, 8.0, 3.0),
-            local_axis_description="X=Knee flexion (-145 to 0 deg), Y=Tibial twist slack, Z=Varus slack",
+            # [INTRODUCED 2026-12-02T17:05:25+08:00]
+            # TASK: 全身统一架构收敛 / 3-4
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Use zero nominal bounds for shin.R's non-independent axes.
+            # REASON: Execution and measurement slack are separate from anatomical rotation coordinates.
+            min_deg=(-145.0, 0.0, 0.0),
+            max_deg=(0.0, 0.0, 0.0),
+            local_axis_description="X=Knee flexion (-145 to 0 deg), Y and Z=Non-independent, nominal zero",
             source="Kapandji Vol 2 p. 76; Winter (2009)",
             engineering_notes="Mirrored right tibiofemoral knee hinge with neutral extension at zero.",
         ),
