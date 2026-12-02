@@ -6,7 +6,7 @@
 > 7D-5继续保持FROZEN。
 >
 > 冻结分支：task/7d-5。
-> 冻结 HEAD：d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。
+> 冻结 HEAD：ef03474471d9842d1104f5be36372a3dfa71e245。
 >
 > 第一项（初始化与连续帧统一求解生命周期）：STATICALLY REVIEWED — OWNER ACCEPTED。
 > 接受基线：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
@@ -17,7 +17,7 @@
 > 手部位置意图通过 PlannedHandTarget.world_xyz 表达。None 保留原生执行请求且省略位置残差，世界原点可作为真实目标。八处历史占位仅同步该坐标字段。
 > 四肢接触在协调前解析。新接触与持续接触共用当前环境查询和几何确认。持续接触按已提交锚点查询，确认表面身份及 1e-5 米锚点一致性后保留接触身份、局部接触点和固定世界锚点。环境失效沿 ARTICULATED_LOCK_CONFLICT 传播，已解除接触移出本帧构型约束。执行后以实际骨骼变换和本帧确认的环境几何验证，再提交状态。
 > 保留连续实际执行模式与请求或已提交配置不一致的熔断，并拒绝未建模的混合影响。有限构型编码与解码、未定义的接触方向合同及区间接触力转换仍按后续节点边界处理。
-> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-5 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
+> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-6 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
 > 双膝 shin.L、shin.R 的局部 X 为 [-145°, 0°]，双肘 forearm.L、forearm.R 为 [0°, 145°]。Leg IK 从默认 JointModel 读取膝关节上下界，Arm IK 通过 wiring 向 Layer 4 传入同一默认模型并读取肘关节上下界。
 > 删除原生膝肘独立数值及 Bridge 的膝关节正 X 附加限制。Bridge 使用解剖范围与实测执行器范围的交集进行初始化投影和候选验证。完整自定义 JointModel 的跨模块传递仍归 3-9。
 > 3-3 统一从实际 Armature 静止两骨几何和 JointModel X 轴上下界计算四肢径向可达区间。有原生 X 限制时先取交集。以合法区间中绝对角度最远、最近的点代入 d(θ) = hypot(a − b, 2√(ab) cos(θ/2))，分别得到最小、最大距离。
@@ -25,6 +25,9 @@
 > 支撑近边界诊断使用派生最大距离加原有 0.015 米漂移容差，几何域仍由两骨与关节范围决定。固定距离常量保留供历史接口兼容。默认骨架理论区间为下肢约 [0.2473, 0.8200] 米，上肢约 [0.1727, 0.5600] 米。这些数值是数学推导参考。
 > 3-4 以 JointLimitSpec.allowed_dofs 定义独立解剖轴。constraint_mode 描述约束类型，原生轴锁描述执行能力。双肘保留 X、Y，Z 名义上下界为零。双膝保留 X，Y、Z 名义上下界为零。
 > 非独立轴的名义上下界均为零时，验证使用现有 2.0° 实测偏差松弛。任一上下界非零时，还保留原有上下界检查。相同规范值产生相同验证结果。数学投影按 allowed_dofs 将非独立轴归零，实际采样角度仍原样进入验证。
+> 3-5 将现有 ROM 数值精度统一定义于 joint_limits.py。ROM_CANDIDATE_TOLERANCE_RAD 为 1e-7 弧度，ROM_MEASUREMENT_TOLERANCE_DEG 为 0.01 度，ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG 为 2.0 度。
+> Bridge 迭代候选的原始 Euler 坐标边界检查使用统一候选精度，迭代候选与最终候选的 ROM 验证均通过 math.degrees 转换并显式传递该精度。WBC 对实际求解构型显式使用普通测量精度，非独立轴保留既有测量松弛。候选与实际构型共用人体解剖定义，测量松弛不构成新增解剖自由度。
+> 解剖上下界、原生执行域交集、可达性、接触、末端跟踪、动力学及其他求解精度保持不变。3-5 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第四至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -42,7 +45,7 @@
 
 ### 第三项当前进度
 
-第三项已完成范围审计并获批划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-5 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。具体问题见 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记)。
+第三项已完成范围审计并获批划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-6 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。具体问题见 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记)。
 
 ## 最新 A/B 实验证据
 

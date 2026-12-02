@@ -25,6 +25,11 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 
+ROM_CANDIDATE_TOLERANCE_RAD = 1e-7
+ROM_MEASUREMENT_TOLERANCE_DEG = 0.01
+ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG = 2.0
+
+
 # =============================================================================
 # Mathematical Helpers
 # =============================================================================
@@ -221,7 +226,7 @@ class JointLimitSpec:
         rx_rad: float,
         ry_rad: float,
         rz_rad: float,
-        tolerance_deg: float = 0.01,
+        tolerance_deg: float = ROM_MEASUREMENT_TOLERANCE_DEG,
     ) -> Optional[JointViolation]:
         """Validate a 3D Euler rotation in radians against this joint's ROM limits."""
         # 1. Normalize angles to (-pi, pi] to protect against Euler wrap-around
@@ -251,8 +256,7 @@ class JointLimitSpec:
             # PURPOSE: Apply measurement slack to non-independent axes with zero nominal bounds.
             # REASON: Preserve the existing axis bounds check when either bound is nonzero.
             if axis not in self.allowed_dofs:
-                slack = 2.0  # Existing measurement and execution deviation in degrees.
-                if abs(val_deg) > slack:
+                if abs(val_deg) > ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG:
                     disallowed_dof_violations.append(f"{axis}({val_deg:+.1f}deg)")
                 if low_deg == high_deg == 0.0:
                     continue
@@ -456,7 +460,7 @@ class JointModel:
         self,
         rotations_dict: Mapping[str, Tuple[float, float, float]],
         in_degrees: bool = True,
-        tolerance_deg: float = 0.01,
+        tolerance_deg: float = ROM_MEASUREMENT_TOLERANCE_DEG,
     ) -> JointValidationResult:
         """Validate a dictionary of bone rotations against this JointModel.
 
@@ -547,7 +551,7 @@ class JointModel:
         self,
         armature_obj: Optional[bpy.types.Object] = None,
         use_evaluated_ik: bool = False,
-        tolerance_deg: float = 0.01,
+        tolerance_deg: float = ROM_MEASUREMENT_TOLERANCE_DEG,
     ) -> JointValidationResult:
         """Validate the current pose of a CharacterArmature in Blender.
 

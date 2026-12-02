@@ -85,7 +85,12 @@ from src.motion.framework import (
     WORLD_UP_AXIS,
     forward_unit_vector_from_yaw,
 )
-from src.motion.joint_limits import JointModel, compute_two_bone_reach_bounds, normalize_angle_rad
+from src.motion.joint_limits import (
+    ROM_CANDIDATE_TOLERANCE_RAD,
+    JointModel,
+    compute_two_bone_reach_bounds,
+    normalize_angle_rad,
+)
 from src.motion.rigid_link import BodyMassDistribution
 from src.motion.whole_body_controller import (
     EndEffectorTarget,
@@ -1442,10 +1447,16 @@ def coordinate_articulated_planned_pose(
                 if initial:
                     euler = list(spec.clamp_euler_rad(*euler)[0])
                     euler[0] = min(upper, max(lower, euler[0]))
-                if (not lower - 1e-7 <= euler[0] <= upper + 1e-7
-                        or any(value < low - 1e-7 or value > high + 1e-7
-                               for value, low, high in zip(euler[1:], spec.min_rad[1:], spec.max_rad[1:]))
-                        or spec.validate_euler_rad(*euler, tolerance_deg=math.degrees(1e-7)) is not None):
+                if (
+                    not lower - ROM_CANDIDATE_TOLERANCE_RAD <= euler[0] <= upper + ROM_CANDIDATE_TOLERANCE_RAD
+                    or any(
+                        value < low - ROM_CANDIDATE_TOLERANCE_RAD or value > high + ROM_CANDIDATE_TOLERANCE_RAD
+                        for value, low, high in zip(euler[1:], spec.min_rad[1:], spec.max_rad[1:])
+                    )
+                    or spec.validate_euler_rad(
+                        *euler, tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD)
+                    ) is not None
+                ):
                     return None
             eulers[bone] = tuple(euler)
             translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
@@ -1748,7 +1759,11 @@ def coordinate_articulated_planned_pose(
     if failures:
         raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
     termination = "finite_constraints_satisfied"
-    validation = joint_model.validate_rotations({bone: values for bone, values in eulers.items() if bone != "pelvis"}, in_degrees=False)
+    validation = joint_model.validate_rotations(
+        {bone: values for bone, values in eulers.items() if bone != "pelvis"},
+        in_degrees=False,
+        tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD),
+    )
     if not validation.is_valid:
         raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
     root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat

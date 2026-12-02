@@ -27,6 +27,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 from src.config import PipelineConfig
 from src.motion.joint_limits import (
     DEFAULT_HUMANOID_ROM_MODEL,
+    ROM_MEASUREMENT_TOLERANCE_DEG,
     JointClampResult,
     JointModel,
     JointValidationResult,
@@ -908,7 +909,11 @@ class WholeBodyController:
         # FUNCTION: WholeBodyController._execute_frame_dispatch.post_rom_feedback_pipeline
         # PURPOSE: Validate anatomical ROM and apply optional clamping before unified limb feedback and CoM measurement so all pose telemetry reflects one solved final frame.
         # REASON: TASK 12-A BUG-01
-        rom_validation = self.joint_model.validate_armature_pose(arm, use_evaluated_ik=True)
+        rom_validation = self.joint_model.validate_armature_pose(
+            arm,
+            use_evaluated_ik=True,
+            tolerance_deg=ROM_MEASUREMENT_TOLERANCE_DEG,
+        )
         if not rom_validation.is_valid:
             for b_name, viol in rom_validation.violations.items():
                 unmet_constraints.append(
