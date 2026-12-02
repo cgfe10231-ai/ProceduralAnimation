@@ -29,10 +29,7 @@ from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     _resolve_armature,
-    reset_leg_ik,
-    setup_leg_ik,
 )
-from src.rig.pose import reset_pose
 
 
 def compute_forward_swing_point(
@@ -103,6 +100,7 @@ def generate_forward_walk(
     armature_obj: Optional[bpy.types.Object] = None,
 ) -> dict:
     """Generate and keyframe 3 continuous forward walk cycles (144 frames @ 24 FPS)."""
+    from src.motion.framework import create_initial_motion_state
     from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget
 
     arm = _resolve_armature(armature_obj)
@@ -122,11 +120,28 @@ def generate_forward_walk(
     scene.frame_end = total_frames
 
     start_x, start_y, start_z = character_start_location(config)
-    reset_pose(arm)
-    setup_leg_ik(arm)
-    reset_leg_ik(arm)
+
+    # [UPDATED 2026-12-02T22:36:16+08:00]
+    # TASK: 全身统一架构收敛 / 4-3
+    # FUNCTION: generate_forward_walk
+    # PURPOSE: Use the shared sequence initialization.
+    # REASON: Keep pose and native IK initialization in WBC.
+    sequence_initial_state = create_initial_motion_state(
+        config,
+        start_frame=1,
+        position=(start_x, start_y, start_z),
+    ).clone_with(
+        root_orientation_quat_world=(1.0, 0.0, 0.0, 0.0),
+    )
+
     _clear_existing_animation_data(arm)
-    executor = KinematicBridgeExecutor(armature_obj=arm, root_obj=root_obj, default_fps=config.fps)
+
+    executor = KinematicBridgeExecutor(
+        armature_obj=arm,
+        root_obj=root_obj,
+        default_fps=config.fps,
+        sequence_initial_state=sequence_initial_state,
+    )
 
     frame_records: List[dict] = []
     unreachable_events: List[dict] = []
@@ -185,8 +200,17 @@ def generate_forward_walk(
         result = executor.execute_frame(planned)
         if not result.success:
             raise RuntimeError(f"Forward walk failed at frame {frame}: {result.unmet_constraints!r}")
-        state_l = get_foot_support_state(arm, "L")
-        state_r = get_foot_support_state(arm, "R")
+        # [UPDATED 2026-12-02T22:36:16+08:00]
+        # TASK: 全身统一架构收敛 / 4-3
+        # FUNCTION: generate_forward_walk
+        # PURPOSE: Use the executor's joint model for both foot support queries.
+        # REASON: Match the anatomy used to execute the frame.
+        state_l = get_foot_support_state(
+            arm, "L", joint_model=executor.controller.joint_model,
+        )
+        state_r = get_foot_support_state(
+            arm, "R", joint_model=executor.controller.joint_model,
+        )
 
         if not state_l["is_reachable"] or not state_l["strictly_in_reach"]:
             unreachable_events.append({
