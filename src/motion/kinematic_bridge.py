@@ -149,8 +149,13 @@ class PlannedFootTarget:
 
 @dataclass
 class PlannedHandTarget:
-    """Kinematic target for a single hand at a discrete time step."""
-    world_xyz: Tuple[float, float, float]
+    """Hand motion intent and native execution request for one frame."""
+    # [INTRODUCED 2026-12-02T15:04:40+08:00]
+    # TASK: 全身统一架构收敛 / 第二项收尾
+    # FUNCTION: PlannedHandTarget
+    # PURPOSE: Allow an explicit request with no endpoint position.
+    # REASON: Any finite coordinate, including the world origin, remains genuine position intent.
+    world_xyz: Optional[Tuple[float, float, float]]
     rotation_deg: Optional[Tuple[float, float, float]] = None
     # [INTRODUCED 2026-12-02T14:50:51+08:00]
     # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
@@ -286,7 +291,14 @@ def convert_planned_pose_to_wbc_targets(
 
     # Each path supplies world-space commands by the time it reaches WBC.
     for side, hand in (("L", planned.hand_L), ("R", planned.hand_R)):
-        if hand is not None and hand.enabled:
+        # [INTRODUCED 2026-12-02T15:04:40+08:00]
+        # TASK: 全身统一架构收敛 / 第二项收尾
+        # FUNCTION: convert_planned_pose_to_wbc_targets
+        # PURPOSE: Validate position before emitting an active native hand command.
+        # REASON: A request with no positional intent must not pass an absent vector to WBC.
+        if hand is not None and hand.enabled and (hand.world_xyz is not None or hand.weight != 0.0):
+            if hand.world_xyz is None:
+                raise ValueError(f"ARTICULATED_INFEASIBLE: hand_{side} active IK requires a position target")
             targets.set_hand(
                 side,
                 hand.world_xyz,
@@ -1140,6 +1152,15 @@ def coordinate_articulated_planned_pose(
             and actual_mode != committed_actuator_pose.joint_control_modes[hinge]
         ):
             raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} control mode transition")
+        # [INTRODUCED 2026-12-02T15:04:40+08:00]
+        # TASK: 全身统一架构收敛 / 第二项收尾
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Keep actuator admission independent of optional spatial intent.
+        # REASON: An explicit active IK request or contact intent still needs an authored position.
+        if target is not None and target.world_xyz is None and (
+            wants_native or target.is_locked or target.contact_intent
+        ):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} IK or contact requires a position target")
         if wants_native:
             chains[limb] = (upper, hinge, endpoint)
 
@@ -1181,8 +1202,14 @@ def coordinate_articulated_planned_pose(
             raise ValueError(f"ARTICULATED_INFEASIBLE: unknown FK bone {bone}")
         spatial_inputs[f"FK {bone}"] = (values, 3)
     for limb, target in targets.items():
+        # [INTRODUCED 2026-12-02T15:04:40+08:00]
+        # TASK: 全身统一架构收敛 / 第二项收尾
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Validate positions only when supplied and retain independent direction inputs.
+        # REASON: Absent position intent neither constrains the endpoint nor disables rotation or Pole intent.
         if target is not None:
-            spatial_inputs[limb] = (target.world_xyz, 3)
+            if target.world_xyz is not None or limb.startswith("foot"):
+                spatial_inputs[limb] = (target.world_xyz, 3)
             if target.rotation_deg is not None:
                 spatial_inputs[f"{limb} rotation"] = (target.rotation_deg, 3)
             if target.pole_hint_world_xyz is not None:
@@ -1345,7 +1372,12 @@ def coordinate_articulated_planned_pose(
         specs.extend((("com_displacement", 1e-6, 1.0), ("angular_momentum_integral", 1e-5, inertia_scale)))
     specs.extend((f"{hinge}_native_axis", 1e-7, 1.0) for hinge in native_hinges)
     for limb, target in targets.items():
-        if limb in anchor_targets or target is not None:
+        # [INTRODUCED 2026-12-02T15:04:40+08:00]
+        # TASK: 全身统一架构收敛 / 第二项收尾
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Allocate a position residual only for an actual anchor or position intent.
+        # REASON: A pose-only actuator request keeps its anatomical degrees of freedom.
+        if limb in anchor_targets or (target is not None and target.world_xyz is not None):
             specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
         if target is not None and target.rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
             specs.append((f"{limb}_rotation", 1e-5, 1.0))
@@ -1472,9 +1504,14 @@ def coordinate_articulated_planned_pose(
             if limb in anchor_targets:
                 anchor, offset = anchor_targets[limb]
                 residual.append(tuple(matrices[endpoint] @ offset - anchor))
-                if target is not None:
+                # [INTRODUCED 2026-12-02T15:04:40+08:00]
+                # TASK: 全身统一架构收敛 / 第二项收尾
+                # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+                # PURPOSE: Evaluate only declared position targets and keep direction residuals independent.
+                # REASON: Match the residual rows without passing an absent target to Vector.
+                if target is not None and target.world_xyz is not None:
                     anchored_preference.extend(Vector(target.world_xyz) - ankle)
-            else:
+            elif target is not None and target.world_xyz is not None:
                 goal = Vector(target.world_xyz)
                 if is_hand and target.position_space == "ROOT_LOCAL":
                     goal = Vector(root_position) + orientation @ (q_plan.conjugated() @ (goal - Vector(plan_root)))
@@ -2187,6 +2224,13 @@ class KinematicBridgeExecutor:
                 }
                 continue
 
+            # [INTRODUCED 2026-12-02T15:04:40+08:00]
+            # TASK: 全身统一架构收敛 / 第二项收尾
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Resolve new and persistent contacts with the same current environment query.
+            # REASON: Persistent support must still match the committed surface and fixed world anchor.
+            if not is_foot and target.world_xyz is None:
+                raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} contact requires a position target")
             previous = committed_contacts.get(limb)
             if previous is not None:
                 if is_foot:
@@ -2198,50 +2242,41 @@ class KinematicBridgeExecutor:
                         raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no matching physical lock")
                 elif target.surface_id is not None and target.surface_id != previous.surface_id:
                     raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established surface changed")
-                active_limb_targets[limb] = {
-                    "surface_id": previous.surface_id,
-                    "target_world": previous.world_position,
-                    "normal_world": previous.world_normal,
-                    "contact_type": previous.contact_type,
-                    "lifecycle": previous.lifecycle,
-                    "local_anchor": previous.body_local_anchor,
-                    "allows_regular_support": previous.metadata.get("allows_regular_support", False),
-                    "friction_static": previous.friction_coeff_static,
-                    "friction_dynamic": previous.friction_coeff_dynamic,
-                }
-                if is_foot:
-                    support_targets[limb] = replace(target, contact_anchor_world_xyz=previous.world_position)
-                continue
-
-            if is_foot:
+                point = previous.world_position
+                local_anchor = previous.body_local_anchor
+            elif is_foot:
                 point = target.contact_anchor_world_xyz
                 if point is None:
                     point = target.contact_anchor_reference_world_xyz or target.world_xyz
-                query = self.environment.query_ground_support_at(point[0], point[1])
             else:
                 if target.position_space != "WORLD" or target.rotation_deg is None:
                     raise ValueError(f"{limb} contact requires a world target and a palm reference rotation")
                 rotation = Euler(tuple(math.radians(a) for a in target.rotation_deg), "XYZ").to_quaternion()
                 point = tuple(Vector(target.world_xyz) + rotation @ Vector(local_anchor))
+
+            if is_foot:
+                query = self.environment.query_ground_support_at(point[0], point[1])
+            else:
                 query = self.environment.query_surface_at_point(point, max_distance=0.015)
 
+            query_label = f"ARTICULATED_LOCK_CONFLICT: {limb}" if previous is not None else limb
             if query.success:
                 for field in ("contact_point_world", "surface_normal_world"):
                     vector = getattr(query, field)
                     if (not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray))
                             or len(vector) != 3 or any(isinstance(value, bool) or not isinstance(value, Real)
                                                        or not math.isfinite(value) for value in vector)):
-                        raise ValueError(f"{limb} environment {field} requires three finite numbers")
+                        raise ValueError(f"{query_label} environment {field} requires three finite numbers")
                 if abs(math.hypot(*query.surface_normal_world) - 1.0) > 1e-6:
-                    raise ValueError(f"{limb} environment surface_normal_world must be unit length")
+                    raise ValueError(f"{query_label} environment surface_normal_world must be unit length")
                 distance = query.signed_distance
                 if isinstance(distance, bool) or not isinstance(distance, Real) or not math.isfinite(distance):
-                    raise ValueError(f"{limb} environment signed_distance must be finite")
+                    raise ValueError(f"{query_label} environment signed_distance must be finite")
                 identity = query.surface_id
                 if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
-                    raise ValueError(f"{limb} environment surface_id must identify a surface")
+                    raise ValueError(f"{query_label} environment surface_id must identify a surface")
                 if type(query.allows_regular_support) is not bool:
-                    raise ValueError(f"{limb} environment allows_regular_support must be a bool")
+                    raise ValueError(f"{query_label} environment allows_regular_support must be a bool")
 
             resolved = query.success and (
                 query.surface_id != "default_ground" or query.source_type in ("default", "analytical")
@@ -2251,10 +2286,17 @@ class KinematicBridgeExecutor:
                     and abs(query.signed_distance) <= 0.015 and math.dist(point, query.contact_point_world) <= 0.015
                 )
             )
-            if target.is_locked and not resolved:
+            if previous is not None:
+                if not resolved or query.surface_id != previous.surface_id:
+                    reason = query.error_reason or "committed surface is no longer valid"
+                    raise ValueError(f"{query_label} {reason}")
+                if not math.dist(query.contact_point_world, previous.world_position) <= 1e-5:
+                    raise ValueError(f"{query_label} committed world anchor no longer matches the surface")
+            elif target.is_locked and not resolved:
                 reason = query.error_reason or "no valid environment support"
                 raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} {reason}")
-            contact_type = target.contact_type
+
+            contact_type = previous.contact_type if previous is not None else target.contact_type
             if not is_foot and contact_type == ContactType.FREE:
                 contact_type = ContactType.UNILATERAL
             if not resolved:
@@ -2268,13 +2310,24 @@ class KinematicBridgeExecutor:
                 }
                 continue
 
-            friction_s = 0.0 if whitebox_friction else query.friction_coeff
-            if use_environment_friction and (
-                isinstance(friction_s, bool) or not isinstance(friction_s, Real)
-                or not math.isfinite(friction_s) or friction_s < 0.0
-            ):
-                raise ValueError(f"{limb} environment friction_coeff must be finite and non-negative")
-            friction_d = max(0.0, friction_s - 0.10)
+            # [INTRODUCED 2026-12-02T15:04:40+08:00]
+            # TASK: 全身统一架构收敛 / 第二项收尾
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Keep the fixed anchor, identity and committed friction after reconfirming the surface.
+            # REASON: Publish fresh surface geometry through the existing frame contact data.
+            if previous is not None:
+                anchor = previous.world_position
+                friction_s = previous.friction_coeff_static
+                friction_d = previous.friction_coeff_dynamic
+            else:
+                anchor = query.contact_point_world
+                friction_s = 0.0 if whitebox_friction else query.friction_coeff
+                if use_environment_friction and (
+                    isinstance(friction_s, bool) or not isinstance(friction_s, Real)
+                    or not math.isfinite(friction_s) or friction_s < 0.0
+                ):
+                    raise ValueError(f"{limb} environment friction_coeff must be finite and non-negative")
+                friction_d = max(0.0, friction_s - 0.10)
             surface_index = next((i for i, surface in enumerate(surfaces) if surface.surface_id == query.surface_id), None)
             if surface_index is None:
                 surfaces.append(EnvironmentalSurface(
@@ -2288,17 +2341,19 @@ class KinematicBridgeExecutor:
                 )
             active_limb_targets[limb] = {
                 "surface_id": query.surface_id,
-                "target_world": query.contact_point_world,
+                "target_world": anchor,
                 "normal_world": query.surface_normal_world,
                 "contact_type": contact_type,
-                "lifecycle": ContactLifecycle.CANDIDATE,
+                "lifecycle": previous.lifecycle if previous is not None else ContactLifecycle.CANDIDATE,
                 "local_anchor": local_anchor,
                 "allows_regular_support": query.allows_regular_support,
                 "friction_static": friction_s,
                 "friction_dynamic": friction_d,
             }
+            if previous is not None:
+                active_limb_targets[limb]["contact_id"] = previous.contact_id
             if is_foot:
-                support_targets[limb] = replace(target, contact_anchor_world_xyz=query.contact_point_world)
+                support_targets[limb] = replace(target, contact_anchor_world_xyz=anchor)
 
         effective_planned = replace(planned, **support_targets)
 
@@ -2737,8 +2792,16 @@ class KinematicBridgeExecutor:
 
         multi_contact.frame = frame
         multi_contact.time_sec = time_sec_f
+        # [INTRODUCED 2026-12-02T15:04:40+08:00]
+        # TASK: 全身统一架构收敛 / 第二项收尾
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Retain the committed contact identity in the actual record.
+        # REASON: The frame's confirmed geometry still undergoes the existing measured compliance check.
         for limb, record in multi_contact.contacts.items():
-            record.metadata["allows_regular_support"] = active_limb_targets[limb].get("allows_regular_support", False)
+            contact = active_limb_targets[limb]
+            if "contact_id" in contact:
+                record.contact_id = contact["contact_id"]
+            record.metadata["allows_regular_support"] = contact.get("allows_regular_support", False)
 
         # Contact Geometric Compliance Checking
         contact_geom_errors: Dict[str, GeometricConstraintResult] = {}
