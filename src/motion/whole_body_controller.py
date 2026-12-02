@@ -1182,7 +1182,12 @@ class WholeBodyController:
         )
 
     def reset_all_controls(self) -> None:
-        """Reset all IK targets, influences, and pose bones back to neutral rest state."""
+        """Explicitly reset native IK controls and pose bones to their neutral state.
+
+        This operation resets the physical rig controls, not Bridge sequence history.
+        It is not part of continuous action transitions or normal sequence completion,
+        and does not replace the existing new-sequence initialization contract.
+        """
         reset_arm_ik(self.armature_obj)
         reset_leg_ik(self.armature_obj)
         reset_pose(self.armature_obj)

@@ -2065,7 +2065,15 @@ class KinematicBridgeExecutor:
         self._reference_bootstrap_frame: Optional[int] = None
 
     def reset(self) -> None:
-        """Reset internal sequential state tracker and differential kinematics cache."""
+        """Explicitly discard sequence history without resetting the physical rig.
+
+        Clear committed frame, time, contact, reference and source history together
+        with the existing tracker cache. The scene, controller configuration and
+        animation data remain unchanged.
+
+        This is not an action-transition or normal sequence-completion operation.
+        An existing recovery requirement remains in force after this reset.
+        """
         self._last_time_sec = None
         self._last_frame = None
         self.last_multi_contact = None

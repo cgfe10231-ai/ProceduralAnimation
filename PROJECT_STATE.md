@@ -51,7 +51,7 @@
 > 第四项不重新实现已有动作数学，不修改步态公式、人体解剖参数、全身协调数学、接触物理及动力学模型，不新增控制器或第二条生产执行路径。
 > 五种正式动作已经接入 Bridge 统一执行链，4-1 删除动作内部独立创建执行器的备用路径，4-2 收敛正式序列初始化职责，4-3 将三个历史步行生成器接入同一序列初始化合同。
 > 第四项范围审计已覆盖主要生产动作及执行器调用链，尚未穷尽全部外部场景入口及自定义 MotionAction 实现。未确认实际生产调用的接口不直接登记为已证实的生产缺陷。
-> 4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 618a0b0bdcd8552e4b1e5f888c3354302c2722cd。4-3 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-4 至 4-5 为 AUDITED — NOT IMPLEMENTED。
+> 4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 618a0b0bdcd8552e4b1e5f888c3354302c2722cd。4-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 6bf23302f8c2ff69d631b58f60fb0c3a23bdcf33。4-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-5 为 AUDITED — NOT IMPLEMENTED。
 > 4-1 保留 MotionPlanner 现有共享执行器创建入口及 MotionRuntimeContext 的传递合同，删除五种正式动作内部的备用执行器创建逻辑。实际动作执行直接绑定上游提供的 execute_frame 接口，不创建或替换执行器。纯数据规划保留无执行器的上下文兼容能力。
 > 4-1 不改变序列初始化、历史生成器、连续动作衔接、动画资源生命周期或现有动作数学。
 > 历史无执行器直接运行动作的测试合同留待统一测试审计阶段处理。
@@ -64,7 +64,13 @@
 > 删除三个历史生成器内部的 reset_pose、setup_leg_ik 和 reset_leg_ik 重复初始化调用。每个独立序列仅创建一个 Bridge，逐帧执行仍沿原有统一执行入口。
 > 三个历史生成器的六处足部实际反馈读取显式使用当前执行器的权威 JointModel，不修改反馈结构或可达性数学。原地行走的额外循环闭合帧及历史返回记录范围保持不变。
 > 保留原有前置动画清理接口及调用方，不复制上肢动画清理代码，不修改历史原型、场景入口、连续动作衔接及动画资源生命周期。历史动作数学与当前协调合同的运行兼容性留待统一测试审计。
-> 4-3 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
+> 4-3 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 4-4 将 MotionPlanner 中上一动作结束状态与下一动作入口调度数据分离。下一动作入口继承既有状态，仅沿原有时间公式调整目标起始帧号及时间，不将该调度数据登记为新的实际测量或提交状态。
+> 通过全部既有结果合同检查后，统一使用最后一个轨迹状态作为 ActionExecutionResult.final_state、后续动作状态来源及正常序列最终状态。不新增检查门禁，不重新计算人体状态。
+> 同一序列继续复用现有 Bridge、WBC、Tracker 及 MotionRuntimeContext。动作衔接与正常序列结束不执行初始化或重置，不自动改变实际姿态、速度、接触及跨帧历史。
+> 明确 Bridge.reset 仅清除序列历史，WBC.reset_all_controls 仅执行显式控制器复位。两者现有函数体及恢复合同保持不变，历史重置不得解除既有重新初始化要求。
+> 4-4 不修改动作数学、首帧求解、初始化实现、逻辑帧提交边界及动画资源生命周期。
+> 4-4 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第五至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -94,7 +100,7 @@
 - 4-4 连续动作衔接与结束生命周期。
 - 4-5 动画资源生命周期收敛。
 
-4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 618a0b0bdcd8552e4b1e5f888c3354302c2722cd。4-3 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-4 至 4-5 为 AUDITED — NOT IMPLEMENTED。具体范围及源码位置见 [第四项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第四项动作模块及执行器生命周期权威问题登记)。
+4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 618a0b0bdcd8552e4b1e5f888c3354302c2722cd。4-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 6bf23302f8c2ff69d631b58f60fb0c3a23bdcf33。4-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-5 为 AUDITED — NOT IMPLEMENTED。具体范围及源码位置见 [第四项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第四项动作模块及执行器生命周期权威问题登记)。
 
 ## 最新 A/B 实验证据
 

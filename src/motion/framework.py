@@ -929,8 +929,10 @@ class MotionAction(ABC):
     - Reads `initial_state` (including start frame, position, orientation, velocity, and contacts).
     - Generates keyframes and per-frame `MotionState` trajectories relative to `initial_state.frame`
       rather than assuming hardcoded frame 1.
-    - Returns an `ActionExecutionResult` whose `final_state` can be fed directly into a subsequent
-      `MotionAction` by `MotionPlanner`.
+    - Returns an `ActionExecutionResult` whose `final_state` identifies the last trajectory state.
+    - For a subsequent action, `MotionPlanner` derives an entry scheduling input from that state
+      with the next frame and time. This input does not constitute a newly measured or committed state.
+    - Actions in one sequence reuse the supplied runtime context and executor history.
     """
 
     @property
@@ -1912,10 +1914,15 @@ class MotionPlanner:
         total_unreachable = 0
 
         for idx, action in enumerate(self._actions):
+            # [UPDATED 2026-12-02T22:54:58+08:00]
+            # TASK: 全身统一架构收敛 / 4-4
+            # FUNCTION: MotionPlanner.execute
+            # PURPOSE: Derive the next action's scheduling input separately.
+            # REASON: Preserve the previous action's actual final state.
+            action_entry_state = current_state
             if idx > 0:
-                # Subsequent actions begin on the next timeline frame from the previous final state
                 next_frame = current_state.frame + 1
-                current_state = current_state.clone_with(
+                action_entry_state = current_state.clone_with(
                     frame=next_frame,
                     time_sec=(next_frame - 1) / fps,
                 )
@@ -1926,17 +1933,17 @@ class MotionPlanner:
                     declared_action_frames = static_action_durations[idx]
                 else:
                     declared_action_frames = _estimate_action_duration_frames(
-                        action, current_state, self.config, self.environment
+                        action, action_entry_state, self.config, self.environment
                     )
-                predicted_end_frame = current_state.frame + declared_action_frames - 1
+                predicted_end_frame = action_entry_state.frame + declared_action_frames - 1
                 if predicted_end_frame > sequence_max_frame:
                     raise ValueError(
                         f"MotionPlanner.execute(): action '{action.name}' predicted end frame {predicted_end_frame} "
-                        f"(start_frame={current_state.frame}, duration_frames={declared_action_frames}) "
+                        f"(start_frame={action_entry_state.frame}, duration_frames={declared_action_frames}) "
                         f"exceeds central sequence bound {sequence_max_frame} "
                         f"(sequence_start_frame={sequence_start_frame}, sequence_duration_sec={resolved_seq_dur:.6f}s)"
                     )
-            result = action.execute(current_state, context)
+            result = action.execute(action_entry_state, context)
 
             # Contract Validation 1: Verify result type
             if not isinstance(result, ActionExecutionResult):
@@ -1979,10 +1986,10 @@ class MotionPlanner:
                 )
 
             # Contract Validation 4: Verify trajectory entry frame continuity
-            if result.states[0].frame != current_state.frame:
+            if result.states[0].frame != action_entry_state.frame:
                 raise RuntimeError(
                     f"MotionPlanner execution failed: Action '{result.action_name}' first state frame "
-                    f"({result.states[0].frame}) does not match expected entry frame ({current_state.frame})."
+                    f"({result.states[0].frame}) does not match expected entry frame ({action_entry_state.frame})."
                 )
 
             # Contract Validation 5: Verify final_state consistency with last trajectory frame
@@ -2014,7 +2021,7 @@ class MotionPlanner:
                         f"expected declared duration {declared_action_frames} frame(s)."
                     )
                 for offset, st in enumerate(result.states):
-                    expected_frame = current_state.frame + offset
+                    expected_frame = action_entry_state.frame + offset
                     if st.frame != expected_frame or st.frame < sequence_start_frame:
                         raise RuntimeError(
                             f"MotionPlanner execution failed: Action '{result.action_name}' produced invalid "
@@ -2022,13 +2029,18 @@ class MotionPlanner:
                             f"sequence_start_frame={sequence_start_frame})."
                         )
 
-            # Commit action result only after all contract checks pass
+            # [UPDATED 2026-12-02T22:54:58+08:00]
+            # TASK: 全身统一架构收敛 / 4-4
+            # FUNCTION: MotionPlanner.execute
+            # PURPOSE: Publish the last trajectory state after the existing checks pass.
+            # REASON: Use the same end-state reference for transitions and sequence results.
+            result.final_state = last_state
             action_results.append(result)
             all_states.extend(result.states)
             all_frame_records.extend(result.frame_records)
             all_step_schedules.extend(result.step_schedule)
             total_unreachable += result.unreachable_count
-            current_state = result.final_state
+            current_state = last_state
 
         actual_total_frames = len(all_states)
         actual_end_frame = all_states[-1].frame
