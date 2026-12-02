@@ -1287,13 +1287,25 @@ def coordinate_articulated_planned_pose(
         # REASON: Native chain limitations apply as candidate constraints rather than removing variables.
         authored = (getattr(planned, fields[bone]) if bone in fields
                     else planned.fk_joint_rotations_deg.get(bone))
+        # [UPDATED 2026-12-03T00:27:13+08:00]
+        # TASK: 全身统一架构收敛 / 5-2
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Express anatomical references as differences in the XYZ Euler chart.
+        # REASON: Wrap each target coordinate before subtraction to preserve the anatomical interval.
         if authored is not None:
-            ref.extend(normalize_angle_rad(math.radians(authored[i]) - actual[i]) for i in indices)
+            if bone == "pelvis":
+                ref.extend(normalize_angle_rad(math.radians(authored[i]) - actual[i]) for i in indices)
+            else:
+                ref.extend(normalize_angle_rad(math.radians(authored[i])) - actual[i] for i in indices)
         elif reference_world is not None:
             reference_local = (Matrix(rest[bone]).inverted() @ Matrix(reference_world[parent]).inverted()
                                @ Matrix(reference_world[bone]))
-            target = reference_local.to_euler("XYZ", Euler(actual, "XYZ"))
-            ref.extend(normalize_angle_rad(target[i] - actual[i]) for i in indices)
+            if bone == "pelvis":
+                target = reference_local.to_euler("XYZ", Euler(actual, "XYZ"))
+                ref.extend(normalize_angle_rad(target[i] - actual[i]) for i in indices)
+            else:
+                target = reference_local.to_euler("XYZ")
+                ref.extend(normalize_angle_rad(target[i]) - actual[i] for i in indices)
         elif constrained_interval and bone in native_bones:
             measured = source_body.velocity.joint_angular_velocities.get(bone)
             if measured is None or len(measured) != 3 or not all(math.isfinite(x) for x in measured):
@@ -1425,14 +1437,15 @@ def coordinate_articulated_planned_pose(
         for bone, parent in parents.items():
             if parent is None:
                 continue
+            # [UPDATED 2026-12-03T00:27:13+08:00]
+            # TASK: 全身统一架构收敛 / 5-2
+            # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+            # PURPOSE: Reconstruct finite joint rotations from admitted Euler increments.
+            # REASON: Apply the increments in the same coordinates used by the ROM limits.
             axes = variable_axes[bone]
-            vector = [0.0, 0.0, 0.0]
+            euler = list(angles[bone])
             for axis, index in axes:
-                vector[axis] = float(values[index])
-            tangent = Vector(vector)
-            delta = Quaternion(tangent.normalized(), tangent.length) if tangent.length else Quaternion()
-            local_rotation = source_rotations[bone] @ delta
-            euler = list(local_rotation.to_euler("XYZ", Euler(angles[bone], "XYZ")))
+                euler[axis] = angles[bone][axis] + float(values[index])
             allowed = {axis for axis, _ in axes}
             spec = limits.get(bone)
             if spec is not None:
@@ -1563,11 +1576,14 @@ def coordinate_articulated_planned_pose(
         return residual, candidate, velocity, inertia, matrices, eulers, arm_world, anchored_preference
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.chart_coordinates
-    # Express a finite local rotation in the existing admitted tangent coordinates.
-    def chart_coordinates(values, bone, local_rotation):
-        tangent = relative_angular_velocity(source_rotations[bone], local_rotation, 1.0, frame="local")
+    # [UPDATED 2026-12-03T00:27:13+08:00]
+    # TASK: 全身统一架构收敛 / 5-2
+    # FUNCTION: coordinate_articulated_planned_pose.chart_coordinates
+    # PURPOSE: Encode finite XYZ Euler coordinates as admitted coordinate increments.
+    # REASON: Use the inverse of the finite candidate's coordinate addition.
+    def chart_coordinates(values, bone, local_euler):
         for axis, index in variable_axes[bone]:
-            values[index] = tangent[axis]
+            values[index] = float(local_euler[axis]) - angles[bone][axis]
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.analytic_seed
     # Seed knee flexion with finite two-bone lengths, including at the straight-leg singularity.
@@ -1636,23 +1652,18 @@ def coordinate_articulated_planned_pose(
             hinge_rotation = upper_rot @ rest_matrices[hinge].to_quaternion() @ hinge_local
             foot_local = (hinge_rotation @ rest_matrices[foot].to_quaternion()).inverted() @ foot_rotation
             for bone, rotation in ((upper, upper_local), (hinge, hinge_local), (foot, foot_local)):
-                chart_coordinates(trial, bone, rotation)
+                local_euler = rotation.to_euler("XYZ")
+                chart_coordinates(trial, bone, local_euler)
         return trial
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose
     # Search the shared finite pose domain; only a verified iterate is dispatched.
-    # Replace the authored Euler differences by finite local rotation differences.
-    for bone, axes in variable_axes.items():
-        values = list(angles[bone])
-        for axis, index in axes:
-            values[axis] = normalize_angle_rad(values[axis] + float(reference[index]))
-        chart_coordinates(reference, bone, Euler(values, "XYZ").to_quaternion())
     initial = evaluate_candidate(reference, initial=True)
     if initial is None:
         raise ValueError("ARTICULATED_INFEASIBLE: authored finite initializer has no valid geometry")
     u = reference.copy()
     for bone, local in initial[5].items():
-        chart_coordinates(u, bone, Euler(local, "XYZ").to_quaternion())
+        chart_coordinates(u, bone, local)
     evaluated = evaluate_candidate(u)
     seed = analytic_seed(u, initial)
     seeded = evaluate_candidate(seed)
