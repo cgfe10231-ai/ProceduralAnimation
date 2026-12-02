@@ -739,12 +739,17 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             allowed_dofs=("X", "Y"),
             constraint_mode=ConstraintMode.HINGE_1D,
             # forearm.L: Y=(0,0,-1) down, X=(1,0,0) right, Z=(0,1,0) forward
-            # X: Elbow flexion (+145 deg) / Hyperextension back (-2 deg lock)
+            # X: Straight (0 deg) to elbow flexion (+145 deg)
             # Y: Forearm pronation/supination (+/-85 deg)
             # Z: Varus/valgus carry angle slack (+/-3 deg)
-            min_deg=(-2.0, -85.0, -3.0),
+            # [INTRODUCED 2026-12-02T16:12:12+08:00]
+            # TASK: 全身统一架构收敛 / 3-2
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Set the forearm.L X interval to the existing anatomy and actuator intersection.
+            # REASON: Keep neutral extension and the existing flexion direction.
+            min_deg=(0.0, -85.0, -3.0),
             max_deg=(145.0, 85.0, 3.0),
-            local_axis_description="X=Elbow flexion(+145)/lock(-2), Y=Pronation/supination, Z=Carry slack",
+            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Carry slack",
             source="Morrey et al. (1985); Kapandji Vol 1 p. 78",
             engineering_notes="Elbow hinge with radioulnar axial pronation/supination.",
         ),
@@ -812,9 +817,14 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="forearm.R",
             allowed_dofs=("X", "Y"),
             constraint_mode=ConstraintMode.HINGE_1D,
-            min_deg=(-2.0, -85.0, -3.0),
+            # [INTRODUCED 2026-12-02T16:12:12+08:00]
+            # TASK: 全身统一架构收敛 / 3-2
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Set the forearm.R X interval to the existing anatomy and actuator intersection.
+            # REASON: Keep neutral extension and the existing flexion direction.
+            min_deg=(0.0, -85.0, -3.0),
             max_deg=(145.0, 85.0, 3.0),
-            local_axis_description="X=Elbow flexion(+145)/lock(-2), Y=Pronation/supination, Z=Carry slack",
+            local_axis_description="X=Elbow flexion (0 to +145 deg), Y=Pronation/supination, Z=Carry slack",
             source="Morrey et al. (1985); Kapandji Vol 1 p. 78",
             engineering_notes="Mirrored right elbow hinge.",
         ),
@@ -861,14 +871,19 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             allowed_dofs=("X",),
             constraint_mode=ConstraintMode.HINGE_1D,
             # shin.L: Y=(0,0,-1) down, X=(1,0,0) right, Z=(0,1,0) forward
-            # X: Knee flexion backward (-145 deg) / Hyperextension forward (+2 deg lock!)
+            # X: Knee flexion backward (-145 deg) to straight (0 deg)
             # Y: Tibial axial rotation slack (+/-8 deg)
             # Z: Varus/valgus carry slack (+/-3 deg)
+            # [INTRODUCED 2026-12-02T16:12:12+08:00]
+            # TASK: 全身统一架构收敛 / 3-2
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Set the shin.L X interval to the existing anatomy and actuator intersection.
+            # REASON: Keep neutral extension and the existing flexion direction.
             min_deg=(-145.0, -8.0, -3.0),
-            max_deg=(2.0, 8.0, 3.0),
-            local_axis_description="X=Knee flexion(-145)/hyperextension lock(+2), Y=Tibial twist slack, Z=Varus slack",
+            max_deg=(0.0, 8.0, 3.0),
+            local_axis_description="X=Knee flexion (-145 to 0 deg), Y=Tibial twist slack, Z=Varus slack",
             source="Kapandji Vol 2 p. 76; Winter (2009)",
-            engineering_notes="Tibiofemoral knee hinge (strictly locked against forward bending).",
+            engineering_notes="Tibiofemoral knee hinge with neutral extension at zero.",
         ),
         JointLimitSpec(
             joint_id="foot_L",
@@ -915,11 +930,16 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="shin.R",
             allowed_dofs=("X",),
             constraint_mode=ConstraintMode.HINGE_1D,
+            # [INTRODUCED 2026-12-02T16:12:12+08:00]
+            # TASK: 全身统一架构收敛 / 3-2
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Set the shin.R X interval to the existing anatomy and actuator intersection.
+            # REASON: Keep neutral extension and the existing flexion direction.
             min_deg=(-145.0, -8.0, -3.0),
-            max_deg=(2.0, 8.0, 3.0),
-            local_axis_description="X=Knee flexion(-145)/hyperextension lock(+2), Y=Tibial twist slack, Z=Varus slack",
+            max_deg=(0.0, 8.0, 3.0),
+            local_axis_description="X=Knee flexion (-145 to 0 deg), Y=Tibial twist slack, Z=Varus slack",
             source="Kapandji Vol 2 p. 76; Winter (2009)",
-            engineering_notes="Mirrored right tibiofemoral knee hinge (strictly locked against forward bending).",
+            engineering_notes="Mirrored right tibiofemoral knee hinge with neutral extension at zero.",
         ),
         JointLimitSpec(
             joint_id="foot_R",

@@ -951,9 +951,17 @@ def setup_arm_ik(
     initial_influence: float = 0.0,
 ) -> Dict[str, bpy.types.Object]:
     """Wired Layer 4 setup_arm_ik entrypoint."""
+    # [INTRODUCED 2026-12-02T16:12:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-2
+    # FUNCTION: setup_arm_ik
+    # PURPOSE: Supply the default JointModel to the Layer 4 arm setup.
+    # REASON: Use the existing dependency wiring boundary for anatomical elbow limits.
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
     return _layer4_setup.setup_arm_ik(
         armature_obj,
         initial_influence,
+        joint_model=DEFAULT_HUMANOID_ROM_MODEL,
         arm_rig_transaction=_arm_rig_transaction,
         assert_arm_rig_cleanup_gate=_layer1_outermost_admission._assert_arm_rig_cleanup_gate,
         assert_arm_rig_failed_isolation_gate=(

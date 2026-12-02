@@ -112,6 +112,13 @@ def _get_or_create_empty(
 
 def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, bpy.types.Object]:
     """Configure native Blender two-bone IK chains, knee pole targets, and foot orientation controls."""
+    # [INTRODUCED 2026-12-02T16:12:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-2
+    # FUNCTION: setup_leg_ik
+    # PURPOSE: Load the default JointModel at leg setup time.
+    # REASON: Read the anatomical knee bounds without introducing a module-level import cycle.
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
     arm = _resolve_armature(armature_obj)
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
     collection = _ensure_character_collection()
@@ -180,8 +187,14 @@ def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, b
         p_shin.lock_ik_y = True
         p_shin.lock_ik_z = True
         p_shin.use_ik_limit_x = True
-        p_shin.ik_min_x = math.radians(-155.0)
-        p_shin.ik_max_x = math.radians(0.0)
+        # [INTRODUCED 2026-12-02T16:12:12+08:00]
+        # TASK: 全身统一架构收敛 / 3-2
+        # FUNCTION: setup_leg_ik
+        # PURPOSE: Configure native X limits from the corresponding knee specification.
+        # REASON: Retire independent knee angle constants.
+        shin_spec = DEFAULT_HUMANOID_ROM_MODEL.get_spec(p_shin.name)
+        p_shin.ik_min_x = shin_spec.min_rad[0]
+        p_shin.ik_max_x = shin_spec.max_rad[0]
 
         p_thigh.lock_ik_x = False
         p_thigh.lock_ik_y = False

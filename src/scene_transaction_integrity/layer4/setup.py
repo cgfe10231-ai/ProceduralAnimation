@@ -1,7 +1,7 @@
 """Arm IK bilateral setup operation migrated from `src/rig/arm_ik.py` (Task 10-B Layer 4 L4-05)."""
 
 import math
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 import bpy
 from mathutils import Euler, Vector
@@ -15,11 +15,15 @@ from src.scene_transaction_integrity.layer3 import (
 from src.scene_transaction_integrity.layer4.armature_ops import _resolve_armature
 from src.scene_transaction_integrity.layer4.validation import _validate_influence
 
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
+
 
 def setup_arm_ik(
     armature_obj: Optional[bpy.types.Object] = None,
     initial_influence: float = 0.0,
     *,
+    joint_model: "JointModel",
     arm_rig_transaction: Callable[..., Any],
     assert_arm_rig_cleanup_gate: Callable[..., None],
     assert_arm_rig_failed_isolation_gate: Callable[..., None],
@@ -149,8 +153,14 @@ def setup_arm_ik(
             p_fore.lock_ik_y = True
             p_fore.lock_ik_z = True
             p_fore.use_ik_limit_x = True
-            p_fore.ik_min_x = math.radians(0.0)      # Fully extended (straight)
-            p_fore.ik_max_x = math.radians(150.0)    # Maximum anatomical elbow flexion
+            # [INTRODUCED 2026-12-02T16:12:12+08:00]
+            # TASK: 全身统一架构收敛 / 3-2
+            # FUNCTION: setup_arm_ik
+            # PURPOSE: Configure native elbow X limits from the wired JointModel.
+            # REASON: Native secondary-axis locks remain separate from anatomical DOFs.
+            forearm_spec = joint_model.get_spec(p_fore.name)
+            p_fore.ik_min_x = forearm_spec.min_rad[0]
+            p_fore.ik_max_x = forearm_spec.max_rad[0]
 
             # Resolve or configure existing ArmIK constraint
             ik_con = None

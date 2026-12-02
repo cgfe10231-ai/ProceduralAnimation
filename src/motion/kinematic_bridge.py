@@ -1426,25 +1426,26 @@ def coordinate_articulated_planned_pose(
                 for axis in range(3):
                     if axis not in allowed:
                         euler[axis] = 0.0
+                # [INTRODUCED 2026-12-02T16:12:12+08:00]
+                # TASK: 全身统一架构收敛 / 3-2
+                # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+                # PURPOSE: Intersect anatomical and measured native hinge limits before projecting a candidate.
+                # REASON: Use one feasible X interval and retain ROM validation and tolerances.
+                lower, upper = spec.min_rad[0], spec.max_rad[0]
+                if bone in native_hinges and native_hinge_limits is not None and bone in native_hinge_limits:
+                    native_lower, native_upper = native_hinge_limits[bone]
+                    lower = max(lower, native_lower)
+                    upper = min(upper, native_upper)
+                if lower > upper:
+                    return None
+
                 if initial:
                     euler = list(spec.clamp_euler_rad(*euler)[0])
-                    if bone.startswith("shin."):
-                        euler[0] = min(0.0, euler[0])
-                if (any(value < low - 1e-7 or value > high + 1e-7
-                        for value, low, high in zip(euler, spec.min_rad, spec.max_rad))
-                        or (bone.startswith("shin.") and euler[0] > 0.0)
-                        or spec.validate_euler_rad(*euler, tolerance_deg=math.degrees(1e-7)) is not None):
-                    return None
-            # [INTRODUCED 2026-12-02T14:48:54+08:00]
-            # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
-            # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
-            # PURPOSE: Apply the live native hinge range to that actuator's candidate.
-            # REASON: Retain the anatomical coordinates and the rig's configured limits without copying ROM definitions.
-            if bone in native_hinges and native_hinge_limits is not None and bone in native_hinge_limits:
-                lower, upper = native_hinge_limits[bone]
-                if initial:
                     euler[0] = min(upper, max(lower, euler[0]))
-                if not lower - 1e-7 <= euler[0] <= upper + 1e-7:
+                if (not lower - 1e-7 <= euler[0] <= upper + 1e-7
+                        or any(value < low - 1e-7 or value > high + 1e-7
+                               for value, low, high in zip(euler[1:], spec.min_rad[1:], spec.max_rad[1:]))
+                        or spec.validate_euler_rad(*euler, tolerance_deg=math.degrees(1e-7)) is not None):
                     return None
             eulers[bone] = tuple(euler)
             translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
