@@ -17,7 +17,7 @@
 > 手部位置意图通过 PlannedHandTarget.world_xyz 表达。None 保留原生执行请求且省略位置残差，世界原点可作为真实目标。八处历史占位仅同步该坐标字段。
 > 四肢接触在协调前解析。新接触与持续接触共用当前环境查询和几何确认。持续接触按已提交锚点查询，确认表面身份及 1e-5 米锚点一致性后保留接触身份、局部接触点和固定世界锚点。环境失效沿 ARTICULATED_LOCK_CONFLICT 传播，已解除接触移出本帧构型约束。执行后以实际骨骼变换和本帧确认的环境几何验证，再提交状态。
 > 保留连续实际执行模式与请求或已提交配置不一致的熔断，并拒绝未建模的混合影响。有限构型编码与解码、未定义的接触方向合同及区间接触力转换仍按后续节点边界处理。
-> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
+> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 7c56bdc2c4795b0ee3c84b4e0780bb309c58658a。3-10 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。第三项整体尚未完成。
 > 双膝 shin.L、shin.R 的局部 X 为 [-145°, 0°]，双肘 forearm.L、forearm.R 为 [0°, 145°]。Leg IK 从默认 JointModel 读取膝关节上下界，Arm IK 通过 wiring 向 Layer 4 传入同一默认模型并读取肘关节上下界。
 > 删除原生膝肘独立数值及 Bridge 的膝关节正 X 附加限制。Bridge 使用解剖范围与实测执行器范围的交集进行初始化投影和候选验证。完整自定义 JointModel 的跨模块传递仍归 3-9。
 > 3-3 统一从实际 Armature 静止两骨几何和 JointModel X 轴上下界计算四肢径向可达区间。有原生 X 限制时先取交集。以合法区间中绝对角度最远、最近的点代入 d(θ) = hypot(a − b, 2√(ab) cos(θ/2))，分别得到最小、最大距离。
@@ -41,7 +41,11 @@
 > 3-8 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
 > 3-9 以 WholeBodyController 持有的 JointModel 作为当前生产执行链的人体解剖模型引用，将同一模型传递至原生 Leg IK、Arm IK、Layer 4 自动初始化、四肢可达性计算及足底支撑反馈。
 > Bridge 的全身协调、实际构型采样、Tracker 与接触查询使用同一权威模型。独立调用入口保留未显式提供模型时的默认模型兼容行为。现有人体参数、执行器能力、数学算法及姿态写入权限保持不变。
-> 3-9 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
+> 3-9 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 3-10 收敛 ROM 数学投影与生产姿态写入权。JointModel.clamp_armature_pose 仅返回数学投影候选及修改量，不写入骨骼或刷新依赖图。历史 apply 和 update_scene 参数保留为兼容输入，不再授权姿态写入。
+> WBC 删除执行后 ROM 截断及仅服务于该截断的冲突反馈路径，保留实际 ROM 违规、末端追踪、可达性及 CoM 反馈。历史 enforce_rom_clamping 参数保留为兼容输入。Bridge 现有统一协调执行路径保持不变。
+> 历史直接 ROM 写入测试合同留待统一测试审计阶段处理，本轮不修改测试或历史证据。
+> 3-10 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第四至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -59,7 +63,7 @@
 
 ### 当前任务
 
-3-9 权威人体模型在各执行模块间的统一传递已实施，等待独立静态审查。第三项十个子节点的范围和源码位置以 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记) 为准。
+3-10 ROM数学投影与生产姿态写入权分离已实施，等待独立静态审查。第三项十个子节点的范围和源码位置以 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记) 为准。
 
 ## 最新 A/B 实验证据
 

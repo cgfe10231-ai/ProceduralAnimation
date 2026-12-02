@@ -617,6 +617,8 @@ class WholeBodyController:
         hand rolls back both; WBC first compensates Root/Leg/FK changes so that
         the Arm IK rollback sees exactly its original outer scene transforms.
         No cleanup-state decisions or resource deletion authority are added.
+        The legacy enforce_rom_clamping argument is accepted for compatibility
+        and has no effect on the executed pose.
         """
         self._require_arm_ik_frame_admission()
         # A WBC frame must own the outermost arm transaction. Entering while
@@ -694,14 +696,13 @@ class WholeBodyController:
         """Execute a single-frame whole-body posture and tracking dispatch.
 
         Workflow:
-            ControlTargets -> Existing IK/FK -> Scene Update -> End-Effector Tracking
-            -> ROM Validation -> CoM Evaluation -> Truthful Conflict Analysis -> Result
+            ControlTargets -> Existing IK/FK -> Scene Update -> ROM Validation
+            -> End-Effector Tracking -> CoM Evaluation -> Result
 
         Args:
             targets: Coordinated whole-body targets.
             update_scene: If True, calls view_layer.update() after applying transforms.
-            enforce_rom_clamping: If True, clamps out-of-range joints to ROM and truthfully
-                                  re-evaluates end-effector tracking (reporting any conflicts).
+            enforce_rom_clamping: Legacy compatibility argument with no effect on the executed pose.
             tolerance_position_m: Acceptable reach error in meters (default 5mm).
             tolerance_rotation_deg: Acceptable orientation error in degrees (default 1.0 deg).
 
@@ -926,7 +927,7 @@ class WholeBodyController:
         # ---------------------------------------------------------------------
         # [INTRODUCED 2026-11-27T20:37:14+08:00]
         # FUNCTION: WholeBodyController._execute_frame_dispatch.post_rom_feedback_pipeline
-        # PURPOSE: Validate anatomical ROM and apply optional clamping before unified limb feedback and CoM measurement so all pose telemetry reflects one solved final frame.
+        # PURPOSE: Validate anatomical ROM before unified limb feedback and CoM measurement.
         # REASON: TASK 12-A BUG-01
         rom_validation = self.joint_model.validate_armature_pose(
             arm,
@@ -946,19 +947,14 @@ class WholeBodyController:
                 )
 
         # ---------------------------------------------------------------------
-        # 6. Truthful ROM Clamping (if requested) & Final Pose Evaluation
+        # 6. End-Effector Tracking and Error Evaluation
         # ---------------------------------------------------------------------
-        clamped_rom = bool(enforce_rom_clamping and not rom_validation.is_valid)
-        if clamped_rom:
-            # Clamping FK pose bones
-            self.joint_model.clamp_armature_pose(arm, apply=True, update_scene=True)
-            bpy.context.view_layer.update()
-
-        # ---------------------------------------------------------------------
-        # 7. End-Effector Tracking, Error Evaluation & ROM Conflict Enforcement
-        # ---------------------------------------------------------------------
+        # [INTRODUCED 2026-12-02T21:02:35+08:00]
+        # TASK: 全身统一架构收敛 / 3-10
+        # FUNCTION: WholeBodyController.execute_frame / WholeBodyController._execute_frame_dispatch
+        # PURPOSE: Keep ROM validation and limb feedback on the pose produced by IK/FK.
+        # REASON: Remove post-execution ROM writes while preserving the frame API and measured feedback.
         effectors_feedback: Dict[str, EndEffectorFeedback] = {}
-        rom_conflict_errors: Dict[str, float] = {}
         max_effector_error = 0.0
         all_reachable = True
 
@@ -1024,9 +1020,6 @@ class WholeBodyController:
                         details={"requested_reach": req_dist_from_hip, "applied_reach": actual_dist_from_hip, "max_reach": max_reach},
                     )
                 )
-
-            if clamped_rom:
-                rom_conflict_errors[eff_id] = pos_err
 
             effectors_feedback[eff_id] = EndEffectorFeedback(
                 effector_id=eff_id,
@@ -1112,9 +1105,6 @@ class WholeBodyController:
                     )
                 )
 
-            if clamped_rom:
-                rom_conflict_errors[eff_id] = pos_err
-
             actual_rot_deg = tuple(arm_state["hand_world_euler_deg"]) if arm_state.get("hand_world_euler_deg") is not None else None
             effectors_feedback[eff_id] = EndEffectorFeedback(
                 effector_id=eff_id,
@@ -1133,26 +1123,8 @@ class WholeBodyController:
                 requested_reach_distance_m=req_dist_from_shoulder,
             )
 
-        # [INTRODUCED 2026-11-27T20:45:05+08:00]
-        # FUNCTION: WholeBodyController._execute_frame_dispatch.post_rom_conflict_emission
-        # PURPOSE: Emit ROM_CONFLICT diagnostics from post-clamp original requested target errors (pos_err) for active effectors without re-querying limb IK state.
-        # REASON: TASK 12-A BUG-01
-        if clamped_rom:
-            for eff_id in ("hand_L", "hand_R", "foot_L", "foot_R"):
-                if eff_id in rom_conflict_errors:
-                    new_pos_err = rom_conflict_errors[eff_id]
-                    if new_pos_err > tolerance_position_m:
-                        unmet_constraints.append(
-                            UnmetConstraint(
-                                category="ROM_CONFLICT",
-                                target_name=eff_id,
-                                description=f"End effector '{eff_id}' cannot satisfy target under anatomical ROM limits (conflict error = {new_pos_err*1000:.2f} mm)",
-                                error_amount=new_pos_err,
-                            )
-                        )
-
         # ---------------------------------------------------------------------
-        # 8. Whole-Body Center of Mass (CoM) Evaluation
+        # 7. Whole-Body Center of Mass (CoM) Evaluation
         # ---------------------------------------------------------------------
         com_result = compute_whole_body_com(arm, self.mass_distribution, update_scene=False)
 

@@ -814,9 +814,12 @@ class JointModel:
         apply: bool = True,
         update_scene: bool = True,
     ) -> JointClampResult:
-        """Clamp the FK pose bones of a CharacterArmature in Blender.
+        """Read the current FK rotations and return a mathematical ROM projection.
 
-        Non-silent: explicitly returns a JointClampResult detailing all applied modifications.
+        The result contains the candidate rotations and their adjustments.
+        The legacy apply and update_scene parameters are accepted for compatibility.
+        This method leaves the bones and dependency graph unchanged. The result's
+        is_modified flag describes a change from input to candidate rotations.
         """
         if armature_obj is None:
             armature_obj = bpy.data.objects.get("CharacterArmature")
@@ -827,7 +830,7 @@ class JointModel:
         # TASK: 全身统一架构收敛 / 3-8
         # FUNCTION: JointModel.clamp_armature_pose
         # PURPOSE: Require a pose bone for every specification used by projection.
-        # REASON: Report missing model bones before the existing optional pose writes.
+        # REASON: Report missing model bones before projecting the sampled rotations.
         rot_dict_rad: Dict[str, Tuple[float, float, float]] = {}
         for bone_name in self.joints:
             pb = armature_obj.pose.bones.get(bone_name)
@@ -835,20 +838,12 @@ class JointModel:
                 raise RuntimeError(f"Armature pose is missing model bone {bone_name!r}")
             rot_dict_rad[bone_name] = (pb.rotation_euler.x, pb.rotation_euler.y, pb.rotation_euler.z)
 
-        clamp_res = self.clamp_rotations(rot_dict_rad, in_degrees=False)
-
-        if apply and clamp_res.is_modified:
-            for bone_name, mod in clamp_res.modifications.items():
-                pb = armature_obj.pose.bones.get(bone_name)
-                if pb is not None:
-                    c_rad = clamp_res.clamped_rotations_rad[bone_name]
-                    pb.rotation_mode = "XYZ"
-                    pb.rotation_euler = Euler(c_rad, "XYZ")
-
-            if update_scene:
-                bpy.context.view_layer.update()
-
-        return clamp_res
+        # [INTRODUCED 2026-12-02T21:02:35+08:00]
+        # TASK: 全身统一架构收敛 / 3-10
+        # FUNCTION: JointModel.clamp_armature_pose
+        # PURPOSE: Return the projected rotations and adjustments from the current FK pose.
+        # REASON: Keep mathematical projection separate from pose execution.
+        return self.clamp_rotations(rot_dict_rad, in_degrees=False)
 
     def with_overrides(
         self,
