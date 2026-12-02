@@ -41,6 +41,10 @@ from src.motion.rigid_link import (
     compute_whole_body_com,
 )
 from src.rig.arm_ik import (
+    ARM_IK_CONSTRAINT_NAMES,
+    ARM_IK_TARGET_NAMES,
+    ARM_POLE_TARGET_NAMES,
+    HAND_ROT_CONSTRAINT_NAMES,
     get_arm_ik_state,
     reset_arm_ik,
     set_arm_ik_influence,
@@ -359,6 +363,14 @@ class WholeBodyController:
         # PURPOSE: Initialize the sequence Root and bones after resource admission.
         # REASON: Keep initial pose writes and native IK setup in the same controller.
         if sequence_initial_state is not None:
+            # [UPDATED 2026-12-02T23:30:55+08:00]
+            # TASK: 全身统一架构收敛 / 4-5
+            # FUNCTION: WholeBodyController.__init__
+            # PURPOSE: Clear the sequence's old animation before initializing the pose.
+            # REASON: Keep cleanup and initialization under the existing resource admission.
+            from src.motion.walk_cycle import _clear_existing_animation_data
+
+            _clear_existing_animation_data(self.armature_obj, root_obj=self.root_obj)
             self.root_obj.location = Vector(sequence_initial_state.position)
             if sequence_initial_state.root_orientation_quat_world is not None:
                 self.root_obj.rotation_mode = "QUATERNION"
@@ -386,6 +398,44 @@ class WholeBodyController:
         # PURPOSE: Reset both arms through the existing transaction entrypoint for a new sequence.
         # REASON: Existing Arm IK controls and influences can outlive setup.
         if sequence_initial_state is not None:
+            # [UPDATED 2026-12-02T23:30:55+08:00]
+            # TASK: 全身统一架构收敛 / 4-5
+            # FUNCTION: WholeBodyController.__init__
+            # PURPOSE: Verify the configured upper-limb bindings before resetting the arms.
+            # REASON: Preserve the existing binding checks at the sequence initialization boundary.
+            arm = self.armature_obj
+            for side in ("L", "R"):
+                p_fore = arm.pose.bones.get(f"forearm.{side}")
+                p_hand = arm.pose.bones.get(f"hand.{side}")
+                ik_con = p_fore.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if p_fore is not None else None
+                rot_con = p_hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if p_hand is not None else None
+                if ik_con is None or rot_con is None:
+                    raise RuntimeError(
+                        f"WholeBodyController.__init__(): missing bound arm constraints for side {side!r} on {arm.name!r}"
+                    )
+                ik_obj = ik_con.target
+                pole_obj = ik_con.pole_target
+                rot_obj = rot_con.target
+                if (
+                    ik_obj is None
+                    or ik_obj.type != "EMPTY"
+                    or ik_obj.name != ARM_IK_TARGET_NAMES[side]
+                    or rot_obj is None
+                    or rot_obj != ik_obj
+                    or int(rot_obj.as_pointer()) != int(ik_obj.as_pointer())
+                ):
+                    raise RuntimeError(
+                        f"WholeBodyController.__init__(): HandIK binding ownership unverified for side {side!r} on {arm.name!r}"
+                    )
+                if (
+                    pole_obj is None
+                    or pole_obj.type != "EMPTY"
+                    or pole_obj.name != ARM_POLE_TARGET_NAMES[side]
+                ):
+                    raise RuntimeError(
+                        f"WholeBodyController.__init__(): ElbowPole binding ownership unverified for side {side!r} on {arm.name!r}"
+                    )
+
             reset_arm_ik(self.armature_obj)
 
     def _require_arm_ik_frame_admission(self) -> None:

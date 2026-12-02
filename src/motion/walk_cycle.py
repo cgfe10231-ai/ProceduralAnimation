@@ -27,6 +27,7 @@ from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
+    IK_CONSTRAINT_NAMES,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
     _resolve_armature,
@@ -51,21 +52,70 @@ def compute_swing_trajectory(
     return y_offset, z_lift
 
 
-def _clear_existing_animation_data(arm_obj: bpy.types.Object) -> None:
-    """Clear previous actions on CharacterRoot, CharacterArmature, and IK/Pole controls."""
-    root_obj = arm_obj.parent or bpy.data.objects.get("CharacterRoot")
+def _clear_existing_animation_data(
+    arm_obj: bpy.types.Object,
+    *,
+    root_obj: Optional[bpy.types.Object] = None,
+) -> None:
+    """Clear old animation from the rig and its bound IK and pole controls."""
+    # [UPDATED 2026-12-02T23:30:55+08:00]
+    # TASK: 全身统一架构收敛 / 4-5
+    # FUNCTION: _clear_existing_animation_data
+    # PURPOSE: Resolve bound controllers and clear each rig object once.
+    # REASON: Use current constraint bindings and preserve upper-limb ownership admission.
+    from src.rig.arm_ik import ARM_IK_CONSTRAINT_NAMES, ARM_IK_TARGET_NAMES, ARM_POLE_TARGET_NAMES
+    from src.scene_transaction_integrity import _require_existing_arm_ik_controller_ownership
+
+    if root_obj is None:
+        root_obj = arm_obj.parent or bpy.data.objects.get("CharacterRoot")
     targets = [arm_obj]
     if root_obj is not None:
         targets.append(root_obj)
-    for side in ("L", "R"):
-        ik_obj = bpy.data.objects.get(IK_TARGET_NAMES[side])
-        pole_obj = bpy.data.objects.get(POLE_TARGET_NAMES[side])
-        if ik_obj is not None:
-            targets.append(ik_obj)
-        if pole_obj is not None:
-            targets.append(pole_obj)
 
+    _require_existing_arm_ik_controller_ownership(
+        arm_obj,
+        scope="sequence_animation_cleanup",
+    )
+
+    for side in ("L", "R"):
+        for bone_name, constraint_name, target_name, pole_name in (
+            (
+                f"shin.{side}",
+                IK_CONSTRAINT_NAMES[side],
+                IK_TARGET_NAMES[side],
+                POLE_TARGET_NAMES[side],
+            ),
+            (
+                f"forearm.{side}",
+                ARM_IK_CONSTRAINT_NAMES[side],
+                ARM_IK_TARGET_NAMES[side],
+                ARM_POLE_TARGET_NAMES[side],
+            ),
+        ):
+            pbone = arm_obj.pose.bones.get(bone_name)
+            con = pbone.constraints.get(constraint_name) if pbone is not None else None
+            if con is None or con.type != "IK":
+                continue
+
+            for obj, expected_name in ((con.target, target_name), (con.pole_target, pole_name)):
+                live_obj = bpy.data.objects.get(expected_name)
+                if (
+                    obj is not None
+                    and obj.type == "EMPTY"
+                    and obj.name == expected_name
+                    and live_obj is not None
+                    and obj == live_obj
+                    and int(obj.as_pointer()) == int(live_obj.as_pointer())
+                ):
+                    targets.append(obj)
+
+    seen_controller_ptrs = set()
     for obj in targets:
+        obj_ptr = int(obj.as_pointer())
+        if obj_ptr in seen_controller_ptrs:
+            continue
+        seen_controller_ptrs.add(obj_ptr)
+
         if obj.animation_data is not None:
             obj.animation_data_clear()
 
@@ -103,8 +153,6 @@ def generate_walk_cycle(
     ).clone_with(
         root_orientation_quat_world=(1.0, 0.0, 0.0, 0.0),
     )
-
-    _clear_existing_animation_data(arm)
 
     executor = KinematicBridgeExecutor(
         armature_obj=arm,

@@ -113,6 +113,7 @@ from src.rig.foot_contact import (
 )
 from src.rig.ik import (
     ANKLE_REST_Z,
+    IK_CONSTRAINT_NAMES,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
 )
@@ -2633,30 +2634,40 @@ class KinematicBridgeExecutor:
                                     f"Failed to insert keyframe for object {root.name!r}.{data_path} at frame {frame}"
                                 )
 
-                    # Keyframe armature pose bones
+                    # [UPDATED 2026-12-02T23:31:17+08:00]
+                    # TASK: 全身统一架构收敛 / 4-5
+                    # FUNCTION: KinematicBridgeExecutor.execute_frame
+                    # PURPOSE: Record the active rotation channel on bones and bound controllers.
+                    # REASON: Persist the successfully executed pose using its actual rig bindings.
                     for pb in arm.pose.bones:
-                        for data_path in ("location", "rotation_euler"):
+                        rot_mode = str(pb.rotation_mode)
+                        if rot_mode == "QUATERNION":
+                            rot_path = "rotation_quaternion"
+                        elif rot_mode == "AXIS_ANGLE":
+                            rot_path = "rotation_axis_angle"
+                        else:
+                            rot_path = "rotation_euler"
+                        for data_path in ("location", rot_path):
                             if not pb.keyframe_insert(data_path, frame=frame):
                                 raise RuntimeError(
                                     f"Failed to insert keyframe for pose bone {arm.name!r}.{pb.name}.{data_path} at frame {frame}"
                                 )
 
-                    # [INTRODUCED 2026-11-26T17:52:00+08:00]
-                    # TASK: TASK 10-d-4
-                    # BLOCK: Phase 6 leg & upper-limb controller rotation-mode-preserving keyframing + arm constraint influence keyframing
-                    # PURPOSE: Preserve rotation_mode on HandIK/ElbowPole empties when inserting location/rotation keyframes, and record true post-solve ArmIK/HandRotation constraint influences with CONSTANT FCurve interpolation via Blender 5.1.1 Action Slot/Channelbag.
-                    # REASON: Resolve P02 (missing ArmIK/HandRotation influence persistence and controller rotation channel mismatch) without changing legacy Root/bone/leg controller contracts, fabricating weights, mutating rotation modes, or altering unrelated FCurves.
-                    for name in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
-                        obj = bpy.data.objects.get(name)
-                        if obj is not None:
-                            for data_path in ("location", "rotation_euler"):
-                                if not obj.keyframe_insert(data_path, frame=frame):
-                                    raise RuntimeError(
-                                        f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
-                                    )
-
-                    for name in ("HandIK.L", "HandIK.R", "ElbowPole.L", "ElbowPole.R"):
-                        obj = bpy.data.objects.get(name)
+                    leg_l = arm.pose.bones["shin.L"].constraints[IK_CONSTRAINT_NAMES["L"]]
+                    leg_r = arm.pose.bones["shin.R"].constraints[IK_CONSTRAINT_NAMES["R"]]
+                    arm_l = arm.pose.bones["forearm.L"].constraints[ARM_IK_CONSTRAINT_NAMES["L"]]
+                    arm_r = arm.pose.bones["forearm.R"].constraints[ARM_IK_CONSTRAINT_NAMES["R"]]
+                    controllers = (
+                        leg_l.target,
+                        leg_r.target,
+                        leg_l.pole_target,
+                        leg_r.pole_target,
+                        arm_l.target,
+                        arm_r.target,
+                        arm_l.pole_target,
+                        arm_r.pole_target,
+                    )
+                    for obj in controllers:
                         if obj is not None:
                             rot_mode = str(obj.rotation_mode)
                             if rot_mode == "QUATERNION":
@@ -2667,7 +2678,7 @@ class KinematicBridgeExecutor:
                                 rot_path = "rotation_euler"
                             else:
                                 raise ValueError(
-                                    f"Unsupported rotation_mode {rot_mode!r} on upper-limb controller {name!r} at frame {frame}"
+                                    f"Unsupported rotation_mode {rot_mode!r} on controller {obj.name!r} at frame {frame}"
                                 )
                             for data_path in ("location", rot_path):
                                 if not obj.keyframe_insert(data_path, frame=frame):
@@ -2675,6 +2686,11 @@ class KinematicBridgeExecutor:
                                         f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
                                     )
 
+                    # [INTRODUCED 2026-11-26T17:52:00+08:00]
+                    # TASK: TASK 10-d-4
+                    # BLOCK: Phase 6 arm constraint influence keyframing
+                    # PURPOSE: Persist actual ArmIK/HandRotation influences with CONSTANT interpolation via the active Action Slot and Channelbag.
+                    # REASON: Resolve P02 while preserving actual constraint weights and unrelated FCurves.
                     expected_influence_paths = set()
                     for side in ("L", "R"):
                         for bone_name, con_name in (

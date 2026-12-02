@@ -24,7 +24,6 @@ import bpy
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
 from src.motion.forward_walk import compute_forward_swing_point
-from src.motion.walk_cycle import _clear_existing_animation_data
 from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
@@ -329,8 +328,6 @@ def generate_start_stop_walk(
     ).clone_with(
         root_orientation_quat_world=(1.0, 0.0, 0.0, 0.0),
     )
-
-    _clear_existing_animation_data(arm)
 
     executor = KinematicBridgeExecutor(
         armature_obj=arm,

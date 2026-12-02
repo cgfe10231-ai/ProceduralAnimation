@@ -45,7 +45,6 @@ from src.motion.upper_limb_trajectory import (
     evaluate_upper_limb_sequence_at_time,
     validate_upper_limb_segment_sequence,
 )
-from src.motion.walk_cycle import _clear_existing_animation_data
 from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
@@ -1808,9 +1807,8 @@ class MotionPlanner:
         # [UPDATED 2026-12-02T21:44:51+08:00]
         # TASK: 全身统一架构收敛 / 4-2
         # FUNCTION: MotionPlanner.execute
-        # PURPOSE: Clear existing animation once and pass the initial state to Bridge.
+        # PURPOSE: Pass the initial state to Bridge.
         # REASON: Preserve the initial rotation encoding while moving pose initialization to WBC.
-        _clear_existing_animation_data(arm)
         scene.render.fps = self.config.fps
         sequence_initial_state = current_state.clone_with(
             root_orientation_quat_world=initial_quat,
@@ -1828,69 +1826,6 @@ class MotionPlanner:
             enable_articulated_coordination=self.enable_articulated_coordination,
             sequence_initial_state=sequence_initial_state,
         )
-        # [INTRODUCED 2026-11-26T17:52:00+08:00]
-        # [UPDATED 2026-11-26T21:39:00+08:00] TASK 10-d-4 / BUG-01
-        # BLOCK: MotionPlanner.execute() upper-limb controller animation cleanup
-        # PURPOSE: Clear prior animation_data exclusively on the four upper-limb controllers (HandIK.L/R, ElbowPole.L/R) resolved from this Armature's own constraint bindings after authoritative ownership admission and before creating MotionRuntimeContext.
-        # REASON: Resolve P03 without stale HandIK/ElbowPole curves, and fix BUG-01 by delegating controller ownership verification to _require_existing_arm_ik_controller_ownership() instead of a redundant object scan and comparing Blender RNA wrappers via != and as_pointer() rather than Python `is`.
-        from src.rig.arm_ik import (
-            ARM_IK_CONSTRAINT_NAMES,
-            ARM_IK_TARGET_NAMES,
-            ARM_POLE_TARGET_NAMES,
-            HAND_ROT_CONSTRAINT_NAMES,
-        )
-        from src.scene_transaction_integrity import (
-            _require_existing_arm_ik_controller_ownership,
-        )
-
-        _require_existing_arm_ik_controller_ownership(
-            arm,
-            scope="MotionPlanner.execute.upper_limb_animation_cleanup",
-        )
-
-        upper_limb_controllers = []
-        seen_controller_ptrs = set()
-        for side in ("L", "R"):
-            p_fore = arm.pose.bones.get(f"forearm.{side}")
-            p_hand = arm.pose.bones.get(f"hand.{side}")
-            ik_con = p_fore.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if p_fore is not None else None
-            rot_con = p_hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if p_hand is not None else None
-            if ik_con is None or rot_con is None:
-                raise RuntimeError(
-                    f"MotionPlanner.execute(): missing bound arm constraints for side {side!r} on {arm.name!r}"
-                )
-            ik_obj = ik_con.target
-            pole_obj = ik_con.pole_target
-            rot_obj = rot_con.target
-            if (
-                ik_obj is None
-                or ik_obj.type != "EMPTY"
-                or ik_obj.name != ARM_IK_TARGET_NAMES[side]
-                or rot_obj is None
-                or rot_obj != ik_obj
-                or int(rot_obj.as_pointer()) != int(ik_obj.as_pointer())
-            ):
-                raise RuntimeError(
-                    f"MotionPlanner.execute(): HandIK binding ownership unverified for side {side!r} on {arm.name!r}"
-                )
-            if (
-                pole_obj is None
-                or pole_obj.type != "EMPTY"
-                or pole_obj.name != ARM_POLE_TARGET_NAMES[side]
-            ):
-                raise RuntimeError(
-                    f"MotionPlanner.execute(): ElbowPole binding ownership unverified for side {side!r} on {arm.name!r}"
-                )
-            for ctrl_obj in (ik_obj, pole_obj):
-                ctrl_ptr = int(ctrl_obj.as_pointer())
-                if ctrl_ptr not in seen_controller_ptrs:
-                    seen_controller_ptrs.add(ctrl_ptr)
-                    upper_limb_controllers.append(ctrl_obj)
-
-        for ctrl_obj in upper_limb_controllers:
-            if ctrl_obj.animation_data is not None:
-                ctrl_obj.animation_data_clear()
-
         context = MotionRuntimeContext(
             config=self.config,
             armature_obj=arm,
