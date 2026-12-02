@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Real
 from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 import bpy
@@ -199,12 +200,86 @@ class JointLimitSpec:
     preferred_rad: Tuple[float, float, float] = field(init=False)
 
     def __post_init__(self) -> None:
-        # Validate input limits
-        for i, axis in enumerate(("X", "Y", "Z")):
-            if self.min_deg[i] > self.max_deg[i]:
+        # [INTRODUCED 2026-12-02T20:10:28+08:00]
+        # TASK: 全身统一架构收敛 / 3-7
+        # FUNCTION: JointLimitSpec.__post_init__
+        # PURPOSE: Validate the joint specification before generating the radian caches.
+        # REASON: Ensure the stored limits and reference pose describe a feasible nominal configuration.
+        identity = f"Joint {self.joint_id!r} ({self.bone_name!r})"
+        for field_name in ("joint_id", "bone_name"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{identity}: {field_name} must be a non-blank string")
+
+        axes = ("X", "Y", "Z")
+        if not isinstance(self.allowed_dofs, (list, tuple)):
+            raise ValueError(f"{identity}: allowed_dofs must be a list or tuple of axis names")
+        for i, axis in enumerate(self.allowed_dofs):
+            if not isinstance(axis, str) or axis not in axes:
+                raise ValueError(f"{identity}: allowed_dofs[{i}] must be X, Y or Z")
+            if axis in self.allowed_dofs[:i]:
+                raise ValueError(f"{identity}: allowed_dofs[{i}] repeats axis {axis}")
+        object.__setattr__(self, "allowed_dofs", tuple(self.allowed_dofs))
+
+        if not isinstance(self.constraint_mode, ConstraintMode):
+            raise ValueError(f"{identity}: constraint_mode must be a ConstraintMode member")
+
+        for field_name in ("min_deg", "max_deg", "preferred_deg"):
+            values = getattr(self, field_name)
+            if not isinstance(values, (list, tuple)) or len(values) != len(axes):
+                raise ValueError(f"{identity}: {field_name} must contain exactly three X/Y/Z components")
+            for axis, value in zip(axes, values):
+                try:
+                    finite_real = isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+                except OverflowError:
+                    finite_real = False
+                if not finite_real:
+                    raise ValueError(f"{identity}: {field_name}[{axis}] must be a finite real number")
+            object.__setattr__(self, field_name, tuple(float(value) for value in values))
+
+        for i, axis in enumerate(axes):
+            lower, upper = self.min_deg[i], self.max_deg[i]
+            preferred = self.preferred_deg[i]
+            if lower > upper:
                 raise ValueError(
-                    f"Joint '{self.joint_id}' ({self.bone_name}) axis {axis}: "
-                    f"min_deg ({self.min_deg[i]}) > max_deg ({self.max_deg[i]})"
+                    f"{identity}: min_deg[{axis}] ({lower}) exceeds max_deg[{axis}] ({upper})"
+                )
+            if lower < -180.0 or upper > 180.0 or (upper == 180.0 and lower != -180.0):
+                raise ValueError(
+                    f"{identity}: min_deg[{axis}] and max_deg[{axis}] must define an interval "
+                    "within [-180, 180) or the complete [-180, 180] interval"
+                )
+            if axis in self.allowed_dofs:
+                if not lower <= preferred <= upper:
+                    raise ValueError(f"{identity}: preferred_deg[{axis}] is outside the axis limits")
+            else:
+                if not lower <= 0.0 <= upper:
+                    raise ValueError(
+                        f"{identity}: min_deg[{axis}] and max_deg[{axis}] must include zero for a non-independent axis"
+                    )
+                if preferred != 0.0:
+                    raise ValueError(f"{identity}: preferred_deg[{axis}] must be zero for a non-independent axis")
+
+        compound_limit = self.compound_cone_max_deg
+        if compound_limit is None:
+            if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
+                raise ValueError(f"{identity}: compound_cone_max_deg is required for ELLIPTICAL_CONE")
+        else:
+            if (
+                not isinstance(compound_limit, Real)
+                or isinstance(compound_limit, bool)
+                or not 0.0 < compound_limit <= 180.0
+            ):
+                raise ValueError(f"{identity}: compound_cone_max_deg must be a finite real number in (0, 180]")
+            compound_limit = float(compound_limit)
+            if compound_limit == 0.0:
+                raise ValueError(f"{identity}: compound_cone_max_deg must remain positive as a float")
+            object.__setattr__(self, "compound_cone_max_deg", compound_limit)
+            magnitude, boundary = self._compound_rotation_measure_deg(*self.preferred_deg)
+            if magnitude > boundary + math.degrees(ROM_CANDIDATE_TOLERANCE_RAD):
+                raise ValueError(
+                    f"{identity}: preferred_deg compound rotation ({magnitude} deg) exceeds "
+                    f"the effective limit ({boundary} deg)"
                 )
 
         object.__setattr__(
@@ -259,6 +334,23 @@ class JointLimitSpec:
         tolerance_deg: float = ROM_MEASUREMENT_TOLERANCE_DEG,
     ) -> Optional[JointViolation]:
         """Validate a 3D Euler rotation in radians against this joint's ROM limits."""
+        # [INTRODUCED 2026-12-02T20:10:28+08:00]
+        # TASK: 全身统一架构收敛 / 3-7
+        # FUNCTION: JointLimitSpec.validate_euler_rad
+        # PURPOSE: Check Euler inputs and tolerance before evaluating ROM.
+        # REASON: Invalid values would make the normalization or comparison results unreliable.
+        for field_name, value in (
+            ("rx_rad", rx_rad), ("ry_rad", ry_rad), ("rz_rad", rz_rad), ("tolerance_deg", tolerance_deg)
+        ):
+            try:
+                finite_real = isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+            except OverflowError:
+                finite_real = False
+            if not finite_real:
+                raise ValueError(f"Joint {self.joint_id!r} ({self.bone_name!r}): {field_name} must be a finite real number")
+        if tolerance_deg < 0.0:
+            raise ValueError(f"Joint {self.joint_id!r} ({self.bone_name!r}): tolerance_deg must be non-negative")
+
         # 1. Normalize angles to (-pi, pi] to protect against Euler wrap-around
         nx_rad = normalize_angle_rad(rx_rad)
         ny_rad = normalize_angle_rad(ry_rad)
@@ -327,6 +419,19 @@ class JointLimitSpec:
         rz_rad: float,
     ) -> Tuple[Tuple[float, float, float], Optional[JointModification]]:
         """Project an out-of-range 3D Euler rotation in radians onto this joint's allowed ROM boundary."""
+        # [INTRODUCED 2026-12-02T20:10:28+08:00]
+        # TASK: 全身统一架构收敛 / 3-7
+        # FUNCTION: JointLimitSpec.clamp_euler_rad
+        # PURPOSE: Check Euler inputs before normalization and projection.
+        # REASON: Preserve the nominal projection contract for finite real angles only.
+        for field_name, value in (("rx_rad", rx_rad), ("ry_rad", ry_rad), ("rz_rad", rz_rad)):
+            try:
+                finite_real = isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+            except OverflowError:
+                finite_real = False
+            if not finite_real:
+                raise ValueError(f"Joint {self.joint_id!r} ({self.bone_name!r}): {field_name} must be a finite real number")
+
         # 1. Normalize angles to (-pi, pi]
         nx_rad = normalize_angle_rad(rx_rad)
         ny_rad = normalize_angle_rad(ry_rad)

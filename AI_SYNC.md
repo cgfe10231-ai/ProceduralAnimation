@@ -6,7 +6,7 @@
 > 7D-5继续保持FROZEN。
 >
 > 冻结分支：task/7d-5。
-> 冻结 HEAD：460f44d09eb88a6d56a7d353a2406698aa71d4df。
+> 冻结 HEAD：9b2fb1494c1aa600d7a75220926f9becb047d133。
 >
 > 第一项（初始化与连续帧统一求解生命周期）：STATICALLY REVIEWED — OWNER ACCEPTED。
 > 接受基线：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
@@ -17,7 +17,7 @@
 > 手部位置意图通过 PlannedHandTarget.world_xyz 表达。None 保留原生执行请求且省略位置残差，世界原点可作为真实目标。八处历史占位仅同步该坐标字段。
 > 四肢接触在协调前解析。新接触与持续接触共用当前环境查询和几何确认。持续接触按已提交锚点查询，确认表面身份及 1e-5 米锚点一致性后保留接触身份、局部接触点和固定世界锚点。环境失效沿 ARTICULATED_LOCK_CONFLICT 传播，已解除接触移出本帧构型约束。执行后以实际骨骼变换和本帧确认的环境几何验证，再提交状态。
 > 保留连续实际执行模式与请求或已提交配置不一致的熔断，并拒绝未建模的混合影响。有限构型编码与解码、未定义的接触方向合同及区间接触力转换仍按后续节点边界处理。
-> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-7 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
+> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-8 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
 > 双膝 shin.L、shin.R 的局部 X 为 [-145°, 0°]，双肘 forearm.L、forearm.R 为 [0°, 145°]。Leg IK 从默认 JointModel 读取膝关节上下界，Arm IK 通过 wiring 向 Layer 4 传入同一默认模型并读取肘关节上下界。
 > 删除原生膝肘独立数值及 Bridge 的膝关节正 X 附加限制。Bridge 使用解剖范围与实测执行器范围的交集进行初始化投影和候选验证。完整自定义 JointModel 的跨模块传递仍归 3-9。
 > 3-3 统一从实际 Armature 静止两骨几何和 JointModel X 轴上下界计算四肢径向可达区间。有原生 X 限制时先取交集。以合法区间中绝对角度最远、最近的点代入 d(θ) = hypot(a − b, 2√(ab) cos(θ/2))，分别得到最小、最大距离。
@@ -31,7 +31,11 @@
 > 3-6 将复合旋转度量收归 JointLimitSpec 的共享私有数学方法，ROM 验证与数学投影共用同一度量及有效复合上界。
 > 椭圆约束根据 X、Z 坐标符号分别选取对应方向的解剖半轴，同时保留独立轴上下界和既有复合角度上限。Y 轴保持现有独立旋转语义。非椭圆复合约束使用单位四元数的最短有限旋转角。
 > 数学投影保持独立轴范围及非独立轴名义构型。默认椭圆关节保留解析径向收缩，其他既有复合投影复用区间二分。非零下界不得被复合投影突破，无法构造合法投影时如实报告，不宣称全局合法域为空。
-> 复合违规反馈使用实际方向对应的有效上界。现有解剖参数、数值精度、骨骼变换和生产写入权保持不变。3-6 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
+> 复合违规反馈使用实际方向对应的有效上界。现有解剖参数、数值精度、骨骼变换和生产写入权保持不变。3-6 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 3-7 在 JointLimitSpec 现有构造合同中统一检查关节标识、独立轴序列、约束类型、角度数据维度、有限性、上下界及复合参数。合法轴序列和角度数据固化为元组，弧度缓存从已验证的角度数据生成。
+> 关节角度区间遵循现有主值坐标域，保留完整周期兼容表达、合法非零下界及零宽度范围。非独立轴必须能够表达零名义构型，历史合法非零边界的验证语义保持不变。
+> preferred_deg 必须为满足独立轴范围、非独立轴名义值及既有复合约束的合法参考构型。复合检查复用 3-6 的数学度量，不引入另一套人体合法域或投影算法。
+> ROM 验证与数学投影在归一化前拒绝非有限及非法数值输入，验证容差保持有限且非负。现有解剖参数、数值精度及投影算法保持不变。3-7 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第四至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -49,7 +53,7 @@
 
 ### 当前任务
 
-3-6 复合旋转约束及数学投影一致性已实施，等待独立静态审查。第三项十个子节点的范围和源码位置以 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记) 为准。
+3-7 JointLimitSpec关节规范数据合法性已实施，等待独立静态审查。第三项十个子节点的范围和源码位置以 [第三项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第三项人体解剖约束权威问题登记) 为准。
 
 ## 最新 A/B 实验证据
 
