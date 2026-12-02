@@ -167,10 +167,13 @@ class JointLimitSpec:
 
     Coordinates & Units:
     - Angles stored internally in radians; constructor accepts degrees.
-    - Bone local coordinate frame follows Blender PoseBone orientation conventions:
-        Central axial chain (spine, neck, head): +Y vertical along spine, +X right, +Z backward.
-        Upper/lower limbs (arm, leg): +Y along bone axis pointing towards distal extremity,
-        +X rightward, +Z forward.
+    - The rest bone frame sets +Y from head to tail, +Z from the projected
+      roll-alignment vector, and +X = +Y cross +Z.
+    - The axial chain has +X right, +Y up, and +Z backward. Upper arms, forearms,
+      hands, thighs, and shins have +X right, +Y down, and +Z forward.
+    - The shoulders point outward on local +Y and up on local +Z. Local +X
+      points forward on the left and backward on the right. Feet have +X right
+      and local +Y pointing forward and down along the foot.
     """
     joint_id: str
     bone_name: str
@@ -625,7 +628,7 @@ def extract_evaluated_bone_rotation_rad(pose_bone: bpy.types.PoseBone) -> Tuple[
 # - Multi-vertebra spine is modeled as a single effective joint (`spine`) with aggregate lumbar+thoracic flexibility.
 # - Shoulder complex is divided into clavicular scapulothoracic elevation (`shoulder.L/R`) and glenohumeral 3-DOF (`upper_arm.L/R`).
 # - Elbow and knee are modeled as primary 1-DOF hinges with tiny physiological slack on minor axes.
-# - Lateral mirror symmetry: left/right abduction sign differs due to common rightward (+X) bone roll vectors in rig.
+# - Left/right abduction has opposite local Z signs in the parallel upper-arm and thigh rest frames.
 
 def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
     """Construct the standard 17-joint humanoid ROM specification dictionary."""
@@ -638,13 +641,18 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="spine",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            # X: Flexion forward (+60 deg) / Extension back (-30 deg)
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map spine motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Forward flexion (-60 deg) / Backward extension (+30 deg)
             # Y: Axial torsion (+/-40 deg)
             # Z: Lateral bending (+/-35 deg)
-            min_deg=(-30.0, -40.0, -35.0),
-            max_deg=(60.0, 40.0, 35.0),
+            min_deg=(-60.0, -40.0, -35.0),
+            max_deg=(30.0, 40.0, 35.0),
             compound_cone_max_deg=65.0,
-            local_axis_description="X=Pitch(Flex/Ext), Y=Twist(Torsion along spine), Z=Roll(Lateral bend)",
+            local_axis_description="X=Forward flexion(-)/backward extension(+), Y=Axial twist, Z=Lateral bend",
             source="White & Panjabi (1990) Table 2-1; Kapandji Vol 3 p. 44",
             engineering_notes="Lumbosacral + thoracic aggregate single-joint approximation.",
         ),
@@ -653,13 +661,18 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="neck",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            # X: Neck flexion forward (+50 deg) / Extension back (-50 deg)
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map neck motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Forward flexion (-50 deg) / Backward extension (+50 deg)
             # Y: Neck axial rotation (+/-60 deg)
             # Z: Neck lateral tilt (+/-40 deg)
             min_deg=(-50.0, -60.0, -40.0),
             max_deg=(50.0, 60.0, 40.0),
             compound_cone_max_deg=55.0,
-            local_axis_description="X=Pitch(Flex/Ext), Y=Twist(Axial rotation), Z=Roll(Lateral bend)",
+            local_axis_description="X=Forward flexion(-)/backward extension(+), Y=Axial rotation, Z=Lateral tilt",
             source="Kapandji Vol 3 p. 192; AAOS (1994)",
             engineering_notes="Cervical spine aggregate motion.",
         ),
@@ -668,10 +681,15 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="head",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map head motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
             min_deg=(-25.0, -35.0, -20.0),
             max_deg=(25.0, 35.0, 20.0),
             compound_cone_max_deg=35.0,
-            local_axis_description="X=Nod(Pitch), Y=Turn(Yaw), Z=Tilt(Roll)",
+            local_axis_description="X=Forward nod(-)/backward extension(+), Y=Axial turn, Z=Lateral tilt",
             source="Kapandji Vol 3 p. 194",
             engineering_notes="Atlanto-occipital articulation tilt relative to neck.",
         ),
@@ -684,13 +702,18 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="shoulder.L",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            # shoulder.L local axes: Y=(-1,0,0) left, X=(0,1,0) forward, Z=(0,0,1) up
-            # X: Protraction forward (+20 deg) / Retraction back (-15 deg)
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map shoulder.L motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Elevation (+30 deg) / Depression (-10 deg)
             # Y: Clavicle axial roll (+/-10 deg)
-            # Z: Elevation upward (+30 deg) / Depression downward (-10 deg)
-            min_deg=(-15.0, -10.0, -10.0),
-            max_deg=(20.0, 10.0, 30.0),
-            local_axis_description="X=Protraction/Retraction(fwd/back), Y=Axial roll, Z=Elevation/Depression(up/down)",
+            # Z: Protraction (-20 deg) / Retraction (+15 deg)
+            # shoulder.L local axes: Y=(-1,0,0) left, X=(0,1,0) forward, Z=(0,0,1) up
+            min_deg=(-10.0, -10.0, -20.0),
+            max_deg=(30.0, 10.0, 15.0),
+            local_axis_description="X=Elevation(+)/depression(-), Y=Axial roll, Z=Protraction(-)/retraction(+)",
             source="Inman et al. (1944); Kapandji Vol 1 p. 54",
             engineering_notes="Scapulothoracic / clavicular elevation-protraction.",
         ),
@@ -730,12 +753,17 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="hand.L",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            # X: Palmar flexion (+70 deg) / Dorsiflexion back (-60 deg)
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map hand.L motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Palmar flexion (-70 deg) / Dorsiflexion (+60 deg)
             # Y: Wrist axial twist (+/-20 deg, residual)
             # Z: Radial/ulnar deviation (+/-30 deg)
-            min_deg=(-60.0, -20.0, -30.0),
-            max_deg=(70.0, 20.0, 30.0),
-            local_axis_description="X=Palmar flex/Dorsiflex, Y=Axial twist, Z=Radial/ulnar deviation",
+            min_deg=(-70.0, -20.0, -30.0),
+            max_deg=(60.0, 20.0, 30.0),
+            local_axis_description="X=Palmar flexion(-)/dorsiflexion(+), Y=Axial twist, Z=Radial/ulnar deviation",
             source="Kapandji Vol 1 p. 144; Ryu et al. (1991)",
             engineering_notes="Radiocarpal wrist joint.",
         ),
@@ -748,13 +776,18 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="shoulder.R",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            # shoulder.R: Y=(1,0,0) right, X=(0,-1,0) back, Z=(0,0,1) up
-            # X: Retraction (-20 deg) / Protraction (+15 deg)
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map shoulder.R motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Elevation (+30 deg) / Depression (-10 deg)
             # Y: Clavicle axial roll (+/-10 deg)
-            # Z: Elevation (+30 deg) / Depression (-10 deg)
-            min_deg=(-20.0, -10.0, -10.0),
-            max_deg=(15.0, 10.0, 30.0),
-            local_axis_description="X=Protraction/Retraction, Y=Axial roll, Z=Elevation/Depression",
+            # Z: Protraction (+20 deg) / Retraction (-15 deg)
+            # shoulder.R: Y=(1,0,0) right, X=(0,-1,0) back, Z=(0,0,1) up
+            min_deg=(-10.0, -10.0, -15.0),
+            max_deg=(30.0, 10.0, 20.0),
+            local_axis_description="X=Elevation(+)/depression(-), Y=Axial roll, Z=Protraction(+)/retraction(-)",
             source="Inman et al. (1944); Kapandji Vol 1 p. 54",
             engineering_notes="Mirrored right scapulothoracic elevation.",
         ),
@@ -790,9 +823,15 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="hand.R",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            min_deg=(-60.0, -20.0, -30.0),
-            max_deg=(70.0, 20.0, 30.0),
-            local_axis_description="X=Palmar flex/Dorsiflex, Y=Axial twist, Z=Radial/ulnar deviation",
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map hand.R motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Palmar flexion (-70 deg) / Dorsiflexion (+60 deg)
+            min_deg=(-70.0, -20.0, -30.0),
+            max_deg=(60.0, 20.0, 30.0),
+            local_axis_description="X=Palmar flexion(-)/dorsiflexion(+), Y=Axial twist, Z=Radial/ulnar deviation",
             source="Kapandji Vol 1 p. 144; Ryu et al. (1991)",
             engineering_notes="Mirrored right wrist joint.",
         ),
@@ -836,13 +875,18 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="foot.L",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map foot.L motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Plantarflexion (-45 deg) / Dorsiflexion (+25 deg)
+            # Y: Inversion/eversion (-25 to +20 deg)
             # foot.L: Y=(0, 0.97, -0.23), Z=(0, 0.23, 0.97), X=(1, 0, 0)
-            # X: Plantarflexion (+45 deg) / Dorsiflexion (-25 deg)
-            # Y: Inversion/eversion (+/-25 deg)
             # Z: Abduction/adduction (+/-15 deg)
-            min_deg=(-25.0, -25.0, -15.0),
-            max_deg=(45.0, 20.0, 15.0),
-            local_axis_description="X=Plantarflex/Dorsiflex, Y=Inversion/eversion, Z=Abduction/adduction",
+            min_deg=(-45.0, -25.0, -15.0),
+            max_deg=(25.0, 20.0, 15.0),
+            local_axis_description="X=Plantarflexion(-)/dorsiflexion(+), Y=Inversion/eversion, Z=Abduction/adduction",
             source="Kapandji Vol 2 p. 158; Siegler et al. (1988)",
             engineering_notes="Talocrural & subtalar ankle joint complex.",
         ),
@@ -882,9 +926,16 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
             bone_name="foot.R",
             allowed_dofs=("X", "Y", "Z"),
             constraint_mode=ConstraintMode.BOX_EULER,
-            min_deg=(-25.0, -25.0, -15.0),
-            max_deg=(45.0, 20.0, 15.0),
-            local_axis_description="X=Plantarflex/Dorsiflex, Y=Inversion/eversion, Z=Abduction/adduction",
+            # [INTRODUCED 2026-12-02T15:57:51+08:00]
+            # TASK: 全身统一架构收敛 / 3-1
+            # FUNCTION: _build_default_humanoid_rom_joints
+            # PURPOSE: Map foot.R motion directions to the rest bone axes.
+            # REASON: Preserve the existing anatomical magnitudes on the correct signed axes.
+            # X: Plantarflexion (-45 deg) / Dorsiflexion (+25 deg)
+            # Y: Mirrored inversion/eversion (-20 to +25 deg)
+            min_deg=(-45.0, -20.0, -15.0),
+            max_deg=(25.0, 25.0, 15.0),
+            local_axis_description="X=Plantarflexion(-)/dorsiflexion(+), Y=Inversion/eversion, Z=Abduction/adduction",
             source="Kapandji Vol 2 p. 158; Siegler et al. (1988)",
             engineering_notes="Mirrored right ankle joint complex.",
         ),

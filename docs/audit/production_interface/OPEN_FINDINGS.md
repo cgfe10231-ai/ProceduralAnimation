@@ -6,17 +6,19 @@
 > 7D-5继续保持FROZEN。
 >
 > 冻结分支：task/7d-5。
-> 冻结 HEAD：72b86dd3f4a7f3d6508444bd6d3acdc546640607。
+> 冻结 HEAD：985be6afb3d037def27df8cde82c92091e7c567c。
 >
 > 第一项（初始化与连续帧统一求解生命周期）：STATICALLY REVIEWED — OWNER ACCEPTED。
 > 接受基线：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
 >
-> 第二项（唯一全身构型底座与接触驱动控制权收敛）：IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。
+> 第二项（Bridge 多重生产路径及控制权收敛）：STATICALLY REVIEWED — OWNER ACCEPTED。
+> 接受基线：985be6afb3d037def27df8cde82c92091e7c567c。
 > 全身构型坐标由骨架拓扑、JointModel、浮动基座和骨盆定义。删除按原生执行分类裁剪构型坐标及在执行入口重复生成 IK 初值的逻辑。直接关节命令、末端命令及原生 IK 初值来自同一最终候选，经过唯一 WBC 执行入口。
 > 手部位置意图通过 PlannedHandTarget.world_xyz 表达。None 保留原生执行请求且省略位置残差，世界原点可作为真实目标。八处历史占位仅同步该坐标字段。
 > 四肢接触在协调前解析。新接触与持续接触共用当前环境查询和几何确认。持续接触按已提交锚点查询，确认表面身份及 1e-5 米锚点一致性后保留接触身份、局部接触点和固定世界锚点。环境失效沿 ARTICULATED_LOCK_CONFLICT 传播，已解除接触移出本帧构型约束。执行后以实际骨骼变换和本帧确认的环境几何验证，再提交状态。
 > 保留连续实际执行模式与请求或已提交配置不一致的熔断，并拒绝未建模的混合影响。有限构型编码与解码、未定义的接触方向合同及区间接触力转换仍按后续节点边界处理。
-> 第三至第七项保持未实施。禁止将七项拆分成临时补丁序列。
+> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。3-2 至 3-10 为 AUDITED — NOT IMPLEMENTED。第三项整体尚未完成。
+> 第四至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
 > 历史证据与既有验收记录保持不变。历史任务及测试 PASS 不产生当前执行授权。
@@ -30,6 +32,21 @@
 5. 统一骨骼变换模型及微分运动学。
 6. 完整逻辑帧状态提交边界。
 7. 整体刚体与多关节人体动力学统一。
+
+### 第三项人体解剖约束权威问题登记
+
+以下十个子节点为第三项内部范围。3-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW，3-2 至 3-10 均为 AUDITED — NOT IMPLEMENTED。源码定位以本轮冻结 HEAD 为准。
+
+- **3-1 人体解剖运动方向与实际骨骼局部坐标轴统一。** 解剖运动方向与实际局部轴向不一致，涉及轴向正负、肩带运动轴和左右镜像。参见 `src/motion/joint_limits.py:636–893`、`src/rig/builder.py:24–51`、`src/rig/builder.py:120–131`。
+- **3-2 解剖关节与原生执行器上下界统一。** 膝肘解剖限制、原生限制及 Bridge 附加限制存在多重标准。参见 `src/motion/joint_limits.py:713–726`、`src/motion/joint_limits.py:819–833`、`src/rig/ik.py:179–184`、`src/scene_transaction_integrity/layer4/setup.py:142–153`、`src/motion/kinematic_bridge.py:1427–1448`。
+- **3-3 骨骼几何、关节范围与四肢可达性统一。** 固定可达距离未由统一骨骼几何和关节合法范围推导。参见 `src/rig/ik.py:51–59`、`src/rig/arm_ik.py:45–56`、`src/rig/foot_contact.py:43–70`、`src/motion/whole_body_controller.py:961–1077`、`src/motion/kinematic_bridge.py:1550–1590`。
+- **3-4 解剖DOF、非独立活动轴与数值松弛语义统一。** 解剖自由度、非独立活动轴、数值松弛量和投影语义待统一。参见 `src/motion/joint_limits.py:246–249`、`src/motion/joint_limits.py:315–318` 及肘膝关节规范。
+- **3-5 候选构型与实际构型的ROM数值标准统一。** 候选与实际构型使用不同数值标准，需明确同一合法域下的精度语义。参见 `src/motion/joint_limits.py:216–221`、`src/motion/joint_limits.py:400–404`、`src/motion/kinematic_bridge.py:1427–1448`、`src/motion/kinematic_bridge.py:1740`、`src/motion/whole_body_controller.py:914`。
+- **3-6 复合旋转约束及数学投影一致性。** 复合角度、椭圆约束、非对称方向及投影的一致性待处理。参见 `src/motion/joint_limits.py:258–278`、`src/motion/joint_limits.py:322–355`。
+- **3-7 JointLimitSpec关节规范数据合法性。** 关节规范的有限性、DOF、上下界和复合参数合法性存在缺口。参见 `src/motion/joint_limits.py:193–214`、`src/motion/joint_limits.py:216–285`。
+- **3-8 JointModel完整性、验证与违规反馈合同。** 模型完整性、缺失骨骼、未知关节、重复定义和违规反馈合同待收敛。参见 `src/motion/joint_limits.py:387–583`、`src/motion/joint_limits.py:910–921` 及 `JointViolation.max_excess_deg`。
+- **3-9 权威人体模型在各执行模块间的统一传递。** 现有模型未完整贯穿原生执行器配置。参见 `src/motion/whole_body_controller.py:326–354`、`src/rig/ik.py:113–188`、`src/rig/arm_ik.py:71–98`、`src/scene_transaction_integrity/wiring.py:949–987`、`src/scene_transaction_integrity/layer4/setup.py:136–153`、`src/motion/kinematic_bridge.py:1982–2000`。
+- **3-10 ROM数学投影与生产姿态写入权分离。** 历史独立 ROM 写入接口仍存在。正式 Bridge 生产路径已禁止执行后 ROM 截断。参见 `src/motion/joint_limits.py:533–567`、`src/motion/whole_body_controller.py:930–934`、`src/motion/kinematic_bridge.py:2523–2532`。
 
 > **核验日期**：2026-11-30；**Task 12 / PKG-5** 冻结生产基线：`eee276b39d204ccd46f4c17f37a09ec483bfcbae`，冻结测试基线：`90f4628a0c4212f4bb0468941cdde362cd68bef2`，最终验收证据提交：`e15d342b805ef45e7d54db2edf1c2804973e81a7`（`docs/evidence/12/final_acceptance/`，过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`，收归分支 `task/12` 合并至 `master`）；**Task 7B-1** 专项验收提交：`fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`（`docs/evidence/7b-1/verification/`）、**Task 7B-2** 专项验收提交：`a92280bbcb2243f0b43edd10b61bbadb39c72869`（`docs/evidence/7b-2/verification/`，保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线：`added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`；Task 10-D 历史基线：`824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`；10-C 历史基线 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`；10-B 历史主干合并 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
 > **登记口径**：统一历史 Finding **16项**，**16 CLOSED / 0 OPEN**；不增删、不重编号。
