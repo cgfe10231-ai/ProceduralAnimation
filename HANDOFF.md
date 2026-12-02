@@ -1,15 +1,18 @@
 # HANDOFF — 当前项目交接卡片
 
-> 2026-12-01 当前唯一准入状态：
+> 2026-12-02 当前唯一准入状态：
 >
 > 当前工作属于7D-4与7D-5之间的独立全身统一架构收敛模块。
 > 7D-5继续保持FROZEN。
 >
 > 冻结分支：task/7d-5。
-> 冻结 HEAD：28d6c71f78ab18ac49068b38c6da53443858fe12。
+> 冻结 HEAD：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
 >
-> 本轮仅实施第一项。第一项代码调整仅限 src/motion/kinematic_bridge.py 的冻结范围，完成后等待ChatGPT独立源码审计。
-> 禁止提前实施第二至第七项。禁止将七项拆分成临时补丁序列。
+> 第一项（初始化与连续帧统一求解生命周期）：STATICALLY REVIEWED — OWNER ACCEPTED。
+> 接受基线：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
+>
+> 第二项（Bridge多重生产路径与控制权收敛）：IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。
+> 第三至第七项保持未实施。禁止将七项拆分成临时补丁序列。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
 > 历史证据与既有验收记录保持不变。历史任务及测试 PASS 不产生当前执行授权。
@@ -102,6 +105,6 @@ B 组下蹲、重心转移及腾空在 `kinematic_bridge.py:1462` 有限初始�
 2. 10-D 历史复验 JSON 的 `head` 字段引用旧固定常量，实际 Worker 使用当前仓库目录；不得篡改原始报告。
 3. Task 12 人工视觉验收登记为 `OWNER WAIVED`。
 4. 历史九项人工视觉待办保持原登记（10-D 两份场景 `output/task10d_centralized_whole_body.blend` 与 `output/task10d_running_whole_body.blend` 保持原验收登记）。
-5. 19 骨骼运动学管线与 6-DOF 质心动力学管线已完成 Phase 7C 生产合流及连续实际状态反馈验证；当前仍保留历史纯运动学兼容入口，Phase 7D 的当前准入以文首 2026-12-01 状态声明为准。
+5. 19 骨骼运动学管线与 6-DOF 质心动力学管线已完成 Phase 7C 生产合流及连续实际状态反馈验证；Bridge 的纯运动学输入进入统一全身协调生产链。Phase 7D 的当前准入以文首状态声明为准。
 - 历史归档目录：Task 7B-4 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`（`1cc2a4b1`）；Task 7B-3 `docs/evidence/7b-3/verification/` 与 `docs/evidence/7b-3/verification_round2/`（`d9862ada`）；Task 7B-2 `docs/evidence/7b-2/verification/`（`a92280bb`）；Task 7B-1 `docs/evidence/7b-1/verification/`（`fcb35bd5`）；Task 12 BUG-01 过程保全 `docs/evidence/12/unified_verification/`（`c9c9a2d`）；Task 11 `docs/evidence/11/unified_verification/`；10-D `docs/evidence/10-d/`；10-C `docs/evidence/10-c-integration/`；10-B `docs/evidence/10b_sixlayer_split/regression/`。
 - 本轮仅同步六份授权文档。

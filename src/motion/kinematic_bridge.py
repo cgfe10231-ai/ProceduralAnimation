@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 import math
 from numbers import Real
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
@@ -66,7 +66,6 @@ from src.motion.contact_model import (
     GeometricConstraintResult,
     LIMB_TO_BONE_NAME,
     MultiContactState,
-    SupportType,
     enrich_motion_state_with_contacts,
     evaluate_limb_contacts_from_armature,
 )
@@ -109,9 +108,6 @@ from src.rig.foot_contact import (
 )
 from src.rig.ik import (
     ANKLE_REST_Z,
-    HIP_X_OFFSET,
-    KNEE_REST_Z,
-    POLE_FORWARD_OFFSET,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
 )
@@ -956,6 +952,12 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Accept the evaluated geometry seed for production initialization.
     # REASON: Keep an uncommitted seed distinct from a measured interval and independent reference.
     initial_pose: Optional[BodyPoseSnapshot] = None,
+    # [INTRODUCED 2026-12-02T13:37:11+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Distinguish reference reconstruction from production kinematics.
+    # REASON: A production interval may have no dynamics prediction.
+    reference_only: bool = False,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
@@ -968,12 +970,11 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Admit initialization and time-advanced solves separately before shared geometry.
     # REASON: Require actual source identity and elapsed time only for interval inputs.
     initializing = initial_pose is not None
-    reference_only = not initializing and motion_target is None
     constrained_interval = motion_target is not None
     if initializing:
         if (source_body is not None or source_endpoint_state is not None
                 or source_contacts is not None or source_constraints
-                or constrained_interval or planned_reference_pose is not None):
+                or constrained_interval or reference_only or planned_reference_pose is not None):
             raise ValueError("ARTICULATED_INFEASIBLE: initialization cannot carry interval state")
         pose = initial_pose
         if (type(pose.frame) is not int or type(planned.frame) is not int
@@ -982,14 +983,16 @@ def coordinate_articulated_planned_pose(
             raise ValueError("ARTICULATED_INFEASIBLE: initialization sample does not match its frame")
         dt = None
     else:
+        if reference_only and constrained_interval:
+            raise ValueError("ARTICULATED_INFEASIBLE: a reference solve cannot consume a dynamics prediction")
         if source_body is None or source_contacts is None:
             raise ValueError("ARTICULATED_INFEASIBLE: missing pose or contacts for interval solve")
         pose = source_body.pose
-        dt = planned.time_seconds - pose.time_sec if reference_only else motion_target.dt
-        target_source_frame = pose.frame if reference_only else motion_target.source_frame
-        target_frame = planned.frame if reference_only else motion_target.target_frame
-        source_time = pose.time_sec if reference_only else motion_target.source_time_sec
-        target_time = planned.time_seconds if reference_only else motion_target.target_time_sec
+        dt = motion_target.dt if constrained_interval else planned.time_seconds - pose.time_sec
+        target_source_frame = motion_target.source_frame if constrained_interval else pose.frame
+        target_frame = motion_target.target_frame if constrained_interval else planned.frame
+        source_time = motion_target.source_time_sec if constrained_interval else pose.time_sec
+        target_time = motion_target.target_time_sec if constrained_interval else planned.time_seconds
         if (
             type(pose.frame) is not int or type(planned.frame) is not int
             or pose.frame != target_source_frame
@@ -1007,11 +1010,12 @@ def coordinate_articulated_planned_pose(
             or not math.isclose(planned.time_seconds - pose.time_sec, dt, rel_tol=0.0, abs_tol=1e-9)
         ):
             raise ValueError("ARTICULATED_INFEASIBLE: source, contact or target time mismatch")
-        # [INTRODUCED 2026-11-29T21:44:58+08:00]
-        # TASK: 7D-5 FIX-1
-        # FUNCTION: coordinate_articulated_planned_pose.source_endpoint
-        # PURPOSE: Admit the committed endpoint back into the centroidal coordination interval.
-        # REASON: Use endpoint momentum for the target while retaining evaluated inertia for the CMM.
+    # [INTRODUCED 2026-12-02T13:37:11+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Check physical endpoint provenance for intervals that supply it.
+    # REASON: A kinematic source carries actual geometry without a forward dynamics endpoint.
+    if constrained_interval or source_endpoint_state is not None:
         if not isinstance(source_endpoint_state, ForwardDynamicsState):
             raise TypeError("source_endpoint_state must be a ForwardDynamicsState")
         if (
@@ -1023,7 +1027,7 @@ def coordinate_articulated_planned_pose(
             raise ValueError("ARTICULATED_INFEASIBLE: inconsistent source endpoint timestamp or mass")
 
     columns, _, _, com_columns = compute_body_geometric_jacobians(pose, mass_distribution)
-    if not initializing:
+    if constrained_interval:
         momentum_columns, _, angular_columns = compute_body_centroidal_momentum_matrix(
             pose, source_inertia, mass_distribution,
         )
@@ -1156,15 +1160,12 @@ def coordinate_articulated_planned_pose(
         "predicted Root": (predicted_root, 3),
         "pelvis location": (planned.pelvis_location, 3),
     }
-    if not initializing:
-        predicted_com = pose.com_world if reference_only else motion_target.predicted_com_position_world
-        predicted_com_velocity = (source_body.velocity.com_linear_velocity if reference_only
-                                  else motion_target.predicted_com_velocity_world)
-        predicted_momentum = (source_inertia.angular_momentum_body_com if reference_only
-                              else motion_target.predicted_angular_momentum_about_com_world)
+    if constrained_interval:
+        predicted_com = motion_target.predicted_com_position_world
+        predicted_momentum = motion_target.predicted_angular_momentum_about_com_world
         spatial_inputs.update({
             "predicted CoM": (predicted_com, 3),
-            "predicted CoM velocity": (predicted_com_velocity, 3),
+            "predicted CoM velocity": (motion_target.predicted_com_velocity_world, 3),
             "source angular momentum": (source_endpoint_state.angular_momentum_about_com_world, 3),
             "predicted angular momentum": (predicted_momentum, 3),
         })
@@ -1283,7 +1284,7 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Assemble interval momentum and source force checks only when a source interval is present.
     # REASON: Initialize with the same characteristic inertia and spatial contact geometry without creating force history.
     jc = np.asarray(com_columns, dtype=float).T
-    if not initializing:
+    if constrained_interval:
         ah = np.asarray(angular_columns, dtype=float).T
         delta_c = np.asarray(predicted_com) - np.asarray(pose.com_world)
         h_mid = (np.asarray(source_endpoint_state.angular_momentum_about_com_world)
@@ -1292,7 +1293,12 @@ def coordinate_articulated_planned_pose(
     if not math.isfinite(inertia_scale) or inertia_scale <= 0.0:
         raise ValueError("ARTICULATED_INFEASIBLE: invalid inertia scaling")
     active_contacts = {} if initializing else source_contacts.effective_contacts
-    if not initializing:
+    # [INTRODUCED 2026-12-02T13:37:11+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Check force correspondence separately from contact geometry.
+    # REASON: Use measured anchors in kinematic intervals without force constraints.
+    if constrained_interval or source_endpoint_state is not None:
         force_by_id = {constraint.contact_id: constraint for constraint in source_constraints}
         if (len(force_by_id) != len(source_constraints)
                 or len(active_contacts) != len(force_by_id)
@@ -1771,28 +1777,33 @@ def coordinate_articulated_planned_pose(
             finite_candidate_segment_orientations=candidate_pose.segment_orientations,
             initial_candidate_pose=candidate_pose,
         )
+    # [INTRODUCED 2026-12-02T13:37:11+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Publish finite candidate data and optional dynamics targets.
+    # REASON: Keep reconstructed reference state separate from production evidence.
+    elif reference_only:
+        evidence["reference_state"] = (candidate_pose, candidate_velocity, candidate_inertia)
     else:
         candidate_displacement = np.asarray(candidate_pose.com_world) - np.asarray(pose.com_world)
         evidence.update(
             source_frame=pose.frame,
             linear_com_displacement=tuple(jc @ geometric),
-            linear_angular_momentum=tuple((ah @ geometric) / dt),
             candidate_com_displacement=tuple(float(x) for x in candidate_displacement),
-            target_com_displacement=tuple(float(x) for x in delta_c),
             candidate_average_angular_momentum=tuple(candidate_inertia.angular_momentum_body_com),
-            target_average_angular_momentum=tuple(float(x) for x in h_mid),
+            finite_candidate_com_world=candidate_pose.com_world,
+            finite_candidate_com_velocity_world=candidate_velocity.com_linear_velocity,
+            finite_candidate_segment_positions=candidate_pose.segment_positions,
+            finite_candidate_segment_orientations=candidate_pose.segment_orientations,
+            finite_candidate_segment_linear_velocities=candidate_velocity.segment_linear_velocities,
+            finite_candidate_segment_angular_velocities=candidate_velocity.segment_angular_velocities,
+            finite_candidate_angular_momentum=candidate_inertia.angular_momentum_body_com,
         )
-        if reference_only:
-            evidence["reference_state"] = (candidate_pose, candidate_velocity, candidate_inertia)
-        else:
+        if constrained_interval:
             evidence.update(
-                finite_candidate_com_world=candidate_pose.com_world,
-                finite_candidate_com_velocity_world=candidate_velocity.com_linear_velocity,
-                finite_candidate_segment_positions=candidate_pose.segment_positions,
-                finite_candidate_segment_orientations=candidate_pose.segment_orientations,
-                finite_candidate_segment_linear_velocities=candidate_velocity.segment_linear_velocities,
-                finite_candidate_segment_angular_velocities=candidate_velocity.segment_angular_velocities,
-                finite_candidate_angular_momentum=candidate_inertia.angular_momentum_body_com,
+                linear_angular_momentum=tuple((ah @ geometric) / dt),
+                target_com_displacement=tuple(float(x) for x in delta_c),
+                target_average_angular_momentum=tuple(float(x) for x in h_mid),
             )
     return effective, evidence
 
@@ -1821,11 +1832,11 @@ class BridgeExecutionResult:
     dynamics_motion_target: Optional[DynamicsMotionTarget] = None
     dynamics_feedback_state: Optional[ForwardDynamicsState] = None
     dynamics_bootstrap: bool = False
-    # [INTRODUCED 2026-11-29T16:35:01+08:00]
-    # TASK: 7D-4
+    # [INTRODUCED 2026-12-02T13:40:12+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
     # FUNCTION: BridgeExecutionResult.articulated_coordination
-    # PURPOSE: Expose frame-local candidate and actual evidence for admitted coordination.
-    # REASON: Omit coordination evidence from legacy and bootstrap frames.
+    # PURPOSE: Expose candidate and verified actual IK data on every production result.
+    # REASON: Keep the optional field default for external result construction.
     articulated_coordination: Optional[Dict[str, Any]] = None
 
 
@@ -1863,34 +1874,22 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor.__init__.dynamics_config
         # PURPOSE: Validate the optional controller config and initialize causal source admission.
         # REASON: Keep the last measured source local to this executor.
-        # [INTRODUCED 2026-11-29T16:35:01+08:00]
-        # TASK: 7D-4
-        # FUNCTION: enable_articulated_coordination admission
-        # PURPOSE: Require an explicit Boolean and a valid dynamics config for articulated coordination.
-        # REASON: Keep invalid requests out of the existing production scene owner.
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Keep the former switch as a compatibility input and store one actual frame source.
+        # REASON: Every production frame uses coordination, with physical state populated only when configured.
         if type(enable_articulated_coordination) is not bool:
             raise ValueError("enable_articulated_coordination must be bool")
-        if enable_articulated_coordination and not isinstance(dynamics_config, ClosedLoopControllerConfig):
-            raise ValueError("Articulated coordination requires a valid dynamics_config")
         self.enable_articulated_coordination = enable_articulated_coordination
         if dynamics_config is not None and not isinstance(dynamics_config, ClosedLoopControllerConfig):
             raise TypeError("dynamics_config must be a ClosedLoopControllerConfig or None")
         self.dynamics_config = dynamics_config
         self.enable_environment_friction = enable_environment_friction
-        self._last_dynamics_source: Optional[
-            Union[
-                Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
-                # [INTRODUCED 2026-11-29T21:44:58+08:00]
-                # TASK: 7D-5 FIX-1
-                # FUNCTION: KinematicBridgeExecutor.__init__.committed_source
-                # PURPOSE: Keep the admitted interval with the established feedback source tuple.
-                # REASON: Use the existing publication and reset paths for temporal provenance.
-                Tuple[
-                    BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...],
-                    WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
-                ],
-            ]
-        ] = None
+        self._last_dynamics_source: Optional[Tuple[
+            BodyMotionState, Optional[ForwardDynamicsState], Tuple[ContactConstraintSpec, ...],
+            WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+        ]] = None
         self._dynamics_requires_reinitialization = False
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
         # TASK: 7C-4 FIX-1 / BUG-02
@@ -1901,12 +1900,12 @@ class KinematicBridgeExecutor:
         self.armature_obj = armature_obj
         self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
         self.controller = controller or WholeBodyController(armature_obj=self.armature_obj, root_obj=self.root_obj)
-        # [INTRODUCED 2026-11-29T16:35:01+08:00]
-        # TASK: 7D-4
-        # FUNCTION: KinematicBridgeExecutor.__init__.articulated_tracker
-        # PURPOSE: Bind the single authoritative Tracker to the current controller's rig and ROM model.
-        # REASON: Preserve the historical constructor arguments outside the opt-in path.
-        if enable_articulated_coordination and (
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Bind Controller and Tracker to the same rig and joint model.
+        # REASON: All Bridge frames use the same articulated geometry and mass contract.
+        if (
             self.controller.armature_obj != self.armature_obj or self.controller.root_obj != self.root_obj
             or (kinematics_tracker is not None and (
                 kinematics_tracker.armature_obj != self.armature_obj
@@ -1919,7 +1918,7 @@ class KinematicBridgeExecutor:
             armature_obj=self.armature_obj,
             root_obj=self.root_obj,
             mass_distribution=self.controller.mass_distribution,
-            **({"joint_model": self.controller.joint_model} if enable_articulated_coordination else {}),
+            joint_model=self.controller.joint_model,
         )
         self.inertia_model = inertia_model or DEFAULT_15_SEGMENT_INERTIA_MODEL
         self.environment = environment or EnvironmentQuery()
@@ -1935,7 +1934,6 @@ class KinematicBridgeExecutor:
         # PURPOSE: Store causal reference history separately from measured feedback.
         # REASON: Keep the articulated source tuple and its interval untouched.
         self._reference_history: Tuple[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState], ...] = ()
-        self._initial_reference_com_offset: Optional[Tuple[float, float, float]] = None
         self._reference_bootstrap_frame: Optional[int] = None
 
     def reset(self) -> None:
@@ -1950,13 +1948,17 @@ class KinematicBridgeExecutor:
         # PURPOSE: Reset the independent reference with the frame sequence.
         # REASON: Avoid using reference derivatives across resets.
         self._reference_history = ()
-        self._initial_reference_com_offset = None
         self._reference_bootstrap_frame = None
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
         # TASK: 7C-4 FIX-1 / BUG-02
         # FUNCTION: BUG-02 KinematicBridgeExecutor.reset.root_rotation_encoding
         # PURPOSE: Clear the committed encoding when the frame sequence is reset.
         # REASON: Start a new encoding history while retaining the dynamics recovery gate.
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.reset
+        # PURPOSE: Clear the common committed source and independent reference history with the sequence.
+        # REASON: Kinematic and dynamic intervals share the same state lifetime.
         self._last_dynamics_source = None
         self._committed_root_rotation_encoding = None
         if hasattr(self.kinematics_tracker, "reset"):
@@ -1969,7 +1971,11 @@ class KinematicBridgeExecutor:
         enforce_rom_clamping: bool = False,
         dt: Optional[float] = None,
     ) -> BridgeExecutionResult:
-        """Execute a single frame according to the official 6-phase pipeline protocol."""
+        """Run the single coordinated frame pipeline.
+
+        enforce_rom_clamping remains an accepted argument for callers. The
+        coordinator supplies the ROM-valid candidate and WBC validates it.
+        """
         arm = self.armature_obj
         root = self.root_obj
         frame = planned.frame
@@ -2023,28 +2029,6 @@ class KinematicBridgeExecutor:
             raise ValueError(
                 f"Resolved effective_dt={effective_dt!r} (from {dt_source}) must be finite and strictly greater than 1e-9s"
             )
-
-        # [INTRODUCED 2026-11-29T22:21:26+08:00]
-        # TASK: 7D-5 FIX-2
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Reject unsupported articulated hand weights after time admission.
-        # REASON: Apply the same capability boundary to bootstrap and later frames before any dispatch.
-        if self.enable_articulated_coordination:
-            for limb, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
-                if hand is None or not hand.enabled:
-                    continue
-
-                weight = hand.weight
-                if (
-                    isinstance(weight, bool)
-                    or not isinstance(weight, Real)
-                    or not math.isfinite(weight)
-                    or not 0.0 <= weight <= 1.0
-                ):
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target weight")
-
-                if 0.0 < weight < 1.0:
-                    raise ValueError(f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb}")
 
         # [INTRODUCED 2026-11-27T21:22:00+08:00]
         # FUNCTION: KinematicBridgeExecutor.execute_frame.mass_distribution_consistency_gate
@@ -2102,125 +2086,107 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor.execute_frame.admit_dynamics
         # PURPOSE: Advance the existing dynamics solver from the last committed actual frame and admit its spatial target.
         # REASON: Keep planned input and world locks intact while remapping only ROOT_LOCAL targets.
-        dynamics_enabled = self.dynamics_config is not None
-        if dynamics_enabled and self._dynamics_requires_reinitialization:
-            raise RuntimeError("Dynamics sequence requires normal production reinitialization")
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Resolve shared support geometry and prepare the measured predecessor for coordination.
+        # REASON: Keep initialization, kinematic continuation and dynamics continuation on one production path.
+        if self._dynamics_requires_reinitialization:
+            raise RuntimeError("Bridge sequence requires normal production reinitialization")
 
         telemetry = None
         motion_target = None
-        coordination_evidence = None
         source = self._last_dynamics_source
-        effective_planned = planned
         next_reference = None
-        if dynamics_enabled:
-            from src.motion.framework import validate_root_orientation_quat_world
+        committed_contacts = self.last_multi_contact.lifecycle_active_contacts if self.last_multi_contact else {}
+        support_targets = {}
+        for limb, foot in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R)):
+            if not foot.is_locked:
+                continue
+            record = committed_contacts.get(limb)
+            requested = foot.contact_anchor_world_xyz
+            if record is not None:
+                if record.world_position is None:
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
+                if requested is not None and not math.dist(requested, record.world_position) <= 1e-5:
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
+                if record.is_effective_support:
+                    lock = get_foot_support_state(arm, limb[-1])
+                    if (not lock["is_locked"] or lock["contact_world"] is None
+                            or not math.dist(lock["contact_world"], record.world_position) <= 1e-5):
+                        raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no matching physical lock")
+                anchor = record.world_position
+            else:
+                point = requested if requested is not None else foot.contact_anchor_reference_world_xyz or foot.world_xyz
+                query = self.environment.query_ground_support_at(point[0], point[1])
+                if (not query.success or not query.allows_regular_support
+                        or query.surface_id in ("", "none")
+                        or (query.surface_id == "default_ground" and query.source_type not in ("default", "analytical"))):
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
+                anchor = query.contact_point_world
+            support_targets[limb] = replace(foot, contact_anchor_world_xyz=tuple(anchor))
+        effective_planned = replace(planned, **support_targets)
 
-            for hand in (planned.hand_L, planned.hand_R):
-                if (hand is not None and hand.position_space == "ROOT_LOCAL"
-                        and (hand.is_locked or hand.contact_intent)):
-                    raise ValueError("A ROOT_LOCAL hand target cannot anchor a world contact")
-            q_ref = planned.root_orientation_quat_world
-            if q_ref is None:
-                yaw = planned.root_yaw_deg
-                if isinstance(yaw, bool) or not isinstance(yaw, (int, float)) or not math.isfinite(yaw):
-                    raise ValueError("Dynamics requires finite legacy Root Yaw or a complete quaternion")
-                half_yaw = math.radians(yaw) * 0.5
-                q_ref = (math.cos(half_yaw), 0.0, 0.0, math.sin(half_yaw))
-            q_ref = validate_root_orientation_quat_world(q_ref)
-            effective_planned = replace(planned, root_orientation_quat_world=q_ref)
-            # [INTRODUCED 2026-11-30T16:28:34+08:00]
-            # TASK: 7D-5
-            # FUNCTION: KinematicBridgeExecutor.execute_frame
-            # PURPOSE: Resolve world support anchors independently of the ankle command.
-            # REASON: Reuse committed environmental contact and query geometry only for new support.
-            if self.enable_articulated_coordination:
-                committed_contacts = self.last_multi_contact.lifecycle_active_contacts if self.last_multi_contact else {}
-                support_targets = {}
-                for limb, foot in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R)):
-                    if not foot.is_locked:
-                        continue
-                    record = committed_contacts.get(limb)
-                    requested = foot.contact_anchor_world_xyz
-                    if record is not None:
-                        if record.world_position is None:
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
-                        if requested is not None and not math.dist(requested, record.world_position) <= 1e-5:
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
-                        anchor = record.world_position
+        initial_pose = None
+        reference_pose_target = None
+        if source is None:
+            if self._last_frame is not None:
+                raise ValueError("Bridge source missing for a previously committed frame")
+            from src.motion.body_kinematics import sample_body_pose_snapshot
+
+            initial_pose = sample_body_pose_snapshot(
+                armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
+                mass_distribution=ref_dist, joint_model=self.controller.joint_model,
+                include_joint_space=True,
+            )
+            source_body, source_state, source_constraints, source_contact = None, None, (), None
+            source_inertia = compute_whole_body_inertia_from_snapshots(initial_pose, inertia_model=self.inertia_model)
+        else:
+            source_body, source_state, source_constraints, source_inertia, source_telemetry = source
+            source_pose = source_body.pose
+            source_contact = self.last_multi_contact
+            if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
+                    or source_contact is None or source_contact.frame != source_pose.frame
+                    or source_contact.time_sec != source_pose.time_sec):
+                raise ValueError("Bridge source pose and contacts must match the last committed frame")
+            if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
+                raise ValueError("Bridge effective_dt must equal target time minus the actual source time")
+            if self.dynamics_config is not None:
+                if source_state is None or source_state.timestamp != source_pose.time_sec:
+                    raise ValueError("Dynamics endpoint must match the last committed frame")
+                reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
+                reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
+                _, reference_evidence = self._reconstruct_reference(
+                    effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
+                    None, self.controller.joint_model, ref_dist,
+                    source_endpoint_state=source_state, inertia_model=self.inertia_model,
+                    reference_only=True,
+                )
+                next_reference = reference_evidence["reference_state"]
+                reference_speed = Vector(reference_interval.com_linear_velocity)
+                reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
+                if len(self._reference_history) == 2:
+                    older_pose, older_interval, older_inertia = self._reference_history[0]
+                    completed_dt = reference_pose.time_sec - older_pose.time_sec
+                    if older_pose.frame != self._reference_bootstrap_frame:
+                        midpoint_spacing = (completed_dt + older_interval.dt) * 0.5
                     else:
-                        point = requested
-                        if point is None:
-                            point = foot.contact_anchor_reference_world_xyz or foot.world_xyz
-                        query = self.environment.query_ground_support_at(point[0], point[1])
-                        if (not query.success or not query.allows_regular_support
-                                or query.surface_id in ("", "none", "default_ground")):
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
-                        anchor = query.contact_point_world
-                    support_targets[limb] = replace(foot, contact_anchor_world_xyz=tuple(anchor))
-                effective_planned = replace(effective_planned, **support_targets)
-
-            if source is not None:
-                # [INTRODUCED 2026-11-29T21:44:58+08:00]
-                # TASK: 7D-5 FIX-1
-                # FUNCTION: KinematicBridgeExecutor.execute_frame.source_interval
-                # PURPOSE: Admit only the existing five-item articulated source contract.
-                # REASON: Forward its original interval to the existing motion-target gate.
-                if self.enable_articulated_coordination and len(source) != 5:
-                    raise ValueError("ARTICULATED_INFEASIBLE: committed source has no inertia or interval provenance")
-                source_body, source_state, source_constraints = source[:3]
-                source_pose = source_body.pose
-                source_contact = self.last_multi_contact
-                if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
-                        or source_state.timestamp != source_pose.time_sec or source_contact is None
-                        or source_contact.frame != source_pose.frame or source_contact.time_sec != source_pose.time_sec):
-                    raise ValueError("Dynamics source pose, state and contacts must match the last committed frame")
-                if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
-                    raise ValueError("Dynamics effective_dt must equal target time minus the actual source time")
-
-                # [INTRODUCED 2026-11-30T16:28:34+08:00]
-                # TASK: 7D-5
-                # FUNCTION: KinematicBridgeExecutor.execute_frame
-                # PURPOSE: Build future pose intent and current-time velocity targets separately.
-                # REASON: Feed the existing PD using reference history at the same endpoint as the actual dynamics state.
-                if self.enable_articulated_coordination:
-                    reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
-                    reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
-                    _, reference_evidence = self._reconstruct_reference(
-                        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
-                        None, self.controller.joint_model, ref_dist,
-                        source_endpoint_state=source_state, inertia_model=self.inertia_model,
+                        midpoint_spacing = completed_dt * 0.5
+                    # Extrapolate the two completed measurements to the current endpoint.
+                    factor = (completed_dt * 0.5) / midpoint_spacing
+                    reference_speed += factor * (
+                        reference_speed - Vector(older_interval.com_linear_velocity)
                     )
-                    next_reference = reference_evidence["reference_state"]
-                    reference_speed = Vector(reference_interval.com_linear_velocity)
-                    reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
-                    if len(self._reference_history) == 2:
-                        older_pose, older_interval, older_inertia = self._reference_history[0]
-                        completed_dt = reference_pose.time_sec - older_pose.time_sec
-                        if older_pose.frame != self._reference_bootstrap_frame:
-                            midpoint_spacing = (completed_dt + older_interval.dt) * 0.5
-                        else:
-                            midpoint_spacing = completed_dt * 0.5
-                        # Extrapolate the two completed measurements to the current endpoint.
-                        factor = (completed_dt * 0.5) / midpoint_spacing
-                        reference_speed += factor * (
-                            reference_speed - Vector(older_interval.com_linear_velocity)
-                        )
-                        reference_momentum += factor * (
-                            reference_momentum - Vector(older_inertia.angular_momentum_body_com)
-                        )
-                    reference_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
-                    reference = DesiredMotionReference(
-                        target_com_position_world=next_reference[0].com_world,
-                        target_orientation_quat_world=next_reference[0].root_orientation_quat,
-                        target_com_velocity_world=tuple(reference_speed),
-                        target_angular_velocity_world=tuple(reference_omega),
+                    reference_momentum += factor * (
+                        reference_momentum - Vector(older_inertia.angular_momentum_body_com)
                     )
-                else:
-                    ref_com = Vector(planned.root_position) + Quaternion(q_ref) @ Vector(self._initial_reference_com_offset)
-                    reference = DesiredMotionReference(
-                        target_com_position_world=tuple(ref_com),
-                        target_orientation_quat_world=q_ref,
-                    )
+                reference_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
+                reference = DesiredMotionReference(
+                    target_com_position_world=next_reference[0].com_world,
+                    target_orientation_quat_world=next_reference[0].root_orientation_quat,
+                    target_com_velocity_world=tuple(reference_speed),
+                    target_angular_velocity_world=tuple(reference_omega),
+                )
                 telemetry = step_closed_loop_dynamics(
                     state_curr=source_state,
                     reference=reference,
@@ -2235,81 +2201,30 @@ class KinematicBridgeExecutor:
                     target_frame=planned.frame,
                     target_time_sec=time_sec_f,
                     dt=effective_dt,
-                    **({"source_interval_telemetry": source[4], "source_interval_inertia": source[3]}
-                       if self.enable_articulated_coordination else {}),
+                    source_interval_telemetry=source_telemetry, source_interval_inertia=source_inertia,
                 )
+                reference_pose_target = next_reference[0]
 
-                # [INTRODUCED 2026-11-29T16:35:01+08:00]
-                # TASK: 7D-4
-                # FUNCTION: KinematicBridgeExecutor.execute_frame.articulated_dispatch
-                # PURPOSE: Coordinate the original untouched action targets after the single 7C dynamics step.
-                # REASON: Run the old Root remapping only when articulation is off.
-                if self.enable_articulated_coordination:
-                    # [INTRODUCED 2026-11-29T18:16:00+08:00]
-                    # TASK: 7D-4 FIX-2 BUG-03
-                    # FUNCTION: execute_frame
-                    # PURPOSE: Reject conflicting persistent foot lock targets.
-                    # REASON: Prevent coordination against an old anchor
-                    #         while WBC receives a different lock point.
-                    for side, foot in (("L", effective_planned.foot_L), ("R", effective_planned.foot_R)):
-                        if foot.is_locked and f"foot_{side}" in source_contact.effective_contacts:
-                            lock = get_foot_support_state(self.armature_obj, side)
-                            record = source_contact.effective_contacts[f"foot_{side}"]
-                            if not lock["is_locked"] or math.dist(lock["contact_world"], record.world_position) > 1e-5:
-                                raise ValueError(f"ARTICULATED_LOCK_CONFLICT: foot_{side} has no matching physical lock")
-                    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
-                        effective_planned, source_body, source[3], source_contact, source_constraints,
-                        motion_target, self.controller.joint_model, ref_dist,
-                        source_endpoint_state=source_state, planned_reference_pose=next_reference[0],
-                        inertia_model=self.inertia_model,
-                    )
-                else:
-                    new_root = Vector(motion_target.root_position_world)
-                    old_root = Vector(planned.root_position)
-                    remap_rotation = Quaternion(motion_target.root_orientation_quat_world) @ ref_rotation.conjugated()
-                    remapped_hands = {}
-                    for name, hand in (("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
-                        if hand is not None and hand.position_space == "ROOT_LOCAL":
-                            wrist = new_root + remap_rotation @ (Vector(hand.world_xyz) - old_root)
-                            pole = hand.pole_hint_world_xyz
-                            if pole is not None:
-                                pole = tuple(new_root + remap_rotation @ (Vector(pole) - old_root))
-                            remapped_hands[name] = replace(hand, world_xyz=tuple(wrist), pole_hint_world_xyz=pole)
-                    effective_planned = replace(
-                        effective_planned,
-                        root_position=motion_target.root_position_world,
-                        root_orientation_quat_world=motion_target.root_orientation_quat_world,
-                        **remapped_hands,
-                    )
-            elif self._last_frame is not None:
-                raise ValueError("Dynamics source missing for a previously committed frame")
-            # [INTRODUCED 2026-12-01T23:43:39+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: KinematicBridgeExecutor.execute_frame
-            # PURPOSE: Coordinate the measured first-frame seed before shared WBC conversion and native IK dispatch.
-            # REASON: No committed predecessor exists, so do not advance dynamics or enter historical independent leg commands.
-            elif self.enable_articulated_coordination:
-                from src.motion.body_kinematics import sample_body_pose_snapshot
-
-                initial_pose = sample_body_pose_snapshot(
-                    armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
-                    mass_distribution=ref_dist, joint_model=self.controller.joint_model,
-                    include_joint_space=True,
-                )
-                initial_inertia = compute_whole_body_inertia_from_snapshots(
-                    initial_pose, inertia_model=self.inertia_model,
-                )
-                effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
-                    effective_planned, None, initial_inertia, None, (), None,
-                    self.controller.joint_model, ref_dist, source_endpoint_state=None,
-                    inertia_model=self.inertia_model, initial_pose=initial_pose,
-                )
-                reference_pose = coordination_evidence.pop("initial_candidate_pose")
-                reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
-                reference_inertia = compute_whole_body_inertia_from_snapshots(
-                    reference_pose, reference_velocity, self.inertia_model,
-                )
-                next_reference = (reference_pose, reference_velocity, reference_inertia)
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Use one production coordination call regardless of the presence of a prediction.
+        # REASON: Only verified candidates supply Root, limbs and native control commands.
+        effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+            effective_planned, source_body, source_inertia, source_contact,
+            source_constraints if motion_target is not None else (),
+            motion_target, self.controller.joint_model, ref_dist,
+            source_endpoint_state=source_state if motion_target is not None else None,
+            planned_reference_pose=reference_pose_target,
+            inertia_model=self.inertia_model, initial_pose=initial_pose,
+        )
+        if initial_pose is not None:
+            reference_pose = coordination_evidence.pop("initial_candidate_pose")
+            reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
+            reference_inertia = compute_whole_body_inertia_from_snapshots(
+                reference_pose, reference_velocity, self.inertia_model,
+            )
+            next_reference = (reference_pose, reference_velocity, reference_inertia)
 
         quaternion_mode = effective_planned.root_orientation_quat_world is not None
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
@@ -2345,92 +2260,32 @@ class KinematicBridgeExecutor:
         # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor.execute_frame
         # Convert authored initialization and compatibility references into explicit leg commands.
         # Coordinated leg commands bypass this conversion.
-        # [INTRODUCED 2026-12-01T23:43:39+08:00]
-        # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Retain independent leg conversion for the historical mode.
-        # REASON: Both articulated phases already own their full leg commands.
-        if not self.enable_articulated_coordination:
-            root_rotation = (
-                Quaternion(effective_planned.root_orientation_quat_world)
-                if effective_planned.root_orientation_quat_world is not None
-                else Quaternion((0.0, 0.0, 1.0), math.radians(effective_planned.root_yaw_deg))
-            )
-            planned_root_rotation = (
-                Quaternion(planned.root_orientation_quat_world)
-                if planned.root_orientation_quat_world is not None
-                else Quaternion((0.0, 0.0, 1.0), math.radians(planned.root_yaw_deg))
-            )
-            arm_rotation = (
-                root_rotation @ (arm.matrix_parent_inverse @ arm.matrix_basis).to_quaternion()
-                if root is not None and arm.parent == root else arm.matrix_world.to_quaternion()
-            )
-            committed = self.last_multi_contact.lifecycle_active_contacts if self.last_multi_contact else {}
-            commands = {}
-            for side, sign in (("L", -1.0), ("R", 1.0)):
-                limb = f"foot_{side}"
-                foot = getattr(effective_planned, limb)
-                pole = foot.pole_hint_world_xyz
-                if pole is None:
-                    pole = tuple(Vector(planned.root_position) + planned_root_rotation @ Vector(
-                        (sign * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z),
-                    ))
-                if foot.is_locked:
-                    reference_foot = getattr(planned, limb)
-                    requested = reference_foot.contact_anchor_world_xyz
-                    previous = committed.get(limb)
-                    if previous is not None:
-                        if previous.world_position is None:
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
-                        if requested is not None and not math.dist(requested, previous.world_position) <= 1e-5:
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
-                        anchor = previous.world_position
-                        surface_id, normal = previous.surface_id, previous.world_normal
-                    else:
-                        point = requested
-                        if point is None:
-                            point = reference_foot.contact_anchor_reference_world_xyz or reference_foot.world_xyz
-                        support = self.environment.query_ground_support_at(point[0], point[1])
-                        if not support.success or not support.allows_regular_support:
-                            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
-                        anchor = support.contact_point_world
-                        surface_id, normal = support.surface_id, support.surface_normal_world
-                    rest_rotation = arm.data.bones[f"foot.{side}"].matrix_local.to_quaternion()
-                    controller_rotation = Euler(
-                        tuple(math.radians(v) for v in foot.rotation_deg), "XYZ",
-                    ).to_quaternion()
-                    # FootRotation copies the world controller into the foot's local channel.
-                    foot_rotation = arm_rotation @ rest_rotation @ controller_rotation
-                    ankle = Vector(anchor) - foot_rotation @ Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb])
-                    foot = replace(
-                        foot, world_xyz=tuple(ankle), contact_anchor_world_xyz=tuple(anchor),
-                        surface_id=surface_id, normal_world=tuple(normal),
-                    )
-                commands[limb] = replace(foot, pole_hint_world_xyz=pole)
-            effective_planned = replace(effective_planned, **commands)
-
         wbc_targets = convert_planned_pose_to_wbc_targets(effective_planned)
         # [INTRODUCED 2026-11-30T00:34:12+08:00]
         # TASK: 7D-5 FIX-4
         # FUNCTION: KinematicBridgeExecutor.execute_frame
         # PURPOSE: Forward the current thigh and shin candidates as native IK seeds.
         # REASON: Preserve upstream lower-limb inputs without changing the planned pose or coordination solve.
-        if coordination_evidence is not None:
-            limb_targets = coordination_evidence["ik_controller_targets"]
-            leg_seeds = {}
-            for side in ("L", "R"):
-                candidate = limb_targets[f"foot_{side}"]["candidate_joint_rotations_rad"]
-                for bone in (f"thigh.{side}", f"shin.{side}"):
-                    leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
-            wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
-            arm_seeds = {}
-            for side, hand in (("L", wbc_targets.hand_L), ("R", wbc_targets.hand_R)):
-                limb = f"hand_{side}"
-                if hand is not None and hand.enabled and hand.weight > 0.0:
-                    candidate = limb_targets[limb]["candidate_joint_rotations_rad"]
-                    for bone in (f"upper_arm.{side}", f"forearm.{side}"):
-                        arm_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
-            wbc_targets.arm_ik_seed_rotations_deg = arm_seeds or None
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Build native limb seeds for every verified candidate.
+        # REASON: All production frames use the same WBC conversion and native IK dispatch.
+        limb_targets = coordination_evidence["ik_controller_targets"]
+        leg_seeds = {}
+        for side in ("L", "R"):
+            candidate = limb_targets[f"foot_{side}"]["candidate_joint_rotations_rad"]
+            for bone in (f"thigh.{side}", f"shin.{side}"):
+                leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
+        wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
+        arm_seeds = {}
+        for side, hand in (("L", wbc_targets.hand_L), ("R", wbc_targets.hand_R)):
+            limb = f"hand_{side}"
+            if hand is not None and hand.enabled and hand.weight > 0.0:
+                candidate = limb_targets[limb]["candidate_joint_rotations_rad"]
+                for bone in (f"upper_arm.{side}", f"forearm.{side}"):
+                    arm_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
+        wbc_targets.arm_ik_seed_rotations_deg = arm_seeds or None
 
         # ---------------------------------------------------------------------
         # Phase 2: Contact Coordination & Stance Locking
@@ -2453,30 +2308,27 @@ class KinematicBridgeExecutor:
             nonlocal prepared
             prepared = self._prepare_frame_result(
                 effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
-                **({"coordination_evidence": coordination_evidence} if coordination_evidence is not None else {}),
+                coordination_evidence=coordination_evidence,
             )
 
-        if dynamics_enabled:
-            try:
-                self.controller.execute_frame(
-                    targets=wbc_targets,
-                    update_scene=True,
-                    enforce_rom_clamping=enforce_rom_clamping,
-                    precommit_validate=prepare_before_commit,
-                )
-            except BaseException as exc:
-                evidence = str(exc)
-                if (prepared is not None or "WBC_FRAME_ROLLBACK_FAILED" in evidence
-                        or "rollback verification failed" in evidence):
-                    self._dynamics_requires_reinitialization = True
-                raise
-        else:
-            wbc_res = self.controller.execute_frame(
-                targets=wbc_targets, update_scene=True, enforce_rom_clamping=enforce_rom_clamping
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Run one WBC call with precommit feedback and the existing rollback boundary.
+        # REASON: The coordinator owns posture decisions and WBC must not apply a second ROM correction.
+        try:
+            self.controller.execute_frame(
+                targets=wbc_targets,
+                update_scene=True,
+                enforce_rom_clamping=False,
+                precommit_validate=prepare_before_commit,
             )
-            prepared = self._prepare_frame_result(
-                effective_planned, planned, wbc_res, time_sec_f, effective_dt, telemetry, motion_target
-            )
+        except BaseException as exc:
+            evidence = str(exc)
+            if (prepared is not None or "WBC_FRAME_ROLLBACK_FAILED" in evidence
+                    or "rollback verification failed" in evidence):
+                self._dynamics_requires_reinitialization = True
+            raise
         if prepared is None:
             self._dynamics_requires_reinitialization = True
             raise RuntimeError("WBC returned without preparing the frame")
@@ -2626,31 +2478,14 @@ class KinematicBridgeExecutor:
                 self.last_multi_contact = multi_contact
                 self.last_active_limb_targets = active_limb_targets
                 self._last_dynamics_source = next_source
-                # [INTRODUCED 2026-11-30T16:28:34+08:00]
-                # TASK: 7D-5
+                # [INTRODUCED 2026-12-02T13:38:13+08:00]
+                # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
                 # FUNCTION: KinematicBridgeExecutor.execute_frame
-                # PURPOSE: Commit the independent reference only with the original successful-frame publication.
-                # REASON: Leave the original actual feedback and source interval semantics unchanged.
-                if dynamics_enabled and source is None:
-                    # [INTRODUCED 2026-12-01T23:43:39+08:00]
-                    # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-                    # FUNCTION: KinematicBridgeExecutor.execute_frame
-                    # PURPOSE: Publish the initial reference beside the verified actual state.
-                    # REASON: Keep the mathematical reference separate from measured Tracker and dynamics source data.
-                    if self.enable_articulated_coordination:
-                        # Superseded reference bootstrap, retained for owner review:
-                        # initial_pose = kin_result.pose
-                        # reference_velocity = create_zero_velocity_state(initial_pose, effective_dt)
-                        # initial_inertia = next_source[3]
-                        # self._reference_history = ((initial_pose, reference_velocity, initial_inertia),)
-                        self._reference_history = (next_reference,)
-                        self._reference_bootstrap_frame = frame
-                    else:
-                        initial_pose = kin_result.pose
-                        self._initial_reference_com_offset = tuple(
-                            Quaternion(initial_pose.root_orientation_quat).conjugated()
-                            @ (Vector(initial_pose.com_world) - Vector(initial_pose.root_position))
-                        )
+                # PURPOSE: Publish the mathematical reference alongside the verified actual source.
+                # REASON: Keep reference endpoints distinct and preserve the original midpoint extrapolation history.
+                if source is None:
+                    self._reference_history = (next_reference,)
+                    self._reference_bootstrap_frame = frame
                 elif next_reference is not None:
                     self._reference_history = (*self._reference_history[-1:], next_reference)
                 # [INTRODUCED 2026-11-28T22:19:49+08:00]
@@ -2660,8 +2495,7 @@ class KinematicBridgeExecutor:
                 # REASON: Preserve the previous encoding across failures.
                 self._committed_root_rotation_encoding = root_encoding
         except BaseException:
-            if dynamics_enabled:
-                self._dynamics_requires_reinitialization = True
+            self._dynamics_requires_reinitialization = True
             raise
 
         return execution_result
@@ -2682,18 +2516,15 @@ class KinematicBridgeExecutor:
         telemetry: Optional[ClosedLoopFrameTelemetry],
         motion_target: Optional[DynamicsMotionTarget],
         *,
-        coordination_evidence: Optional[Dict[str, Any]] = None,
+        coordination_evidence: Dict[str, Any],
     ) -> Tuple[
         BridgeExecutionResult,
         BodyMotionState,
         Dict[str, Dict[str, Any]],
-        Optional[Union[
-            Tuple[BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...]],
-            Tuple[
-                BodyMotionState, ForwardDynamicsState, Tuple[ContactConstraintSpec, ...],
-                WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
-            ],
-        ]],
+        Tuple[
+            BodyMotionState, Optional[ForwardDynamicsState], Tuple[ContactConstraintSpec, ...],
+            WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+        ],
     ]:
         arm = self.armature_obj
         root = self.root_obj
@@ -2709,12 +2540,13 @@ class KinematicBridgeExecutor:
         # ---------------------------------------------------------------------
         # Phase 5: Read-Only Physics Telemetry
         # ---------------------------------------------------------------------
-        if not dynamics_enabled:
-            bpy.context.view_layer.update()
-
-        # Telemetry A: Authoritative Whole-Body CoM from WBC result
-        if dynamics_enabled and (not wbc_res.success or unmet):
-            raise RuntimeError(f"WBC frame {frame} failed before dynamics source preparation: {unmet!r}")
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Validate WBC feedback inside precommit for all frames.
+        # REASON: Apply the existing failure propagation regardless of dynamics configuration.
+        if not wbc_res.success or unmet:
+            raise RuntimeError(f"WBC frame {frame} failed before Bridge source preparation: {unmet!r}")
         com_res = wbc_res.com_result
         com_world = com_res.com_world
 
@@ -2736,6 +2568,11 @@ class KinematicBridgeExecutor:
             surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
         active_limb_targets: Dict[str, Dict[str, Any]] = {}
 
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Use the same support geometry and actual-contact checks for every production frame.
+        # REASON: An analytical environment is valid geometry and force eligibility is evaluated separately.
         # Foot contact intent & locking
         for side, ft in [("L", planned.foot_L), ("R", planned.foot_R)]:
             limb_key = f"foot_{side}"
@@ -2768,7 +2605,7 @@ class KinematicBridgeExecutor:
                 # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.foot_query_admission
                 # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
                 # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
-                if dynamics_enabled and query_res.success:
+                if query_res.success:
                     for field in ("contact_point_world", "surface_normal_world"):
                         vector = getattr(query_res, field)
                         if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
@@ -2797,13 +2634,14 @@ class KinematicBridgeExecutor:
                         raise ValueError(f"{limb_key} environment surface_id must identify a surface")
                     if type(query_res.allows_regular_support) is not bool:
                         raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
-                real_surface = query_res.surface_id not in ("", "none", "default_ground")
                 same_surface = previous is None or query_res.surface_id == previous.surface_id
-                if (query_res.success and query_res.allows_regular_support and same_surface
-                        and (real_surface or not dynamics_enabled)):
+                valid_geometry_source = (
+                    query_res.surface_id != "default_ground" or query_res.source_type in ("default", "analytical")
+                )
+                if query_res.success and query_res.allows_regular_support and same_surface and valid_geometry_source:
                     target_pos = lock_position
                     target_normal = query_res.surface_normal_world
-                    surf_id = query_res.surface_id if query_res.surface_id not in ("none", "") else ft.surface_id
+                    surf_id = query_res.surface_id
                     # [INTRODUCED 2026-11-30T14:58:43+08:00]
                     # TASK: 7D-5
                     # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
@@ -2847,8 +2685,7 @@ class KinematicBridgeExecutor:
                         "friction_static": friction_s,
                         "friction_dynamic": friction_d,
                     }
-                    if dynamics_enabled:
-                        active_limb_targets[limb_key]["allows_regular_support"] = query_res.allows_regular_support
+                    active_limb_targets[limb_key]["allows_regular_support"] = query_res.allows_regular_support
                 else:
                     # Query failed or surface does not allow regular support (never fake Z=0.0m ground)
                     err_reason = query_res.error_reason or (
@@ -2885,18 +2722,6 @@ class KinematicBridgeExecutor:
                     "local_anchor": local_anchor,
                 }
 
-        # Ensure at least a fallback analytical ground surface exists in surfaces list if empty
-        if not surfaces and not dynamics_enabled:
-            default_gz = self.environment.ground_z if hasattr(self.environment, "ground_z") else 0.0
-            surfaces.append(
-                EnvironmentalSurface(
-                    surface_id="ground",
-                    surface_type="ground",
-                    center_world=(0.0, 0.0, default_gz),
-                    normal_world=(0.0, 0.0, 1.0),
-                )
-            )
-
         # [INTRODUCED 2026-11-28T21:59:56+08:00]
         # TASK: 7C-4
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.measured_contact_anchors
@@ -2928,10 +2753,8 @@ class KinematicBridgeExecutor:
             command = getattr(planned, limb_key)
             if ht is not None and (ht.is_locked or ht.contact_intent):
                 if (command is None or not command.enabled or command.weight <= 0.0
-                        or limb_key not in actual_positions or ht.rotation_deg is None
-                        or (dynamics_enabled and ht.surface_id in (None, "", "none", "default_ground"))):
-                    raise ValueError(f"{limb_key} contact requires enabled IK, a measured palm and reference rotation"
-                                     " with a surface ID in dynamics mode")
+                        or limb_key not in actual_positions or ht.rotation_deg is None):
+                    raise ValueError(f"{limb_key} contact requires enabled IK, a measured palm and reference rotation")
                 previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
                 if previous is not None:
                     active_limb_targets[limb_key] = {
@@ -2957,7 +2780,7 @@ class KinematicBridgeExecutor:
                 # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.hand_query_admission
                 # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
                 # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
-                if dynamics_enabled and query_res.success:
+                if query_res.success:
                     for field in ("contact_point_world", "surface_normal_world"):
                         vector = getattr(query_res, field)
                         if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
@@ -2987,10 +2810,12 @@ class KinematicBridgeExecutor:
                     if type(query_res.allows_regular_support) is not bool:
                         raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
                 same_surface = query_res.success and (
-                    query_res.surface_id == ht.surface_id or (not dynamics_enabled and ht.surface_id is None)
+                    ht.surface_id is None or query_res.surface_id == ht.surface_id
                 )
                 surface_valid = (
-                    same_surface and math.isfinite(query_res.signed_distance)
+                    same_surface
+                    and (query_res.surface_id != "default_ground" or query_res.source_type in ("default", "analytical"))
+                    and math.isfinite(query_res.signed_distance)
                     and abs(query_res.signed_distance) <= 0.015
                     and math.dist(tuple(target_palm), query_res.contact_point_world) <= 0.015
                 )
@@ -3001,9 +2826,8 @@ class KinematicBridgeExecutor:
                     # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
                     # PURPOSE: Propagate admitted hand friction to both records.
                     # REASON: Preserve contact geometry and lifecycle while retaining queried friction.
-                    friction_s = 0.0
+                    friction_s = 0.0 if whitebox_friction else query_res.friction_coeff
                     if use_environment_friction:
-                        friction_s = query_res.friction_coeff
                         if (isinstance(friction_s, bool) or not isinstance(friction_s, Real)
                                 or not math.isfinite(friction_s) or friction_s < 0.0):
                             raise ValueError(f"{limb_key} environment friction_coeff must be finite and non-negative")
@@ -3011,7 +2835,7 @@ class KinematicBridgeExecutor:
                     surface_index = next(
                         (i for i, surface in enumerate(surfaces) if surface.surface_id == query_res.surface_id), None
                     )
-                    if dynamics_enabled and surface_index is None:
+                    if surface_index is None:
                         surfaces.append(EnvironmentalSurface(
                             surface_id=query_res.surface_id,
                             surface_type=query_res.surface_type,
@@ -3038,8 +2862,7 @@ class KinematicBridgeExecutor:
                         "local_anchor": local_anchor,
                         "allows_regular_support": query_res.allows_regular_support,
                     }
-                    if dynamics_enabled:
-                        active_limb_targets[limb_key].update(friction_static=friction_s, friction_dynamic=friction_d)
+                    active_limb_targets[limb_key].update(friction_static=friction_s, friction_dynamic=friction_d)
                 else:
                     active_limb_targets[limb_key] = {
                         "surface_id": ht.surface_id,
@@ -3086,13 +2909,12 @@ class KinematicBridgeExecutor:
 
         multi_contact.frame = frame
         multi_contact.time_sec = time_sec_f
-        if dynamics_enabled:
-            for limb, record in multi_contact.contacts.items():
-                record.metadata["allows_regular_support"] = active_limb_targets[limb].get("allows_regular_support", False)
+        for limb, record in multi_contact.contacts.items():
+            record.metadata["allows_regular_support"] = active_limb_targets[limb].get("allows_regular_support", False)
 
         # Contact Geometric Compliance Checking
         contact_geom_errors: Dict[str, GeometricConstraintResult] = {}
-        if dynamics_enabled and not all(
+        if not all(
             math.isfinite(component) for position in actual_positions.values() for component in position
         ):
             raise ValueError(f"Non-finite contact anchor measurement at frame {frame}")
@@ -3157,7 +2979,7 @@ class KinematicBridgeExecutor:
                     )
                 )
 
-        if dynamics_enabled and unmet:
+        if unmet:
             raise RuntimeError(f"CONTACT_GEOMETRY failed at frame {frame}: {unmet!r}")
 
         # [INTRODUCED 2026-11-27T21:22:20+08:00]
@@ -3177,7 +2999,7 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
         # PURPOSE: Check persistent contact identity only when an earlier contact state exists.
         # REASON: Initial contact geometry was already measured and validated without any predecessor.
-        if coordination_evidence is not None and self.last_multi_contact is not None:
+        if self.last_multi_contact is not None:
             previous_contacts = self.last_multi_contact.effective_contacts
 
             for limb, foot in (
@@ -3217,7 +3039,13 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
         # PURPOSE: Sample the executed initial posture with the existing zero-velocity initial condition.
         # REASON: The first coordinated state has no prior committed interval, including with an injected Tracker.
-        if coordination_evidence is not None and motion_target is None:
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Select initialization from committed source identity.
+        # REASON: A continued kinematic frame has a predecessor even without a motion target.
+        initializing = self._last_dynamics_source is None
+        if initializing:
             from src.motion.body_kinematics import sample_body_pose_snapshot
 
             initial_pose = sample_body_pose_snapshot(
@@ -3237,7 +3065,7 @@ class KinematicBridgeExecutor:
                 commit=False,
                 com_result=com_res,
                 contacts_override=contacts_override,
-                **({"include_joint_space": True} if self.enable_articulated_coordination else {}),
+                include_joint_space=True,
             )
 
         # Telemetry D: Rigid Link Inertia Tensor & Whole-Body Angular Momentum
@@ -3261,252 +3089,263 @@ class KinematicBridgeExecutor:
         # REASON: Keep planning, dynamics prediction, and achieved whole-body feedback independently observable.
         pose = kin_result.pose
         velocity = kin_result.velocity
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Always retain measured kinematics and inertia, and convert contacts only for configured dynamics.
+        # REASON: Spatial geometry and force eligibility have separate responsibilities.
+        for measured in (pose.root_position, pose.root_orientation_euler_deg,
+                         velocity.root_linear_velocity, velocity.root_linear_acceleration):
+            if not all(math.isfinite(component) for component in measured):
+                raise ValueError(f"Non-finite Root measurement at frame {frame}")
         feedback_state = None
-        next_source = None
+        constraints = ()
         feedback_error = None
         if dynamics_enabled:
-            for evidence in (pose.root_position, pose.root_orientation_euler_deg,
-                             velocity.root_linear_velocity, velocity.root_linear_acceleration):
-                if not all(math.isfinite(component) for component in evidence):
-                    raise ValueError(f"Non-finite Root measurement at frame {frame}")
+            for limb, record in effective_contacts.items():
+                if record.surface_id == "default_ground":
+                    raise ValueError(f"{limb} dynamics requires identified support")
+            for limb in ("hand_L", "hand_R"):
+                hand = getattr(reference_planned, limb)
+                if (hand is not None and (hand.is_locked or hand.contact_intent)
+                        and hand.surface_id in (None, "", "none", "default_ground")):
+                    raise ValueError(f"{limb} dynamics contact requires a surface ID")
             feedback_state = convert_body_motion_to_dynamics_state(kin_result, inertia_state)
             constraints = convert_effective_contacts_to_force_constraints(multi_contact)
-            # [INTRODUCED 2026-11-29T16:35:01+08:00]
-            # TASK: 7D-4
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_tracking
-            # PURPOSE: Validate measured tracking in the existing precommit callback.
-            # REASON: Keep failed articulation out of animation and cross-frame state publication.
-            # [INTRODUCED 2026-12-01T23:43:39+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-            # PURPOSE: Keep interval tracking and endpoint estimates conditional on a measured time advance.
-            # REASON: Initial precommit feedback must remain measured and have no synthetic source or interval telemetry.
-            if coordination_evidence is not None and motion_target is not None:
-                source_pose = self._last_dynamics_source[0].pose
-                actual_displacement = tuple(a - b for a, b in zip(pose.com_world, source_pose.com_world))
-                actual_velocity = tuple(velocity.com_linear_velocity)
-                actual_momentum = tuple(inertia_state.angular_momentum_body_com)
-                actual_omega = tuple(velocity.root_angular_velocity)
-                actual_local_rates = {bone: tuple(rate) for bone, rate in velocity.joint_angular_velocities.items()}
-                target_displacement = coordination_evidence["target_com_displacement"]
-                target_average_velocity = tuple(x / motion_target.dt for x in target_displacement)
-                target_average_momentum = coordination_evidence["target_average_angular_momentum"]
-                displacement_error = math.dist(actual_displacement, target_displacement)
-                average_velocity_error = math.dist(actual_velocity, target_average_velocity)
-                interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
-                # [INTRODUCED 2026-11-29T21:44:58+08:00]
-                # TASK: 7D-5 FIX-1
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
-                # PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
-                # REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
-                predicted_interval_velocity = tuple(
-                    (b - a) / effective_dt
-                    for a, b in zip(
-                        telemetry.state_current.com_position_world,
-                        telemetry.state_next.com_position_world,
-                    )
-                )
-                velocity_correction = tuple(
-                    endpoint - average
-                    for endpoint, average in zip(
-                        telemetry.state_next.com_velocity_world,
-                        predicted_interval_velocity,
-                    )
-                )
-                momentum_correction = tuple(
-                    0.5 * (b - a)
-                    for a, b in zip(
-                        telemetry.state_current.angular_momentum_about_com_world,
-                        telemetry.state_next.angular_momentum_about_com_world,
-                    )
-                )
-                estimated_endpoint_velocity = tuple(
-                    measured + correction
-                    for measured, correction in zip(actual_velocity, velocity_correction)
-                )
-                estimated_endpoint_momentum = tuple(
-                    measured + correction
-                    for measured, correction in zip(actual_momentum, momentum_correction)
-                )
-                endpoint_velocity_error = math.dist(
-                    estimated_endpoint_velocity, motion_target.predicted_com_velocity_world,
-                )
-                endpoint_momentum_error = math.dist(
-                    estimated_endpoint_momentum, motion_target.predicted_angular_momentum_about_com_world,
-                )
-                momentum_limit = max(0.1, 0.1 * math.hypot(*target_average_momentum))
-                if not all(math.isfinite(x) for x in (
-                    *actual_displacement, *actual_velocity, *actual_momentum, *actual_omega,
-                    *(x for rate in actual_local_rates.values() for x in rate),
-                    *predicted_interval_velocity, *velocity_correction, *momentum_correction,
-                    *estimated_endpoint_velocity, *estimated_endpoint_momentum,
-                    displacement_error, average_velocity_error, interval_momentum_error,
-                    endpoint_velocity_error, endpoint_momentum_error, momentum_limit,
-                )):
-                    raise ValueError("ARTICULATED_TRACKING_FAILURE: non-finite feedback")
-                if displacement_error > 0.005 or interval_momentum_error > momentum_limit:
-                    raise ValueError(
-                        f"ARTICULATED_TRACKING_FAILURE: frame {frame}, CoM displacement error "
-                        f"{displacement_error:.9g} m, interval angular momentum error "
-                        f"{interval_momentum_error:.9g} kg*m^2/s (limit {momentum_limit:.9g})"
-                    )
-                feedback_state = replace(
-                    feedback_state,
-                    com_velocity_world=estimated_endpoint_velocity,
-                    angular_momentum_about_com_world=estimated_endpoint_momentum,
-                )
-                # [INTRODUCED 2026-11-29T21:44:58+08:00]
-                # TASK: 7D-5 FIX-1
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_transition
-                # PURPOSE: Record contact identity changes at the committed frame boundary.
-                # REASON: Keep source-interval forces and unmodeled onset impulses distinct.
-                source_contact_ids = {
-                    record.contact_id for record in self.last_multi_contact.effective_contacts.values()
-                }
-                target_contact_ids = {
-                    record.contact_id for record in multi_contact.effective_contacts.values()
-                }
-                added = tuple(sorted(target_contact_ids - source_contact_ids))
-                removed = tuple(sorted(source_contact_ids - target_contact_ids))
-                if added:
-                    coordination_evidence["contact_transition_note"] = "CONTACT_ONSET_NO_IMPULSE_MODEL"
-                coordination_evidence.update(
-                    actual_com_displacement=actual_displacement,
-                    actual_com_velocity_world=actual_velocity,
-                    actual_angular_momentum_world=actual_momentum,
-                    actual_root_angular_velocity_world=actual_omega,
-                    actual_joint_angular_velocities_local_rad_per_sec=actual_local_rates,
-                    actual_com_displacement_error=displacement_error,
-                    actual_average_velocity_error=average_velocity_error,
-                    actual_angular_momentum_interval_error=interval_momentum_error,
-                    actual_endpoint_velocity_error=endpoint_velocity_error,
-                    actual_endpoint_angular_momentum_error=endpoint_momentum_error,
-                    estimated_endpoint_com_velocity_world=estimated_endpoint_velocity,
-                    estimated_endpoint_angular_momentum_world=estimated_endpoint_momentum,
-                    endpoint_velocity_correction_world=velocity_correction,
-                    endpoint_momentum_correction_world=momentum_correction,
-                    predicted_interval_com_velocity_world=predicted_interval_velocity,
-                    feedback_time_semantics="MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE",
-                    contact_ids_added=added,
-                    contact_ids_removed=removed,
-                    contact_transition=bool(added or removed),
-                    impact_resolved=False,
-                )
-            # [INTRODUCED 2026-12-01T23:43:39+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-            # PURPOSE: Validate evaluated native IK transforms against the candidate in both production phases.
-            # REASON: A first-frame candidate must survive the same actual-feedback threshold checks before publication.
-            if coordination_evidence is not None:
-                # [INTRODUCED 2026-11-29T22:04:51+08:00]
-                # TASK: 7D-5 FIX-2
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                # PURPOSE: Sample the controller transforms and joint orientations after production IK evaluation.
-                # REASON: Distinguish finite candidates from actual controller writes and evaluated feedback in precommit.
-                actual_ik_controls = {}
-                actual_world = pose.bone_world_matrices
-                for limb, command in coordination_evidence["ik_controller_targets"].items():
-                    side = limb[-1]
-                    is_foot = limb.startswith("foot")
-                    ik_names = IK_TARGET_NAMES if is_foot else ARM_IK_TARGET_NAMES
-                    pole_names = POLE_TARGET_NAMES if is_foot else ARM_POLE_TARGET_NAMES
-                    ik_matrix = bpy.data.objects[ik_names[side]].matrix_world
-                    pole_world = tuple(bpy.data.objects[pole_names[side]].matrix_world.translation)
-                    if (not all(math.isfinite(v) for v in (*ik_matrix.translation, *pole_world))
-                            or (command["pole_world_xyz"] is not None
-                                and math.dist(pole_world, command["pole_world_xyz"]) > 1e-5)):
-                        raise ValueError(f"ARTICULATED_TRACKING: {limb} executed Pole differs from command")
-                    rotations = {}
-                    errors = {}
-                    candidates = command["candidate_joint_rotations_rad"]
-                    for bone, candidate in candidates.items():
-                        parent = pose.bone_parent_names[bone]
-                        actual_local = (
-                            Matrix(pose.bone_rest_parent_matrices[bone]).inverted()
-                            @ Matrix(actual_world[parent]).inverted() @ Matrix(actual_world[bone])
-                        )
-                        actual_rotation = actual_local.to_quaternion()
-                        rotations[bone] = tuple(actual_rotation)
-                        errors[bone] = relative_angular_velocity(
-                            Euler(candidate, "XYZ").to_quaternion(), actual_rotation,
-                            1.0, frame="world",
-                        ).length
 
-                    # [INTRODUCED 2026-11-29T22:21:26+08:00]
-                    # TASK: 7D-5 FIX-2
-                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                    # PURPOSE: Gate measured IK joint rotations and hinge positions in precommit.
-                    # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
-                    joint_rotation_limit = math.radians(1.0)
-                    for bone, error in errors.items():
-                        if not math.isfinite(error) or error > joint_rotation_limit:
-                            raise ValueError(
-                                f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
-                                f"{math.degrees(error):.9g} deg"
-                            )
-
-                    hinge = f"shin.{side}" if is_foot else f"forearm.{side}"
-                    actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
-                    candidate_hinge = command["candidate_hinge_world_xyz"]
-                    hinge_error = math.dist(actual_hinge, candidate_hinge)
-                    if not math.isfinite(hinge_error) or hinge_error > 0.005:
-                        raise ValueError(
-                            f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
-                        )
-
-                    actual_ik_controls[limb] = {
-                        "controller_endpoint_world_xyz": tuple(ik_matrix.translation),
-                        "controller_orientation_quat_world": tuple(ik_matrix.to_quaternion()),
-                        "controller_pole_world_xyz": pole_world,
-                        "actual_endpoint_world_xyz": tuple(pose.end_effectors[limb]),
-                        "actual_joint_quaternions": rotations,
-                        "candidate_joint_rotation_error_rad": errors,
-                        "actual_hinge_world_xyz": actual_hinge,
-                        "candidate_hinge_error_m": hinge_error,
-                        "constraint_influences": dict(pose.limb_constraint_influences[limb]),
-                    }
-                coordination_evidence.update(
-                    actual_ik_controls=actual_ik_controls,
-                    actual_tracking_satisfied=True,
-                )
-                # [INTRODUCED 2026-12-01T23:44:47+08:00]
-                # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-                # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                # PURPOSE: Label the measured initial endpoint and its configured initial rates.
-                # REASON: Expose first-frame feedback without assigning motion to a preceding interval.
-                if motion_target is None:
-                    coordination_evidence.update(
-                        actual_com_position_world=pose.com_world,
-                        actual_com_velocity_world=velocity.com_linear_velocity,
-                        actual_angular_momentum_world=inertia_state.angular_momentum_body_com,
-                        actual_root_angular_velocity_world=velocity.root_angular_velocity,
-                        feedback_time_semantics="MEASURED_INITIAL_CONFIGURATION",
-                    )
+        # [INTRODUCED 2026-11-29T16:35:01+08:00]
+        # TASK: 7D-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_tracking
+        # PURPOSE: Validate measured tracking in the existing precommit callback.
+        # REASON: Keep failed articulation out of animation and cross-frame state publication.
+        # [INTRODUCED 2026-12-01T23:43:39+08:00]
+        # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Keep interval tracking and endpoint estimates conditional on a measured time advance.
+        # REASON: Initial precommit feedback must remain measured and have no synthetic source or interval telemetry.
+        if motion_target is not None:
+            source_pose = self._last_dynamics_source[0].pose
+            actual_displacement = tuple(a - b for a, b in zip(pose.com_world, source_pose.com_world))
+            actual_velocity = tuple(velocity.com_linear_velocity)
+            actual_momentum = tuple(inertia_state.angular_momentum_body_com)
+            actual_omega = tuple(velocity.root_angular_velocity)
+            actual_local_rates = {bone: tuple(rate) for bone, rate in velocity.joint_angular_velocities.items()}
+            target_displacement = coordination_evidence["target_com_displacement"]
+            target_average_velocity = tuple(x / motion_target.dt for x in target_displacement)
+            target_average_momentum = coordination_evidence["target_average_angular_momentum"]
+            displacement_error = math.dist(actual_displacement, target_displacement)
+            average_velocity_error = math.dist(actual_velocity, target_average_velocity)
+            interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
             # [INTRODUCED 2026-11-29T21:44:58+08:00]
             # TASK: 7D-5 FIX-1
-            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.temporal_source
-            # PURPOSE: Publish the prepared feedback and original interval together.
-            # REASON: Build the single source tuple after any endpoint correction succeeds.
-            next_source = (kin_result, feedback_state, constraints)
-            if self.enable_articulated_coordination:
-                next_source += (inertia_state, telemetry)
-            if motion_target is not None:
-                feedback_error = {}
-                for name, actual, predicted in (
-                    ("root_position", pose.root_position, motion_target.root_position_world),
-                    ("com_position", feedback_state.com_position_world, motion_target.predicted_com_position_world),
-                    ("com_velocity", feedback_state.com_velocity_world, motion_target.predicted_com_velocity_world),
-                    ("angular_momentum", feedback_state.angular_momentum_about_com_world,
-                     motion_target.predicted_angular_momentum_about_com_world),
-                ):
-                    error = tuple(a - b for a, b in zip(actual, predicted))
-                    norm = math.hypot(*error)
-                    if not math.isfinite(norm):
-                        raise ValueError(f"Non-finite {name} feedback error at frame {frame}")
-                    feedback_error[name] = {"vector": error, "norm": norm}
-                dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
-                                                      motion_target.root_orientation_quat_world))
-                feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
+            # PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
+            # REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
+            predicted_interval_velocity = tuple(
+                (b - a) / effective_dt
+                for a, b in zip(
+                    telemetry.state_current.com_position_world,
+                    telemetry.state_next.com_position_world,
+                )
+            )
+            velocity_correction = tuple(
+                endpoint - average
+                for endpoint, average in zip(
+                    telemetry.state_next.com_velocity_world,
+                    predicted_interval_velocity,
+                )
+            )
+            momentum_correction = tuple(
+                0.5 * (b - a)
+                for a, b in zip(
+                    telemetry.state_current.angular_momentum_about_com_world,
+                    telemetry.state_next.angular_momentum_about_com_world,
+                )
+            )
+            estimated_endpoint_velocity = tuple(
+                measured + correction
+                for measured, correction in zip(actual_velocity, velocity_correction)
+            )
+            estimated_endpoint_momentum = tuple(
+                measured + correction
+                for measured, correction in zip(actual_momentum, momentum_correction)
+            )
+            endpoint_velocity_error = math.dist(
+                estimated_endpoint_velocity, motion_target.predicted_com_velocity_world,
+            )
+            endpoint_momentum_error = math.dist(
+                estimated_endpoint_momentum, motion_target.predicted_angular_momentum_about_com_world,
+            )
+            momentum_limit = max(0.1, 0.1 * math.hypot(*target_average_momentum))
+            if not all(math.isfinite(x) for x in (
+                *actual_displacement, *actual_velocity, *actual_momentum, *actual_omega,
+                *(x for rate in actual_local_rates.values() for x in rate),
+                *predicted_interval_velocity, *velocity_correction, *momentum_correction,
+                *estimated_endpoint_velocity, *estimated_endpoint_momentum,
+                displacement_error, average_velocity_error, interval_momentum_error,
+                endpoint_velocity_error, endpoint_momentum_error, momentum_limit,
+            )):
+                raise ValueError("ARTICULATED_TRACKING_FAILURE: non-finite feedback")
+            if displacement_error > 0.005 or interval_momentum_error > momentum_limit:
+                raise ValueError(
+                    f"ARTICULATED_TRACKING_FAILURE: frame {frame}, CoM displacement error "
+                    f"{displacement_error:.9g} m, interval angular momentum error "
+                    f"{interval_momentum_error:.9g} kg*m^2/s (limit {momentum_limit:.9g})"
+                )
+            feedback_state = replace(
+                feedback_state,
+                com_velocity_world=estimated_endpoint_velocity,
+                angular_momentum_about_com_world=estimated_endpoint_momentum,
+            )
+            # [INTRODUCED 2026-11-29T21:44:58+08:00]
+            # TASK: 7D-5 FIX-1
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_transition
+            # PURPOSE: Record contact identity changes at the committed frame boundary.
+            # REASON: Keep source-interval forces and unmodeled onset impulses distinct.
+            source_contact_ids = {
+                record.contact_id for record in self.last_multi_contact.effective_contacts.values()
+            }
+            target_contact_ids = {
+                record.contact_id for record in multi_contact.effective_contacts.values()
+            }
+            added = tuple(sorted(target_contact_ids - source_contact_ids))
+            removed = tuple(sorted(source_contact_ids - target_contact_ids))
+            if added:
+                coordination_evidence["contact_transition_note"] = "CONTACT_ONSET_NO_IMPULSE_MODEL"
+            coordination_evidence.update(
+                actual_com_displacement=actual_displacement,
+                actual_com_velocity_world=actual_velocity,
+                actual_angular_momentum_world=actual_momentum,
+                actual_root_angular_velocity_world=actual_omega,
+                actual_joint_angular_velocities_local_rad_per_sec=actual_local_rates,
+                actual_com_displacement_error=displacement_error,
+                actual_average_velocity_error=average_velocity_error,
+                actual_angular_momentum_interval_error=interval_momentum_error,
+                actual_endpoint_velocity_error=endpoint_velocity_error,
+                actual_endpoint_angular_momentum_error=endpoint_momentum_error,
+                estimated_endpoint_com_velocity_world=estimated_endpoint_velocity,
+                estimated_endpoint_angular_momentum_world=estimated_endpoint_momentum,
+                endpoint_velocity_correction_world=velocity_correction,
+                endpoint_momentum_correction_world=momentum_correction,
+                predicted_interval_com_velocity_world=predicted_interval_velocity,
+                feedback_time_semantics="MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE",
+                contact_ids_added=added,
+                contact_ids_removed=removed,
+                contact_transition=bool(added or removed),
+                impact_resolved=False,
+            )
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Verify native IK feedback for every production candidate.
+        # REASON: The articulated posture checks also apply when no physical interval was integrated.
+        # [INTRODUCED 2026-11-29T22:04:51+08:00]
+        # TASK: 7D-5 FIX-2
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Sample the controller transforms and joint orientations after production IK evaluation.
+        # REASON: Distinguish finite candidates from actual controller writes and evaluated feedback in precommit.
+        actual_ik_controls = {}
+        actual_world = pose.bone_world_matrices
+        for limb, command in coordination_evidence["ik_controller_targets"].items():
+            side = limb[-1]
+            is_foot = limb.startswith("foot")
+            ik_names = IK_TARGET_NAMES if is_foot else ARM_IK_TARGET_NAMES
+            pole_names = POLE_TARGET_NAMES if is_foot else ARM_POLE_TARGET_NAMES
+            ik_matrix = bpy.data.objects[ik_names[side]].matrix_world
+            pole_world = tuple(bpy.data.objects[pole_names[side]].matrix_world.translation)
+            if (not all(math.isfinite(v) for v in (*ik_matrix.translation, *pole_world))
+                    or (command["pole_world_xyz"] is not None
+                        and math.dist(pole_world, command["pole_world_xyz"]) > 1e-5)):
+                raise ValueError(f"ARTICULATED_TRACKING: {limb} executed Pole differs from command")
+            rotations = {}
+            errors = {}
+            candidates = command["candidate_joint_rotations_rad"]
+            for bone, candidate in candidates.items():
+                parent = pose.bone_parent_names[bone]
+                actual_local = (
+                    Matrix(pose.bone_rest_parent_matrices[bone]).inverted()
+                    @ Matrix(actual_world[parent]).inverted() @ Matrix(actual_world[bone])
+                )
+                actual_rotation = actual_local.to_quaternion()
+                rotations[bone] = tuple(actual_rotation)
+                errors[bone] = relative_angular_velocity(
+                    Euler(candidate, "XYZ").to_quaternion(), actual_rotation,
+                    1.0, frame="world",
+                ).length
+
+            # [INTRODUCED 2026-11-29T22:21:26+08:00]
+            # TASK: 7D-5 FIX-2
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+            # PURPOSE: Gate measured IK joint rotations and hinge positions in precommit.
+            # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
+            joint_rotation_limit = math.radians(1.0)
+            for bone, error in errors.items():
+                if not math.isfinite(error) or error > joint_rotation_limit:
+                    raise ValueError(
+                        f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
+                        f"{math.degrees(error):.9g} deg"
+                    )
+
+            hinge = f"shin.{side}" if is_foot else f"forearm.{side}"
+            actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
+            candidate_hinge = command["candidate_hinge_world_xyz"]
+            hinge_error = math.dist(actual_hinge, candidate_hinge)
+            if not math.isfinite(hinge_error) or hinge_error > 0.005:
+                raise ValueError(
+                    f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
+                )
+
+            actual_ik_controls[limb] = {
+                "controller_endpoint_world_xyz": tuple(ik_matrix.translation),
+                "controller_orientation_quat_world": tuple(ik_matrix.to_quaternion()),
+                "controller_pole_world_xyz": pole_world,
+                "actual_endpoint_world_xyz": tuple(pose.end_effectors[limb]),
+                "actual_joint_quaternions": rotations,
+                "candidate_joint_rotation_error_rad": errors,
+                "actual_hinge_world_xyz": actual_hinge,
+                "candidate_hinge_error_m": hinge_error,
+                "constraint_influences": dict(pose.limb_constraint_influences[limb]),
+            }
+        coordination_evidence.update(
+            actual_ik_controls=actual_ik_controls,
+            actual_tracking_satisfied=True,
+        )
+        # [INTRODUCED 2026-12-01T23:44:47+08:00]
+        # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Label the measured initial endpoint and its configured initial rates.
+        # REASON: Expose first-frame feedback without assigning motion to a preceding interval.
+        if initializing:
+            coordination_evidence.update(
+                actual_com_position_world=pose.com_world,
+                actual_com_velocity_world=velocity.com_linear_velocity,
+                actual_angular_momentum_world=inertia_state.angular_momentum_body_com,
+                actual_root_angular_velocity_world=velocity.root_angular_velocity,
+                feedback_time_semantics="MEASURED_INITIAL_CONFIGURATION",
+            )
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Build the single measured source tuple before publication.
+        # REASON: Keep absent dynamics state and telemetry explicit in kinematic sequences.
+        next_source = (kin_result, feedback_state, constraints, inertia_state, telemetry)
+        if motion_target is not None:
+            feedback_error = {}
+            for name, actual, predicted in (
+                ("root_position", pose.root_position, motion_target.root_position_world),
+                ("com_position", feedback_state.com_position_world, motion_target.predicted_com_position_world),
+                ("com_velocity", feedback_state.com_velocity_world, motion_target.predicted_com_velocity_world),
+                ("angular_momentum", feedback_state.angular_momentum_about_com_world,
+                 motion_target.predicted_angular_momentum_about_com_world),
+            ):
+                error = tuple(a - b for a, b in zip(actual, predicted))
+                norm = math.hypot(*error)
+                if not math.isfinite(norm):
+                    raise ValueError(f"Non-finite {name} feedback error at frame {frame}")
+                feedback_error[name] = {"vector": error, "norm": norm}
+            dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
+                                                  motion_target.root_orientation_quat_world))
+            feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
 
         if reference_planned.root_orientation_quat_world is None:
             fx, fy, _ = forward_unit_vector_from_yaw(reference_planned.root_yaw_deg)
@@ -3520,21 +3359,22 @@ class KinematicBridgeExecutor:
             planned_vel = tuple(component * reference_planned.speed_mps for component in forward)
             planned_acc = tuple(component * reference_planned.accel_mps2 for component in forward)
 
-        full_orientation = planned.root_orientation_quat_world is not None
-        root_world = pose.root_position if dynamics_enabled else (
-            root.location.to_tuple() if root is not None else (0.0, 0.0, 0.0)
-        )
+        # [INTRODUCED 2026-12-02T13:39:21+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Publish actual Root and contact state in both kinematic and dynamic sequences.
+        # REASON: Preserve action intent in separate reference fields.
         motion_state = MotionState(
             frame=frame,
             time_sec=time_sec_f,
-            position=root_world,
-            orientation_deg=pose.root_orientation_euler_deg if full_orientation else (0.0, 0.0, planned.root_yaw_deg),
-            velocity=velocity.root_linear_velocity if dynamics_enabled else planned_vel,
-            acceleration=velocity.root_linear_acceleration if dynamics_enabled else planned_acc,
-            root_orientation_quat_world=pose.root_orientation_quat if full_orientation else None,
+            position=pose.root_position,
+            orientation_deg=pose.root_orientation_euler_deg,
+            velocity=velocity.root_linear_velocity,
+            acceleration=velocity.root_linear_acceleration,
+            root_orientation_quat_world=pose.root_orientation_quat,
             mode=planned.motion_mode,
             gait_phase=planned.gait_phase,
-            is_airborne=planned.is_flight,
+            is_airborne=multi_contact.is_flight,
             params={
                 "step_index": planned.active_step_index,
                 "com_world": com_world,
@@ -3543,14 +3383,14 @@ class KinematicBridgeExecutor:
                 "has_rom_violation": wbc_res.has_rom_violation,
                 "dt_seconds": effective_dt,
                 "planned_linear_velocity": planned_vel,
+                "planned_speed_mps": reference_planned.speed_mps,
+                "planned_linear_acceleration": planned_acc,
+                "planned_root_yaw_deg": reference_planned.root_yaw_deg,
+                "planned_root_orientation_quat_world": reference_planned.root_orientation_quat_world,
             },
         )
-
-        if dynamics_enabled:
-            motion_state.params["planned_speed_mps"] = reference_planned.speed_mps
-            motion_state.params["planned_linear_acceleration"] = planned_acc
-            if feedback_error is not None:
-                motion_state.params["dynamics_feedback_error"] = feedback_error
+        if feedback_error is not None:
+            motion_state.params["dynamics_feedback_error"] = feedback_error
 
         motion_state = enrich_motion_state_with_kinematics(motion_state, kin_result)
         motion_state = enrich_motion_state_with_contacts(motion_state, multi_contact)
@@ -3575,7 +3415,7 @@ class KinematicBridgeExecutor:
             dynamics_telemetry=telemetry,
             dynamics_motion_target=motion_target,
             dynamics_feedback_state=feedback_state,
-            dynamics_bootstrap=dynamics_enabled and telemetry is None,
+            dynamics_bootstrap=dynamics_enabled and initializing,
             articulated_coordination=coordination_evidence,
         )
         return execution_result, kin_result, active_limb_targets, next_source

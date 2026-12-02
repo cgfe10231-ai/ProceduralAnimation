@@ -1,15 +1,18 @@
 # PROJECT_STATE — 当前项目事实与准入状态
 
-> 2026-12-01 当前唯一准入状态：
+> 2026-12-02 当前唯一准入状态：
 >
 > 当前工作属于7D-4与7D-5之间的独立全身统一架构收敛模块。
 > 7D-5继续保持FROZEN。
 >
 > 冻结分支：task/7d-5。
-> 冻结 HEAD：28d6c71f78ab18ac49068b38c6da53443858fe12。
+> 冻结 HEAD：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
 >
-> 本轮仅实施第一项。第一项代码调整仅限 src/motion/kinematic_bridge.py 的冻结范围，完成后等待ChatGPT独立源码审计。
-> 禁止提前实施第二至第七项。禁止将七项拆分成临时补丁序列。
+> 第一项（初始化与连续帧统一求解生命周期）：STATICALLY REVIEWED — OWNER ACCEPTED。
+> 接受基线：c8c62b5207457f8251fdc397c64ebd6d91e403e1。
+>
+> 第二项（Bridge多重生产路径与控制权收敛）：IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。
+> 第三至第七项保持未实施。禁止将七项拆分成临时补丁序列。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
 > 历史证据与既有验收记录保持不变。历史任务及测试 PASS 不产生当前执行授权。
