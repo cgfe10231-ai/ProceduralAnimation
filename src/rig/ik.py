@@ -55,6 +55,7 @@ KNEE_REST_Z: float = 0.47
 ANKLE_REST_Z: float = 0.07
 THIGH_LENGTH: float = 0.42
 SHIN_LENGTH: float = 0.40
+# Historical compatibility values. Production reach is derived from the current rig and JointModel.
 MAX_LEG_REACH: float = THIGH_LENGTH + SHIN_LENGTH  # 0.82 m
 MIN_LEG_REACH: float = 0.16  # Safe minimum distance from hip to ankle avoiding self-folding
 POLE_FORWARD_OFFSET: float = 0.65  # Meters forward (+Y) of the leg plane
@@ -746,8 +747,26 @@ def set_foot_ik_target(
     applied = requested.copy()
     hip_to_target_dist_m = (applied - hip_world).length
     ground_clearance_m = applied.z - (effective_ground_z + ANKLE_REST_Z)
+    # [INTRODUCED 2026-12-02T16:24:17+08:00]
+    # TASK: 全身统一架构收敛 / 3-3
+    # FUNCTION: set_foot_ik_target
+    # PURPOSE: Derive ankle reach in world metres from the rest thigh and shin.
+    # REASON: Use the default anatomy and the live native knee interval while keeping the command unchanged.
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+
+    shin = arm.pose.bones[f"shin.{side}"]
+    thigh_rest = p_thigh.bone
+    shin_rest = shin.bone
+    world_basis = arm.matrix_world.to_3x3()
+    native_x_limits = (shin.ik_min_x, shin.ik_max_x) if shin.use_ik_limit_x else None
+    min_reach, max_reach = compute_two_bone_reach_bounds(
+        (world_basis @ (thigh_rest.tail_local - thigh_rest.head_local)).length,
+        (world_basis @ (shin_rest.tail_local - shin_rest.head_local)).length,
+        DEFAULT_HUMANOID_ROM_MODEL.get_spec(shin.name),
+        native_x_limits,
+    )
     constraints_satisfied = (
-        MIN_LEG_REACH - 1e-6 <= hip_to_target_dist_m <= MAX_LEG_REACH + 1e-6
+        min_reach - 1e-6 <= hip_to_target_dist_m <= max_reach + 1e-6
         and ground_clearance_m >= -1e-6
     )
     pole_world = _explicit_knee_pole(pole_world_xyz, hip_world=hip_world, ankle_world=applied)

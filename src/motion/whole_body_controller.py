@@ -30,6 +30,7 @@ from src.motion.joint_limits import (
     JointClampResult,
     JointModel,
     JointValidationResult,
+    compute_two_bone_reach_bounds,
     extract_evaluated_bone_rotation_rad,
 )
 from src.motion.rigid_link import (
@@ -39,8 +40,6 @@ from src.motion.rigid_link import (
     compute_whole_body_com,
 )
 from src.rig.arm_ik import (
-    MAX_ARM_REACH,
-    MIN_ARM_REACH,
     get_arm_ik_state,
     reset_arm_ik,
     set_arm_ik_influence,
@@ -61,8 +60,6 @@ from src.rig.foot_contact import (
 )
 from src.rig.ik import (
     IK_TARGET_NAMES,
-    MAX_LEG_REACH,
-    MIN_LEG_REACH,
     get_leg_ik_state,
     reset_leg_ik,
     set_foot_ik_target,
@@ -941,16 +938,35 @@ class WholeBodyController:
         max_effector_error = 0.0
         all_reachable = True
 
+        # [INTRODUCED 2026-12-02T16:25:12+08:00]
+        # TASK: 全身统一架构收敛 / 3-3
+        # FUNCTION: WholeBodyController._execute_frame_dispatch
+        # PURPOSE: Use the current world scale and real rest bone lengths in reach feedback.
+        # REASON: The active JointModel and live native hinges share the radial interval calculation.
+        world_basis = arm.matrix_world.to_3x3()
+
         # Evaluate Foot IK tracking
         for side, foot_tgt in leg_targets:
             eff_id = f"foot_{side}"
+            proximal = arm.pose.bones.get(f"thigh.{side}")
+            hinge = arm.pose.bones.get(f"shin.{side}")
+            reach_bounds = None
+            if proximal is not None and hinge is not None:
+                proximal_rest = proximal.bone
+                hinge_rest = hinge.bone
+                native_x_limits = (hinge.ik_min_x, hinge.ik_max_x) if hinge.use_ik_limit_x else None
+                reach_bounds = compute_two_bone_reach_bounds(
+                    (world_basis @ (proximal_rest.tail_local - proximal_rest.head_local)).length,
+                    (world_basis @ (hinge_rest.tail_local - hinge_rest.head_local)).length,
+                    self.joint_model.get_spec(hinge.name),
+                    native_x_limits,
+                )
             # [INTRODUCED 2026-11-27T20:37:14+08:00]
             # FUNCTION: WholeBodyController._execute_frame_dispatch.leg_zero_weight_guard
             # PURPOSE: Treat zero or non-positive weight leg targets as inactive in EndEffectorFeedback and constraint checks, matching leg dispatch and hand feedback semantics.
             # REASON: TASK 12-A BUG-02
             if foot_tgt is None or not foot_tgt.enabled or foot_tgt.weight <= 0.0:
-                shin = arm.pose.bones.get(f"shin.{side}")
-                actual_pos = (arm.matrix_world @ shin.tail).to_tuple() if shin is not None else None
+                actual_pos = (arm.matrix_world @ hinge.tail).to_tuple() if hinge is not None else None
                 effectors_feedback[eff_id] = EndEffectorFeedback(
                     effector_id=eff_id,
                     enabled=False,
@@ -958,18 +974,19 @@ class WholeBodyController:
                     requested_world_xyz=None,
                     actual_world_xyz=actual_pos,
                     position_error_m=None,
-                    max_reach_m=MAX_LEG_REACH,
+                    max_reach_m=reach_bounds[1] if reach_bounds is not None else 0.0,
                 )
                 continue
 
             leg_state = get_leg_ik_state(arm, side)
+            min_reach, max_reach = reach_bounds
             actual_pos = leg_state["ankle_world"].to_tuple()
             req_pos = foot_tgt.target_world_xyz
             pos_err = (Vector(actual_pos) - Vector(req_pos)).length
             hip_pos = leg_state["hip_world"]
             req_dist_from_hip = (Vector(req_pos) - hip_pos).length
             actual_dist_from_hip = (leg_state["ankle_world"] - hip_pos).length
-            is_reach = MIN_LEG_REACH <= req_dist_from_hip <= MAX_LEG_REACH + 1e-4
+            is_reach = min_reach <= req_dist_from_hip <= max_reach + 1e-4
 
             max_effector_error = max(max_effector_error, pos_err)
             if not is_reach or pos_err > tolerance_position_m:
@@ -978,9 +995,9 @@ class WholeBodyController:
                     UnmetConstraint(
                         category="REACHABILITY",
                         target_name=eff_id,
-                        description=f"Foot {side} reach {req_dist_from_hip:.3f}m outside [{MIN_LEG_REACH:.3f}, {MAX_LEG_REACH:.3f}]m or tracking error {pos_err*1000:.1f}mm exceeds {tolerance_position_m*1000:.1f}mm",
+                        description=f"Foot {side} reach {req_dist_from_hip:.3f}m outside [{min_reach:.3f}, {max_reach:.3f}]m or tracking error {pos_err*1000:.1f}mm exceeds {tolerance_position_m*1000:.1f}mm",
                         error_amount=pos_err,
-                        details={"requested_reach": req_dist_from_hip, "applied_reach": actual_dist_from_hip, "max_reach": MAX_LEG_REACH},
+                        details={"requested_reach": req_dist_from_hip, "applied_reach": actual_dist_from_hip, "max_reach": max_reach},
                     )
                 )
 
@@ -998,7 +1015,7 @@ class WholeBodyController:
                 is_reachable=is_reach and pos_err <= tolerance_position_m,
                 strictly_in_reach=is_reach,
                 reach_distance_m=actual_dist_from_hip,
-                max_reach_m=MAX_LEG_REACH,
+                max_reach_m=max_reach,
                 requested_reach_distance_m=req_dist_from_hip,
                 contact_anchor_world_xyz=foot_tgt.contact_anchor_world_xyz if foot_tgt.is_locked else None,
                 knee_pole_world_xyz=foot_tgt.pole_hint_world_xyz,
@@ -1007,6 +1024,19 @@ class WholeBodyController:
         # Evaluate Hand IK tracking
         for side, hand_tgt in arm_targets:
             eff_id = f"hand_{side}"
+            proximal = arm.pose.bones.get(f"upper_arm.{side}")
+            hinge = arm.pose.bones.get(f"forearm.{side}")
+            reach_bounds = None
+            if proximal is not None and hinge is not None:
+                proximal_rest = proximal.bone
+                hinge_rest = hinge.bone
+                native_x_limits = (hinge.ik_min_x, hinge.ik_max_x) if hinge.use_ik_limit_x else None
+                reach_bounds = compute_two_bone_reach_bounds(
+                    (world_basis @ (proximal_rest.tail_local - proximal_rest.head_local)).length,
+                    (world_basis @ (hinge_rest.tail_local - hinge_rest.head_local)).length,
+                    self.joint_model.get_spec(hinge.name),
+                    native_x_limits,
+                )
             if hand_tgt is None or not hand_tgt.enabled or hand_tgt.weight <= 0.0:
                 p_hand = arm.pose.bones.get(f"hand.{side}")
                 actual_pos = (arm.matrix_world @ p_hand.head).to_tuple() if p_hand else (0.0, 0.0, 0.0)
@@ -1020,11 +1050,12 @@ class WholeBodyController:
                     is_reachable=True,
                     strictly_in_reach=True,
                     reach_distance_m=0.0,
-                    max_reach_m=MAX_ARM_REACH,
+                    max_reach_m=reach_bounds[1] if reach_bounds is not None else 0.0,
                 )
                 continue
 
             arm_state = get_arm_ik_state(arm, side)
+            min_reach, max_reach = reach_bounds
             actual_pos = arm_state["wrist_world"].to_tuple()
             req_pos = hand_tgt.target_world_xyz
             pos_err = (Vector(actual_pos) - Vector(req_pos)).length
@@ -1032,7 +1063,7 @@ class WholeBodyController:
             shoulder_pos = arm_state["shoulder_world"]
             req_dist_from_shoulder = (Vector(req_pos) - shoulder_pos).length
             actual_dist_from_shoulder = (arm_state["wrist_world"] - shoulder_pos).length
-            is_reach = (MIN_ARM_REACH <= req_dist_from_shoulder <= MAX_ARM_REACH + 1e-4)
+            is_reach = (min_reach <= req_dist_from_shoulder <= max_reach + 1e-4)
 
             max_effector_error = max(max_effector_error, pos_err)
             if not is_reach or pos_err > tolerance_position_m:
@@ -1041,9 +1072,9 @@ class WholeBodyController:
                     UnmetConstraint(
                         category="REACHABILITY",
                         target_name=eff_id,
-                        description=f"Hand {side} target exceeds maximum arm reach ({req_dist_from_shoulder:.3f}m > {MAX_ARM_REACH:.3f}m) or tracking error {pos_err*1000:.1f}mm > {tolerance_position_m*1000:.1f}mm",
+                        description=f"Hand {side} reach {req_dist_from_shoulder:.3f}m outside [{min_reach:.3f}, {max_reach:.3f}]m or tracking error {pos_err*1000:.1f}mm > {tolerance_position_m*1000:.1f}mm",
                         error_amount=pos_err,
-                        details={"requested_reach": req_dist_from_shoulder, "applied_reach": actual_dist_from_shoulder, "max_reach": MAX_ARM_REACH},
+                        details={"requested_reach": req_dist_from_shoulder, "applied_reach": actual_dist_from_shoulder, "max_reach": max_reach},
                     )
                 )
 
@@ -1072,9 +1103,10 @@ class WholeBodyController:
                 actual_rotation_deg=actual_rot_deg,
                 orientation_error_deg=rot_err,
                 is_reachable=is_reach,
-                strictly_in_reach=(req_dist_from_shoulder < MAX_ARM_REACH - 1e-4),
+                strictly_in_reach=(min_reach <= req_dist_from_shoulder < max_reach - 1e-4),
                 reach_distance_m=actual_dist_from_shoulder,
-                max_reach_m=MAX_ARM_REACH,
+                max_reach_m=max_reach,
+                requested_reach_distance_m=req_dist_from_shoulder,
             )
 
         # [INTRODUCED 2026-11-27T20:45:05+08:00]

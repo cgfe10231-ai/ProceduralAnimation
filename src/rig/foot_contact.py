@@ -27,7 +27,7 @@ from src.rig.ik import (
     FOOT_LOCK_METADATA_KEYS,
     IK_TARGET_NAMES,
     MAX_LEG_REACH,
-    MIN_LEG_REACH,
+    MIN_LEG_REACH,  # Historical module re-export; not used by support classification.
     POLE_TARGET_NAMES,
     _explicit_knee_pole,
     _resolve_armature,
@@ -42,11 +42,12 @@ from src.rig.transform_utils import (
 )
 
 FLAT_GROUND_Z: float = 0.0
-# In neutral standing rest pose (Z_root = 0.0, Z_hip = 0.89 m, Z_ankle = 0.07 m),
+# Historical default-rig example: in neutral standing rest pose (Z_root = 0.0, Z_hip = 0.89 m, Z_ankle = 0.07 m),
 # the vertical span is 0.89 - 0.07 = 0.82 m == MAX_LEG_REACH.
 # For small pure-horizontal root shifts (e.g. d_xy <= 0.15 m at Z_root = 0.0),
 # the 3D hip-to-ankle distance is sqrt(d_xy^2 + 0.82^2) <= 0.8336 m (<= 15 mm drift).
 MAX_SUPPORT_DRIFT_TOLERANCE: float = 0.015  # 15 mm max allowable ankle drift near full extension
+# Historical compatibility value. Production support uses the derived reach and the drift tolerance.
 MAX_EFFECTIVE_SUPPORT_REACH: float = MAX_LEG_REACH + MAX_SUPPORT_DRIFT_TOLERANCE  # 0.835 m
 
 
@@ -58,13 +59,18 @@ def _ensure_ik_controls(side: str) -> Tuple[bpy.types.Object, bpy.types.Object]:
     return ik_obj, pole_obj
 
 
-def _classify_reach(hip_to_target_dist: float) -> Tuple[bool, bool, str]:
+# [INTRODUCED 2026-12-02T16:24:17+08:00]
+# TASK: 全身统一架构收敛 / 3-3
+# FUNCTION: _classify_reach
+# PURPOSE: Classify support against the limb's derived radial interval.
+# REASON: Keep the existing boundary and tracking tolerances distinct from physical reach.
+def _classify_reach(hip_to_target_dist: float, min_reach: float, max_reach: float) -> Tuple[bool, bool, str]:
     """Return (strictly_in_reach, is_reachable, reach_status)."""
-    if hip_to_target_dist < MIN_LEG_REACH:
+    if hip_to_target_dist < min_reach:
         return False, False, "UNREACHABLE_TOO_CLOSE"
-    if hip_to_target_dist <= MAX_LEG_REACH + 1e-4:
+    if hip_to_target_dist <= max_reach + 1e-4:
         return True, True, "REACHABLE_STRICT"
-    if hip_to_target_dist <= MAX_EFFECTIVE_SUPPORT_REACH + 1e-5:
+    if hip_to_target_dist <= max_reach + MAX_SUPPORT_DRIFT_TOLERANCE + 1e-5:
         return False, True, "REACHABLE_NEAR_BOUNDARY"
     return False, False, "UNREACHABLE"
 
@@ -408,7 +414,25 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
     hip_to_target_dist = hip_to_target_vec.length
     horiz_offset = Vector((hip_to_target_vec.x, hip_to_target_vec.y, 0.0)).length
 
-    strictly_in_reach, is_reachable, reach_status = _classify_reach(hip_to_target_dist)
+    # [INTRODUCED 2026-12-02T16:24:17+08:00]
+    # TASK: 全身统一架构收敛 / 3-3
+    # FUNCTION: get_foot_support_state
+    # PURPOSE: Report reach against the current rest skeleton and knee limits.
+    # REASON: Keep the effective support radius as a tracking diagnostic.
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+
+    thigh_rest = arm.data.bones[f"thigh.{side}"]
+    shin = arm.pose.bones[f"shin.{side}"]
+    shin_rest = shin.bone
+    world_basis = arm.matrix_world.to_3x3()
+    native_x_limits = (shin.ik_min_x, shin.ik_max_x) if shin.use_ik_limit_x else None
+    min_reach, max_reach = compute_two_bone_reach_bounds(
+        (world_basis @ (thigh_rest.tail_local - thigh_rest.head_local)).length,
+        (world_basis @ (shin_rest.tail_local - shin_rest.head_local)).length,
+        DEFAULT_HUMANOID_ROM_MODEL.get_spec(shin.name),
+        native_x_limits,
+    )
+    strictly_in_reach, is_reachable, reach_status = _classify_reach(hip_to_target_dist, min_reach, max_reach)
     ankle_target_error = (ik_state["ankle_world"] - locked_ankle_world).length
 
     # [INTRODUCED 2026-11-30T16:29:43+08:00]
@@ -451,9 +475,9 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
         "hip_world": hip_world,
         "hip_to_target_dist": hip_to_target_dist,
         "horiz_offset_from_hip": horiz_offset,
-        "max_leg_reach": MAX_LEG_REACH,
-        "max_effective_support_reach": MAX_EFFECTIVE_SUPPORT_REACH,
-        "reach_margin_strict": MAX_LEG_REACH - hip_to_target_dist,
+        "max_leg_reach": max_reach,
+        "max_effective_support_reach": max_reach + MAX_SUPPORT_DRIFT_TOLERANCE,
+        "reach_margin_strict": max_reach - hip_to_target_dist,
         "strictly_in_reach": strictly_in_reach,
         "is_reachable": is_reachable and ankle_target_error <= MAX_SUPPORT_DRIFT_TOLERANCE,
         "reach_status": reach_status,

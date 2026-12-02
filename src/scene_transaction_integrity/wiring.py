@@ -22,8 +22,6 @@ from src.rig.arm_ik import (
     DEFAULT_POLE_OUTWARD_OFFSET,
     ELBOW_REST_Z,
     HAND_ROT_CONSTRAINT_NAMES,
-    MAX_ARM_REACH,
-    MIN_ARM_REACH,
     SHOULDER_X_OFFSET,
     WRIST_REST_Z,
 )
@@ -1092,6 +1090,13 @@ def set_hand_ik_target(
 
     clamp_reach is forwarded for legacy argument validation only.
     """
+    # [INTRODUCED 2026-12-02T16:24:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-3
+    # FUNCTION: set_hand_ik_target
+    # PURPOSE: Wire the shared radial calculation and default model into Layer 4.
+    # REASON: Pass model and function references through the existing dependency boundary.
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+
     return _layer4_hand_target.set_hand_ik_target(
         armature_obj,
         side,
@@ -1117,8 +1122,8 @@ def set_hand_ik_target(
         arm_pole_target_names=ARM_POLE_TARGET_NAMES,
         arm_ik_constraint_names=ARM_IK_CONSTRAINT_NAMES,
         hand_rot_constraint_names=HAND_ROT_CONSTRAINT_NAMES,
-        min_arm_reach=MIN_ARM_REACH,
-        max_arm_reach=MAX_ARM_REACH,
+        compute_two_bone_reach_bounds=compute_two_bone_reach_bounds,
+        joint_model=DEFAULT_HUMANOID_ROM_MODEL,
     )
 
 

@@ -1,7 +1,7 @@
 """Arm IK hand target operation migrated from `src/rig/arm_ik.py` (Task 10-B Layer 4 L4-06)."""
 
 import math
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
@@ -13,6 +13,10 @@ from src.scene_transaction_integrity.layer4.validation import (
     _validate_side,
     _validate_vec3,
 )
+
+
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
 
 
 def set_hand_ik_target(
@@ -39,8 +43,8 @@ def set_hand_ik_target(
     arm_pole_target_names: Dict[str, str],
     arm_ik_constraint_names: Dict[str, str],
     hand_rot_constraint_names: Dict[str, str],
-    min_arm_reach: float,
-    max_arm_reach: float,
+    compute_two_bone_reach_bounds: Callable[..., Tuple[float, float]],
+    joint_model: "JointModel",
 ) -> dict:
     """Apply the supplied world-space wrist, orientation, Pole and IK influence.
 
@@ -95,7 +99,25 @@ def set_hand_ik_target(
     requested = Vector(valid_world_xyz)
     applied = requested.copy()
     dist = (requested - shoulder_world).length
-    is_reachable = (min_arm_reach <= dist <= max_arm_reach)
+    # [INTRODUCED 2026-12-02T16:24:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-3
+    # FUNCTION: set_hand_ik_target
+    # PURPOSE: Derive wrist reach in world metres during the existing preflight.
+    # REASON: Use the live elbow limits when present or the model limits for first setup without creating constraints.
+    upper_rest = p_up.bone
+    forearm_rest = p_fore.bone
+    forearm_spec = joint_model.get_spec(p_fore.name)
+    world_basis = arm.matrix_world.to_3x3()
+    native_x_limits = None
+    if not needs_auto_init and p_fore.use_ik_limit_x:
+        native_x_limits = (p_fore.ik_min_x, p_fore.ik_max_x)
+    min_arm_reach, max_arm_reach = compute_two_bone_reach_bounds(
+        (world_basis @ (upper_rest.tail_local - upper_rest.head_local)).length,
+        (world_basis @ (forearm_rest.tail_local - forearm_rest.head_local)).length,
+        forearm_spec,
+        native_x_limits,
+    )
+    is_reachable = min_arm_reach <= dist <= max_arm_reach
 
     pole_world = Vector(valid_pole_world)
     target_world_rot_quat = Euler((math.radians(v) for v in valid_hand_rot), "XYZ").to_quaternion()

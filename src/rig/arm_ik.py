@@ -52,6 +52,7 @@ UPPER_ARM_LENGTH: float = 0.30
 FOREARM_LENGTH: float = 0.26
 HAND_LENGTH: float = 0.10
 
+# Historical compatibility values. Production reach is derived from the current rig and JointModel.
 MAX_ARM_REACH: float = UPPER_ARM_LENGTH + FOREARM_LENGTH  # 0.56 m
 MIN_ARM_REACH: float = 0.08  # Minimum distance avoiding degenerate zero-length vectors
 

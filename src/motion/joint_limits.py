@@ -382,6 +382,48 @@ class JointLimitSpec:
         return final_rad, joint_mod
 
 
+# [INTRODUCED 2026-12-02T16:24:17+08:00]
+# TASK: 全身统一架构收敛 / 3-3
+# FUNCTION: compute_two_bone_reach_bounds
+# PURPOSE: Derive the radial interval from positive rest lengths and the legal hinge angle interval.
+# REASON: Share the same anatomy and actuator intersection across production reach diagnostics.
+def compute_two_bone_reach_bounds(
+    a: float,
+    b: float,
+    spec: JointLimitSpec,
+    native_x_limits: Optional[Tuple[float, float]] = None,
+) -> Tuple[float, float]:
+    """Return minimum and maximum radius in metres for an unstretched two-bone chain.
+
+    The anatomical and optional native X-axis bounds are in radians.
+    """
+    if not (math.isfinite(a) and math.isfinite(b) and a > 0.0 and b > 0.0):
+        raise ValueError("Two-bone geometry requires finite positive lengths")
+
+    if not isinstance(spec, JointLimitSpec):
+        raise ValueError("Two-bone reach requires an anatomical hinge specification")
+
+    lower, upper = spec.min_rad[0], spec.max_rad[0]
+    if not (math.isfinite(lower) and math.isfinite(upper)):
+        raise ValueError("Two-bone anatomical hinge bounds must be finite")
+    if native_x_limits is not None:
+        native_lower, native_upper = native_x_limits
+        if not (math.isfinite(native_lower) and math.isfinite(native_upper)):
+            raise ValueError("Two-bone native hinge bounds must be finite")
+        lower = max(lower, native_lower)
+        upper = min(upper, native_upper)
+    if not -math.pi <= lower <= upper <= math.pi:
+        raise ValueError("Two-bone hinge interval is empty or outside [-pi, pi]")
+
+    theta_near = 0.0 if lower <= 0.0 <= upper else min(abs(lower), abs(upper))
+    theta_far = max(abs(lower), abs(upper))
+    product_scale = 2.0 * math.sqrt(a) * math.sqrt(b)
+    return (
+        math.hypot(a - b, product_scale * math.cos(theta_far / 2.0)),
+        math.hypot(a - b, product_scale * math.cos(theta_near / 2.0)),
+    )
+
+
 # =============================================================================
 # Whole-Body Joint Model Data Class
 # =============================================================================

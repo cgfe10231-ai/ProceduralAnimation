@@ -85,7 +85,7 @@ from src.motion.framework import (
     WORLD_UP_AXIS,
     forward_unit_vector_from_yaw,
 )
-from src.motion.joint_limits import JointModel, normalize_angle_rad
+from src.motion.joint_limits import JointModel, compute_two_bone_reach_bounds, normalize_angle_rad
 from src.motion.rigid_link import BodyMassDistribution
 from src.motion.whole_body_controller import (
     EndEffectorTarget,
@@ -1568,7 +1568,17 @@ def coordinate_articulated_planned_pose(
             axis = goal - hip
             distance = axis.length
             l1, l2 = rest_matrices[hinge].translation.length, rest_matrices[foot].translation.length
-            if distance <= 1e-6 or distance < abs(l1 - l2) - 1e-7 or distance > l1 + l2 + 1e-7:
+            # [INTRODUCED 2026-12-02T16:24:41+08:00]
+            # TASK: 全身统一架构收敛 / 3-3
+            # FUNCTION: coordinate_articulated_planned_pose.analytic_seed
+            # PURPOSE: Use shared hinge reach for the existing geometric initializer.
+            # REASON: An infeasible radial interval discards this seed and leaves the full candidate search in control.
+            native_x_limits = native_hinge_limits.get(hinge) if native_hinge_limits is not None else None
+            try:
+                min_reach, max_reach = compute_two_bone_reach_bounds(l1, l2, limits[hinge], native_x_limits)
+            except ValueError:
+                continue
+            if distance <= 1e-6 or distance < min_reach - 1e-7 or distance > max_reach + 1e-7:
                 continue
             direction = axis.normalized()
             axis_x = matrices[hinge].to_3x3().col[0].normalized()
