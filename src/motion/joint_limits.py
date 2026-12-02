@@ -248,13 +248,13 @@ class JointLimitSpec:
             # [INTRODUCED 2026-12-02T17:05:25+08:00]
             # TASK: 全身统一架构收敛 / 3-4
             # FUNCTION: JointLimitSpec.validate_euler_rad
-            # PURPOSE: Check the default model's non-independent axes against the existing measurement slack.
-            # REASON: Keep nominal zero separate from measured error while preserving legacy custom limits.
+            # PURPOSE: Apply measurement slack to non-independent axes with zero nominal bounds.
+            # REASON: Preserve the existing axis bounds check when either bound is nonzero.
             if axis not in self.allowed_dofs:
                 slack = 2.0  # Existing measurement and execution deviation in degrees.
                 if abs(val_deg) > slack:
                     disallowed_dof_violations.append(f"{axis}({val_deg:+.1f}deg)")
-                if low_deg == high_deg == 0.0 and self is DEFAULT_HUMANOID_ROM_MODEL.get_spec(self.bone_name):
+                if low_deg == high_deg == 0.0:
                     continue
 
             if val_deg < low_deg - tolerance_deg:
