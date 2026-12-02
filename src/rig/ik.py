@@ -8,8 +8,8 @@ Builds on the existing 19-bone CharacterArmature and 13 rigidly-bound body parts
 - Configures knee flexion limits, pre-bend solver hints, and forward (+Y) pole targets
   with matched `pole_angle` to prevent backward knee bending or twisting/flipping.
 - Decouples `foot.L` and `foot.R` rotation from shin IK rotation via `use_inherit_rotation = False`
-  and native `COPY_ROTATION` constraints targeting `FootIK.L` / `FootIK.R`, keeping feet level
-  by default while allowing explicit world/local foot orientation control.
+  and full native world-to-world `COPY_ROTATION` constraints targeting `FootIK.L` / `FootIK.R`.
+  The controls consume absolute world foot-bone orientations, including the neutral rest orientation.
 - Provides a world-coordinate programmatic API (`set_foot_ik_target`, `reset_leg_ik`, `get_leg_ik_state`)
   with explicit orientation and knee Pole plus reach and ground diagnostics.
 """
@@ -177,7 +177,12 @@ def setup_leg_ik(
         pole_local = Vector((sign * HIP_X_OFFSET, POLE_FORWARD_OFFSET, KNEE_REST_Z))
 
         ik_obj.location = root_mat @ ik_local
-        ik_obj.rotation_euler = root_rot
+        # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+        # setup_leg_ik initializes the absolute FootIK command from the neutral world foot bone.
+        ik_obj.rotation_euler = (
+            arm.matrix_world
+            @ arm.data.bones[f"foot.{side}"].matrix_local
+        ).to_euler("XYZ")
         ik_obj["is_locked"] = False
         # [INTRODUCED 2026-11-27T17:09:00+08:00]
         # BLOCK: setup_leg_ik lock metadata cleanup
@@ -242,7 +247,9 @@ def setup_leg_ik(
         rot_con.name = FOOT_ROT_CONSTRAINT_NAMES[side]
         rot_con.target = ik_obj
         rot_con.target_space = "WORLD"
-        rot_con.owner_space = "LOCAL"
+        # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+        # setup_leg_ik applies the absolute FootIK command directly in world space.
+        rot_con.owner_space = "WORLD"
         rot_con.mix_mode = "REPLACE"
 
     bpy.context.view_layer.update()
@@ -286,7 +293,12 @@ def reset_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> None:
                 ik_obj.matrix_parent_inverse = Matrix.Identity(4)
             ik_local = Vector((sign * HIP_X_OFFSET, 0.0, ANKLE_REST_Z))
             ik_obj.location = root_mat @ ik_local
-            ik_obj.rotation_euler = root_rot
+            # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+            # reset_leg_ik restores the same neutral world foot orientation used by setup_leg_ik.
+            ik_obj.rotation_euler = (
+                arm.matrix_world
+                @ arm.data.bones[f"foot.{side}"].matrix_local
+            ).to_euler("XYZ")
         if pole_obj is not None:
             if pole_obj.parent is not None:
                 pole_obj.parent = None
@@ -691,7 +703,7 @@ def set_foot_ik_target(
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
     joint_model: Optional["JointModel"] = None,
 ) -> dict:
-    """Execute an explicit world-space ankle, controller rotation and knee Pole.
+    """Execute an explicit world-space ankle, absolute world foot-bone rotation and knee Pole.
 
     Clamp flags are retained for compatibility. Ground height is diagnostic only.
     """

@@ -97,6 +97,9 @@ def lock_foot_contact(
 
     The controllers use world-space commands while support is active. Subsequent
     commands can update the controllers while retaining the established anchor.
+
+    The target_rotation_deg command is the absolute world XYZ Euler orientation
+    of the foot bone, not a rest-relative anatomical rotation.
     """
     side = side.upper()
     if side not in ("L", "R"):
@@ -284,7 +287,11 @@ def evaluate_foot_support(
     target_rotation_deg: Optional[Tuple[float, float, float]] = None,
     joint_model: Optional["JointModel"] = None,
 ) -> dict:
-    """Read support or execute its full command while preserving the physical anchor."""
+    """Read support or execute its full command while preserving the physical anchor.
+
+    When supplied, target_rotation_deg is the absolute world XYZ Euler orientation
+    of the foot bone.
+    """
     side = side.upper()
     if side not in ("L", "R"):
         raise ValueError(f"Invalid leg side '{side}', expected 'L' or 'R'")

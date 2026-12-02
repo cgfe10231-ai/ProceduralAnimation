@@ -128,6 +128,8 @@ class PlannedFootTarget:
     """Kinematic target for a single foot at a discrete time step."""
     world_xyz: Tuple[float, float, float]
     is_locked: bool = False
+    # Authored input: world-oriented XYZ Euler offset from the neutral assembled foot frame.
+    # Coordinated output: absolute world XYZ Euler orientation of the candidate foot bone.
     rotation_deg: Tuple[float, float, float] = (0.0, 0.0, 0.0)
     clamp_reach: bool = True
     clamp_ground: bool = True
@@ -1366,6 +1368,10 @@ def coordinate_articulated_planned_pose(
     for bone, parent in parents.items():
         if parent is not None:
             rest_absolute[bone] = rest_absolute[parent] @ rest_matrices[bone]
+    # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+    # coordinate_articulated_planned_pose uses the fixed assembly rotation for foot references
+    # so authored offsets do not accumulate candidate Root rotation.
+    neutral_arm_rotation = root_to_armature.to_quaternion()
     source_rotations = {bone: Euler(value, "XYZ").to_quaternion() for bone, value in angles.items()}
     segments = tuple(mass_distribution.segments)
     local_centers = {
@@ -1555,7 +1561,9 @@ def coordinate_articulated_planned_pose(
             if target is not None and target.rotation_deg is not None:
                 goal = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
                 if not is_hand:
-                    goal = arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion() @ goal
+                    # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+                    # evaluate_candidate applies the world offset to the assembled neutral foot.
+                    goal = goal @ neutral_arm_rotation @ rest_absolute[endpoint].to_quaternion()
                 rotation_error = relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")
                 if not is_hand and limb in anchor_targets:
                     anchored_preference.extend(inertia_scale * rotation_error)
@@ -1596,8 +1604,16 @@ def coordinate_articulated_planned_pose(
             hip, knee, ankle = (matrices[name].translation for name in (upper, hinge, foot))
             foot_rotation = matrices[foot].to_quaternion()
             if reference_only or limb not in anchor_targets:
-                foot_rotation = (arm_world.to_quaternion() @ rest_absolute[foot].to_quaternion()
-                                 @ Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion())
+                # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+                # analytic_seed uses the same assembled world foot reference as evaluate_candidate.
+                foot_rotation = (
+                    Euler(
+                        tuple(math.radians(v) for v in target.rotation_deg),
+                        "XYZ",
+                    ).to_quaternion()
+                    @ neutral_arm_rotation
+                    @ rest_absolute[foot].to_quaternion()
+                )
             if limb in anchor_targets:
                 anchor, offset = anchor_targets[limb]
                 goal = anchor - foot_rotation @ offset
@@ -1778,7 +1794,7 @@ def coordinate_articulated_planned_pose(
             termination = "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
             break
         iterations = iteration + 1
-    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, candidate_arm_world = evaluated[:7]
+    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, _ = evaluated[:7]
     residuals = {}
     start = 0
     failures = {}
@@ -1852,9 +1868,9 @@ def coordinate_articulated_planned_pose(
                 if target.pole_hint_world_xyz is not None and bend.dot(Vector(target.pole_hint_world_xyz) - start) <= 0.0:
                     raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects opposite flexion")
             pole = tuple(pole)
-            world_rest = candidate_arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion()
-            controller_rotation = (world_rest.inverted() @ candidate_world[endpoint].to_quaternion()).to_euler("XYZ")
-            rotation = tuple(math.degrees(value) for value in controller_rotation)
+            # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+            # coordinate_articulated_planned_pose sends the candidate foot orientation to native world-space IK.
+            rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
             anchor = tuple(anchor_targets[limb][0]) if limb in anchor_targets else None
             target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
                              pole_hint_world_xyz=pole, contact_anchor_world_xyz=anchor)
