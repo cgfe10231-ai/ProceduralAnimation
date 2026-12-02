@@ -234,6 +234,13 @@ class BodyPoseSnapshot:
     # REASON: Constraint influence and actuator labels describe the rig, not anatomical freedoms.
     limb_constraint_influences: Optional[Dict[str, Dict[str, Optional[float]]]] = None
     joint_control_modes: Optional[Dict[str, str]] = None
+    # [UPDATED 2026-12-03T00:12:08+08:00]
+    # TASK: 全身统一架构收敛 / 5-1
+    # FUNCTION: BodyPoseSnapshot.bone_rest_lengths / root_to_armature_matrix
+    # PURPOSE: Store detached rest lengths in metres and the object assembly transform.
+    # REASON: Let candidates inherit the same fixed geometry sampled for the actual rig.
+    bone_rest_lengths: Optional[Dict[str, float]] = None
+    root_to_armature_matrix: Optional[Matrix4x4] = None
 
     @property
     def root_yaw_deg(self) -> float:
@@ -398,6 +405,17 @@ def sample_body_pose_snapshot(
         rest_matrices = {}
         parents = {}
         dofs = {}
+        # [UPDATED 2026-12-03T00:12:08+08:00]
+        # TASK: 全身统一架构收敛 / 5-1
+        # FUNCTION: sample_body_pose_snapshot
+        # PURPOSE: Capture static bone lengths and the Root-to-Armature object transform.
+        # REASON: Keep fixed geometry independent of the internal root bone pose.
+        bone_rest_lengths = {}
+        root_to_armature = armature_obj.matrix_parent_inverse @ armature_obj.matrix_basis
+        root_to_armature_matrix = tuple(
+            tuple(float(element) for element in row)
+            for row in root_to_armature
+        )
         world_from_armature = armature_obj.matrix_world
         if len(world_from_armature) != 4 or any(len(row) != 4 for row in world_from_armature):
             raise ValueError("Armature world transform must be a 4x4 matrix")
@@ -407,6 +425,7 @@ def sample_body_pose_snapshot(
         ]
         for name, expected_parent in BONE_HIERARCHY.items():
             bone = bones[name]
+            bone_rest_lengths[name] = float(bone.bone.length)
             parent = bone.parent
             parent_name = parent.name if parent is not None else None
             if parent_name != expected_parent:
@@ -530,6 +549,8 @@ def sample_body_pose_snapshot(
             "joint_allowed_dofs": dofs,
             "limb_constraint_influences": influences,
             "joint_control_modes": modes,
+            "bone_rest_lengths": bone_rest_lengths,
+            "root_to_armature_matrix": root_to_armature_matrix,
         }
 
     # 1. Root World Transform
@@ -594,8 +615,9 @@ def sample_body_pose_snapshot(
         weighted_positions = []
         for seg_spec in dist.segments:
             s_res = com_res.segments[seg_spec.segment_id]
-            pb = armature_obj.pose.bones[seg_spec.bone_name]
-            local = seg_spec.get_local_com(actual_length=pb.length)
+            local = seg_spec.get_local_com(
+                actual_length=bone_rest_lengths[seg_spec.bone_name],
+            )
             world = Matrix(world_matrices[seg_spec.bone_name]) @ local
             mass = seg_spec.mass_ratio * dist.total_mass_kg
 

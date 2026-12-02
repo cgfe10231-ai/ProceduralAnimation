@@ -725,9 +725,14 @@ def compute_whole_body_inertia(
 
         # A. Local inertia tensor relative to segment CoM in bone local frame
         geom = model.get_geometry(seg_id)
+        # [UPDATED 2026-12-03T00:12:08+08:00]
+        # TASK: 全身统一架构收敛 / 5-1
+        # FUNCTION: compute_whole_body_inertia
+        # PURPOSE: Build the local segment tensor from the static bone length.
+        # REASON: Keep inertia geometry independent of evaluated bone deformation.
         local_tensor = geom.compute_local_tensor(
             mass_kg=s_res.mass_kg,
-            actual_length=pb.length,
+            actual_length=pb.bone.length,
         )
 
         # B. World orientation matrix of segment: R_world = (arm_world @ pb.matrix).to_3x3()
@@ -833,7 +838,20 @@ def compute_whole_body_inertia_from_snapshots(
 
         mass_kg = seg_spec.mass_ratio * mass_dist.total_mass_kg
         geom = model.get_geometry(seg_id)
-        local_tensor = geom.compute_local_tensor(mass_kg=mass_kg)
+        # [UPDATED 2026-12-03T00:12:08+08:00]
+        # TASK: 全身统一架构收敛 / 5-1
+        # FUNCTION: compute_whole_body_inertia_from_snapshots
+        # PURPOSE: Use the snapshot's rest length for segment inertia.
+        # REASON: Share actual and candidate geometry while preserving nominal lengths for legacy snapshots.
+        actual_length = (
+            pose_snapshot.bone_rest_lengths[seg_spec.bone_name]
+            if pose_snapshot.bone_rest_lengths is not None
+            else None
+        )
+        local_tensor = geom.compute_local_tensor(
+            mass_kg=mass_kg,
+            actual_length=actual_length,
+        )
 
         # Read orientation quaternion from snapshot
         sq = pose_snapshot.segment_orientations.get(seg_id, (1.0, 0.0, 0.0, 0.0))

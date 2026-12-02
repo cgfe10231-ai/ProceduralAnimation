@@ -1251,7 +1251,6 @@ def coordinate_articulated_planned_pose(
     ref = [*(np.asarray(predicted_root) - source_root), *root_increment]
     basis_columns = list(np.eye(len(columns), 9, dtype=float).T)
     angles = {}
-    local_translations = {}
     variable_axes = {}
     axis_names = ("X", "Y", "Z")
     linear_pelvis = None
@@ -1262,7 +1261,6 @@ def coordinate_articulated_planned_pose(
         local = Matrix(rest[bone]).inverted() @ Matrix(world[parent]).inverted() @ Matrix(world[bone])
         actual = tuple(local.to_euler("XYZ"))
         angles[bone] = actual
-        local_translations[bone] = local.translation.copy()
         if bone == "pelvis":
             linear_pelvis = np.asarray(tuple(local.translation), dtype=float)
             ref.extend(np.asarray(planned.pelvis_location) - linear_pelvis)
@@ -1345,7 +1343,12 @@ def coordinate_articulated_planned_pose(
                     or constraint.contact_point_world != record.world_position):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: mismatched committed contact {limb}")
 
-    source_arm_world = Matrix(world["root"]) @ Matrix(rest["root"]).inverted()
+    # [UPDATED 2026-12-03T00:12:08+08:00]
+    # TASK: 全身统一架构收敛 / 5-1
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Use sampled fixed assembly and bone geometry for finite reconstruction.
+    # REASON: Separate rig geometry from the previous measured pose.
+    root_to_armature = Matrix(pose.root_to_armature_matrix)
     rest_matrices = {name: Matrix(matrix) for name, matrix in rest.items()}
     rest_absolute = {"root": rest_matrices["root"]}
     for bone, parent in parents.items():
@@ -1354,7 +1357,9 @@ def coordinate_articulated_planned_pose(
     source_rotations = {bone: Euler(value, "XYZ").to_quaternion() for bone, value in angles.items()}
     segments = tuple(mass_distribution.segments)
     local_centers = {
-        segment.segment_id: Matrix(world[segment.bone_name]).inverted() @ Vector(pose.segment_positions[segment.segment_id])
+        segment.segment_id: segment.get_local_com(
+            actual_length=pose.bone_rest_lengths[segment.bone_name],
+        )
         for segment in segments
     }
     limits = {bone: joint_model.get_spec(bone) for bone in angles if bone != "pelvis"}
@@ -1410,10 +1415,12 @@ def coordinate_articulated_planned_pose(
         if orientation.dot(q_source) < 0.0:
             orientation.negate()
         pelvis_location = tuple(linear_pelvis + values[6:9])
-        displacement = (Matrix.Translation(Vector(root_position)) @ delta_rotation.to_matrix().to_4x4()
-                        @ Matrix.Translation(-Vector(pose.root_position)))
-        arm_world = displacement @ source_arm_world
-        matrices = {"root": displacement @ Matrix(world["root"])}
+        root_world = (
+            Matrix.Translation(Vector(root_position))
+            @ orientation.to_matrix().to_4x4()
+        )
+        arm_world = root_world @ root_to_armature
+        matrices = {"root": arm_world @ rest_matrices["root"]}
         eulers = {}
         for bone, parent in parents.items():
             if parent is None:
@@ -1460,9 +1467,12 @@ def coordinate_articulated_planned_pose(
                 ):
                     return None
             eulers[bone] = tuple(euler)
-            translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
-            matrices[bone] = (matrices[parent] @ rest_matrices[bone] @ Matrix.Translation(translation)
-                              @ Euler(euler, "XYZ").to_matrix().to_4x4())
+            local_matrix = rest_matrices[bone]
+            if bone == "pelvis":
+                local_matrix = local_matrix @ Matrix.Translation(Vector(pelvis_location))
+            matrices[bone] = (
+                matrices[parent] @ local_matrix @ Euler(euler, "XYZ").to_matrix().to_4x4()
+            )
         positions = {seg.segment_id: tuple(matrices[seg.bone_name] @ local_centers[seg.segment_id]) for seg in segments}
         rotations = {seg.segment_id: tuple(matrices[seg.bone_name].to_quaternion().normalized()) for seg in segments}
         com = tuple(math.fsum(seg.mass_ratio * positions[seg.segment_id][axis] for seg in segments) for axis in range(3))
@@ -1579,7 +1589,13 @@ def coordinate_articulated_planned_pose(
                 goal = Vector(target.world_xyz)
             axis = goal - hip
             distance = axis.length
-            l1, l2 = rest_matrices[hinge].translation.length, rest_matrices[foot].translation.length
+            # [UPDATED 2026-12-03T00:12:08+08:00]
+            # TASK: 全身统一架构收敛 / 5-1
+            # FUNCTION: coordinate_articulated_planned_pose.analytic_seed
+            # PURPOSE: Read both link lengths from the sampled rest bones.
+            # REASON: Use the same static lengths as the segment geometry.
+            l1 = pose.bone_rest_lengths[upper]
+            l2 = pose.bone_rest_lengths[hinge]
             # [INTRODUCED 2026-12-02T16:24:41+08:00]
             # TASK: 全身统一架构收敛 / 3-3
             # FUNCTION: coordinate_articulated_planned_pose.analytic_seed
@@ -1653,7 +1669,11 @@ def coordinate_articulated_planned_pose(
     def residual_norms(values):
         return np.asarray([np.linalg.norm(values[a:b]) for a, b in zip(boundaries, boundaries[1:])])
 
-    authored_head = q_plan @ q_source.conjugated() @ Matrix(world["root"]).to_quaternion()
+    authored_head = (
+        q_plan
+        @ root_to_armature.to_quaternion()
+        @ rest_matrices["root"].to_quaternion()
+    )
     for bone in ("pelvis", "spine", "neck", "head"):
         local = Euler(tuple(math.radians(value) for value in getattr(planned, fields[bone])), "XYZ")
         authored_head = authored_head @ rest_matrices[bone].to_quaternion() @ local.to_quaternion()

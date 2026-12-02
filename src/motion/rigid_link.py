@@ -309,7 +309,12 @@ def compute_whole_body_com(
             )
 
         # 1. Local CoM position in bone local coordinate frame
-        local_com = seg.get_local_com(actual_length=pb.length)
+        # [UPDATED 2026-12-03T00:12:08+08:00]
+        # TASK: 全身统一架构收敛 / 5-1
+        # FUNCTION: compute_whole_body_com
+        # PURPOSE: Evaluate the local centre of mass using rest bone length.
+        # REASON: Keep segment geometry fixed while measuring world CoM from the evaluated pose.
+        local_com = seg.get_local_com(actual_length=pb.bone.length)
 
         # 2. Transform into Armature object space:
         # In Blender, pose_bone.matrix represents the bone frame relative to Armature object origin.
