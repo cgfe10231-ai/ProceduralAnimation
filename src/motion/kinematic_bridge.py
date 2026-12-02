@@ -152,7 +152,12 @@ class PlannedHandTarget:
     """Kinematic target for a single hand at a discrete time step."""
     world_xyz: Tuple[float, float, float]
     rotation_deg: Optional[Tuple[float, float, float]] = None
-    enabled: bool = False  # False = hand in FK mode; True = hand in IK mode
+    # [INTRODUCED 2026-12-02T14:50:51+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: PlannedHandTarget
+    # PURPOSE: Treat the legacy flags as an actuator request and retain spatial intent separately.
+    # REASON: An FK request can carry the same world target and contact constraints as an IK request.
+    enabled: bool = False
     weight: float = 1.0
 
     # Explicit contact intent and locking fields (decoupling IK from contact)
@@ -190,7 +195,7 @@ class KinematicPlannedPose:
     foot_L: PlannedFootTarget = field(default_factory=lambda: PlannedFootTarget((0.0, 0.0, ANKLE_REST_Z)))
     foot_R: PlannedFootTarget = field(default_factory=lambda: PlannedFootTarget((0.0, 0.0, ANKLE_REST_Z)))
 
-    # Hand kinematics (IK mode or FK mode)
+    # Hand spatial intent and optional native actuator requests.
     hand_L: Optional[PlannedHandTarget] = None
     hand_R: Optional[PlannedHandTarget] = None
 
@@ -210,15 +215,13 @@ class KinematicPlannedPose:
 
 def convert_planned_pose_to_wbc_targets(
     planned: KinematicPlannedPose,
+    *,
+    coordination_evidence: Optional[Mapping[str, Any]] = None,
 ) -> WholeBodyControlTargets:
     """Convert a `KinematicPlannedPose` into standardized `WholeBodyControlTargets`.
 
-    Guarantees:
-    - Zero loss of root, pelvis, spine, neck, head, and limb coordinates.
-    - Explicit FK/IK arbitration: when `hand_tgt.enabled == False`, arm IK is disabled
-      and FK joint rotations in `fk_joint_rotations_deg` take complete control.
-    - Explicit foot support lock flag forwarding: `is_locked` is propagated so
-      WholeBodyController will not attempt to unlock or overwrite a stance foot.
+    Coordinated production passes resolved positions, rotations and actuator
+    commands here. Native IK seeds come from that same candidate snapshot.
     """
     targets = WholeBodyControlTargets()
 
@@ -294,6 +297,25 @@ def convert_planned_pose_to_wbc_targets(
             )
         else:
             targets.set_hand(side, (0.0, 0.0, 0.0), enabled=False, weight=0.0)
+
+    # [INTRODUCED 2026-12-02T14:47:49+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: convert_planned_pose_to_wbc_targets
+    # PURPOSE: Convert the final candidate's native chain rotations to IK seeds.
+    # REASON: The same conversion owns direct rotations, endpoints, and dependent actuator inputs.
+    if coordination_evidence is not None:
+        candidate = coordination_evidence["candidate_pose"]
+        leg_seeds = {}
+        arm_seeds = {}
+        for limb in coordination_evidence["ik_controller_targets"]:
+            endpoint = LIMB_TO_BONE_NAME[limb]
+            hinge = candidate.bone_parent_names[endpoint]
+            upper = candidate.bone_parent_names[hinge]
+            seeds = leg_seeds if limb.startswith("foot") else arm_seeds
+            for bone in (upper, hinge):
+                seeds[bone] = tuple(math.degrees(value) for value in candidate.joint_rotations_rad[bone])
+        targets.leg_ik_seed_rotations_deg = leg_seeds
+        targets.arm_ik_seed_rotations_deg = arm_seeds or None
 
     return targets
 
@@ -958,6 +980,15 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Distinguish reference reconstruction from production kinematics.
     # REASON: A production interval may have no dynamics prediction.
     reference_only: bool = False,
+    # [INTRODUCED 2026-12-02T14:45:12+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Accept live actuator facts and resolved contact intent separately from the pose seed.
+    # REASON: Keep actual constraint metadata independent of action targets and of reference reconstruction.
+    actuator_pose: Optional[BodyPoseSnapshot] = None,
+    committed_actuator_pose: Optional[BodyPoseSnapshot] = None,
+    native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
+    active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
@@ -1038,8 +1069,15 @@ def coordinate_articulated_planned_pose(
     rest = pose.bone_rest_parent_matrices
     parents = pose.bone_parent_names
     dofs = pose.joint_allowed_dofs
-    modes = pose.joint_control_modes
-    influences = pose.limb_constraint_influences
+    # [INTRODUCED 2026-12-02T14:45:12+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Define the configuration from anatomy and admit actual native capabilities separately.
+    # REASON: Legacy hand flags express the requested command, while measured constraint state controls actuator admission.
+    observed = actuator_pose if actuator_pose is not None else pose
+    expected_actuators = committed_actuator_pose if committed_actuator_pose is not None else pose
+    modes = observed.joint_control_modes
+    influences = observed.limb_constraint_influences
     if (dofs is None or modes is None or influences is None
             or set(dofs) != set(parents) or set(modes) != set(parents)
             or set(influences) != {"hand_L", "hand_R", "foot_L", "foot_R"}):
@@ -1054,94 +1092,59 @@ def coordinate_articulated_planned_pose(
             allowed = None if spec is None else spec.allowed_dofs
         if allowed is None or tuple(dofs[bone]) != tuple(allowed):
             raise ValueError(f"ARTICULATED_INFEASIBLE: ROM axes differ for {bone}")
-        if bone == "root":
-            expected = ("FIXED_ROOT_BONE",)
-        elif bone == "pelvis":
-            expected = ("PELVIS_CANDIDATE",)
-        elif bone in ("spine", "neck", "head"):
-            expected = ("AXIAL_FK_CANDIDATE",)
-        elif bone.startswith(("thigh.", "shin.", "foot.")):
-            expected = ("LEG_IK_RESERVED",)
-        else:
-            expected = ("ARM_FK_CANDIDATE", "ARM_IK_RESERVED")
-        if modes[bone] not in expected:
-            raise ValueError(f"ARTICULATED_INFEASIBLE: {bone} control mode {modes[bone]!r}")
+        if modes[bone] not in (
+            "FIXED_ROOT_BONE", "PELVIS_CANDIDATE", "AXIAL_FK_CANDIDATE",
+            "ARM_FK_CANDIDATE", "ARM_IK_RESERVED", "LEG_IK_RESERVED",
+        ):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {bone} has an unresolved actuator")
+
     targets = {"foot_L": planned.foot_L, "foot_R": planned.foot_R,
                "hand_L": planned.hand_L, "hand_R": planned.hand_R}
-    # [INTRODUCED 2026-11-29T22:04:51+08:00]
-    # TASK: 7D-5 FIX-2
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Classify native two-bone controls before creating solver variables.
-    # REASON: Exclude intrinsic directions the native controller cannot independently execute.
     chains = {}
     for limb, target in targets.items():
         weights = influences[limb]
         if set(weights) != {"ik", "rotation"} or any(
-            isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x) or not 0.0 <= x <= 1.0
-            for x in weights.values()
+            isinstance(weight, bool) or not isinstance(weight, Real) or not math.isfinite(weight)
+            or not 0.0 <= weight <= 1.0 for weight in weights.values()
         ):
             raise ValueError(f"ARTICULATED_INFEASIBLE: missing or invalid {limb} constraints")
-        side = limb[-1]
+        endpoint = LIMB_TO_BONE_NAME[limb]
+        hinge = parents[endpoint]
+        upper = parents[hinge]
+        native_active = all(weight == 1.0 for weight in weights.values())
         if limb.startswith("foot"):
-            if any(weight != 1.0 for weight in weights.values()):
+            if not native_active or any(modes[bone] != "LEG_IK_RESERVED" for bone in (upper, hinge, endpoint)):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} requires full leg IK")
-            chains[limb] = (f"thigh.{side}", f"shin.{side}", f"foot.{side}")
-        else:
-            is_ik = target is not None and target.enabled
-            if is_ik:
-                weight = target.weight
-                if isinstance(weight, bool) or not isinstance(weight, Real) or not math.isfinite(weight) or not 0.0 <= weight <= 1.0:
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target weight")
-                is_ik = weight > 0.0
-            actual_mode = "ARM_IK_RESERVED" if any(weights.values()) else "ARM_FK_CANDIDATE"
-            target_mode = "ARM_IK_RESERVED" if is_ik else "ARM_FK_CANDIDATE"
-            # [INTRODUCED 2026-12-01T23:43:39+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Classify the first native command from the requested full control mode.
-            # REASON: The initial rig geometry can be sampled before WBC activates or releases the existing arm controls.
-            arm_bones = tuple(f"{name}.{side}" for name in ("shoulder", "upper_arm", "forearm", "hand"))
-            if any(modes[bone] != actual_mode for bone in arm_bones) or (
-                actual_mode != target_mode and not initializing
-            ):
-                raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} control mode transition")
-            if target is not None and (
-                target.position_space not in ("WORLD", "ROOT_LOCAL")
-                or (target.position_space == "ROOT_LOCAL" and (target.is_locked or target.contact_intent))
+            chains[limb] = (upper, hinge, endpoint)
+            continue
+
+        if not native_active and any(weight != 0.0 for weight in weights.values()):
+            raise ValueError(f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb} measured influence")
+        actual_mode = "ARM_IK_RESERVED" if native_active else "ARM_FK_CANDIDATE"
+        if target is not None:
+            if target.position_space not in ("WORLD", "ROOT_LOCAL") or (
+                target.position_space == "ROOT_LOCAL" and (target.is_locked or target.contact_intent)
             ):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: invalid {limb} target space or lock")
-            # [INTRODUCED 2026-11-29T22:21:26+08:00]
-            # TASK: 7D-5 FIX-2
-            # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Require full influence for modeled native arm IK.
-            # REASON: The evaluated snapshot lacks the unblended FK input needed to model partial influence.
-            if is_ik:
-                if target.weight != 1.0 or (not initializing and any(value != 1.0 for value in weights.values())):
-                    raise ValueError(
-                        f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb}; "
-                        "the evaluated snapshot does not expose "
-                        "the unblended FK input required to model "
-                        "partial native IK influence"
-                    )
+            if target.enabled and (isinstance(target.weight, bool) or not isinstance(target.weight, Real)
+                                   or target.weight not in (0.0, 1.0)):
+                raise ValueError(f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb} requested influence")
+            wants_native = target.enabled and target.weight == 1.0
+        else:
+            wants_native = expected_actuators.joint_control_modes[hinge] == "ARM_IK_RESERVED"
+        target_mode = "ARM_IK_RESERVED" if wants_native else "ARM_FK_CANDIDATE"
+        if any(modes[bone] != actual_mode for bone in (upper, hinge, endpoint)) or (
+            actual_mode != target_mode and not initializing
+        ) or (
+            not initializing and committed_actuator_pose is not None
+            and actual_mode != committed_actuator_pose.joint_control_modes[hinge]
+        ):
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} control mode transition")
+        if wants_native:
+            chains[limb] = (upper, hinge, endpoint)
 
-                chains[limb] = (
-                    f"upper_arm.{side}",
-                    f"forearm.{side}",
-                    f"hand.{side}",
-                )
-            # [INTRODUCED 2026-12-01T23:44:47+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Allocate the first arm commands in the requested native mode and retain the modeled control metadata.
-            # REASON: Do not require the initial geometry sample to have already executed the mode selected by WBC.
-            if initializing:
-                if tuple(weights.values()) not in ((0.0, 0.0), (1.0, 1.0)):
-                    raise ValueError(f"ARTICULATED_PARTIAL_IK_UNMODELED: {limb} initial evaluated influence")
-                modes = {**modes, **dict.fromkeys(arm_bones, target_mode)}
-                influences = {**influences, limb: dict.fromkeys(weights, float(is_ik))}
-    native_axes = {}
-    for upper, hinge, endpoint in chains.values():
-        native_axes.update({upper: ("X", "Y", "Z"), hinge: ("X",), endpoint: ("X", "Y", "Z")})
+    native_bones = {bone for chain in chains.values() for bone in chain}
+    native_hinges = tuple(hinge for _, hinge, _ in chains.values())
 
     # [INTRODUCED 2026-11-29T16:35:01+08:00]
     # TASK: 7D-4
@@ -1217,8 +1220,6 @@ def coordinate_articulated_planned_pose(
     angles = {}
     local_translations = {}
     variable_axes = {}
-    direct = []
-    reserved = []
     axis_names = ("X", "Y", "Z")
     linear_pelvis = None
     reference_world = planned_reference_pose.bone_world_matrices if planned_reference_pose is not None else None
@@ -1240,8 +1241,6 @@ def coordinate_articulated_planned_pose(
             tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
         ), dtype=float).T
         allowed = axis_names if bone == "pelvis" else dofs[bone]
-        if modes[bone].endswith("_RESERVED"):
-            allowed = tuple(axis for axis in allowed if axis in native_axes.get(bone, ()))
         indices = [axis_names.index(axis) for axis in allowed]
         selected = euler_to_tangent[:, indices]
         row = columns.index(("JOINT_ROTATION", bone, "X"))
@@ -1250,26 +1249,28 @@ def coordinate_articulated_planned_pose(
             mapping = np.zeros(len(columns))
             mapping[row:row + 3] = vector
             basis_columns.append(mapping)
-        if modes[bone].endswith("_RESERVED"):
-            reserved.append(bone)
-        else:
-            direct.append(bone)
-        if reference_world is not None:
+        # [INTRODUCED 2026-12-02T14:45:12+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Use every anatomical coordinate and preserve authored joint references across execution modes.
+        # REASON: Native chain limitations apply as candidate constraints rather than removing variables.
+        authored = (getattr(planned, fields[bone]) if bone in fields
+                    else planned.fk_joint_rotations_deg.get(bone))
+        if authored is not None:
+            ref.extend(normalize_angle_rad(math.radians(authored[i]) - actual[i]) for i in indices)
+        elif reference_world is not None:
             reference_local = (Matrix(rest[bone]).inverted() @ Matrix(reference_world[parent]).inverted()
                                @ Matrix(reference_world[bone]))
             target = reference_local.to_euler("XYZ", Euler(actual, "XYZ"))
             ref.extend(normalize_angle_rad(target[i] - actual[i]) for i in indices)
-        elif modes[bone].endswith("_RESERVED") and constrained_interval:
+        elif constrained_interval and bone in native_bones:
             measured = source_body.velocity.joint_angular_velocities.get(bone)
             if measured is None or len(measured) != 3 or not all(math.isfinite(x) for x in measured):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: invalid measured local rate for {bone}")
             reference_rates, _, _, _ = np.linalg.lstsq(selected, measured, rcond=1e-10)
             ref.extend(reference_rates * dt)
         else:
-            target = (getattr(planned, fields[bone]) if bone in fields
-                      else planned.fk_joint_rotations_deg.get(bone))
-            ref.extend(0.0 if target is None else normalize_angle_rad(math.radians(target[i]) - actual[i])
-                       for i in indices)
+            ref.extend(0.0 for _ in indices)
 
     # [INTRODUCED 2026-11-29T16:35:01+08:00]
     # TASK: 7D-4
@@ -1324,29 +1325,31 @@ def coordinate_articulated_planned_pose(
         for segment in segments
     }
     limits = {bone: joint_model.get_spec(bone) for bone in angles if bone != "pelvis"}
-    anchor_targets = {}
-    anchored_hands = set()
-    for limb in chains:
-        target = targets[limb]
-        record = active_contacts.get(limb)
-        hand = limb.startswith("hand")
-        explicit = None if hand else target.contact_anchor_world_xyz
-        if hand and record is not None and (target.is_locked or target.contact_intent):
-            anchored_hands.add(limb)
-        if limb in anchored_hands or (not hand and target.is_locked and (record is not None or explicit is not None)):
-            anchor_targets[limb] = (
-                Vector(explicit if explicit is not None else record.world_position),
-                Vector(record.body_local_anchor if record is not None else DEFAULT_LIMB_LOCAL_ANCHORS[limb]),
-            )
+    # [INTRODUCED 2026-12-02T14:45:12+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Use resolved world anchors and all authored spatial targets in the same finite residuals.
+    # REASON: A kinematic palm contact can constrain the whole configuration with or without native IK.
+    anchor_targets = {
+        limb: (Vector(contact["target_world"]), Vector(contact["local_anchor"]))
+        for limb, contact in (active_limb_targets or {}).items()
+        if contact["contact_type"] != ContactType.FREE and contact["target_world"] is not None
+        and contact["lifecycle"] in (ContactLifecycle.CANDIDATE, ContactLifecycle.ESTABLISHED)
+    }
+    for limb, target in targets.items():
+        if target is not None and target.is_locked and limb not in anchor_targets:
+            raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} requires resolved contact geometry")
 
     specs = []
     if constrained_interval:
         specs.extend((("com_displacement", 1e-6, 1.0), ("angular_momentum_integral", 1e-5, inertia_scale)))
-    for limb in chains:
-        specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
-        if targets[limb].rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
+    specs.extend((f"{hinge}_native_axis", 1e-7, 1.0) for hinge in native_hinges)
+    for limb, target in targets.items():
+        if limb in anchor_targets or target is not None:
+            specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
+        if target is not None and target.rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
             specs.append((f"{limb}_rotation", 1e-5, 1.0))
-        if targets[limb].pole_hint_world_xyz is not None:
+        if target is not None and target.pole_hint_world_xyz is not None:
             specs.append((f"{limb}_pole_plane", 1e-5, 1.0))
     widths = [1 if name.endswith("_pole_plane") else 3 for name, _, _ in specs]
     boundaries = np.cumsum([0, *widths])
@@ -1400,6 +1403,17 @@ def coordinate_articulated_planned_pose(
                         or (bone.startswith("shin.") and euler[0] > 0.0)
                         or spec.validate_euler_rad(*euler, tolerance_deg=math.degrees(1e-7)) is not None):
                     return None
+            # [INTRODUCED 2026-12-02T14:48:54+08:00]
+            # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+            # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+            # PURPOSE: Apply the live native hinge range to that actuator's candidate.
+            # REASON: Retain the anatomical coordinates and the rig's configured limits without copying ROM definitions.
+            if bone in native_hinges and native_hinge_limits is not None and bone in native_hinge_limits:
+                lower, upper = native_hinge_limits[bone]
+                if initial:
+                    euler[0] = min(upper, max(lower, euler[0]))
+                if not lower - 1e-7 <= euler[0] <= upper + 1e-7:
+                    return None
             eulers[bone] = tuple(euler)
             translation = Vector(pelvis_location) if bone == "pelvis" else local_translations[bone]
             matrices[bone] = (matrices[parent] @ rest_matrices[bone] @ Matrix.Translation(translation)
@@ -1418,13 +1432,8 @@ def coordinate_articulated_planned_pose(
             joint_rotations_rad=eulers,
             joint_quats={name: tuple(Euler(v, "XYZ").to_quaternion()) for name, v in eulers.items()},
             end_effectors={limb: tuple(matrices[bone].translation) for limb, bone in LIMB_TO_BONE_NAME.items()},
-            # [INTRODUCED 2026-12-01T23:44:47+08:00]
-            # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-            # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
-            # PURPOSE: Record the modeled native modes on the candidate snapshot.
-            # REASON: The planned initialization reference is separate from the rig's measured mode before dispatch.
-            joint_control_modes=modes,
-            limb_constraint_influences=influences,
+            source="coordinated_candidate", contacts={},
+            limb_constraint_influences=None, joint_control_modes=None,
         )
         # [INTRODUCED 2026-12-01T23:43:39+08:00]
         # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
@@ -1432,7 +1441,13 @@ def coordinate_articulated_planned_pose(
         # PURPOSE: Evaluate finite geometry in both solves and measure motion only across a real interval.
         # REASON: Avoid attaching fictitious derivatives or momentum errors to first-frame trial poses.
         velocity = inertia = None
+        # [INTRODUCED 2026-12-02T14:51:56+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+        # PURPOSE: Retain authored ankle and wrist intent beside exact contact rows.
+        # REASON: The existing preference search can improve the motion intent within the feasible contact domain.
         residual = []
+        anchored_preference = []
         if not initializing:
             velocity = compute_differential_velocity(candidate, pose, dt)
             inertia = compute_whole_body_inertia_from_snapshots(candidate, velocity, inertia_model)
@@ -1440,24 +1455,40 @@ def coordinate_articulated_planned_pose(
                 displacement_com = np.asarray(candidate.com_world) - np.asarray(pose.com_world)
                 momentum = np.asarray(inertia.angular_momentum_body_com)
                 residual.extend((displacement_com - delta_c, (momentum - h_mid) * dt))
-        for limb, (upper, hinge, endpoint) in chains.items():
-            target = targets[limb]
+        # [INTRODUCED 2026-12-02T14:45:12+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+        # PURPOSE: Keep native hinge admissibility in the residual and evaluate every intended limb.
+        # REASON: Use the same body transform for driven and directly executed end effectors.
+        residual.extend((0.0, eulers[hinge][1], eulers[hinge][2]) for hinge in native_hinges)
+        for limb, target in targets.items():
+            if limb not in anchor_targets and target is None:
+                continue
+            endpoint = LIMB_TO_BONE_NAME[limb]
+            hinge = parents[endpoint]
+            upper = parents[hinge]
             is_hand = limb.startswith("hand")
             start, knee, ankle = (matrices[name].translation for name in (upper, hinge, endpoint))
             if limb in anchor_targets:
                 anchor, offset = anchor_targets[limb]
                 residual.append(tuple(matrices[endpoint] @ offset - anchor))
+                if target is not None:
+                    anchored_preference.extend(Vector(target.world_xyz) - ankle)
             else:
                 goal = Vector(target.world_xyz)
                 if is_hand and target.position_space == "ROOT_LOCAL":
                     goal = Vector(root_position) + orientation @ (q_plan.conjugated() @ (goal - Vector(plan_root)))
                 residual.append(tuple(ankle - goal))
-            if target.rotation_deg is not None and (is_hand or limb not in anchor_targets):
+            if target is not None and target.rotation_deg is not None:
                 goal = Euler(tuple(math.radians(v) for v in target.rotation_deg), "XYZ").to_quaternion()
                 if not is_hand:
                     goal = arm_world.to_quaternion() @ rest_absolute[endpoint].to_quaternion() @ goal
-                residual.append(tuple(relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")))
-            if target.pole_hint_world_xyz is not None:
+                rotation_error = relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")
+                if not is_hand and limb in anchor_targets:
+                    anchored_preference.extend(inertia_scale * rotation_error)
+                else:
+                    residual.append(tuple(rotation_error))
+            if target is not None and target.pole_hint_world_xyz is not None:
                 pole = Vector(target.pole_hint_world_xyz)
                 if is_hand and target.position_space == "ROOT_LOCAL":
                     pole = Vector(root_position) + orientation @ (q_plan.conjugated() @ (pole - Vector(plan_root)))
@@ -1466,9 +1497,10 @@ def coordinate_articulated_planned_pose(
                     return None
                 residual.append(((knee - start).dot(plane.normalized()),))
         residual = np.concatenate(residual)
-        if not np.isfinite(residual).all():
+        anchored_preference = np.asarray(anchored_preference, dtype=float)
+        if not np.isfinite(residual).all() or not np.isfinite(anchored_preference).all():
             return None
-        return residual, candidate, velocity, inertia, matrices, eulers, arm_world
+        return residual, candidate, velocity, inertia, matrices, eulers, arm_world, anchored_preference
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.chart_coordinates
     # Express a finite local rotation in the existing admitted tangent coordinates.
@@ -1481,7 +1513,7 @@ def coordinate_articulated_planned_pose(
     # Seed knee flexion with finite two-bone lengths, including at the straight-leg singularity.
     def analytic_seed(values, evaluated):
         trial = values.copy()
-        matrices, eulers, arm_world = evaluated[4:]
+        matrices, eulers, arm_world = evaluated[4:7]
         for limb in ("foot_L", "foot_R"):
             target = targets[limb]
             upper, hinge, foot = chains[limb]
@@ -1566,15 +1598,22 @@ def coordinate_articulated_planned_pose(
         local = Euler(tuple(math.radians(value) for value in getattr(planned, fields[bone])), "XYZ")
         authored_head = authored_head @ rest_matrices[bone].to_quaternion() @ local.to_quaternion()
     authored_head.normalize()
+    # [INTRODUCED 2026-12-02T14:51:56+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Include contact-limb intent in the existing soft preference and line search.
+    # REASON: Exact contact and dynamic residuals keep their priority and convergence standards.
     for iteration in range(64):
         f = evaluated[0]
+        anchored_error = evaluated[7]
         feasible = bool(np.all(residual_norms(f) <= tolerances))
-        if feasible and np.linalg.norm(weights * (reference - u)) <= 1e-9:
+        if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
             termination = "finite_constraints_satisfied"
             break
         jacobian = np.zeros((len(f), len(u)))
         directions = np.zeros(len(u), dtype=int)
         head_jacobian = np.zeros((3, len(u)))
+        anchored_jacobian = np.zeros((len(anchored_error), len(u)))
         current_head = evaluated[4]["head"].to_quaternion()
         head_error = np.asarray(tuple(relative_angular_velocity(
             current_head, authored_head, 1.0, frame="world",
@@ -1596,9 +1635,11 @@ def coordinate_articulated_planned_pose(
             if plus is not None or minus is not None:
                 q0 = minus[4]["head"].to_quaternion() if minus is not None else current_head
                 q1 = plus[4]["head"].to_quaternion() if plus is not None else current_head
-                head_jacobian[:, index] = tuple(relative_angular_velocity(
-                    q0, q1, 2e-4 if minus is not None and plus is not None else 1e-4, frame="world",
-                ))
+                spacing = 2e-4 if minus is not None and plus is not None else 1e-4
+                head_jacobian[:, index] = tuple(relative_angular_velocity(q0, q1, spacing, frame="world"))
+                prior = minus[7] if minus is not None else anchored_error
+                after = plus[7] if plus is not None else anchored_error
+                anchored_jacobian[:, index] = (prior - after) / spacing
         if constrained_interval:
             _, _, _, candidate_com_columns = compute_body_geometric_jacobians(evaluated[1], mass_distribution)
             jacobian[:3, :3] = np.asarray(candidate_com_columns, dtype=float).T[:, :3]
@@ -1611,8 +1652,10 @@ def coordinate_articulated_planned_pose(
             d_ref = reference[free] - u[free]
             # Consider the world head intent in the same angular scale as the joint reference.
             # Equality correction still has priority over this soft reference.
-            preference_map = np.vstack((np.diag(weights[free]), inertia_scale * head_jacobian[:, free]))
-            preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error))
+            preference_map = np.vstack((
+                np.diag(weights[free]), inertia_scale * head_jacobian[:, free], anchored_jacobian[:, free],
+            ))
+            preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error, anchored_error))
             reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
             correction, _, rank, _ = np.linalg.lstsq(
                 matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
@@ -1624,7 +1667,7 @@ def coordinate_articulated_planned_pose(
             step[outward] = 0.0
             free[outward] = False
         error = np.linalg.norm(f/scales)
-        distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error)))
+        distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         for halving in range(16):
             trial = u + step * (0.5 ** halving)
             candidate = evaluate_candidate(trial)
@@ -1634,7 +1677,7 @@ def coordinate_articulated_planned_pose(
             trial_head = candidate[4]["head"].to_quaternion()
             trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
             trial_distance = np.linalg.norm(np.concatenate((
-                weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)),
+                weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
             )))
             if ((feasible and trial_feasible and trial_distance < distance)
                     or (not feasible and np.linalg.norm(candidate[0]/scales) < error)):
@@ -1644,7 +1687,7 @@ def coordinate_articulated_planned_pose(
             termination = "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
             break
         iterations = iteration + 1
-    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, candidate_arm_world = evaluated
+    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, candidate_arm_world = evaluated[:7]
     residuals = {}
     start = 0
     failures = {}
@@ -1663,11 +1706,13 @@ def coordinate_articulated_planned_pose(
     root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat
     pelvis_location = tuple(linear_pelvis + u[6:9])
     candidate_degrees = {bone: tuple(math.degrees(value) for value in local) for bone, local in eulers.items()}
-    fk = {bone: values for bone, values in planned.fk_joint_rotations_deg.items()
-          if bone not in fields and modes[bone] == "ARM_FK_CANDIDATE"}
-    for bone in direct:
-        if modes[bone] == "ARM_FK_CANDIDATE":
-            fk[bone] = candidate_degrees[bone]
+    # [INTRODUCED 2026-12-02T14:45:12+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Derive direct joint commands and native chain commands from the same final snapshot.
+    # REASON: Shoulder and all other independently writable joints use the existing FK command map.
+    fk = {bone: values for bone, values in candidate_degrees.items()
+          if bone not in fields and bone not in native_bones}
     remapped = {}
     controller_targets = {}
     for limb, (upper, hinge, endpoint) in chains.items():
@@ -1694,14 +1739,9 @@ def coordinate_articulated_planned_pose(
             rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
             if not all(math.isfinite(value) for value in (*pole, *rotation)):
                 raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite {limb} execution target")
-            if limb in anchored_hands:
-                record = active_contacts[limb]
-                palm = record.compute_body_anchor_world_position(candidate_world[endpoint])
-                compliance = record.check_geometric_compliance(palm)
-                if not compliance.is_valid:
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} finite contact: {compliance.violation_reason}")
-            target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
-                             pole_hint_world_xyz=pole, position_space="WORLD")
+            command = target if target is not None else PlannedHandTarget(tuple(candidate_endpoint))
+            target = replace(command, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
+                             pole_hint_world_xyz=pole, position_space="WORLD", enabled=True, weight=1.0)
         else:
             axis = candidate_endpoint - start
             if axis.length <= 1e-6:
@@ -1758,8 +1798,9 @@ def coordinate_articulated_planned_pose(
         "columns": columns,
         "geometric_increment": tuple(float(x) for x in geometric),
         "reference_generalized_increment": tuple(float(x) for x in geometric_reference),
-        "direct_control_bones": ("CharacterRoot", *direct),
-        "ik_reserved_bones": tuple(reserved),
+        "direct_control_bones": ("CharacterRoot", *fields, *fk),
+        "ik_reserved_bones": tuple(bone for bone in candidate_degrees if bone in native_bones),
+        "candidate_pose": candidate_pose,
         "ik_controller_targets": controller_targets,
         "constraint_rank": int(rank),
         "constraint_residuals": residuals,
@@ -1775,7 +1816,6 @@ def coordinate_articulated_planned_pose(
             finite_candidate_com_world=candidate_pose.com_world,
             finite_candidate_segment_positions=candidate_pose.segment_positions,
             finite_candidate_segment_orientations=candidate_pose.segment_orientations,
-            initial_candidate_pose=candidate_pose,
         )
     # [INTRODUCED 2026-12-02T13:37:11+08:00]
     # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
@@ -2098,33 +2138,168 @@ class KinematicBridgeExecutor:
         motion_target = None
         source = self._last_dynamics_source
         next_reference = None
-        committed_contacts = self.last_multi_contact.lifecycle_active_contacts if self.last_multi_contact else {}
+        # [INTRODUCED 2026-12-02T14:46:31+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Prepare one frame-local contact input before coordinating, for both soles and palms.
+        # REASON: Only an existing effective record or the current environment can supply a contact anchor.
+        from src.motion.body_kinematics import sample_body_pose_snapshot
+
+        observed_pose = sample_body_pose_snapshot(
+            armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
+            mass_distribution=ref_dist, joint_model=self.controller.joint_model,
+            include_joint_space=True,
+        )
+        # [INTRODUCED 2026-12-02T14:48:54+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Read the configured native hinge ranges for this frame.
+        # REASON: The actuator domain consumes rig limits without defining anatomical coordinates.
+        native_hinge_limits = {}
+        for limb in observed_pose.limb_constraint_influences:
+            hinge_name = observed_pose.bone_parent_names[LIMB_TO_BONE_NAME[limb]]
+            hinge = arm.pose.bones[hinge_name]
+            if hinge.use_ik_limit_x:
+                native_hinge_limits[hinge_name] = (hinge.ik_min_x, hinge.ik_max_x)
+        committed_actuator_pose = source[0].pose if source is not None else None
+
+        committed_contacts = self.last_multi_contact.effective_contacts if self.last_multi_contact else {}
+        surfaces = list(self.surfaces) if self.surfaces else []
+        dynamics_enabled = self.dynamics_config is not None
+        use_environment_friction = dynamics_enabled and self.enable_environment_friction
+        whitebox_friction = dynamics_enabled and not use_environment_friction
+        if whitebox_friction:
+            surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
+        active_limb_targets = {}
         support_targets = {}
-        for limb, foot in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R)):
-            if not foot.is_locked:
+        for limb, target in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R),
+                             ("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
+            is_foot = limb.startswith("foot")
+            local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb]
+            if target is None or not (target.is_locked or (not is_foot and target.contact_intent)):
+                active_limb_targets[limb] = {
+                    "surface_id": target.surface_id if target is not None and is_foot and target.contact_intent else "free",
+                    "target_world": target.world_xyz if target is not None else None,
+                    "normal_world": target.normal_world if target is not None else (0.0, 0.0, 1.0),
+                    "contact_type": ContactType.FREE,
+                    "lifecycle": ContactLifecycle.RELEASED,
+                    "local_anchor": local_anchor,
+                }
                 continue
-            record = committed_contacts.get(limb)
-            requested = foot.contact_anchor_world_xyz
-            if record is not None:
-                if record.world_position is None:
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established contact has no anchor")
-                if requested is not None and not math.dist(requested, record.world_position) <= 1e-5:
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} planned anchor differs from established contact")
-                if record.is_effective_support:
+
+            previous = committed_contacts.get(limb)
+            if previous is not None:
+                if is_foot:
+                    requested = target.contact_anchor_world_xyz
                     lock = get_foot_support_state(arm, limb[-1])
-                    if (not lock["is_locked"] or lock["contact_world"] is None
-                            or not math.dist(lock["contact_world"], record.world_position) <= 1e-5):
+                    if ((requested is not None and not math.dist(requested, previous.world_position) <= 1e-5)
+                            or not lock["is_locked"] or lock["contact_world"] is None
+                            or not math.dist(lock["contact_world"], previous.world_position) <= 1e-5):
                         raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no matching physical lock")
-                anchor = record.world_position
-            else:
-                point = requested if requested is not None else foot.contact_anchor_reference_world_xyz or foot.world_xyz
+                elif target.surface_id is not None and target.surface_id != previous.surface_id:
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established surface changed")
+                active_limb_targets[limb] = {
+                    "surface_id": previous.surface_id,
+                    "target_world": previous.world_position,
+                    "normal_world": previous.world_normal,
+                    "contact_type": previous.contact_type,
+                    "lifecycle": previous.lifecycle,
+                    "local_anchor": previous.body_local_anchor,
+                    "allows_regular_support": previous.metadata.get("allows_regular_support", False),
+                    "friction_static": previous.friction_coeff_static,
+                    "friction_dynamic": previous.friction_coeff_dynamic,
+                }
+                if is_foot:
+                    support_targets[limb] = replace(target, contact_anchor_world_xyz=previous.world_position)
+                continue
+
+            if is_foot:
+                point = target.contact_anchor_world_xyz
+                if point is None:
+                    point = target.contact_anchor_reference_world_xyz or target.world_xyz
                 query = self.environment.query_ground_support_at(point[0], point[1])
-                if (not query.success or not query.allows_regular_support
-                        or query.surface_id in ("", "none")
-                        or (query.surface_id == "default_ground" and query.source_type not in ("default", "analytical"))):
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no valid environment support")
-                anchor = query.contact_point_world
-            support_targets[limb] = replace(foot, contact_anchor_world_xyz=tuple(anchor))
+            else:
+                if target.position_space != "WORLD" or target.rotation_deg is None:
+                    raise ValueError(f"{limb} contact requires a world target and a palm reference rotation")
+                rotation = Euler(tuple(math.radians(a) for a in target.rotation_deg), "XYZ").to_quaternion()
+                point = tuple(Vector(target.world_xyz) + rotation @ Vector(local_anchor))
+                query = self.environment.query_surface_at_point(point, max_distance=0.015)
+
+            if query.success:
+                for field in ("contact_point_world", "surface_normal_world"):
+                    vector = getattr(query, field)
+                    if (not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray))
+                            or len(vector) != 3 or any(isinstance(value, bool) or not isinstance(value, Real)
+                                                       or not math.isfinite(value) for value in vector)):
+                        raise ValueError(f"{limb} environment {field} requires three finite numbers")
+                if abs(math.hypot(*query.surface_normal_world) - 1.0) > 1e-6:
+                    raise ValueError(f"{limb} environment surface_normal_world must be unit length")
+                distance = query.signed_distance
+                if isinstance(distance, bool) or not isinstance(distance, Real) or not math.isfinite(distance):
+                    raise ValueError(f"{limb} environment signed_distance must be finite")
+                identity = query.surface_id
+                if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
+                    raise ValueError(f"{limb} environment surface_id must identify a surface")
+                if type(query.allows_regular_support) is not bool:
+                    raise ValueError(f"{limb} environment allows_regular_support must be a bool")
+
+            resolved = query.success and (
+                query.surface_id != "default_ground" or query.source_type in ("default", "analytical")
+            ) and (
+                query.allows_regular_support if is_foot else (
+                    (target.surface_id is None or target.surface_id == query.surface_id)
+                    and abs(query.signed_distance) <= 0.015 and math.dist(point, query.contact_point_world) <= 0.015
+                )
+            )
+            if target.is_locked and not resolved:
+                reason = query.error_reason or "no valid environment support"
+                raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} {reason}")
+            contact_type = target.contact_type
+            if not is_foot and contact_type == ContactType.FREE:
+                contact_type = ContactType.UNILATERAL
+            if not resolved:
+                active_limb_targets[limb] = {
+                    "surface_id": target.surface_id,
+                    "target_world": None,
+                    "normal_world": target.normal_world,
+                    "contact_type": contact_type,
+                    "lifecycle": ContactLifecycle.CANDIDATE,
+                    "local_anchor": local_anchor,
+                }
+                continue
+
+            friction_s = 0.0 if whitebox_friction else query.friction_coeff
+            if use_environment_friction and (
+                isinstance(friction_s, bool) or not isinstance(friction_s, Real)
+                or not math.isfinite(friction_s) or friction_s < 0.0
+            ):
+                raise ValueError(f"{limb} environment friction_coeff must be finite and non-negative")
+            friction_d = max(0.0, friction_s - 0.10)
+            surface_index = next((i for i, surface in enumerate(surfaces) if surface.surface_id == query.surface_id), None)
+            if surface_index is None:
+                surfaces.append(EnvironmentalSurface(
+                    surface_id=query.surface_id, surface_type=query.surface_type,
+                    center_world=query.contact_point_world, normal_world=query.surface_normal_world,
+                    friction_static=friction_s, friction_dynamic=friction_d,
+                ))
+            elif use_environment_friction:
+                surfaces[surface_index] = replace(
+                    surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
+                )
+            active_limb_targets[limb] = {
+                "surface_id": query.surface_id,
+                "target_world": query.contact_point_world,
+                "normal_world": query.surface_normal_world,
+                "contact_type": contact_type,
+                "lifecycle": ContactLifecycle.CANDIDATE,
+                "local_anchor": local_anchor,
+                "allows_regular_support": query.allows_regular_support,
+                "friction_static": friction_s,
+                "friction_dynamic": friction_d,
+            }
+            if is_foot:
+                support_targets[limb] = replace(target, contact_anchor_world_xyz=query.contact_point_world)
+
         effective_planned = replace(planned, **support_targets)
 
         initial_pose = None
@@ -2132,13 +2307,7 @@ class KinematicBridgeExecutor:
         if source is None:
             if self._last_frame is not None:
                 raise ValueError("Bridge source missing for a previously committed frame")
-            from src.motion.body_kinematics import sample_body_pose_snapshot
-
-            initial_pose = sample_body_pose_snapshot(
-                armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
-                mass_distribution=ref_dist, joint_model=self.controller.joint_model,
-                include_joint_space=True,
-            )
+            initial_pose = observed_pose
             source_body, source_state, source_constraints, source_contact = None, None, (), None
             source_inertia = compute_whole_body_inertia_from_snapshots(initial_pose, inertia_model=self.inertia_model)
         else:
@@ -2160,7 +2329,9 @@ class KinematicBridgeExecutor:
                     effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
                     None, self.controller.joint_model, ref_dist,
                     source_endpoint_state=source_state, inertia_model=self.inertia_model,
-                    reference_only=True,
+                    reference_only=True, actuator_pose=observed_pose,
+                    committed_actuator_pose=committed_actuator_pose, native_hinge_limits=native_hinge_limits,
+                    active_limb_targets=active_limb_targets,
                 )
                 next_reference = reference_evidence["reference_state"]
                 reference_speed = Vector(reference_interval.com_linear_velocity)
@@ -2217,9 +2388,11 @@ class KinematicBridgeExecutor:
             source_endpoint_state=source_state if motion_target is not None else None,
             planned_reference_pose=reference_pose_target,
             inertia_model=self.inertia_model, initial_pose=initial_pose,
+            actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
+            native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
         )
         if initial_pose is not None:
-            reference_pose = coordination_evidence.pop("initial_candidate_pose")
+            reference_pose = coordination_evidence["candidate_pose"]
             reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
             reference_inertia = compute_whole_body_inertia_from_snapshots(
                 reference_pose, reference_velocity, self.inertia_model,
@@ -2257,35 +2430,14 @@ class KinematicBridgeExecutor:
                         ):
                             raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
 
-        # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor.execute_frame
-        # Convert authored initialization and compatibility references into explicit leg commands.
-        # Coordinated leg commands bypass this conversion.
-        wbc_targets = convert_planned_pose_to_wbc_targets(effective_planned)
-        # [INTRODUCED 2026-11-30T00:34:12+08:00]
-        # TASK: 7D-5 FIX-4
+        # [INTRODUCED 2026-12-02T14:47:49+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
         # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Forward the current thigh and shin candidates as native IK seeds.
-        # REASON: Preserve upstream lower-limb inputs without changing the planned pose or coordination solve.
-        # [INTRODUCED 2026-12-02T13:38:13+08:00]
-        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Build native limb seeds for every verified candidate.
-        # REASON: All production frames use the same WBC conversion and native IK dispatch.
-        limb_targets = coordination_evidence["ik_controller_targets"]
-        leg_seeds = {}
-        for side in ("L", "R"):
-            candidate = limb_targets[f"foot_{side}"]["candidate_joint_rotations_rad"]
-            for bone in (f"thigh.{side}", f"shin.{side}"):
-                leg_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
-        wbc_targets.leg_ik_seed_rotations_deg = leg_seeds
-        arm_seeds = {}
-        for side, hand in (("L", wbc_targets.hand_L), ("R", wbc_targets.hand_R)):
-            limb = f"hand_{side}"
-            if hand is not None and hand.enabled and hand.weight > 0.0:
-                candidate = limb_targets[limb]["candidate_joint_rotations_rad"]
-                for bone in (f"upper_arm.{side}", f"forearm.{side}"):
-                    arm_seeds[bone] = tuple(math.degrees(value) for value in candidate[bone])
-        wbc_targets.arm_ik_seed_rotations_deg = arm_seeds or None
+        # PURPOSE: Send one final configuration and its derived commands to WBC conversion.
+        # REASON: Keep all native seeds and direct rotations tied to the same candidate.
+        wbc_targets = convert_planned_pose_to_wbc_targets(
+            effective_planned, coordination_evidence=coordination_evidence,
+        )
 
         # ---------------------------------------------------------------------
         # Phase 2: Contact Coordination & Stance Locking
@@ -2309,6 +2461,7 @@ class KinematicBridgeExecutor:
             prepared = self._prepare_frame_result(
                 effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
                 coordination_evidence=coordination_evidence,
+                active_limb_targets=active_limb_targets, surfaces=surfaces,
             )
 
         # [INTRODUCED 2026-12-02T13:38:13+08:00]
@@ -2517,6 +2670,8 @@ class KinematicBridgeExecutor:
         motion_target: Optional[DynamicsMotionTarget],
         *,
         coordination_evidence: Dict[str, Any],
+        active_limb_targets: Dict[str, Dict[str, Any]],
+        surfaces: Sequence[EnvironmentalSurface],
     ) -> Tuple[
         BridgeExecutionResult,
         BodyMotionState,
@@ -2550,353 +2705,26 @@ class KinematicBridgeExecutor:
         com_res = wbc_res.com_result
         com_world = com_res.com_world
 
-        # Telemetry B: Multi-Limb Contact State & Geometric Compliance Validation
-        surfaces: List[EnvironmentalSurface] = list(self.surfaces) if self.surfaces else []
-        # [INTRODUCED 2026-11-28T21:59:56+08:00]
-        # TASK: 7C-4
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.whitebox_surfaces
-        # PURPOSE: Build frame-local surface metadata with explicit whitebox zero friction.
-        # REASON: Preserve caller-owned surfaces and avoid consuming material or adapter-default friction.
-        # [INTRODUCED 2026-11-30T14:58:43+08:00]
-        # TASK: 7D-5
+        # [INTRODUCED 2026-12-02T14:46:31+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Select the friction policy for the frame.
-        # REASON: Keep caller-owned surfaces intact and restrict zeroing to whitebox dynamics.
-        use_environment_friction = dynamics_enabled and self.enable_environment_friction
-        whitebox_friction = dynamics_enabled and not use_environment_friction
-        if whitebox_friction:
-            surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
-        active_limb_targets: Dict[str, Dict[str, Any]] = {}
-
-        # [INTRODUCED 2026-12-02T13:39:21+08:00]
-        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Use the same support geometry and actual-contact checks for every production frame.
-        # REASON: An analytical environment is valid geometry and force eligibility is evaluated separately.
-        # Foot contact intent & locking
-        for side, ft in [("L", planned.foot_L), ("R", planned.foot_R)]:
-            limb_key = f"foot_{side}"
-            local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
-
-            if ft.is_locked:
-                # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. KinematicBridgeExecutor._prepare_frame_result
-                # Query environment metadata at the commanded anchor. The evaluated sole is measured separately.
-                lock = get_foot_support_state(arm, side)
-                if not lock["is_locked"] or lock["contact_world"] is None:
-                    raise ValueError(f"{limb_key} planned lock has no corresponding actual lock")
-                lock_position = tuple(lock["contact_world"])
-                commanded_anchor = ft.contact_anchor_world_xyz
-                previous = (self.last_multi_contact.lifecycle_active_contacts.get(limb_key)
-                            if self.last_multi_contact else None)
-                if (
-                    commanded_anchor is None
-                    or not math.dist(commanded_anchor, lock_position) <= 1e-5
-                    or (previous is not None and (
-                        previous.world_position is None
-                        or not math.dist(previous.world_position, lock_position) <= 1e-5
-                    ))
-                ):
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb_key} executed lock differs from commanded or established anchor")
-                query_x, query_y = lock_position[:2]
-
-                query_res = self.environment.query_ground_support_at(query_x, query_y)
-                # [INTRODUCED 2026-11-28T22:19:49+08:00]
-                # TASK: 7C-4 FIX-1 / BUG-03
-                # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.foot_query_admission
-                # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
-                # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
-                if query_res.success:
-                    for field in ("contact_point_world", "surface_normal_world"):
-                        vector = getattr(query_res, field)
-                        if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
-                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
-                        if not all(isinstance(value, Real) and not isinstance(value, bool) for value in vector):
-                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
-                        try:
-                            finite = all(math.isfinite(value) for value in vector)
-                        except OverflowError:
-                            finite = False
-                        if not finite:
-                            raise ValueError(f"{limb_key} environment {field} must be finite")
-                    if abs(math.hypot(*query_res.surface_normal_world) - 1.0) > 1e-6:
-                        raise ValueError(f"{limb_key} environment surface_normal_world must be unit length")
-                    distance = query_res.signed_distance
-                    if not isinstance(distance, Real) or isinstance(distance, bool):
-                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
-                    try:
-                        finite_distance = math.isfinite(distance)
-                    except OverflowError:
-                        finite_distance = False
-                    if not finite_distance:
-                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
-                    identity = query_res.surface_id
-                    if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
-                        raise ValueError(f"{limb_key} environment surface_id must identify a surface")
-                    if type(query_res.allows_regular_support) is not bool:
-                        raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
-                same_surface = previous is None or query_res.surface_id == previous.surface_id
-                valid_geometry_source = (
-                    query_res.surface_id != "default_ground" or query_res.source_type in ("default", "analytical")
-                )
-                if query_res.success and query_res.allows_regular_support and same_surface and valid_geometry_source:
-                    target_pos = lock_position
-                    target_normal = query_res.surface_normal_world
-                    surf_id = query_res.surface_id
-                    # [INTRODUCED 2026-11-30T14:58:43+08:00]
-                    # TASK: 7D-5
-                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                    # PURPOSE: Propagate admitted ground friction to the surface and foot target.
-                    # REASON: Keep the frame-local surface metadata consistent with the valid query.
-                    if use_environment_friction:
-                        friction_s = query_res.friction_coeff
-                        if (isinstance(friction_s, bool) or not isinstance(friction_s, Real)
-                                or not math.isfinite(friction_s) or friction_s < 0.0):
-                            raise ValueError(f"{limb_key} environment friction_coeff must be finite and non-negative")
-                    else:
-                        friction_s = 0.0 if whitebox_friction else getattr(query_res, "friction_coeff", 0.60)
-                    friction_d = max(0.0, friction_s - 0.10)
-
-                    # Ensure environmental surface is registered in surfaces list
-                    surface_index = next((i for i, surface in enumerate(surfaces) if surface.surface_id == surf_id), None)
-                    if surface_index is None:
-                        surfaces.append(
-                            EnvironmentalSurface(
-                                surface_id=surf_id,
-                                surface_type=query_res.surface_type,
-                                center_world=target_pos,
-                                normal_world=target_normal,
-                                friction_static=friction_s,
-                                friction_dynamic=friction_d,
-                            )
-                        )
-
-                    elif use_environment_friction:
-                        surfaces[surface_index] = replace(
-                            surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
-                        )
-
-                    active_limb_targets[limb_key] = {
-                        "surface_id": surf_id,
-                        "target_world": target_pos,
-                        "normal_world": target_normal,
-                        "contact_type": ft.contact_type,
-                        "lifecycle": ContactLifecycle.ESTABLISHED,
-                        "local_anchor": local_anchor,
-                        "friction_static": friction_s,
-                        "friction_dynamic": friction_d,
-                    }
-                    active_limb_targets[limb_key]["allows_regular_support"] = query_res.allows_regular_support
-                else:
-                    # Query failed or surface does not allow regular support (never fake Z=0.0m ground)
-                    err_reason = query_res.error_reason or (
-                        f"NON_SUPPORT_SURFACE: surface '{query_res.surface_id}' does not allow regular support"
-                        if not query_res.allows_regular_support
-                        else "Persistent foot support surface changed"
-                        if not same_surface else "No valid ground support surface intersected"
-                    )
-                    active_limb_targets[limb_key] = {
-                        "surface_id": previous.surface_id if previous is not None else ft.surface_id,
-                        "target_world": lock_position,
-                        "normal_world": previous.world_normal if previous is not None else query_res.surface_normal_world,
-                        "contact_type": ft.contact_type,
-                        "lifecycle": ContactLifecycle.BROKEN,
-                        "local_anchor": local_anchor,
-                        "error_reason": err_reason,
-                    }
-            elif ft.contact_intent:
-                active_limb_targets[limb_key] = {
-                    "surface_id": ft.surface_id,
-                    "target_world": ft.world_xyz,
-                    "normal_world": ft.normal_world,
-                    "contact_type": ContactType.FREE,
-                    "lifecycle": ContactLifecycle.RELEASED,
-                    "local_anchor": local_anchor,
-                }
-            else:
-                active_limb_targets[limb_key] = {
-                    "surface_id": "free",
-                    "target_world": ft.world_xyz,
-                    "normal_world": (0.0, 0.0, 1.0),
-                    "contact_type": ContactType.FREE,
-                    "lifecycle": ContactLifecycle.RELEASED,
-                    "local_anchor": local_anchor,
-                }
-
-        # [INTRODUCED 2026-11-28T21:59:56+08:00]
-        # TASK: 7C-4
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.measured_contact_anchors
-        # PURPOSE: Sample sole and palm anchors from final solved bone matrices once for contact admission and compliance.
-        # REASON: Preserve separate measured and commanded points when contacts are locked.
-        actual_positions: Dict[str, Tuple[float, float, float]] = {}
+        # PURPOSE: Measure the executed soles and palms against the contacts supplied to the solver.
+        # REASON: Validate and promote tentative contacts using evaluated bone transforms without querying new anchors.
         evaluated_arm = arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        for side in ("L", "R"):
-            limb_key = f"foot_{side}"
-            p_foot = evaluated_arm.pose.bones.get(f"foot.{side}")
-            if p_foot is not None:
-                foot_mat_world = evaluated_arm.matrix_world @ p_foot.matrix
-                anchor_local = active_limb_targets.get(limb_key, {}).get("local_anchor", DEFAULT_LIMB_LOCAL_ANCHORS.get(limb_key, (0.0, 0.0, 0.0)))
-                sole_world = foot_mat_world @ Vector(anchor_local)
-                actual_positions[limb_key] = (sole_world.x, sole_world.y, sole_world.z)
-            p_hand = arm.pose.bones.get(f"hand.{side}")
-            if p_hand is not None:
-                limb_key = f"hand_{side}"
-                anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
-                previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
-                if previous is not None:
-                    anchor = previous.body_local_anchor
-                actual_positions[limb_key] = tuple((arm.matrix_world @ p_hand.matrix) @ Vector(anchor))
+        actual_positions: Dict[str, Tuple[float, float, float]] = {}
+        for limb, target in active_limb_targets.items():
+            command = getattr(planned, limb)
+            bone = evaluated_arm.pose.bones.get(LIMB_TO_BONE_NAME[limb])
+            if bone is not None:
+                actual_world = evaluated_arm.matrix_world @ bone.matrix
+                actual_positions[limb] = tuple(actual_world @ Vector(target["local_anchor"]))
+            if limb.startswith("foot") and command.is_locked:
+                lock = get_foot_support_state(arm, limb[-1])
+                if (not lock["is_locked"] or lock["contact_world"] is None
+                        or not math.dist(lock["contact_world"], target["target_world"]) <= 1e-5):
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} executed location differs from its resolved anchor")
 
-        # Initiate contacts from the original intent and retain established physical anchors.
-        for side in ("L", "R"):
-            limb_key = f"hand_{side}"
-            ht = getattr(reference_planned, limb_key)
-            command = getattr(planned, limb_key)
-            if ht is not None and (ht.is_locked or ht.contact_intent):
-                if (command is None or not command.enabled or command.weight <= 0.0
-                        or limb_key not in actual_positions or ht.rotation_deg is None):
-                    raise ValueError(f"{limb_key} contact requires enabled IK, a measured palm and reference rotation")
-                previous = self.last_multi_contact.effective_contacts.get(limb_key) if self.last_multi_contact else None
-                if previous is not None:
-                    active_limb_targets[limb_key] = {
-                        "surface_id": previous.surface_id,
-                        "target_world": previous.world_position,
-                        "normal_world": previous.world_normal,
-                        "contact_type": previous.contact_type,
-                        "lifecycle": previous.lifecycle,
-                        "local_anchor": previous.body_local_anchor,
-                        "allows_regular_support": previous.metadata.get("allows_regular_support", False),
-                        "friction_static": previous.friction_coeff_static,
-                        "friction_dynamic": previous.friction_coeff_dynamic,
-                    }
-                    continue
-
-                local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb_key]
-                target_rotation = Euler(tuple(math.radians(a) for a in ht.rotation_deg), "XYZ")
-                target_palm = Vector(ht.world_xyz) + target_rotation.to_quaternion() @ Vector(local_anchor)
-                actual_palm = actual_positions[limb_key]
-                query_res = self.environment.query_surface_at_point(tuple(target_palm), max_distance=0.015)
-                # [INTRODUCED 2026-11-28T22:19:49+08:00]
-                # TASK: 7C-4 FIX-1 / BUG-03
-                # FUNCTION: BUG-03 KinematicBridgeExecutor._prepare_frame_result.hand_query_admission
-                # PURPOSE: Validate a successful query's world geometry, identity and support metadata before constructing contact data.
-                # REASON: Prevent historical ContactRecord normalization from creating an effective contact for invalid geometry.
-                if query_res.success:
-                    for field in ("contact_point_world", "surface_normal_world"):
-                        vector = getattr(query_res, field)
-                        if not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray)) or len(vector) != 3:
-                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
-                        if not all(isinstance(value, Real) and not isinstance(value, bool) for value in vector):
-                            raise ValueError(f"{limb_key} environment {field} requires three numeric components")
-                        try:
-                            finite = all(math.isfinite(value) for value in vector)
-                        except OverflowError:
-                            finite = False
-                        if not finite:
-                            raise ValueError(f"{limb_key} environment {field} must be finite")
-                    if abs(math.hypot(*query_res.surface_normal_world) - 1.0) > 1e-6:
-                        raise ValueError(f"{limb_key} environment surface_normal_world must be unit length")
-                    distance = query_res.signed_distance
-                    if not isinstance(distance, Real) or isinstance(distance, bool):
-                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
-                    try:
-                        finite_distance = math.isfinite(distance)
-                    except OverflowError:
-                        finite_distance = False
-                    if not finite_distance:
-                        raise ValueError(f"{limb_key} environment signed_distance must be finite")
-                    identity = query_res.surface_id
-                    if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
-                        raise ValueError(f"{limb_key} environment surface_id must identify a surface")
-                    if type(query_res.allows_regular_support) is not bool:
-                        raise ValueError(f"{limb_key} environment allows_regular_support must be bool")
-                same_surface = query_res.success and (
-                    ht.surface_id is None or query_res.surface_id == ht.surface_id
-                )
-                surface_valid = (
-                    same_surface
-                    and (query_res.surface_id != "default_ground" or query_res.source_type in ("default", "analytical"))
-                    and math.isfinite(query_res.signed_distance)
-                    and abs(query_res.signed_distance) <= 0.015
-                    and math.dist(tuple(target_palm), query_res.contact_point_world) <= 0.015
-                )
-                contact_type = ht.contact_type if ht.contact_type != ContactType.FREE else ContactType.UNILATERAL
-                if surface_valid:
-                    # [INTRODUCED 2026-11-30T14:58:43+08:00]
-                    # TASK: 7D-5
-                    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-                    # PURPOSE: Propagate admitted hand friction to both records.
-                    # REASON: Preserve contact geometry and lifecycle while retaining queried friction.
-                    friction_s = 0.0 if whitebox_friction else query_res.friction_coeff
-                    if use_environment_friction:
-                        if (isinstance(friction_s, bool) or not isinstance(friction_s, Real)
-                                or not math.isfinite(friction_s) or friction_s < 0.0):
-                            raise ValueError(f"{limb_key} environment friction_coeff must be finite and non-negative")
-                    friction_d = max(0.0, friction_s - 0.10)
-                    surface_index = next(
-                        (i for i, surface in enumerate(surfaces) if surface.surface_id == query_res.surface_id), None
-                    )
-                    if surface_index is None:
-                        surfaces.append(EnvironmentalSurface(
-                            surface_id=query_res.surface_id,
-                            surface_type=query_res.surface_type,
-                            center_world=query_res.contact_point_world,
-                            normal_world=query_res.surface_normal_world,
-                            friction_static=friction_s,
-                            friction_dynamic=friction_d,
-                        ))
-                    elif use_environment_friction:
-                        surfaces[surface_index] = replace(
-                            surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
-                        )
-                    lifecycle = (
-                        ContactLifecycle.ESTABLISHED
-                        if ht.is_locked or math.dist(actual_palm, query_res.contact_point_world) <= 0.015
-                        else ContactLifecycle.CANDIDATE
-                    )
-                    active_limb_targets[limb_key] = {
-                        "surface_id": query_res.surface_id,
-                        "target_world": query_res.contact_point_world,
-                        "normal_world": query_res.surface_normal_world,
-                        "contact_type": contact_type,
-                        "lifecycle": lifecycle,
-                        "local_anchor": local_anchor,
-                        "allows_regular_support": query_res.allows_regular_support,
-                    }
-                    active_limb_targets[limb_key].update(friction_static=friction_s, friction_dynamic=friction_d)
-                else:
-                    active_limb_targets[limb_key] = {
-                        "surface_id": ht.surface_id,
-                        "target_world": tuple(target_palm),
-                        "normal_world": ht.normal_world,
-                        "contact_type": contact_type,
-                        "lifecycle": ContactLifecycle.BROKEN if ht.is_locked else ContactLifecycle.CANDIDATE,
-                        "local_anchor": local_anchor,
-                        "error_reason": query_res.error_reason or "No matching hand contact surface within tolerance",
-                    }
-            else:
-                active_limb_targets[limb_key] = {
-                    "surface_id": "free",
-                    "target_world": command.world_xyz if command is not None and command.enabled else (0.0, 0.0, 0.0),
-                    "normal_world": (0.0, 0.0, 1.0),
-                    "contact_type": ContactType.FREE,
-                    "lifecycle": ContactLifecycle.RELEASED,
-                }
-
-        # [INTRODUCED 2026-11-28T21:59:56+08:00]
-        # TASK: 7C-4
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_record_contract
-        # PURPOSE: Supply explicit zero friction to ContactRecord construction and set frame identity before geometry checks.
-        # REASON: Retain verified contact provenance for the frozen 7C-2 conversion without consuming environmental friction.
-        # [INTRODUCED 2026-11-30T14:58:43+08:00]
-        # TASK: 7D-5
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Carry verified parameters into ContactRecord construction.
-        # REASON: Keep unverified contacts from receiving default friction.
-        if whitebox_friction:
-            for target in active_limb_targets.values():
-                target["friction_static"] = 0.0
-                target["friction_dynamic"] = 0.0
-        elif use_environment_friction:
+        if dynamics_enabled:
             for target in active_limb_targets.values():
                 target.setdefault("friction_static", 0.0)
                 target.setdefault("friction_dynamic", 0.0)
@@ -2934,8 +2762,26 @@ class KinematicBridgeExecutor:
                     ik_error_m=feedback.position_error_m,
                 )
         geom_compliance = multi_contact.check_all_contacts(actual_positions)
+        # [INTRODUCED 2026-12-02T14:46:31+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Establish tentative contacts only after the shared contact geometry check.
+        # REASON: Required locks fail precommit if their actual anchor is missing or noncompliant.
         for limb, geom_res in geom_compliance.items():
-            rec = multi_contact.contacts.get(limb)
+            rec = multi_contact.contacts[limb]
+            intent = getattr(reference_planned, limb)
+            required = intent is not None and intent.is_locked
+            if rec.lifecycle == ContactLifecycle.CANDIDATE and rec.world_position is not None:
+                actual = actual_positions.get(limb)
+                if geom_res.is_valid and actual is not None and (
+                    required or math.dist(actual, rec.world_position) <= 0.015
+                ):
+                    rec.lifecycle = ContactLifecycle.ESTABLISHED
+                    rec.set_compliance_result(geom_res)
+                    active_limb_targets[limb]["lifecycle"] = rec.lifecycle
+                elif required:
+                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} required contact failed actual geometry: "
+                                     f"{geom_res.violation_reason}")
             if rec is not None and rec.is_lifecycle_active and not geom_res.is_valid:
                 contact_geom_errors[limb] = geom_res
                 unmet.append(
@@ -2949,33 +2795,6 @@ class KinematicBridgeExecutor:
                             "slip_m": geom_res.tangential_slip_m,
                             "penetration_m": geom_res.penetration_depth_m,
                         },
-                    )
-                )
-            elif rec is not None and rec.lifecycle == ContactLifecycle.BROKEN:
-                reason = (
-                    active_limb_targets.get(limb, {}).get("error_reason")
-                    or rec.metadata.get("error_reason")
-                    or "No valid ground support surface intersected"
-                )
-                broken_res = GeometricConstraintResult(
-                    is_valid=False,
-                    total_position_error_m=float("inf"),
-                    distance_normal_m=float("inf"),
-                    penetration_depth_m=0.0,
-                    tangential_slip_m=0.0,
-                    violation_reason=f"NO_SUPPORT_SURFACE: {reason}",
-                )
-                if limb in ("foot_L", "foot_R"):
-                    broken_res = replace(geom_res, is_valid=False, violation_reason=broken_res.violation_reason)
-                    rec.set_compliance_result(broken_res)
-                contact_geom_errors[limb] = broken_res
-                unmet.append(
-                    UnmetConstraint(
-                        category="CONTACT_GEOMETRY",
-                        target_name=limb,
-                        description=f"Contact geometric constraint violated: {broken_res.violation_reason}",
-                        error_amount=1.0,
-                        details={"error": reason},
                     )
                 )
 
@@ -3002,11 +2821,8 @@ class KinematicBridgeExecutor:
         if self.last_multi_contact is not None:
             previous_contacts = self.last_multi_contact.effective_contacts
 
-            for limb, foot in (
-                ("foot_L", planned.foot_L),
-                ("foot_R", planned.foot_R),
-            ):
-                if not foot.is_locked or limb not in previous_contacts:
+            for limb, target in active_limb_targets.items():
+                if target["lifecycle"] != ContactLifecycle.ESTABLISHED or limb not in previous_contacts:
                     continue
 
                 old = previous_contacts[limb]
@@ -3014,6 +2830,7 @@ class KinematicBridgeExecutor:
                 if (
                     current is None
                     or current.surface_id != old.surface_id
+                    or current.contact_id != old.contact_id
                     or math.dist(
                         current.world_position,
                         old.world_position,
@@ -3244,9 +3061,57 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
         # PURPOSE: Sample the controller transforms and joint orientations after production IK evaluation.
         # REASON: Distinguish finite candidates from actual controller writes and evaluated feedback in precommit.
+        # [INTRODUCED 2026-12-02T14:47:49+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Verify the whole candidate against evaluated geometry inside the existing precommit callback.
+        # REASON: Native controller checks alone do not validate the Root, axial joints, shoulders and direct limb execution.
+        candidate_pose = coordination_evidence.pop("candidate_pose")
+        position_limit = 0.005
+        rotation_limit = math.radians(1.0)
+        if set(candidate_pose.bone_world_matrices) != set(pose.bone_world_matrices):
+            raise ValueError("ARTICULATED_TRACKING_FAILURE: actual and candidate bone topology differ")
+        configuration_errors = {}
+        for bone, candidate_matrix in candidate_pose.bone_world_matrices.items():
+            actual_matrix = Matrix(pose.bone_world_matrices[bone])
+            expected_matrix = Matrix(candidate_matrix)
+            position_error = math.dist(actual_matrix.translation, expected_matrix.translation)
+            rotation_error = relative_angular_velocity(
+                expected_matrix.to_quaternion(), actual_matrix.to_quaternion(), 1.0, frame="world",
+            ).length
+            if (not math.isfinite(position_error) or position_error > position_limit
+                    or not math.isfinite(rotation_error) or rotation_error > rotation_limit):
+                raise ValueError(
+                    f"ARTICULATED_TRACKING_FAILURE: {bone} candidate pose error "
+                    f"{position_error:.9g} m, {math.degrees(rotation_error):.9g} deg"
+                )
+            configuration_errors[bone] = (position_error, rotation_error)
+        root_position_error = math.dist(candidate_pose.root_position, pose.root_position)
+        root_rotation_error = relative_angular_velocity(
+            Quaternion(candidate_pose.root_orientation_quat), Quaternion(pose.root_orientation_quat),
+            1.0, frame="world",
+        ).length
+        if (not math.isfinite(root_position_error) or root_position_error > position_limit
+                or not math.isfinite(root_rotation_error) or root_rotation_error > rotation_limit):
+            raise ValueError(
+                f"ARTICULATED_TRACKING_FAILURE: CharacterRoot candidate pose error "
+                f"{root_position_error:.9g} m, {math.degrees(root_rotation_error):.9g} deg"
+            )
+        configuration_errors["CharacterRoot"] = (root_position_error, root_rotation_error)
+
+        # [INTRODUCED 2026-12-02T14:49:16+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Compare commanded native participation with measured actuator weights.
+        # REASON: An aligned endpoint alone cannot prove that the rig executed the admitted configuration.
+        native_commands = coordination_evidence["ik_controller_targets"]
+        for limb, measured_influences in pose.limb_constraint_influences.items():
+            expected_influence = 1.0 if limb in native_commands else 0.0
+            if any(value != expected_influence for value in measured_influences.values()):
+                raise ValueError(f"ARTICULATED_TRACKING_FAILURE: {limb} actual actuator influence differs from command")
         actual_ik_controls = {}
         actual_world = pose.bone_world_matrices
-        for limb, command in coordination_evidence["ik_controller_targets"].items():
+        for limb, command in native_commands.items():
             side = limb[-1]
             is_foot = limb.startswith("foot")
             ik_names = IK_TARGET_NAMES if is_foot else ARM_IK_TARGET_NAMES
@@ -3278,9 +3143,8 @@ class KinematicBridgeExecutor:
             # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
             # PURPOSE: Gate measured IK joint rotations and hinge positions in precommit.
             # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
-            joint_rotation_limit = math.radians(1.0)
             for bone, error in errors.items():
-                if not math.isfinite(error) or error > joint_rotation_limit:
+                if not math.isfinite(error) or error > rotation_limit:
                     raise ValueError(
                         f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
                         f"{math.degrees(error):.9g} deg"
@@ -3290,7 +3154,7 @@ class KinematicBridgeExecutor:
             actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
             candidate_hinge = command["candidate_hinge_world_xyz"]
             hinge_error = math.dist(actual_hinge, candidate_hinge)
-            if not math.isfinite(hinge_error) or hinge_error > 0.005:
+            if not math.isfinite(hinge_error) or hinge_error > position_limit:
                 raise ValueError(
                     f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
                 )
@@ -3308,6 +3172,7 @@ class KinematicBridgeExecutor:
             }
         coordination_evidence.update(
             actual_ik_controls=actual_ik_controls,
+            actual_configuration_errors=configuration_errors,
             actual_tracking_satisfied=True,
         )
         # [INTRODUCED 2026-12-01T23:44:47+08:00]

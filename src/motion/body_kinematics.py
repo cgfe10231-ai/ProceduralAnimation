@@ -227,6 +227,11 @@ class BodyPoseSnapshot:
     bone_rest_parent_matrices: Optional[Dict[str, Matrix4x4]] = None
     bone_parent_names: Optional[Dict[str, Optional[str]]] = None
     joint_allowed_dofs: Optional[Dict[str, Tuple[str, ...]]] = None
+    # [INTRODUCED 2026-12-02T14:45:12+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: BodyPoseSnapshot
+    # PURPOSE: Store observed native actuator state independently of joint coordinates.
+    # REASON: Constraint influence and actuator labels describe the rig, not anatomical freedoms.
     limb_constraint_influences: Optional[Dict[str, Dict[str, Optional[float]]]] = None
     joint_control_modes: Optional[Dict[str, str]] = None
 
@@ -460,6 +465,16 @@ def sample_body_pose_snapshot(
                         continue
                     if constraint.type != constraint_type:
                         raise ValueError(f"Invalid constraint type for {placement}/{constraint_name}")
+                    # [INTRODUCED 2026-12-02T14:49:16+08:00]
+                    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+                    # FUNCTION: sample_body_pose_snapshot
+                    # PURPOSE: Read only native geometry the finite execution model can represent.
+                    # REASON: The modeled native hinge has two bones, no stretch and locked secondary IK axes.
+                    if channel == "ik":
+                        hinge = bones[placement]
+                        if (constraint.chain_count != 2 or constraint.use_stretch or not constraint.use_tail
+                                or hinge.lock_ik_x or not hinge.lock_ik_y or not hinge.lock_ik_z):
+                            raise ValueError(f"Unsupported native IK configuration for {placement}/{constraint_name}")
                     weight = constraint.influence
                     if (isinstance(weight, bool) or not isinstance(weight, Real)
                             or not math.isfinite(weight) or not 0.0 <= weight <= 1.0):
@@ -479,6 +494,13 @@ def sample_body_pose_snapshot(
                 component, side = name.split(".")
                 if component in ("thigh", "shin", "foot"):
                     mode = "LEG_IK_RESERVED"
+                # [INTRODUCED 2026-12-02T14:45:12+08:00]
+                # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+                # FUNCTION: sample_body_pose_snapshot
+                # PURPOSE: Classify the clavicle as directly writable and the native two-bone chain separately.
+                # REASON: The shoulder is outside the upper-arm and forearm IK chain and the hand rotation constraint.
+                elif component == "shoulder":
+                    mode = "ARM_FK_CANDIDATE"
                 else:
                     weights = influences[f"hand_{side}"].values()
                     if any(weight is not None and weight > 0.0 for weight in weights):
