@@ -51,11 +51,15 @@
 > 第四项不重新实现已有动作数学，不修改步态公式、人体解剖参数、全身协调数学、接触物理及动力学模型，不新增控制器或第二条生产执行路径。
 > 五种正式动作已经接入 Bridge 统一执行链，4-1 删除动作内部独立创建执行器的备用路径。三个历史步行生成器仍独立管理初始化及执行器生命周期，归 4-3 处理。
 > 第四项范围审计已覆盖主要生产动作及执行器调用链，尚未穷尽全部外部场景入口及自定义 MotionAction 实现。未确认实际生产调用的接口不直接登记为已证实的生产缺陷。
-> 4-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-2 至 4-5 为 AUDITED — NOT IMPLEMENTED。
+> 4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-3 至 4-5 为 AUDITED — NOT IMPLEMENTED。
 > 4-1 保留 MotionPlanner 现有共享执行器创建入口及 MotionRuntimeContext 的传递合同，删除五种正式动作内部的备用执行器创建逻辑。实际动作执行直接绑定上游提供的 execute_frame 接口，不创建或替换执行器。纯数据规划保留无执行器的上下文兼容能力。
 > 4-1 不改变序列初始化、历史生成器、连续动作衔接、动画资源生命周期或现有动作数学。
 > 历史无执行器直接运行动作的测试合同留待统一测试审计阶段处理。
-> 4-1 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
+> 4-1 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 4-2 将正式 MotionPlanner 新序列的初始 Root 与骨架写入收归现有 WBC 构造入口。MotionPlanner 解析初始状态数据，经 Bridge 的 sequence_initial_state 可选输入传递至 WBC，不新增持久状态或初始化管理器。
+> WBC 在现有资源准入后初始化 Root 和骨架，使用同一权威 JointModel 配置 Leg IK 与 Arm IK。删除 MotionPlanner 中重复的 Leg IK 配置及初始化后的重复 Leg IK 复位。新序列复用既有双臂事务复位入口，避免沿用旧序列 Arm IK 权重。
+> 既有前置动画清理调用收敛为一次，原有上肢动画清理、动画资源所有权及持久化逻辑保持不变。历史生成器、显式重置接口、连续动作衔接及首帧数学求解保持不变。动画曲线与控制器最终初始化一致性留待 4-5 处理。
+> 4-2 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第五至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -96,7 +100,7 @@
 - **4-4 连续动作衔接与结束生命周期。** 现有动作结果继承、Bridge 跨帧状态重置及 WBC 骨架控制重置具有不同职责，需收敛调用关系，确保动作衔接不被解释为新序列初始化。参见 `src/motion/framework.py:1913–2108`、`src/motion/kinematic_bridge.py:2051–2078`、`src/motion/whole_body_controller.py:1181–1187`。
 - **4-5 动画资源生命周期收敛。** 现有 Root、骨架及 Leg IK 动画清理由历史工具函数承担，上肢控制器动画清理由 MotionPlanner 单独承担。需收敛资源生命周期、所有权及实际执行结果的持久化关系。参见 `src/motion/walk_cycle.py:57–73`、`src/motion/framework.py:1835–1896`。
 
-4-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-2 至 4-5 为 AUDITED — NOT IMPLEMENTED。第四项按上述顺序实施，动画资源生命周期最后实施。
+4-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 37da323d74abecd4b1adc2734285a75d55baaa38。4-2 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-3 至 4-5 为 AUDITED — NOT IMPLEMENTED。第四项按上述顺序实施，动画资源生命周期最后实施。
 
 当前范围审计不改变既有十六项历史 Finding 的编号、关闭状态及证据，也不授权新增测试、门禁或生产实现。
 

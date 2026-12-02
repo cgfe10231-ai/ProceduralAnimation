@@ -1971,7 +1971,14 @@ class KinematicBridgeExecutor:
         # PURPOSE: Expose the environment friction mode.
         # REASON: Preserve the default whitebox contract.
         enable_environment_friction: bool = False,
+        *,
+        sequence_initial_state: Optional[MotionState] = None,
     ) -> None:
+        """Create the executor and wire its controller and tracker.
+
+        sequence_initial_state initializes the sequence through the default
+        controller's constructor. An injected controller is reused as supplied.
+        """
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
         # FUNCTION: KinematicBridgeExecutor.__init__.dynamics_config
@@ -2002,7 +2009,16 @@ class KinematicBridgeExecutor:
         self._committed_root_rotation_encoding: Optional[str] = None
         self.armature_obj = armature_obj
         self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
-        self.controller = controller or WholeBodyController(armature_obj=self.armature_obj, root_obj=self.root_obj)
+        # [UPDATED 2026-12-02T21:44:51+08:00]
+        # TASK: 全身统一架构收敛 / 4-2
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Forward sequence initialization data to the default WBC.
+        # REASON: Keep scene initialization in WBC and reuse an injected controller.
+        self.controller = controller or WholeBodyController(
+            armature_obj=self.armature_obj,
+            root_obj=self.root_obj,
+            sequence_initial_state=sequence_initial_state,
+        )
         # [INTRODUCED 2026-12-02T13:38:13+08:00]
         # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
         # FUNCTION: KinematicBridgeExecutor.__init__

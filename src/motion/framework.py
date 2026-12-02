@@ -51,10 +51,7 @@ from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     _resolve_armature,
-    reset_leg_ik,
-    setup_leg_ik,
 )
-from src.rig.pose import reset_pose
 
 # ============================================================================
 # 1. Coordinate Conventions & Spatial Helpers
@@ -1805,22 +1802,17 @@ class MotionPlanner:
             initial_quat = tuple(Euler(tuple(math.radians(angle) for angle in euler), "XYZ").to_quaternion())
         if initial_quat is not None:
             initial_quat = validate_root_orientation_quat_world(initial_quat)
-            _clear_existing_animation_data(arm)
 
+        # [UPDATED 2026-12-02T21:44:51+08:00]
+        # TASK: 全身统一架构收敛 / 4-2
+        # FUNCTION: MotionPlanner.execute
+        # PURPOSE: Clear existing animation once and pass the initial state to Bridge.
+        # REASON: Preserve the initial rotation encoding while moving pose initialization to WBC.
+        _clear_existing_animation_data(arm)
         scene.render.fps = self.config.fps
-        root_obj.location = Vector(current_state.position)
-        if initial_quat is not None:
-            root_obj.rotation_mode = "QUATERNION"
-            root_obj.rotation_quaternion = Quaternion(initial_quat)
-        else:
-            root_obj.rotation_mode = "XYZ"
-            root_obj.rotation_euler = tuple(math.radians(a) for a in current_state.orientation_deg)
-
-        reset_pose(arm)
-        setup_leg_ik(arm)
-        reset_leg_ik(arm)
-        if initial_quat is None:
-            _clear_existing_animation_data(arm)
+        sequence_initial_state = current_state.clone_with(
+            root_orientation_quat_world=initial_quat,
+        )
 
         contact_adapter = ContactConstraintAdapter(arm, self.environment)
         pose_applicator = BlenderPoseApplicator(arm, root_obj, self.config)
@@ -1832,6 +1824,7 @@ class MotionPlanner:
             default_fps=self.config.fps,
             dynamics_config=self.dynamics_config,
             enable_articulated_coordination=self.enable_articulated_coordination,
+            sequence_initial_state=sequence_initial_state,
         )
         # [INTRODUCED 2026-11-26T17:52:00+08:00]
         # [UPDATED 2026-11-26T21:39:00+08:00] TASK 10-d-4 / BUG-01

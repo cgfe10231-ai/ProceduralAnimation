@@ -19,7 +19,7 @@ import math
 import copy
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
@@ -67,6 +67,9 @@ from src.rig.ik import (
     setup_leg_ik,
 )
 from src.rig.pose import reset_pose
+
+if TYPE_CHECKING:
+    from src.motion.framework import MotionState
 
 
 # =============================================================================
@@ -329,6 +332,8 @@ class WholeBodyController:
         joint_model: Optional[JointModel] = None,
         mass_distribution: Optional[BodyMassDistribution] = None,
         config: Optional[PipelineConfig] = None,
+        *,
+        sequence_initial_state: Optional["MotionState"] = None,
     ) -> None:
         self.config = config or PipelineConfig()
         if armature_obj is None:
@@ -348,6 +353,25 @@ class WholeBodyController:
         # Armature-wide Arm IK admission failure (CLEANUP_PENDING / FAILED).
         self._require_arm_ik_frame_admission()
 
+        # [UPDATED 2026-12-02T21:44:51+08:00]
+        # TASK: 全身统一架构收敛 / 4-2
+        # FUNCTION: WholeBodyController.__init__
+        # PURPOSE: Initialize the sequence Root and bones after resource admission.
+        # REASON: Keep initial pose writes and native IK setup in the same controller.
+        if sequence_initial_state is not None:
+            self.root_obj.location = Vector(sequence_initial_state.position)
+            if sequence_initial_state.root_orientation_quat_world is not None:
+                self.root_obj.rotation_mode = "QUATERNION"
+                self.root_obj.rotation_quaternion = Quaternion(
+                    sequence_initial_state.root_orientation_quat_world
+                )
+            else:
+                self.root_obj.rotation_mode = "XYZ"
+                self.root_obj.rotation_euler = tuple(
+                    math.radians(a) for a in sequence_initial_state.orientation_deg
+                )
+            reset_pose(self.armature_obj)
+
         # Ensure IK constraints exist on the rig
         # [INTRODUCED 2026-12-02T20:48:47+08:00]
         # TASK: 全身统一架构收敛 / 3-9
@@ -356,6 +380,13 @@ class WholeBodyController:
         # REASON: Use the same anatomical specifications for setup and frame execution.
         setup_leg_ik(self.armature_obj, joint_model=self.joint_model)
         setup_arm_ik(self.armature_obj, initial_influence=0.0, joint_model=self.joint_model)
+        # [UPDATED 2026-12-02T21:44:51+08:00]
+        # TASK: 全身统一架构收敛 / 4-2
+        # FUNCTION: WholeBodyController.__init__
+        # PURPOSE: Reset both arms through the existing transaction entrypoint for a new sequence.
+        # REASON: Existing Arm IK controls and influences can outlive setup.
+        if sequence_initial_state is not None:
+            reset_arm_ik(self.armature_obj)
 
     def _require_arm_ik_frame_admission(self) -> None:
         """Fail closed before any WBC-controlled Blender scene mutation.
