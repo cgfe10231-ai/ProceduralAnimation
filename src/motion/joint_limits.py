@@ -221,6 +221,36 @@ class JointLimitSpec:
             self, "preferred_rad", tuple(math.radians(val) for val in self.preferred_deg)
         )
 
+    # [INTRODUCED 2026-12-02T19:59:15+08:00]
+    # TASK: 全身统一架构收敛 / 3-6
+    # FUNCTION: JointLimitSpec._compound_rotation_measure_deg
+    # PURPOSE: Return the compound rotation measure and effective directional limit in degrees.
+    # REASON: Use the same asymmetric ellipse or shortest finite rotation in validation and projection.
+    def _compound_rotation_measure_deg(
+        self, x_deg: float, y_deg: float, z_deg: float
+    ) -> Tuple[float, float]:
+        """Measure local XYZ Euler angles for a declared compound constraint."""
+        boundary = self.compound_cone_max_deg
+        assert boundary is not None
+
+        if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
+            x_radius = self.max_deg[0] if x_deg > 0.0 else -self.min_deg[0]
+            z_radius = self.max_deg[2] if z_deg > 0.0 else -self.min_deg[2]
+            # The axis validator handles coordinates in unavailable directions.
+            normalized_x = x_deg / x_radius if x_deg != 0.0 and x_radius > 0.0 else 0.0
+            normalized_z = z_deg / z_radius if z_deg != 0.0 and z_radius > 0.0 else 0.0
+            magnitude = math.hypot(x_deg, z_deg)
+            ratio = math.hypot(normalized_x, normalized_z)
+            if magnitude > 0.0 and ratio > 0.0:
+                boundary = min(boundary, magnitude / ratio)
+            return magnitude, boundary
+
+        angles = tuple(math.radians(value) for value in (x_deg, y_deg, z_deg))
+        rotation = Euler(angles, "XYZ").to_quaternion().normalized()
+        vector_norm = math.hypot(rotation.x, rotation.y, rotation.z)
+        angle = 2.0 * math.atan2(vector_norm, abs(rotation.w))
+        return math.degrees(angle), boundary
+
     def validate_euler_rad(
         self,
         rx_rad: float,
@@ -269,24 +299,14 @@ class JointLimitSpec:
                 axis_violations.append(AxisViolation(axis, val_deg, low_deg, high_deg, excess))
 
         # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. JointLimitSpec.validate_euler_rad
-        # Evaluate both the normalized ellipse and the declared finite compound limit.
+        # Apply the shared compound measure after checking the individual axes.
         compound_excess_deg: Optional[float] = None
         compound_req_deg: Optional[float] = None
+        compound_limit_deg: Optional[float] = None
         if self.compound_cone_max_deg is not None:
-            boundary = self.compound_cone_max_deg
-            if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
-                max_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
-                max_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
-                compound_req_deg = math.hypot(nx_deg, nz_deg)
-                if max_x > 0.0 and max_z > 0.0:
-                    ratio = math.hypot(nx_deg / max_x, nz_deg / max_z)
-                    if ratio > 1.0:
-                        boundary = min(boundary, compound_req_deg / ratio)
-            else:
-                rotation = Euler((nx_rad, ny_rad, nz_rad), "XYZ").to_quaternion().normalized()
-                compound_req_deg = math.degrees(2.0 * math.acos(min(1.0, abs(rotation.w))))
-            if compound_req_deg > boundary + tolerance_deg:
-                compound_excess_deg = compound_req_deg - boundary
+            compound_req_deg, compound_limit_deg = self._compound_rotation_measure_deg(*coords_deg)
+            if compound_req_deg > compound_limit_deg + tolerance_deg:
+                compound_excess_deg = compound_req_deg - compound_limit_deg
 
         if axis_violations or compound_excess_deg is not None or disallowed_dof_violations:
             return JointViolation(
@@ -294,7 +314,7 @@ class JointLimitSpec:
                 bone_name=self.bone_name,
                 axis_violations=tuple(axis_violations),
                 compound_violation_deg=compound_excess_deg,
-                compound_limit_deg=self.compound_cone_max_deg,
+                compound_limit_deg=compound_limit_deg,
                 compound_requested_deg=compound_req_deg,
                 disallowed_dof_violations=tuple(disallowed_dof_violations),
             )
@@ -339,35 +359,45 @@ class JointLimitSpec:
         # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. JointLimitSpec.clamp_euler_rad
         # Project onto the same ellipse and finite angular bounds used by validation.
         compound_adjusted = False
-        if self.compound_cone_max_rad is not None:
-            if self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE:
-                max_x = max(abs(self.min_deg[0]), abs(self.max_deg[0]))
-                max_z = max(abs(self.min_deg[2]), abs(self.max_deg[2]))
-                magnitude = math.hypot(clamped_x_deg, clamped_z_deg)
-                if magnitude > 0.0:
-                    ratio = math.hypot(clamped_x_deg / max_x, clamped_z_deg / max_z) if max_x > 0.0 and max_z > 0.0 else 0.0
-                    scale = 1.0 / max(1.0, ratio, magnitude / self.compound_cone_max_deg)
+        if self.compound_cone_max_deg is not None:
+            magnitude, boundary = self._compound_rotation_measure_deg(*vals_deg)
+            if magnitude > boundary:
+                reference = tuple(
+                    max(self.min_deg[i], min(self.max_deg[i], 0.0)) if axis in self.allowed_dofs else 0.0
+                    for i, axis in enumerate(axes)
+                )
+                if (
+                    self.constraint_mode == ConstraintMode.ELLIPTICAL_CONE
+                    and reference == (0.0, 0.0, 0.0)
+                    and boundary >= 0.0
+                ):
+                    scale = boundary / magnitude
                     clamped_x_deg *= scale
                     clamped_z_deg *= scale
-                    compound_adjusted = scale < 1.0
-            else:
-                angles = tuple(math.radians(value) for value in (clamped_x_deg, clamped_y_deg, clamped_z_deg))
-                rotation = Euler(angles, "XYZ").to_quaternion().normalized()
-                angle = 2.0 * math.acos(min(1.0, abs(rotation.w)))
-                if angle > self.compound_cone_max_rad:
-                    # Along the Euler ray, axis bounds and forbidden-axis zeros remain feasible.
+                else:
+                    reference_measure, reference_boundary = self._compound_rotation_measure_deg(*reference)
+                    if not reference_measure <= reference_boundary:
+                        raise ValueError(
+                            f"Joint '{self.joint_id}' ({self.bone_name}): "
+                            "cannot construct a compound ROM projection from the nearest-to-zero axis reference"
+                        )
+
+                    # Keep the last verified feasible point on the axis-bounded segment.
                     low, high = 0.0, 1.0
+                    projected = reference
                     for _ in range(48):
                         scale = (low + high) * 0.5
-                        trial = Euler(tuple(scale * value for value in angles), "XYZ").to_quaternion().normalized()
-                        if 2.0 * math.acos(min(1.0, abs(trial.w))) <= self.compound_cone_max_rad:
+                        trial = tuple(
+                            start + scale * (end - start) for start, end in zip(reference, vals_deg)
+                        )
+                        trial_measure, trial_boundary = self._compound_rotation_measure_deg(*trial)
+                        if trial_measure <= trial_boundary:
                             low = scale
+                            projected = trial
                         else:
                             high = scale
-                    clamped_x_deg *= low
-                    clamped_y_deg *= low
-                    clamped_z_deg *= low
-                    compound_adjusted = True
+                    clamped_x_deg, clamped_y_deg, clamped_z_deg = projected
+                compound_adjusted = True
 
         # 4. Compare clamped against original and record any modifications
         modifications: List[AxisModification] = []
