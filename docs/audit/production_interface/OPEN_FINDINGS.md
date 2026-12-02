@@ -17,7 +17,7 @@
 > 手部位置意图通过 PlannedHandTarget.world_xyz 表达。None 保留原生执行请求且省略位置残差，世界原点可作为真实目标。八处历史占位仅同步该坐标字段。
 > 四肢接触在协调前解析。新接触与持续接触共用当前环境查询和几何确认。持续接触按已提交锚点查询，确认表面身份及 1e-5 米锚点一致性后保留接触身份、局部接触点和固定世界锚点。环境失效沿 ARTICULATED_LOCK_CONFLICT 传播，已解除接触移出本帧构型约束。执行后以实际骨骼变换和本帧确认的环境几何验证，再提交状态。
 > 保留连续实际执行模式与请求或已提交配置不一致的熔断，并拒绝未建模的混合影响。有限构型编码与解码、未定义的接触方向合同及区间接触力转换仍按后续节点边界处理。
-> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 7c56bdc2c4795b0ee3c84b4e0780bb309c58658a。3-10 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。第三项整体尚未完成。
+> 第三项（人体解剖约束及多重标准统一）已完成范围审计，负责人批准划分为十个子节点。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 7c56bdc2c4795b0ee3c84b4e0780bb309c58658a。3-10 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 a31ea883a0db3de970d77b5216cd08a6291643b8。第三项十个子节点全部完成源码实施及独立静态审查，第三项整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED，统一测试及运行验收尚未执行。
 > 双膝 shin.L、shin.R 的局部 X 为 [-145°, 0°]，双肘 forearm.L、forearm.R 为 [0°, 145°]。Leg IK 从默认 JointModel 读取膝关节上下界，Arm IK 通过 wiring 向 Layer 4 传入同一默认模型并读取肘关节上下界。
 > 删除原生膝肘独立数值及 Bridge 的膝关节正 X 附加限制。Bridge 使用解剖范围与实测执行器范围的交集进行初始化投影和候选验证。完整自定义 JointModel 的跨模块传递仍归 3-9。
 > 3-3 统一从实际 Armature 静止两骨几何和 JointModel X 轴上下界计算四肢径向可达区间。有原生 X 限制时先取交集。以合法区间中绝对角度最远、最近的点代入 d(θ) = hypot(a − b, 2√(ab) cos(θ/2))，分别得到最小、最大距离。
@@ -45,8 +45,14 @@
 > 3-10 收敛 ROM 数学投影与生产姿态写入权。JointModel.clamp_armature_pose 仅返回数学投影候选及修改量，不写入骨骼或刷新依赖图。历史 apply 和 update_scene 参数保留为兼容输入，不再授权姿态写入。
 > WBC 删除执行后 ROM 截断及仅服务于该截断的冲突反馈路径，保留实际 ROM 违规、末端追踪、可达性及 CoM 反馈。历史 enforce_rom_clamping 参数保留为兼容输入。Bridge 现有统一协调执行路径保持不变。
 > 历史直接 ROM 写入测试合同留待统一测试审计阶段处理，本轮不修改测试或历史证据。
-> 3-10 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
-> 第四至第七项保持待审计，状态为 NOT IMPLEMENTED。
+> 3-10 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 第四项（动作模块及执行器生命周期收敛）已完成主要生产调用链范围审计，负责人批准划分为五个子节点，状态为 AUDITED — NOT IMPLEMENTED。
+> 第四项以现有 MotionPlanner、MotionRuntimeContext、MotionAction、KinematicBridgeExecutor、WholeBodyController 及原生 IK/FK 执行链为基础，收敛执行器创建、序列初始化、历史动作入口、连续动作衔接、结束及动画资源生命周期。
+> 第四项不重新实现已有动作数学，不修改步态公式、人体解剖参数、全身协调数学、接触物理及动力学模型，不新增控制器或第二条生产执行路径。
+> 五种正式动作已经接入 Bridge 统一执行链，但仍存在动作内部独立创建执行器的备用路径；三个历史步行生成器已经使用 Bridge 执行帧，但仍独立管理初始化及执行器生命周期。上述问题归第四项处理。
+> 第四项范围审计已覆盖主要生产动作及执行器调用链，尚未穷尽全部外部场景入口及自定义 MotionAction 实现。未确认实际生产调用的接口不直接登记为已证实的生产缺陷。
+> 第四项五个子节点均为 AUDITED — NOT IMPLEMENTED，下一实施节点为 4-1。
+> 第五至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
 > 历史证据与既有验收记录保持不变。历史任务及测试 PASS 不产生当前执行授权。
@@ -63,7 +69,7 @@
 
 ### 第三项人体解剖约束权威问题登记
 
-以下十个子节点为第三项内部范围。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 7c56bdc2c4795b0ee3c84b4e0780bb309c58658a。3-10 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。登记中的源码位置指向第三项范围审计时的源码。
+以下十个子节点为第三项内部范围。3-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 b1423e644a6f34a84c543b5e5942cca2390d260a。3-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9493e447305770171e293dcae9b71cbcb7160c51。3-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 d7bb35fcb9b1adc3eaf6d13996f7fca5bdd4ffc4。3-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 ef03474471d9842d1104f5be36372a3dfa71e245。3-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 460f44d09eb88a6d56a7d353a2406698aa71d4df。3-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 9b2fb1494c1aa600d7a75220926f9becb047d133。3-7 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 54b4f245d8f1a658ed889a468edadc07b0304a53。3-8 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 93ce9c0251c16863c52d8f1ff8062c4c1d34e0c7。3-9 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 7c56bdc2c4795b0ee3c84b4e0780bb309c58658a。3-10 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 a31ea883a0db3de970d77b5216cd08a6291643b8。登记中的源码位置指向第三项范围审计时的源码。
 
 - **3-1 人体解剖运动方向与实际骨骼局部坐标轴统一。** 解剖运动方向与实际局部轴向不一致，涉及轴向正负、肩带运动轴和左右镜像。参见 `src/motion/joint_limits.py:636–893`、`src/rig/builder.py:24–51`、`src/rig/builder.py:120–131`。
 - **3-2 解剖关节与原生执行器上下界统一。** 膝肘解剖限制、原生限制及 Bridge 附加限制存在多重标准。参见 `src/motion/joint_limits.py:713–726`、`src/motion/joint_limits.py:819–833`、`src/rig/ik.py:179–184`、`src/scene_transaction_integrity/layer4/setup.py:142–153`、`src/motion/kinematic_bridge.py:1427–1448`。
@@ -75,6 +81,20 @@
 - **3-8 JointModel完整性、验证与违规反馈合同。** 模型完整性、缺失骨骼、未知关节、重复定义和违规反馈合同待收敛。参见 `src/motion/joint_limits.py:387–583`、`src/motion/joint_limits.py:910–921` 及 `JointViolation.max_excess_deg`。
 - **3-9 权威人体模型在各执行模块间的统一传递。** 现有模型未完整贯穿原生执行器配置。参见 `src/motion/whole_body_controller.py:326–354`、`src/rig/ik.py:113–188`、`src/rig/arm_ik.py:71–98`、`src/scene_transaction_integrity/wiring.py:949–987`、`src/scene_transaction_integrity/layer4/setup.py:136–153`、`src/motion/kinematic_bridge.py:1982–2000`。
 - **3-10 ROM数学投影与生产姿态写入权分离。** 历史独立 ROM 写入接口仍存在。正式 Bridge 生产路径已禁止执行后 ROM 截断。参见 `src/motion/joint_limits.py:533–567`、`src/motion/whole_body_controller.py:930–934`、`src/motion/kinematic_bridge.py:2523–2532`。
+
+### 第四项动作模块及执行器生命周期权威问题登记
+
+第四项范围审计及节点划分已获项目负责人批准。审计基线为 `7c56bdc2c4795b0ee3c84b4e0780bb309c58658a`，进入第四项前的第三项源码收尾基线为 `a31ea883a0db3de970d77b5216cd08a6291643b8`。以下源码位置对应第四项范围审计基线。
+
+- **4-1 执行器创建权与运行上下文收敛。** 五种正式 MotionAction 已接收共享执行器，但在运行上下文缺少执行器时仍自行创建 KinematicBridgeExecutor。参见 `src/motion/framework.py:516–550`、`src/motion/framework.py:1033–1041`、`src/motion/terrain_walk.py:966–974`、`src/motion/run_cycle.py:105–113`、`src/motion/sprint_start.py:148–156`、`src/motion/sprint_brake.py:120–128`。
+- **4-2 序列初始化生命周期收敛。** MotionPlanner 直接初始化 Root、重置骨架并配置 Leg IK，随后创建 Bridge 和 WBC，WBC 再次配置 Leg IK。需收敛初始化职责及调用顺序。参见 `src/motion/framework.py:1780–1834`、`src/motion/kinematic_bridge.py:2003–2034`、`src/motion/whole_body_controller.py:325–358`。
+- **4-3 历史动作生成器入口收敛。** 三个历史步行生成器已使用 Bridge 执行帧，但分别管理骨架重置、Leg IK 配置、动画清理及执行器创建。参见 `src/motion/walk_cycle.py:76–99`、`src/motion/forward_walk.py:101–129`、`src/motion/start_stop_walk.py:302–325`。
+- **4-4 连续动作衔接与结束生命周期。** 现有动作结果继承、Bridge 跨帧状态重置及 WBC 骨架控制重置具有不同职责，需收敛调用关系，确保动作衔接不被解释为新序列初始化。参见 `src/motion/framework.py:1913–2108`、`src/motion/kinematic_bridge.py:2051–2078`、`src/motion/whole_body_controller.py:1181–1187`。
+- **4-5 动画资源生命周期收敛。** 现有 Root、骨架及 Leg IK 动画清理由历史工具函数承担，上肢控制器动画清理由 MotionPlanner 单独承担。需收敛资源生命周期、所有权及实际执行结果的持久化关系。参见 `src/motion/walk_cycle.py:57–73`、`src/motion/framework.py:1835–1896`。
+
+4-1 至 4-5 均为 AUDITED — NOT IMPLEMENTED。第四项按上述顺序实施，动画资源生命周期最后实施。
+
+当前范围审计不改变既有十六项历史 Finding 的编号、关闭状态及证据，也不授权新增测试、门禁或生产实现。
 
 > **核验日期**：2026-11-30；**Task 12 / PKG-5** 冻结生产基线：`eee276b39d204ccd46f4c17f37a09ec483bfcbae`，冻结测试基线：`90f4628a0c4212f4bb0468941cdde362cd68bef2`，最终验收证据提交：`e15d342b805ef45e7d54db2edf1c2804973e81a7`（`docs/evidence/12/final_acceptance/`，过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`，收归分支 `task/12` 合并至 `master`）；**Task 7B-1** 专项验收提交：`fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`（`docs/evidence/7b-1/verification/`）、**Task 7B-2** 专项验收提交：`a92280bbcb2243f0b43edd10b61bbadb39c72869`（`docs/evidence/7b-2/verification/`，保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线：`added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`；Task 10-D 历史基线：`824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`；10-C 历史基线 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`；10-B 历史主干合并 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
 > **登记口径**：统一历史 Finding **16项**，**16 CLOSED / 0 OPEN**；不增删、不重编号。
