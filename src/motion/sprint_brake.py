@@ -45,7 +45,6 @@ from src.motion.framework import (
     forward_unit_vector_from_yaw,
 )
 from src.motion.kinematic_bridge import (
-    KinematicBridgeExecutor,
     KinematicPlannedPose,
     PlannedFootTarget,
     PlannedHandTarget,
@@ -117,14 +116,12 @@ class SprintBrakeAction(MotionAction):
         config = context.config
         scene = context.scene
 
-        bridge_executor = getattr(context, "bridge_executor", None)
-        if bridge_executor is None:
-            bridge_executor = KinematicBridgeExecutor(
-                armature_obj=context.armature_obj,
-                root_obj=context.root_obj,
-                environment=context.environment,
-                default_fps=config.fps,
-            )
+        # [UPDATED 2026-12-02T21:29:52+08:00]
+        # TASK: 全身统一架构收敛 / 4-1
+        # FUNCTION: SprintBrakeAction.execute
+        # PURPOSE: Use the executor supplied by the runtime context.
+        # REASON: Keep executor creation with the planner.
+        execute_frame = context.bridge_executor.execute_frame
 
         env = context.environment
         fps = float(config.fps)
@@ -335,7 +332,7 @@ class SprintBrakeAction(MotionAction):
             )
 
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
-            bridge_res = bridge_executor.execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
+            bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
             # [INTRODUCED 2026-11-27T20:57:10+08:00]
             # FUNCTION: SprintBrakeAction.execute.bridge_failure_gate

@@ -46,7 +46,6 @@ from src.motion.framework import (
     root_local_to_world_vector,
 )
 from src.motion.kinematic_bridge import (
-    KinematicBridgeExecutor,
     KinematicPlannedPose,
     PlannedFootTarget,
     PlannedHandTarget,
@@ -963,14 +962,12 @@ class TerrainWalkAction(MotionAction):
         fps = float(context.config.fps)
         start_frame = initial_state.frame
 
-        bridge_executor: Optional[KinematicBridgeExecutor] = context.bridge_executor
-        if bridge_executor is None:
-            bridge_executor = KinematicBridgeExecutor(
-                armature_obj=context.armature_obj,
-                root_obj=context.root_obj,
-                environment=environment,
-                default_fps=context.config.fps,
-            )
+        # [UPDATED 2026-12-02T21:29:52+08:00]
+        # TASK: 全身统一架构收敛 / 4-1
+        # FUNCTION: TerrainWalkAction.execute
+        # PURPOSE: Use the executor supplied by the runtime context.
+        # REASON: Keep executor creation with the planner.
+        execute_frame = context.bridge_executor.execute_frame
 
         # 1. Build discrete terrain step schedule dynamically from environment
         if self.route is not None:
@@ -1370,7 +1367,7 @@ class TerrainWalkAction(MotionAction):
             )
 
             # 5. Execute 6-Phase Frame via Bridge & WholeBodyController
-            bridge_res = bridge_executor.execute_frame(
+            bridge_res = execute_frame(
                 planned=planned_pose,
             )
 

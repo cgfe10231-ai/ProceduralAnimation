@@ -46,12 +46,16 @@
 > WBC 删除执行后 ROM 截断及仅服务于该截断的冲突反馈路径，保留实际 ROM 违规、末端追踪、可达性及 CoM 反馈。历史 enforce_rom_clamping 参数保留为兼容输入。Bridge 现有统一协调执行路径保持不变。
 > 历史直接 ROM 写入测试合同留待统一测试审计阶段处理，本轮不修改测试或历史证据。
 > 3-10 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
-> 第四项（动作模块及执行器生命周期收敛）已完成主要生产调用链范围审计，负责人批准划分为五个子节点，状态为 AUDITED — NOT IMPLEMENTED。
+> 第四项（动作模块及执行器生命周期收敛）已完成主要生产调用链范围审计，负责人批准划分为五个子节点，整体状态为 IN PROGRESS。
 > 第四项以现有 MotionPlanner、MotionRuntimeContext、MotionAction、KinematicBridgeExecutor、WholeBodyController 及原生 IK/FK 执行链为基础，收敛执行器创建、序列初始化、历史动作入口、连续动作衔接、结束及动画资源生命周期。
 > 第四项不重新实现已有动作数学，不修改步态公式、人体解剖参数、全身协调数学、接触物理及动力学模型，不新增控制器或第二条生产执行路径。
-> 五种正式动作已经接入 Bridge 统一执行链，但仍存在动作内部独立创建执行器的备用路径；三个历史步行生成器已经使用 Bridge 执行帧，但仍独立管理初始化及执行器生命周期。上述问题归第四项处理。
+> 五种正式动作已经接入 Bridge 统一执行链，4-1 删除动作内部独立创建执行器的备用路径。三个历史步行生成器仍独立管理初始化及执行器生命周期，归 4-3 处理。
 > 第四项范围审计已覆盖主要生产动作及执行器调用链，尚未穷尽全部外部场景入口及自定义 MotionAction 实现。未确认实际生产调用的接口不直接登记为已证实的生产缺陷。
-> 第四项五个子节点均为 AUDITED — NOT IMPLEMENTED，下一实施节点为 4-1。
+> 4-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-2 至 4-5 为 AUDITED — NOT IMPLEMENTED。
+> 4-1 保留 MotionPlanner 现有共享执行器创建入口及 MotionRuntimeContext 的传递合同，删除五种正式动作内部的备用执行器创建逻辑。实际动作执行直接绑定上游提供的 execute_frame 接口，不创建或替换执行器。纯数据规划保留无执行器的上下文兼容能力。
+> 4-1 不改变序列初始化、历史生成器、连续动作衔接、动画资源生命周期或现有动作数学。
+> 历史无执行器直接运行动作的测试合同留待统一测试审计阶段处理。
+> 4-1 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第五至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -92,7 +96,7 @@
 - **4-4 连续动作衔接与结束生命周期。** 现有动作结果继承、Bridge 跨帧状态重置及 WBC 骨架控制重置具有不同职责，需收敛调用关系，确保动作衔接不被解释为新序列初始化。参见 `src/motion/framework.py:1913–2108`、`src/motion/kinematic_bridge.py:2051–2078`、`src/motion/whole_body_controller.py:1181–1187`。
 - **4-5 动画资源生命周期收敛。** 现有 Root、骨架及 Leg IK 动画清理由历史工具函数承担，上肢控制器动画清理由 MotionPlanner 单独承担。需收敛资源生命周期、所有权及实际执行结果的持久化关系。参见 `src/motion/walk_cycle.py:57–73`、`src/motion/framework.py:1835–1896`。
 
-4-1 至 4-5 均为 AUDITED — NOT IMPLEMENTED。第四项按上述顺序实施，动画资源生命周期最后实施。
+4-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。4-2 至 4-5 为 AUDITED — NOT IMPLEMENTED。第四项按上述顺序实施，动画资源生命周期最后实施。
 
 当前范围审计不改变既有十六项历史 Finding 的编号、关闭状态及证据，也不授权新增测试、门禁或生产实现。
 

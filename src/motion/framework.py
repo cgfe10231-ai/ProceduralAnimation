@@ -514,7 +514,11 @@ def build_upper_limb_feedback_metadata(
 
 @dataclass
 class MotionRuntimeContext:
-    """Execution context supplied by `MotionPlanner` to each `MotionAction`."""
+    """Execution context supplied by `MotionPlanner` to each `MotionAction`.
+
+    Pure-data planning may omit the executor. Actual action execution uses the
+    upstream `bridge_executor`. This context never creates or replaces it.
+    """
 
     config: PipelineConfig
     armature_obj: bpy.types.Object
@@ -1025,19 +1029,16 @@ class StartStopWalkAction(MotionAction):
         scene = context.scene
 
         from src.motion.kinematic_bridge import (
-            KinematicBridgeExecutor,
             KinematicPlannedPose,
             PlannedFootTarget,
             PlannedHandTarget,
         )
-        bridge_executor = getattr(context, "bridge_executor", None)
-        if bridge_executor is None:
-            bridge_executor = KinematicBridgeExecutor(
-                armature_obj=context.armature_obj,
-                root_obj=context.root_obj,
-                environment=context.environment,
-                default_fps=config.fps,
-            )
+        # [UPDATED 2026-12-02T21:29:52+08:00]
+        # TASK: 全身统一架构收敛 / 4-1
+        # FUNCTION: StartStopWalkAction.execute
+        # PURPOSE: Use the executor supplied by the runtime context.
+        # REASON: Keep executor creation with the planner.
+        execute_frame = context.bridge_executor.execute_frame
 
         start_frame = initial_state.frame
         total_frames = config.start_stop_total_frames
@@ -1245,7 +1246,7 @@ class StartStopWalkAction(MotionAction):
             )
 
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
-            bridge_res = bridge_executor.execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
+            bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
             # [INTRODUCED 2026-11-27T20:57:10+08:00]
             # FUNCTION: StartStopWalkAction.execute.bridge_failure_gate
