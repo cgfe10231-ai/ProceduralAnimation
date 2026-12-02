@@ -25,6 +25,8 @@ from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+from src.rig.builder import BONE_HIERARCHY
+
 
 ROM_CANDIDATE_TOLERANCE_RAD = 1e-7
 ROM_MEASUREMENT_TOLERANCE_DEG = 0.01
@@ -379,6 +381,13 @@ class JointLimitSpec:
             # REASON: Preserve the existing axis bounds check when either bound is nonzero.
             if axis not in self.allowed_dofs:
                 if abs(val_deg) > ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG:
+                    # [INTRODUCED 2026-12-02T20:33:50+08:00]
+                    # TASK: 全身统一架构收敛 / 3-8
+                    # FUNCTION: JointLimitSpec.validate_euler_rad
+                    # PURPOSE: Record non-independent-axis excess in the existing numeric feedback.
+                    # REASON: Include the measured slack violation in the max without changing its trigger.
+                    slack = ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG
+                    axis_violations.append(AxisViolation(axis, val_deg, -slack, slack, abs(val_deg) - slack))
                     disallowed_dof_violations.append(f"{axis}({val_deg:+.1f}deg)")
                 if low_deg == high_deg == 0.0:
                     continue
@@ -610,14 +619,46 @@ class JointModel:
         violations: Dict[str, JointViolation] = {}
         max_excess = 0.0
 
+        # [INTRODUCED 2026-12-02T20:33:50+08:00]
+        # TASK: 全身统一架构收敛 / 3-8
+        # FUNCTION: JointModel.validate_rotations
+        # PURPOSE: Check model identities and validate the supplied rotation subset.
+        # REASON: Report missing or unknown anatomical input explicitly and retain numeric maxima.
+        joint_ids = set()
+        for bone_name, spec in self.joints.items():
+            if not isinstance(spec, JointLimitSpec):
+                raise ValueError(f"JointModel {self.model_name!r}: {bone_name!r} must map to a JointLimitSpec")
+            if bone_name != spec.bone_name:
+                raise ValueError(
+                    f"JointModel {self.model_name!r}: key {bone_name!r} does not match spec bone {spec.bone_name!r}"
+                )
+            if bone_name in ("root", "pelvis") or bone_name not in BONE_HIERARCHY:
+                raise ValueError(f"JointModel {self.model_name!r}: {bone_name!r} is not an anatomical bone")
+            if spec.joint_id in joint_ids:
+                raise ValueError(f"JointModel {self.model_name!r}: duplicate joint_id {spec.joint_id!r}")
+            joint_ids.add(spec.joint_id)
+
         for bone_name, rot in rotations_dict.items():
+            if bone_name in ("root", "pelvis"):
+                continue
+            if bone_name not in BONE_HIERARCHY:
+                raise ValueError(f"JointModel {self.model_name!r}: unknown bone {bone_name!r}")
             spec = self.joints.get(bone_name)
             if spec is None:
-                continue  # Skip unconstrained bones (e.g. root, pelvis)
+                raise ValueError(f"JointModel {self.model_name!r}: missing JointLimitSpec for {bone_name!r}")
 
-            rx = math.radians(rot[0]) if in_degrees else rot[0]
-            ry = math.radians(rot[1]) if in_degrees else rot[1]
-            rz = math.radians(rot[2]) if in_degrees else rot[2]
+            rx, ry, rz = rot[0], rot[1], rot[2]
+            if in_degrees:
+                for axis, value in zip(("X", "Y", "Z"), (rx, ry, rz)):
+                    if not isinstance(value, Real) or isinstance(value, bool):
+                        raise ValueError(f"Bone {bone_name!r}: rotation {axis} must be a finite real number")
+                    try:
+                        finite = math.isfinite(value)
+                    except OverflowError:
+                        finite = False
+                    if not finite:
+                        raise ValueError(f"Bone {bone_name!r}: rotation {axis} must be a finite real number")
+                rx, ry, rz = math.radians(rx), math.radians(ry), math.radians(rz)
 
             viol = spec.validate_euler_rad(rx, ry, rz, tolerance_deg=tolerance_deg)
             if viol is not None:
@@ -649,10 +690,28 @@ class JointModel:
         modifications: Dict[str, JointModification] = {}
         max_adj = 0.0
 
+        # [INTRODUCED 2026-12-02T20:33:50+08:00]
+        # TASK: 全身统一架构收敛 / 3-8
+        # FUNCTION: JointModel.clamp_rotations
+        # PURPOSE: Check model identities and project the supplied anatomical rotations.
+        # REASON: Avoid passing missing or unknown joints through as unconstrained bones.
+        joint_ids = set()
+        for bone_name, spec in self.joints.items():
+            if not isinstance(spec, JointLimitSpec):
+                raise ValueError(f"JointModel {self.model_name!r}: {bone_name!r} must map to a JointLimitSpec")
+            if bone_name != spec.bone_name:
+                raise ValueError(
+                    f"JointModel {self.model_name!r}: key {bone_name!r} does not match spec bone {spec.bone_name!r}"
+                )
+            if bone_name in ("root", "pelvis") or bone_name not in BONE_HIERARCHY:
+                raise ValueError(f"JointModel {self.model_name!r}: {bone_name!r} is not an anatomical bone")
+            if spec.joint_id in joint_ids:
+                raise ValueError(f"JointModel {self.model_name!r}: duplicate joint_id {spec.joint_id!r}")
+            joint_ids.add(spec.joint_id)
+
         for bone_name, rot in rotations_dict.items():
-            spec = self.joints.get(bone_name)
-            if spec is None:
-                # Unconstrained bone passed through unchanged
+            if bone_name in ("root", "pelvis"):
+                # Floating-base rotations retain their existing pass-through behavior.
                 rx_d = rot[0] if in_degrees else math.degrees(rot[0])
                 ry_d = rot[1] if in_degrees else math.degrees(rot[1])
                 rz_d = rot[2] if in_degrees else math.degrees(rot[2])
@@ -660,9 +719,24 @@ class JointModel:
                 clamped_rad[bone_name] = (math.radians(rx_d), math.radians(ry_d), math.radians(rz_d))
                 continue
 
-            rx = math.radians(rot[0]) if in_degrees else rot[0]
-            ry = math.radians(rot[1]) if in_degrees else rot[1]
-            rz = math.radians(rot[2]) if in_degrees else rot[2]
+            if bone_name not in BONE_HIERARCHY:
+                raise ValueError(f"JointModel {self.model_name!r}: unknown bone {bone_name!r}")
+            spec = self.joints.get(bone_name)
+            if spec is None:
+                raise ValueError(f"JointModel {self.model_name!r}: missing JointLimitSpec for {bone_name!r}")
+
+            rx, ry, rz = rot[0], rot[1], rot[2]
+            if in_degrees:
+                for axis, value in zip(("X", "Y", "Z"), (rx, ry, rz)):
+                    if not isinstance(value, Real) or isinstance(value, bool):
+                        raise ValueError(f"Bone {bone_name!r}: rotation {axis} must be a finite real number")
+                    try:
+                        finite = math.isfinite(value)
+                    except OverflowError:
+                        finite = False
+                    if not finite:
+                        raise ValueError(f"Bone {bone_name!r}: rotation {axis} must be a finite real number")
+                rx, ry, rz = math.radians(rx), math.radians(ry), math.radians(rz)
 
             c_rad, mod = spec.clamp_euler_rad(rx, ry, rz)
             c_deg = (math.degrees(c_rad[0]), math.degrees(c_rad[1]), math.degrees(c_rad[2]))
@@ -702,6 +776,16 @@ class JointModel:
         if armature_obj is None or armature_obj.type != "ARMATURE":
             raise RuntimeError("Valid CharacterArmature object not found")
 
+        # [INTRODUCED 2026-12-02T20:33:50+08:00]
+        # TASK: 全身统一架构收敛 / 3-8
+        # FUNCTION: JointModel.validate_armature_pose
+        # PURPOSE: Require complete model coverage and the corresponding sampled pose bones.
+        # REASON: Prevent incomplete actual poses from passing ROM validation.
+        missing_specs = BONE_HIERARCHY.keys() - self.joints.keys() - {"root", "pelvis"}
+        if missing_specs:
+            names = ", ".join(sorted(missing_specs))
+            raise ValueError(f"JointModel {self.model_name!r}: missing anatomical specifications for {names}")
+
         if use_evaluated_ik:
             dg = bpy.context.evaluated_depsgraph_get()
             dg.update()
@@ -713,7 +797,7 @@ class JointModel:
         for bone_name in self.joints:
             pb = eval_arm.pose.bones.get(bone_name)
             if pb is None:
-                continue
+                raise RuntimeError(f"Armature pose is missing model bone {bone_name!r}")
 
             if use_evaluated_ik:
                 rot_rad = extract_evaluated_bone_rotation_rad(pb)
@@ -739,11 +823,17 @@ class JointModel:
         if armature_obj is None or armature_obj.type != "ARMATURE":
             raise RuntimeError("Valid CharacterArmature object not found")
 
+        # [INTRODUCED 2026-12-02T20:33:50+08:00]
+        # TASK: 全身统一架构收敛 / 3-8
+        # FUNCTION: JointModel.clamp_armature_pose
+        # PURPOSE: Require a pose bone for every specification used by projection.
+        # REASON: Report missing model bones before the existing optional pose writes.
         rot_dict_rad: Dict[str, Tuple[float, float, float]] = {}
         for bone_name in self.joints:
             pb = armature_obj.pose.bones.get(bone_name)
-            if pb is not None:
-                rot_dict_rad[bone_name] = (pb.rotation_euler.x, pb.rotation_euler.y, pb.rotation_euler.z)
+            if pb is None:
+                raise RuntimeError(f"Armature pose is missing model bone {bone_name!r}")
+            rot_dict_rad[bone_name] = (pb.rotation_euler.x, pb.rotation_euler.y, pb.rotation_euler.z)
 
         clamp_res = self.clamp_rotations(rot_dict_rad, in_degrees=False)
 
@@ -766,11 +856,23 @@ class JointModel:
         new_model_name: Optional[str] = None,
     ) -> JointModel:
         """Create a new JointModel with specific joint specifications overridden."""
+        # [INTRODUCED 2026-12-02T20:33:50+08:00]
+        # TASK: 全身统一架构收敛 / 3-8
+        # FUNCTION: JointModel.with_overrides
+        # PURPOSE: Check override keys and preserve valid replacements.
+        # REASON: Validate the merged identities through the existing custom construction path.
         new_joints = dict(self.joints)
         new_joints.update(overrides)
-        return JointModel(
+        for bone_name, spec in new_joints.items():
+            if not isinstance(spec, JointLimitSpec):
+                raise ValueError(f"JointModel {self.model_name!r}: {bone_name!r} must map to a JointLimitSpec")
+            if bone_name != spec.bone_name:
+                raise ValueError(
+                    f"JointModel {self.model_name!r}: key {bone_name!r} does not match spec bone {spec.bone_name!r}"
+                )
+        return create_custom_joint_model(
             model_name=new_model_name or f"{self.model_name}_Overridden",
-            joints=new_joints,
+            joint_specs=tuple(new_joints.values()),
             notes=f"Derived from {self.model_name} with overrides on {list(overrides.keys())}",
         )
 
@@ -1171,6 +1273,28 @@ def _build_default_humanoid_rom_joints() -> Dict[str, JointLimitSpec]:
         ),
     ]
 
+    # [INTRODUCED 2026-12-02T20:33:50+08:00]
+    # TASK: 全身统一架构收敛 / 3-8
+    # FUNCTION: _build_default_humanoid_rom_joints
+    # PURPOSE: Check unique joint definitions and standard skeleton coverage.
+    # REASON: Prevent dictionary construction from masking duplicate or missing default specifications.
+    bone_names = set()
+    joint_ids = set()
+    anatomical_bones = BONE_HIERARCHY.keys() - {"root", "pelvis"}
+    for spec in specs:
+        if not isinstance(spec, JointLimitSpec):
+            raise ValueError("DefaultHumanoidROM entries must be JointLimitSpec objects")
+        if spec.bone_name not in anatomical_bones:
+            raise ValueError(f"DefaultHumanoidROM: {spec.bone_name!r} is not an anatomical bone")
+        if spec.bone_name in bone_names:
+            raise ValueError(f"DefaultHumanoidROM: duplicate bone_name {spec.bone_name!r}")
+        if spec.joint_id in joint_ids:
+            raise ValueError(f"DefaultHumanoidROM: duplicate joint_id {spec.joint_id!r}")
+        bone_names.add(spec.bone_name)
+        joint_ids.add(spec.joint_id)
+    missing = anatomical_bones - bone_names
+    if missing:
+        raise ValueError(f"DefaultHumanoidROM: missing anatomical specifications for {', '.join(sorted(missing))}")
     return {spec.bone_name: spec for spec in specs}
 
 
@@ -1194,8 +1318,27 @@ def create_custom_joint_model(
     notes: str = "User custom joint model",
 ) -> JointModel:
     """Construct a custom JointModel from a sequence of JointLimitSpec objects."""
+    # [INTRODUCED 2026-12-02T20:33:50+08:00]
+    # TASK: 全身统一架构收敛 / 3-8
+    # FUNCTION: create_custom_joint_model
+    # PURPOSE: Reject malformed, unknown and duplicate custom joint definitions.
+    # REASON: Preserve explicit anatomical subsets without losing entries during dictionary construction.
+    joints = {}
+    joint_ids = set()
+    for spec in joint_specs:
+        if not isinstance(spec, JointLimitSpec):
+            raise ValueError(f"JointModel {model_name!r}: joint_specs entries must be JointLimitSpec objects")
+        bone_name = spec.bone_name
+        if bone_name in ("root", "pelvis") or bone_name not in BONE_HIERARCHY:
+            raise ValueError(f"JointModel {model_name!r}: {bone_name!r} is not an anatomical bone")
+        if bone_name in joints:
+            raise ValueError(f"JointModel {model_name!r}: duplicate bone_name {bone_name!r}")
+        if spec.joint_id in joint_ids:
+            raise ValueError(f"JointModel {model_name!r}: duplicate joint_id {spec.joint_id!r}")
+        joints[bone_name] = spec
+        joint_ids.add(spec.joint_id)
     return JointModel(
         model_name=model_name,
-        joints={spec.bone_name: spec for spec in joint_specs},
+        joints=joints,
         notes=notes,
     )
