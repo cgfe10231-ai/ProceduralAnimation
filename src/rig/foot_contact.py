@@ -17,7 +17,7 @@ Builds on the Task 4C two-bone leg IK system (`FootIK.L/R`, `KneePole.L/R`):
 """
 
 import math
-from typing import Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -40,6 +40,9 @@ from src.rig.transform_utils import (
     compute_effective_parent_matrix,
     validate_effective_parent_transform,
 )
+
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
 
 FLAT_GROUND_Z: float = 0.0
 # Historical default-rig example: in neutral standing rest pose (Z_root = 0.0, Z_hip = 0.89 m, Z_ankle = 0.07 m),
@@ -88,6 +91,7 @@ def lock_foot_contact(
     # PURPOSE: Accept the current ankle actuator command.
     # REASON: Keep the physical support anchor independent of the actuator.
     ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
+    joint_model: Optional["JointModel"] = None,
 ) -> dict:
     """Record a physical contact anchor and apply the explicit ankle, rotation and Pole commands.
 
@@ -154,13 +158,20 @@ def lock_foot_contact(
         ik_obj[meta_key] = lock_metadata_payload[meta_key]
     ik_obj["is_locked"] = True
 
-    return get_foot_support_state(arm, side)
+    # [INTRODUCED 2026-12-02T20:49:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: lock_foot_contact
+    # PURPOSE: Forward the current model to support feedback after locking.
+    # REASON: Keep support reach on the model selected by the caller.
+    return get_foot_support_state(arm, side, joint_model=joint_model)
 
 
 def unlock_foot_contact(
     armature_obj: Optional[bpy.types.Object],
     side: str,
     reparent_to_root: bool = False,
+    *,
+    joint_model: Optional["JointModel"] = None,
 ) -> dict:
     """Release the support lock on the specified foot ('L' or 'R') and return it to normal IK control.
 
@@ -249,7 +260,12 @@ def unlock_foot_contact(
 
         bpy.context.view_layer.update()
 
-        return get_foot_support_state(arm, side)
+        # [INTRODUCED 2026-12-02T20:49:41+08:00]
+        # TASK: 全身统一架构收敛 / 3-9
+        # FUNCTION: unlock_foot_contact
+        # PURPOSE: Forward the current model to support feedback after unlocking.
+        # REASON: Keep the existing rollback path while preserving anatomy in the query.
+        return get_foot_support_state(arm, side, joint_model=joint_model)
     except Exception as exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
@@ -266,6 +282,7 @@ def evaluate_foot_support(
     # REASON: Keep the physical support anchor independent of the actuator.
     ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
     target_rotation_deg: Optional[Tuple[float, float, float]] = None,
+    joint_model: Optional["JointModel"] = None,
 ) -> dict:
     """Read support or execute its full command while preserving the physical anchor."""
     side = side.upper()
@@ -275,7 +292,12 @@ def evaluate_foot_support(
     # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. evaluate_foot_support
     # Keep telemetry read-only and update controllers only for a complete upstream command.
     arm = _resolve_armature(armature_obj)
-    state = get_foot_support_state(arm, side)
+    # [INTRODUCED 2026-12-02T20:49:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: evaluate_foot_support
+    # PURPOSE: Use the current model in read-only and command feedback queries.
+    # REASON: Keep the same anatomy before and after support updates.
+    state = get_foot_support_state(arm, side, joint_model=joint_model)
     if ankle_target_world_xyz is None and target_rotation_deg is None and pole_world_xyz is None:
         return state
     if not state["is_locked"]:
@@ -306,7 +328,7 @@ def evaluate_foot_support(
         bpy.context.view_layer.update()
         if math.dist(pole_obj.matrix_world.translation, pole) > 1e-5:
             raise ValueError("KneePole world target could not be placed during support")
-        return get_foot_support_state(arm, side)
+        return get_foot_support_state(arm, side, joint_model=joint_model)
     except Exception as exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
@@ -315,7 +337,12 @@ def evaluate_foot_support(
 # FUNCTION: get_foot_support_state
 # PURPOSE: Pure read-only foot support query reading current solved rig/mesh world transforms and computing reachability and drift metrics without initializing objects, mutating poses/controllers/parents/metadata, or refreshing the scene.
 # REASON: TASK 11-B (FIND-R3-04) — separate side-effect-free telemetry queries from active support maintenance in evaluate_foot_support().
-def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) -> dict:
+def get_foot_support_state(
+    armature_obj: Optional[bpy.types.Object],
+    side: str,
+    *,
+    joint_model: Optional["JointModel"] = None,
+) -> dict:
     """Read current solved support state, reachability, and drift metrics for foot ('L' or 'R')
     without modifying objects, bones, constraints, custom properties, or refreshing the scene.
     """
@@ -419,7 +446,17 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
     # FUNCTION: get_foot_support_state
     # PURPOSE: Report reach against the current rest skeleton and knee limits.
     # REASON: Keep the effective support radius as a tracking diagnostic.
-    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+    # [INTRODUCED 2026-12-02T20:49:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: get_foot_support_state
+    # PURPOSE: Use the supplied knee specification in read-only support reach.
+    # REASON: Retain the default model for independent support queries.
+    from src.motion.joint_limits import compute_two_bone_reach_bounds
+
+    if joint_model is None:
+        from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
+        joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     thigh_rest = arm.data.bones[f"thigh.{side}"]
     shin = arm.pose.bones[f"shin.{side}"]
@@ -429,7 +466,7 @@ def get_foot_support_state(armature_obj: Optional[bpy.types.Object], side: str) 
     min_reach, max_reach = compute_two_bone_reach_bounds(
         (world_basis @ (thigh_rest.tail_local - thigh_rest.head_local)).length,
         (world_basis @ (shin_rest.tail_local - shin_rest.head_local)).length,
-        DEFAULT_HUMANOID_ROM_MODEL.get_spec(shin.name),
+        joint_model.get_spec(shin.name),
         native_x_limits,
     )
     strictly_in_reach, is_reachable, reach_status = _classify_reach(hip_to_target_dist, min_reach, max_reach)

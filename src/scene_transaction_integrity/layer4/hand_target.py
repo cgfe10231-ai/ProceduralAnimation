@@ -142,7 +142,12 @@ def set_hand_ik_target(
     with arm_rig_transaction(arm):
         if needs_auto_init:
             # New constraints stay inactive until both explicit controller targets are applied.
-            setup_arm_ik(arm, initial_influence=0.0)
+            # [INTRODUCED 2026-12-02T20:49:41+08:00]
+            # TASK: 全身统一架构收敛 / 3-9
+            # FUNCTION: set_hand_ik_target
+            # PURPOSE: Supply the current anatomical model to native auto-setup.
+            # REASON: Use the same elbow specification for reach and initialization within the existing transaction.
+            setup_arm_ik(arm, initial_influence=0.0, joint_model=joint_model)
 
         ik_obj = bpy.data.objects[arm_ik_target_names[valid_side]]
         pole_obj = bpy.data.objects[arm_pole_target_names[valid_side]]

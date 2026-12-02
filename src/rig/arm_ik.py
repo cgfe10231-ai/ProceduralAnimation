@@ -32,9 +32,12 @@ Task 10-A Contracts:
 - Dependency Graph Freshness: synchronizes view layer before computing effective parent matrices.
 """
 
-from typing import Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
 import bpy
+
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
 
 ARM_IK_TARGET_NAMES: Dict[str, str] = {"L": "HandIK.L", "R": "HandIK.R"}
 ARM_POLE_TARGET_NAMES: Dict[str, str] = {"L": "ElbowPole.L", "R": "ElbowPole.R"}
@@ -72,6 +75,8 @@ _REQUIRED_ARM_IK_BONE_NAMES: Tuple[str, ...] = (
 def setup_arm_ik(
     armature_obj: Optional[bpy.types.Object] = None,
     initial_influence: float = 0.0,
+    *,
+    joint_model: Optional["JointModel"] = None,
 ) -> Dict[str, bpy.types.Object]:
     """Configure native Blender two-bone arm IK chains, elbow pole targets, and hand orientation controls.
 
@@ -85,6 +90,7 @@ def setup_arm_ik(
     Args:
         armature_obj: Optional CharacterArmature object.
         initial_influence: Initial constraint influence in [0.0, 1.0]. Defaults to 0.0 (FK mode).
+        joint_model: Optional anatomical model forwarded to the existing setup wiring.
 
     Returns:
         Dict mapping controller names ('HandIK.L', 'HandIK.R', 'ElbowPole.L', 'ElbowPole.R')
@@ -92,9 +98,15 @@ def setup_arm_ik(
     """
     from src.scene_transaction_integrity import wiring as _sti_wiring
 
+    # [INTRODUCED 2026-12-02T20:49:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: setup_arm_ik
+    # PURPOSE: Forward the caller's anatomical model to wiring.
+    # REASON: Preserve the public facade and layer ownership.
     return _sti_wiring.setup_arm_ik(
         armature_obj,
         initial_influence,
+        joint_model=joint_model,
     )
 
 
@@ -151,6 +163,8 @@ def set_hand_ik_target(
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
     clamp_reach: bool = True,
     influence: float = 1.0,
+    *,
+    joint_model: Optional["JointModel"] = None,
 ) -> dict:
     """Apply a complete world-space hand IK command for the left or right side.
 
@@ -172,6 +186,7 @@ def set_hand_ik_target(
         pole_world_xyz: Required elbow pole target in world coordinates.
         clamp_reach: Legacy Boolean argument validated for compatibility. It has no effect on the command.
         influence: Constraint influence to set on ArmIK and HandRotation in [0.0, 1.0]. Defaults to 1.0.
+        joint_model: Optional anatomical model forwarded to the existing target wiring.
 
     Returns:
         dict containing state information including requested/applied positions, target error,
@@ -179,6 +194,11 @@ def set_hand_ik_target(
     """
     from src.scene_transaction_integrity import wiring as _sti_wiring
 
+    # [INTRODUCED 2026-12-02T20:49:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: set_hand_ik_target
+    # PURPOSE: Forward the caller's anatomical model with the hand target.
+    # REASON: Keep reach and automatic initialization on the same model through wiring.
     return _sti_wiring.set_hand_ik_target(
         armature_obj,
         side,
@@ -187,4 +207,5 @@ def set_hand_ik_target(
         pole_world_xyz,
         clamp_reach,
         influence,
+        joint_model=joint_model,
     )

@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
-from typing import Any, Dict, Generator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Generator, List, Optional, Tuple
 
 import bpy
 from mathutils import Matrix
+
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
 
 from src.rig.arm_ik import (
     ARM_IK_CONSTRAINT_NAMES,
@@ -947,6 +950,8 @@ def _preflight_arm_ik_parent_transforms(
 def setup_arm_ik(
     armature_obj: Optional[bpy.types.Object] = None,
     initial_influence: float = 0.0,
+    *,
+    joint_model: Optional[JointModel] = None,
 ) -> Dict[str, bpy.types.Object]:
     """Wired Layer 4 setup_arm_ik entrypoint."""
     # [INTRODUCED 2026-12-02T16:12:12+08:00]
@@ -954,12 +959,20 @@ def setup_arm_ik(
     # FUNCTION: setup_arm_ik
     # PURPOSE: Supply the default JointModel to the Layer 4 arm setup.
     # REASON: Use the existing dependency wiring boundary for anatomical elbow limits.
-    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+    # [INTRODUCED 2026-12-02T20:49:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: setup_arm_ik
+    # PURPOSE: Resolve the anatomical model for Layer 4 setup.
+    # REASON: Use the supplied reference and retain the default for standalone calls.
+    if joint_model is None:
+        from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
+        joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     return _layer4_setup.setup_arm_ik(
         armature_obj,
         initial_influence,
-        joint_model=DEFAULT_HUMANOID_ROM_MODEL,
+        joint_model=joint_model,
         arm_rig_transaction=_arm_rig_transaction,
         assert_arm_rig_cleanup_gate=_layer1_outermost_admission._assert_arm_rig_cleanup_gate,
         assert_arm_rig_failed_isolation_gate=(
@@ -1085,6 +1098,8 @@ def set_hand_ik_target(
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
     clamp_reach: bool = True,
     influence: float = 1.0,
+    *,
+    joint_model: Optional[JointModel] = None,
 ) -> dict:
     """Forward explicit world-space wrist, orientation, Pole and influence to Layer 4.
 
@@ -1095,7 +1110,17 @@ def set_hand_ik_target(
     # FUNCTION: set_hand_ik_target
     # PURPOSE: Wire the shared radial calculation and default model into Layer 4.
     # REASON: Pass model and function references through the existing dependency boundary.
-    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+    # [INTRODUCED 2026-12-02T20:49:41+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: set_hand_ik_target
+    # PURPOSE: Wire the current anatomical model into Layer 4 target execution.
+    # REASON: Share the model across wrist reach and the existing auto-setup dependency.
+    from src.motion.joint_limits import compute_two_bone_reach_bounds
+
+    if joint_model is None:
+        from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
+        joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     return _layer4_hand_target.set_hand_ik_target(
         armature_obj,
@@ -1123,7 +1148,7 @@ def set_hand_ik_target(
         arm_ik_constraint_names=ARM_IK_CONSTRAINT_NAMES,
         hand_rot_constraint_names=HAND_ROT_CONSTRAINT_NAMES,
         compute_two_bone_reach_bounds=compute_two_bone_reach_bounds,
-        joint_model=DEFAULT_HUMANOID_ROM_MODEL,
+        joint_model=joint_model,
     )
 
 

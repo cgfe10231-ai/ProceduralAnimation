@@ -2017,12 +2017,21 @@ class KinematicBridgeExecutor:
             ))
         ):
             raise ValueError("Articulated coordination requires the same controller and Tracker rig and joint model")
-        self.kinematics_tracker = kinematics_tracker or BodyKinematicsTracker(
-            armature_obj=self.armature_obj,
-            root_obj=self.root_obj,
-            mass_distribution=self.controller.mass_distribution,
-            joint_model=self.controller.joint_model,
-        )
+        # [INTRODUCED 2026-12-02T20:48:47+08:00]
+        # TASK: 全身统一架构收敛 / 3-9
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Bind the accepted tracker to the controller's joint model reference.
+        # REASON: Preserve tracker history and share the exact model object after the existing checks.
+        if kinematics_tracker is None:
+            self.kinematics_tracker = BodyKinematicsTracker(
+                armature_obj=self.armature_obj,
+                root_obj=self.root_obj,
+                mass_distribution=self.controller.mass_distribution,
+                joint_model=self.controller.joint_model,
+            )
+        else:
+            kinematics_tracker.joint_model = self.controller.joint_model
+            self.kinematics_tracker = kinematics_tracker
         self.inertia_model = inertia_model or DEFAULT_15_SEGMENT_INERTIA_MODEL
         self.environment = environment or EnvironmentQuery()
         self.surfaces = surfaces
@@ -2261,7 +2270,12 @@ class KinematicBridgeExecutor:
             if previous is not None:
                 if is_foot:
                     requested = target.contact_anchor_world_xyz
-                    lock = get_foot_support_state(arm, limb[-1])
+                    # [INTRODUCED 2026-12-02T20:48:47+08:00]
+                    # TASK: 全身统一架构收敛 / 3-9
+                    # FUNCTION: KinematicBridgeExecutor.execute_frame
+                    # PURPOSE: Use the controller's model for persistent support queries.
+                    # REASON: Keep pre-execution anchor confirmation and reach feedback on the same anatomy.
+                    lock = get_foot_support_state(arm, limb[-1], joint_model=self.controller.joint_model)
                     if ((requested is not None and not math.dist(requested, previous.world_position) <= 1e-5)
                             or not lock["is_locked"] or lock["contact_world"] is None
                             or not math.dist(lock["contact_world"], previous.world_position) <= 1e-5):
@@ -2800,7 +2814,12 @@ class KinematicBridgeExecutor:
                 actual_world = evaluated_arm.matrix_world @ bone.matrix
                 actual_positions[limb] = tuple(actual_world @ Vector(target["local_anchor"]))
             if limb.startswith("foot") and command.is_locked:
-                lock = get_foot_support_state(arm, limb[-1])
+                # [INTRODUCED 2026-12-02T20:48:47+08:00]
+                # TASK: 全身统一架构收敛 / 3-9
+                # FUNCTION: KinematicBridgeExecutor.execute_frame
+                # PURPOSE: Use the controller's model for executed support queries.
+                # REASON: Match post-execution support feedback to the model used to coordinate the frame.
+                lock = get_foot_support_state(arm, limb[-1], joint_model=self.controller.joint_model)
                 if (not lock["is_locked"] or lock["contact_world"] is None
                         or not math.dist(lock["contact_world"], target["target_world"]) <= 1e-5):
                     raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} executed location differs from its resolved anchor")

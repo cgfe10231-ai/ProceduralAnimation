@@ -341,7 +341,7 @@ class WholeBodyController:
             root_obj = self.armature_obj.parent or bpy.data.objects.get("CharacterRoot")
         self.root_obj = root_obj
 
-        self.joint_model = joint_model or DEFAULT_HUMANOID_ROM_MODEL
+        self.joint_model = DEFAULT_HUMANOID_ROM_MODEL if joint_model is None else joint_model
         self.mass_distribution = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
 
         # The WBC constructor must not mutate Leg IK before discovering an
@@ -349,8 +349,13 @@ class WholeBodyController:
         self._require_arm_ik_frame_admission()
 
         # Ensure IK constraints exist on the rig
-        setup_leg_ik(self.armature_obj)
-        setup_arm_ik(self.armature_obj, initial_influence=0.0)
+        # [INTRODUCED 2026-12-02T20:48:47+08:00]
+        # TASK: 全身统一架构收敛 / 3-9
+        # FUNCTION: WholeBodyController.__init__
+        # PURPOSE: Initialize both native IK chains with the controller's joint model.
+        # REASON: Use the same anatomical specifications for setup and frame execution.
+        setup_leg_ik(self.armature_obj, joint_model=self.joint_model)
+        setup_arm_ik(self.armature_obj, initial_influence=0.0, joint_model=self.joint_model)
 
     def _require_arm_ik_frame_admission(self) -> None:
         """Fail closed before any WBC-controlled Blender scene mutation.
@@ -848,10 +853,16 @@ class WholeBodyController:
                         established_anchor = tuple(ik_obj.get("contact_world_xyz", ()))
                         if len(established_anchor) != 3 or not math.dist(anchor, established_anchor) <= 1e-5:
                             raise ValueError(f"ARTICULATED_LOCK_CONFLICT: foot_{side} command anchor differs from established lock")
+                        # [INTRODUCED 2026-12-02T20:48:47+08:00]
+                        # TASK: 全身统一架构收敛 / 3-9
+                        # FUNCTION: WholeBodyController._execute_frame_dispatch
+                        # PURPOSE: Pass the controller's model through support and IK commands.
+                        # REASON: Keep reach feedback and target execution on the authority used by ROM validation.
                         evaluate_foot_support(
                             arm, side, ankle_target_world_xyz=foot_tgt.target_world_xyz,
                             target_rotation_deg=foot_tgt.target_rotation_deg,
                             pole_world_xyz=foot_tgt.pole_hint_world_xyz,
+                            joint_model=self.joint_model,
                         )
                     else:
                         lock_foot_contact(
@@ -859,10 +870,11 @@ class WholeBodyController:
                             ankle_target_world_xyz=foot_tgt.target_world_xyz,
                             target_rotation_deg=foot_tgt.target_rotation_deg,
                             pole_world_xyz=foot_tgt.pole_hint_world_xyz,
+                            joint_model=self.joint_model,
                         )
                 else:
                     if was_locked:
-                        unlock_foot_contact(arm, side, reparent_to_root=False)
+                        unlock_foot_contact(arm, side, reparent_to_root=False, joint_model=self.joint_model)
                     set_foot_ik_target(
                         arm,
                         side,
@@ -871,6 +883,7 @@ class WholeBodyController:
                         clamp_reach=foot_tgt.clamp_reach,
                         clamp_ground=foot_tgt.clamp_ground,
                         pole_world_xyz=foot_tgt.pole_hint_world_xyz,
+                        joint_model=self.joint_model,
                     )
 
         # ---------------------------------------------------------------------
@@ -884,6 +897,11 @@ class WholeBodyController:
                         pose_bone = arm.pose.bones[bone]
                         pose_bone.rotation_mode = "XYZ"
                         pose_bone.rotation_euler = Euler(tuple(math.radians(value) for value in arm_seeds[bone]), "XYZ")
+                # [INTRODUCED 2026-12-02T20:48:47+08:00]
+                # TASK: 全身统一架构收敛 / 3-9
+                # FUNCTION: WholeBodyController._execute_frame_dispatch
+                # PURPOSE: Pass the controller's model with each hand target.
+                # REASON: Keep wrist reach feedback and native initialization on the same model.
                 set_hand_ik_target(
                     arm,
                     side,
@@ -892,6 +910,7 @@ class WholeBodyController:
                     pole_world_xyz=hand_tgt.pole_hint_world_xyz,
                     clamp_reach=hand_tgt.clamp_reach,
                     influence=hand_tgt.weight,
+                    joint_model=self.joint_model,
                 )
             else:
                 set_arm_ik_influence(arm, side, influence=0.0)

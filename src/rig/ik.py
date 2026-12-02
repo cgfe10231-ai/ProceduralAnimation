@@ -17,7 +17,7 @@ Builds on the existing 19-bone CharacterArmature and 13 rigidly-bound body parts
 import copy
 import math
 from numbers import Real
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -29,6 +29,9 @@ from src.rig.transform_utils import (
     world_to_local_position,
     world_to_local_rotation,
 )
+
+if TYPE_CHECKING:
+    from src.motion.joint_limits import JointModel
 
 IK_TARGET_NAMES: Dict[str, str] = {"L": "FootIK.L", "R": "FootIK.R"}
 POLE_TARGET_NAMES: Dict[str, str] = {"L": "KneePole.L", "R": "KneePole.R"}
@@ -111,14 +114,26 @@ def _get_or_create_empty(
     return obj
 
 
-def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, bpy.types.Object]:
+def setup_leg_ik(
+    armature_obj: Optional[bpy.types.Object] = None,
+    *,
+    joint_model: Optional["JointModel"] = None,
+) -> Dict[str, bpy.types.Object]:
     """Configure native Blender two-bone IK chains, knee pole targets, and foot orientation controls."""
     # [INTRODUCED 2026-12-02T16:12:12+08:00]
     # TASK: 全身统一架构收敛 / 3-2
     # FUNCTION: setup_leg_ik
     # PURPOSE: Load the default JointModel at leg setup time.
     # REASON: Read the anatomical knee bounds without introducing a module-level import cycle.
-    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+    # [INTRODUCED 2026-12-02T20:49:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: setup_leg_ik
+    # PURPOSE: Resolve the native knee limits from the supplied joint model.
+    # REASON: Retain lazy default resolution for independent setup calls.
+    if joint_model is None:
+        from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
+        joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     arm = _resolve_armature(armature_obj)
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
@@ -193,7 +208,7 @@ def setup_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> Dict[str, b
         # FUNCTION: setup_leg_ik
         # PURPOSE: Configure native X limits from the corresponding knee specification.
         # REASON: Retire independent knee angle constants.
-        shin_spec = DEFAULT_HUMANOID_ROM_MODEL.get_spec(p_shin.name)
+        shin_spec = joint_model.get_spec(p_shin.name)
         p_shin.ik_min_x = shin_spec.min_rad[0]
         p_shin.ik_max_x = shin_spec.max_rad[0]
 
@@ -674,6 +689,7 @@ def set_foot_ik_target(
     ground_z: Optional[float] = None,
     *,
     pole_world_xyz: Optional[Tuple[float, float, float]] = None,
+    joint_model: Optional["JointModel"] = None,
 ) -> dict:
     """Execute an explicit world-space ankle, controller rotation and knee Pole.
 
@@ -752,7 +768,17 @@ def set_foot_ik_target(
     # FUNCTION: set_foot_ik_target
     # PURPOSE: Derive ankle reach in world metres from the rest thigh and shin.
     # REASON: Use the default anatomy and the live native knee interval while keeping the command unchanged.
-    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, compute_two_bone_reach_bounds
+    # [INTRODUCED 2026-12-02T20:49:12+08:00]
+    # TASK: 全身统一架构收敛 / 3-9
+    # FUNCTION: set_foot_ik_target
+    # PURPOSE: Use the supplied knee specification for ankle reach bounds.
+    # REASON: Keep reach diagnostics consistent with the anatomical model used by native setup.
+    from src.motion.joint_limits import compute_two_bone_reach_bounds
+
+    if joint_model is None:
+        from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL
+
+        joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     shin = arm.pose.bones[f"shin.{side}"]
     thigh_rest = p_thigh.bone
@@ -762,7 +788,7 @@ def set_foot_ik_target(
     min_reach, max_reach = compute_two_bone_reach_bounds(
         (world_basis @ (thigh_rest.tail_local - thigh_rest.head_local)).length,
         (world_basis @ (shin_rest.tail_local - shin_rest.head_local)).length,
-        DEFAULT_HUMANOID_ROM_MODEL.get_spec(shin.name),
+        joint_model.get_spec(shin.name),
         native_x_limits,
     )
     constraints_satisfied = (
