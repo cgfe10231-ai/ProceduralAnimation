@@ -76,12 +76,12 @@
 > Bridge 关键帧持久化使用当前骨架的实际控制器绑定，骨骼及上下肢控制器按实际旋转模式选择动画通道。保留 Root 旋转编码合同、实际约束影响权重、Action Slot、Channelbag、既有 CONSTANT 插值及关键帧返回值核验。
 > 4-5 不修改人体运动数学、原生 IK 资源创建机制、动作衔接、显式重置、帧调度及既有逻辑帧提交边界。下肢异常资源排他所有权不由本轮新增机制处理，关键帧完整事务回滚归第六项。
 > 4-5 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。第四项五个节点全部完成源码实施及独立静态审查，整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED。异常下肢资源排他所有权仍受既有原生资源机制限制，关键帧完整事务回滚归第六项，最终动画播放一致性尚待统一运行验收。
-> 第五项（统一骨骼变换模型及微分运动学）已完成主要生产数学调用链范围审计，负责人批准划分为六个子节点，整体状态为 IN PROGRESS。
+> 第五项（统一骨骼变换模型及微分运动学）六个子节点全部完成源码实施及独立静态审查，整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED。统一测试及运行验收尚未执行。
 > 第五项以现有 BONE_HIERARCHY、骨骼静止矩阵、JointModel、BodyPoseSnapshot、全身协调器、几何雅可比及 BodyKinematicsTracker 为基础，统一固定几何、合法构型坐标、有限变换、执行映射及微分运动学。
 > 第五项按数学上下游关系依次实施：5-1 静止骨架几何与构型底座统一；5-2 有限旋转编码与解码统一；5-3 有限构型映射与原生执行映射统一；5-4 几何雅可比与求解变量映射统一；5-5 广义速度与微分运动学统一；5-6 候选、实际反馈及下游数学接口收尾。
 > 第五项保留第三项已确定的人体解剖参数及第四项已确定的执行器生命周期，不新增求解器、控制器或备用生产路径。固定几何及运动学定义不得由下游动力学、动画或局部执行器反向决定。
 > 第五项范围审计已覆盖主要生产数学调用链，尚未穷尽当前分支全部外部调用者及历史测试合同。原生执行映射的实际数值等价性尚待统一运行验收。
-> 5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 07409451df07985642c1c0165b76d5bdfcbb650e。5-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 1dcd1a4f21bb08ba7d4fe83713635dc8e8f9d849。5-6 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。
+> 5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 07409451df07985642c1c0165b76d5bdfcbb650e。5-5 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 1dcd1a4f21bb08ba7d4fe83713635dc8e8f9d849。5-6 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 5eaf0d67611ee8a89abbbb2160d16692bf0ffaf7。
 > 5-1 在现有 BodyPoseSnapshot 中增加 bone_rest_lengths 与 root_to_armature_matrix 两个可选几何字段。生产 joint-space 快照使用既有 Bone 静止长度及普通对象父级装配关系，不新增几何类型或管理器。
 > 有限候选使用固定 Root 与 Armature 装配关系及内部 root 静止矩阵，删除非骨盆局部平移的历史继承。骨盆保留现有平移自由度，其他骨骼保留固定静止偏移及现有旋转参数化。
 > 分段局部质心、有限两骨初始化、实际惯性及候选惯性统一消费静止骨长，复用既有局部质心及惯性公式。保留独立非 joint-space 历史快照的既有名义长度兼容语义。
@@ -115,8 +115,14 @@
 > 快照惯性计算取消缺失分段跳过、缺失旋转单位四元数替代及缺失速度零动量补偿，保留无速度输入时的几何初始化语义及非 joint-space 历史快照的名义骨长合同。
 > Bridge 参考历史直接消费真实 measurement_interval_sec 确定既有线性外推的时间参数，首帧初始化条件继续使用其状态时间。保留现有参考历史结构、端点估计、Tracker 提交及实际反馈。
 > 5-6 不修改固定骨架几何、有限构型、原生执行映射、雅可比、差分公式、动作、接触、动画或动力学公式。端点构型与区间速度组合所得的角动量仍属于既有估计，完整动力学数学归第七项。
-> 5-6 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。第五项六个节点均已实施，整体仍保持 IN PROGRESS，等待 5-6 独立审查及整体接受。
-> 第六至第七项保持待审计，状态为 NOT IMPLEMENTED。
+> 5-6 已通过独立静态审查并按连续推进规则接受，未执行测试、Blender 或数学实验。第五项六个节点全部完成源码实施及独立静态审查，整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED。历史接口兼容性、实际数值一致性及运行表现仍待统一验收。完整逻辑帧事务提交归第六项，端点构型与区间速度组合所得的角动量近似及完整人体动力学归第七项。
+> 第六项（完整逻辑帧状态提交边界）已完成主要生产调用链及现有事务依赖范围审计，按六个子节点登记实施范围，整体状态为 IN PROGRESS。
+> 第六项复用既有 Scene Transaction Integrity 六层体系、WBC 场景补偿、原生下肢局部操作保护、Tracker 预计算与 Bridge 历史发布合同，统一完整逻辑帧的资源身份、入口快照、恢复验证、动画持久化、跨帧发布及最终提交语义。
+> 第六项按实施依赖顺序划分为：6-1 完整逻辑帧资源身份与写入范围收敛；6-2 逻辑帧入口及权威快照统一；6-3 场景恢复顺序及既有失败分类收敛；6-4 动画持久化可逆写入及恢复；6-5 Tracker 与 Bridge 跨帧状态共同发布；6-6 完整逻辑帧唯一提交边界及调用链收尾。
+> 第六项不新增第二套事务体系、事务协调器、失败状态机、恢复管理器或独立准入系统。完整逻辑帧提交前失败与已提交后的不可逆清理失败必须保持不同语义，复用现有 FAILED 隔离及 CLEANUP_PENDING 合同。
+> 第六项范围审计覆盖主要生产帧路径、现有六层事务相关入口及主要资源、动画和状态发布依赖，尚未穷尽全部历史独立调用、外部 Blender 扩展及动态故障注入合同。
+> 6-1 至 6-6 为 AUDITED — NOT IMPLEMENTED。
+> 第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
 > 历史证据与既有验收记录保持不变。历史任务及测试 PASS 不产生当前执行授权。
@@ -178,6 +184,25 @@ MotionPlanner 负责运动序列调度，MotionRuntimeContext 传递当前运行
 固定几何先于有限旋转，有限旋转先于有限构型，有限构型先于雅可比，雅可比先于完整微分运动学。不得通过修改下游数学掩盖上游构型不一致。
 
 具体问题及审计源码位置见 [第五项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第五项统一骨骼变换模型及微分运动学权威问题登记)。
+
+### 第六项完整逻辑帧的上下游与实施范围
+
+完整逻辑帧必须以统一资源身份和入口恢复基线为基础，覆盖场景姿态、控制器、接触元数据、动画持久化、Tracker 和 Bridge 跨帧状态。局部执行成功、局部恢复成功及阻止后续执行均不能替代完整逻辑帧提交或恢复证明。
+
+第六项按以下顺序实施：
+
+1. 6-1 完整逻辑帧资源身份与写入范围收敛。统一实际约束绑定、资源身份与既有写入授权。
+2. 6-2 逻辑帧入口及权威快照统一。确定时间推进与环境采样关系，统一完整逻辑帧恢复基线。
+3. 6-3 场景恢复顺序及既有失败分类收敛。复用现有事务协调、快照恢复、验证及隔离能力。
+4. 6-4 动画持久化可逆写入及恢复。覆盖实际生产动画修改及其完整恢复，不破坏原始动画资源。
+5. 6-5 Tracker 与 Bridge 跨帧状态共同发布。保证实际状态、接触、参考历史及编码合同共同推进或保留。
+6. 6-6 完整逻辑帧唯一提交边界及调用链收尾。将上述可逆操作纳入唯一完整逻辑提交语义，区分提交前失败与提交后不可逆清理挂起。
+
+Layer 1 保留唯一事务协调与失败裁决；Layer 2 保留唯一事务上下文及状态记录；Layer 3 负责资源身份和授权；Layer 4 保留业务操作；Layer 5 负责快照、恢复及验证；Layer 6 保留提交后的不可逆资源清理；Wiring 负责必要的依赖装配。WBC、Bridge 和 Tracker 保留原有运动执行、生产调度及实际运动学测量职责。
+
+第六项不新增第二套事务或恢复状态机，不将数学求解移入事务层。具体事务覆盖方式及函数边界由各子节点独立审计后审定。
+
+具体问题及审计源码位置见 [第六项权威问题登记](docs/audit/production_interface/OPEN_FINDINGS.md#第六项完整逻辑帧状态提交边界权威问题登记)。
 
 > **核验日期**：2026-11-30
 > **核验源码及证据收归基线**：**Task 12 / PKG-5** 冻结生产源码基线 `eee276b39d204ccd46f4c17f37a09ec483bfcbae`、冻结测试基线 `90f4628a0c4212f4bb0468941cdde362cd68bef2`、最终验收证据提交 `e15d342b805ef45e7d54db2edf1c2804973e81a7`（BUG-01 过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`），经 `task/12` 合并收归 `master`；**Task 7B-1** 专项验收提交 `fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`、**Task 7B-2** 专项验收提交 `a92280bbcb2243f0b43edd10b61bbadb39c72869`（保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线 `added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`（收归 `task/11`）；Task 10-D 历史基线 `824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`（收归 `task/10-d`）；10-B 历史合入 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`（回归基线 `2f248bf4b98776222e37bc3228506a4fb85f7c32`、证据提交 `dcf305738aa9191daeab0f002f97cf4975c12498`）；10-C 历史合入 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`（集成复验基线 `2e65a9463ab88714cfb864b4d63f1547135c29ae`）。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
