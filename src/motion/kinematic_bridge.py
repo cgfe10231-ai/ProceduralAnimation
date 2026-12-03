@@ -632,14 +632,20 @@ def convert_effective_contacts_to_force_constraints(
 # CLASS: DynamicsMotionTarget
 # PURPOSE: Preserve a complete world-space candidate root pose and the admitted dynamics prediction.
 # REASON: Carry all six pose degrees of freedom before existing consumers can accept full orientation.
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# CLASS: DynamicsMotionTarget
+# PURPOSE: Allow root_position_world and root_orientation_quat_world to be None for articulated centroidal predictions.
+# REASON: Centroidal evolution supplies CoM and momentum predictions while the whole-body coordinator resolves actual Root pose.
 @dataclass(frozen=True)
 class DynamicsMotionTarget:
     """WORLD_Z_UP candidate pose and predictions for one admitted dynamics step.
 
-    The root quaternion is an active (w, x, y, z) Body-to-World rotation.
+    The root quaternion is an active (w, x, y, z) Body-to-World rotation when
+    supplied for standalone rigid-body steps, or None when articulated Root
+    configuration is resolved by the whole-body coordinator.
     Position is in m, velocity in m/s, acceleration in m/s², angular momentum
-    in kg·m²/s, angular momentum rate in N·m, and time in s. Predictions
-    represent the equivalent rigid body; the production rig has yet to solve them.
+    in kg·m²/s, angular momentum rate in N·m, and time in s.
     """
 
     source_frame: int
@@ -647,8 +653,8 @@ class DynamicsMotionTarget:
     source_time_sec: float
     target_time_sec: float
     dt: float
-    root_position_world: Tuple[float, float, float]
-    root_orientation_quat_world: Tuple[float, float, float, float]
+    root_position_world: Optional[Tuple[float, float, float]]
+    root_orientation_quat_world: Optional[Tuple[float, float, float, float]]
     predicted_com_position_world: Tuple[float, float, float]
     predicted_com_velocity_world: Tuple[float, float, float]
     predicted_angular_momentum_about_com_world: Tuple[float, float, float]
@@ -665,6 +671,11 @@ class DynamicsMotionTarget:
 # FUNCTION: convert_dynamics_result_to_motion_target
 # PURPOSE: Admit a same-source dynamics step and map its complete SE(3) prediction into a candidate root goal.
 # REASON: Keep the measured local Root-CoM offset and preserve full rotation without resampling or solving.
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: convert_dynamics_result_to_motion_target
+# PURPOSE: Omit Root pose prediction and rigid-body inertia invariance for articulated centroidal predictions while preserving standalone rigid-body conversion.
+# REASON: Bridge transfers admitted centroidal quantities without predicting articulated Root pose from fixed Root-CoM offset or rigid-body orientation.
 def convert_dynamics_result_to_motion_target(
     body_motion: BodyMotionState,
     source_state: ForwardDynamicsState,
@@ -812,9 +823,17 @@ def convert_dynamics_result_to_motion_target(
             or not math.isclose(target_time_sec, predicted_time, rel_tol=0.0, abs_tol=1e-9)
             or not math.isclose(next_state.timestamp, target_time_sec, rel_tol=0.0, abs_tol=1e-9)):
         raise ValueError("Target and next-state times must agree with the explicit step")
+    is_centroidal_prediction = (
+        next_state.configuration_time_sec is not None
+        or source_state.configuration_time_sec is not None
+        or source_state.internal_linear_momentum_world is not None
+        or source_state.internal_angular_momentum_world is not None
+        or source_state.root_to_com_world is not None
+    )
+
     if source_state.mass <= 0.0 or next_state.mass <= 0.0 or next_state.mass != source_state.mass:
         raise ValueError("The dynamics step must preserve positive mass")
-    if next_state.inertia_tensor_body != source_state.inertia_tensor_body:
+    if not is_centroidal_prediction and next_state.inertia_tensor_body != source_state.inertia_tensor_body:
         raise ValueError("The dynamics step must preserve body-fixed inertia")
 
     vectors = {name: tuple(float(component) for component in vector) for name, vector in vectors.items()}
@@ -915,16 +934,20 @@ def convert_dynamics_result_to_motion_target(
                    for a, b in zip(vectors[left], vectors[right])):
             raise ValueError(f"{left} must agree with {right}")
     quaternions = {}
-    for name in ("pose_quaternion", "source_quaternion", "next_quaternion"):
+    quat_names = ("pose_quaternion", "source_quaternion") if is_centroidal_prediction else (
+        "pose_quaternion", "source_quaternion", "next_quaternion",
+    )
+    for name in quat_names:
         quat = vectors[name]
         norm = math.hypot(*quat)
         if abs(norm - 1.0) > 1e-6:
             raise ValueError(f"{name} must have unit length within 1e-6")
         quaternions[name] = tuple(component / norm for component in quat)
     q0 = quaternions["source_quaternion"]
-    q1 = quaternions["next_quaternion"]
     pose_q = quaternions["pose_quaternion"]
-    if min(math.dist(q0, pose_q), math.dist(q0, tuple(-v for v in pose_q))) > 1e-6:
+    if source_state.configuration_time_sec is None and (
+        min(math.dist(q0, pose_q), math.dist(q0, tuple(-v for v in pose_q))) > 1e-6
+    ):
         raise ValueError("Source orientation must represent the pose's Root rotation")
 
     acceleration = vectors["acceleration"]
@@ -943,19 +966,25 @@ def convert_dynamics_result_to_motion_target(
                    for a, b in zip(actual, expected)):
             raise ValueError(f"Inconsistent or non-finite dynamics step: {name}")
 
-    # Keep the measured local Root-to-CoM offset of the current configuration.
-    r0, c0, c1 = vectors["root"], vectors["source_com"], vectors["next_com"]
-    rotation0, rotation1 = quat_to_rot_matrix(q0), quat_to_rot_matrix(q1)
-    world_offset0 = tuple(c - r for c, r in zip(c0, r0))
-    local_offset = mat3_multiply_vec(mat3_transpose(rotation0), world_offset0)
-    world_offset1 = mat3_multiply_vec(rotation1, local_offset)
-    r1 = tuple(c - offset for c, offset in zip(c1, world_offset1))
-    reconstructed_com = tuple(r + offset for r, offset in zip(r1, world_offset1))
-    if not all(math.isfinite(v) for vector in
-               (world_offset0, local_offset, world_offset1, r1, reconstructed_com) for v in vector):
-        raise ValueError("Root-CoM mapping produced a non-finite intermediate or target")
-    if not all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8) for a, b in zip(reconstructed_com, c1)):
-        raise ValueError("Root target and rotated local offset do not reconstruct the predicted CoM")
+    c1 = vectors["next_com"]
+    if is_centroidal_prediction:
+        r1 = None
+        q1 = None
+    else:
+        # Keep the measured local Root-to-CoM offset of the current configuration.
+        q1 = quaternions["next_quaternion"]
+        r0, c0 = vectors["root"], vectors["source_com"]
+        rotation0, rotation1 = quat_to_rot_matrix(q0), quat_to_rot_matrix(q1)
+        world_offset0 = tuple(c - r for c, r in zip(c0, r0))
+        local_offset = mat3_multiply_vec(mat3_transpose(rotation0), world_offset0)
+        world_offset1 = mat3_multiply_vec(rotation1, local_offset)
+        r1 = tuple(c - offset for c, offset in zip(c1, world_offset1))
+        reconstructed_com = tuple(r + offset for r, offset in zip(r1, world_offset1))
+        if not all(math.isfinite(v) for vector in
+                   (world_offset0, local_offset, world_offset1, r1, reconstructed_com) for v in vector):
+            raise ValueError("Root-CoM mapping produced a non-finite intermediate or target")
+        if not all(math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8) for a, b in zip(reconstructed_com, c1)):
+            raise ValueError("Root target and rotated local offset do not reconstruct the predicted CoM")
 
     return DynamicsMotionTarget(
         source_frame=pose.frame,

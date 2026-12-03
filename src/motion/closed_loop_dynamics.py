@@ -190,6 +190,12 @@ class DesiredMotionReference:
     target_angular_momentum_rate_world: Vec3 = (0.0, 0.0, 0.0)
     external_forces_world: Tuple[Vec3, ...] = ()
     external_torques_about_com_world: Tuple[Vec3, ...] = ()
+    # [INTRODUCED 2026-12-04T00:28:51+08:00]
+    # TASK 7-3
+    # FIELD: DesiredMotionReference.target_angular_momentum_about_com_world
+    # PURPOSE: Express target whole-body angular momentum about CoM in WORLD_Z_UP.
+    # REASON: Feed articulated angular momentum feedback without converting through rigid-body equivalent angular velocity.
+    target_angular_momentum_about_com_world: Optional[Vec3] = None
 
     def __post_init__(self):
         # Defensively standardize all vector inputs
@@ -231,6 +237,13 @@ class DesiredMotionReference:
             for i, et in enumerate(self.external_torques_about_com_world)
         ]
         object.__setattr__(self, "external_torques_about_com_world", tuple(et_list))
+
+        if self.target_angular_momentum_about_com_world is not None:
+            h_tgt = _validate_vec3_strict(
+                self.target_angular_momentum_about_com_world,
+                "target_angular_momentum_about_com_world",
+            )
+            object.__setattr__(self, "target_angular_momentum_about_com_world", h_tgt)
 
 
 @dataclass(frozen=True)
@@ -384,6 +397,11 @@ class ClosedLoopFrameTelemetry:
     def solver_torque_residual_norm(self) -> float:
         return self.solver_torque_residual_nm
 
+    # [UPDATED 2026-12-04T00:28:51+08:00]
+    # TASK 7-3
+    # FUNCTION: ClosedLoopFrameTelemetry.to_dict
+    # PURPOSE: Serialize configuration_time_sec and omit unsolved target orientation_quat on centroidal predictions.
+    # REASON: Preserve source configuration time provenance and avoid reporting background source pose as solved target attitude.
     def to_dict(self) -> Dict[str, Any]:
         """Convert telemetry record into a pure JSON-serializable dictionary."""
         return {
@@ -391,17 +409,27 @@ class ClosedLoopFrameTelemetry:
             "timestamp": self.timestamp,
             "state_current": {
                 "timestamp": self.state_current.timestamp,
+                "configuration_time_sec": self.state_current.configuration_time_sec,
                 "com_position": list(self.state_current.com_position_world),
                 "com_velocity": list(self.state_current.com_velocity_world),
                 "angular_momentum": list(self.state_current.angular_momentum_about_com_world),
-                "orientation_quat": list(self.state_current.orientation_quat_world),
+                "orientation_quat": (
+                    None
+                    if self.state_current.configuration_time_sec is not None
+                    else list(self.state_current.orientation_quat_world)
+                ),
             },
             "state_next": {
                 "timestamp": self.state_next.timestamp,
+                "configuration_time_sec": self.state_next.configuration_time_sec,
                 "com_position": list(self.state_next.com_position_world),
                 "com_velocity": list(self.state_next.com_velocity_world),
                 "angular_momentum": list(self.state_next.angular_momentum_about_com_world),
-                "orientation_quat": list(self.state_next.orientation_quat_world),
+                "orientation_quat": (
+                    None
+                    if self.state_next.configuration_time_sec is not None
+                    else list(self.state_next.orientation_quat_world)
+                ),
             },
             "commanded_linear_acceleration": list(self.commanded_linear_acceleration_world),
             "commanded_angular_momentum_rate": list(self.commanded_angular_momentum_rate_world),
@@ -499,6 +527,11 @@ class ClosedLoopSimulationTrajectory:
 # SOURCE: KinematicBridgeExecutor.execute_frame
 # PURPOSE: Build the existing dynamics reference from measured reference history.
 # REASON: Keep reference extrapolation with the dynamics feedback calculations.
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: prepare_dynamics_reference
+# PURPOSE: Supply target CoM position, CoM velocity and centroidal angular momentum from the extrapolated reference history.
+# REASON: Remove rigid-body equivalent angular velocity and Root orientation tracking demand from human dynamics reference.
 def prepare_dynamics_reference(
     reference_history: Sequence[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState]],
     next_reference: Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState],
@@ -543,12 +576,10 @@ def prepare_dynamics_reference(
         reference_momentum += factor * (
             reference_momentum - Vector(older_inertia.angular_momentum_body_com)
         )
-    reference_equivalent_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
     return DesiredMotionReference(
         target_com_position_world=next_reference[0].com_world,
-        target_orientation_quat_world=next_reference[0].root_orientation_quat,
         target_com_velocity_world=tuple(reference_speed),
-        target_angular_velocity_world=tuple(reference_equivalent_omega),
+        target_angular_momentum_about_com_world=tuple(reference_momentum),
     )
 
 
@@ -698,6 +729,11 @@ def prepare_dynamics_feedback(
 # SOURCE: KinematicBridgeExecutor._prepare_frame_result
 # PURPOSE: Compute the existing tracking errors against the planned dynamics target.
 # REASON: Keep actual-versus-predicted error calculation with dynamics feedback.
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: compute_dynamics_feedback_error
+# PURPOSE: Keep Root position and orientation prediction errors as None when dynamics only predicts centroidal motion.
+# REASON: Avoid fabricating zero errors for unpredicted Root poses while keeping CoM and angular momentum errors intact.
 def compute_dynamics_feedback_error(
     pose: BodyPoseSnapshot,
     feedback_state: ForwardDynamicsState,
@@ -712,17 +748,28 @@ def compute_dynamics_feedback_error(
         ("angular_momentum", feedback_state.angular_momentum_about_com_world,
          motion_target.predicted_angular_momentum_about_com_world),
     ):
+        if name == "root_position" and predicted is None:
+            feedback_error[name] = None
+            continue
         error = tuple(a - b for a, b in zip(actual, predicted))
         norm = math.hypot(*error)
         if not math.isfinite(norm):
             raise ValueError(f"Non-finite {name} feedback error at frame {frame}")
         feedback_error[name] = {"vector": error, "norm": norm}
-    dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
-                                          motion_target.root_orientation_quat_world))
-    feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
+    if motion_target.root_orientation_quat_world is None:
+        feedback_error["orientation_rad"] = None
+    else:
+        dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
+                                              motion_target.root_orientation_quat_world))
+        feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
     return feedback_error
 
 
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: compute_commanded_accelerations
+# PURPOSE: Command centroidal angular momentum rate dH_ff + kd_rot * (H_ref - H_curr) for articulated references while preserving rigid-body attitude PD and gyroscopic coupling.
+# REASON: Prevent Root attitude error or rigid-body omega_equiv x H coupling from driving articulated external torque demands.
 def compute_commanded_accelerations(
     state: ForwardDynamicsState,
     reference: DesiredMotionReference,
@@ -735,11 +782,15 @@ def compute_commanded_accelerations(
        a_cmd = a_ff + kp_pos * (p_tgt - p_curr) + kd_pos * (v_tgt - v_curr)
        bounded to ||a_cmd|| <= max_linear_acceleration_cmd.
 
-    2. Attitude & Angular Velocity PD Tracking:
+    2. Attitude & Angular Velocity PD Tracking (standalone rigid body)
+       or Centroidal Angular Momentum Feedback (articulated human):
+       Rigid body:
        e_rot = log(q_tgt * q_curr^-1)  (SO(3) rotation error vector)
        e_omega = omega_tgt - omega_curr
        alpha_fb = kp_rot * e_rot + kd_rot * e_omega
-       dL_cmd = dL_ff + I_world * alpha_fb
+       dL_cmd = dL_ff + I_world * alpha_fb + omega x L
+       Articulated centroidal:
+       dL_cmd = dL_ff + kd_rot * (H_ref - H_curr)
        bounded to ||dL_cmd|| <= max_angular_momentum_rate_cmd.
     """
     gains = config.feedback_gains
@@ -759,31 +810,44 @@ def compute_commanded_accelerations(
 
     # 2. Rotational Tracking Law
     dL_cmd = reference.target_angular_momentum_rate_world
+    is_articulated_state = (
+        state.configuration_time_sec is not None
+        or state.internal_linear_momentum_world is not None
+        or state.internal_angular_momentum_world is not None
+        or state.root_to_com_world is not None
+    )
 
-    alpha_fb: Vec3 = (0.0, 0.0, 0.0)
-    has_rotational_feedback = False
+    if reference.target_angular_momentum_about_com_world is not None:
+        h_err = vec3_sub(
+            reference.target_angular_momentum_about_com_world,
+            state.angular_momentum_about_com_world,
+        )
+        dL_cmd = vec3_add(dL_cmd, vec3_scale(h_err, gains.kd_rot))
+    elif not is_articulated_state:
+        alpha_fb: Vec3 = (0.0, 0.0, 0.0)
+        has_rotational_feedback = False
 
-    if reference.target_orientation_quat_world is not None:
-        rot_err = quat_error_rot_vector(reference.target_orientation_quat_world, state.orientation_quat_world)
-        alpha_fb = vec3_add(alpha_fb, vec3_scale(rot_err, gains.kp_rot))
-        has_rotational_feedback = True
+        if reference.target_orientation_quat_world is not None:
+            rot_err = quat_error_rot_vector(reference.target_orientation_quat_world, state.orientation_quat_world)
+            alpha_fb = vec3_add(alpha_fb, vec3_scale(rot_err, gains.kp_rot))
+            has_rotational_feedback = True
 
-    if reference.target_angular_velocity_world is not None:
-        omega_curr = state.equivalent_angular_velocity_world
-        omega_err = vec3_sub(reference.target_angular_velocity_world, omega_curr)
-        alpha_fb = vec3_add(alpha_fb, vec3_scale(omega_err, gains.kd_rot))
-        has_rotational_feedback = True
+        if reference.target_angular_velocity_world is not None:
+            omega_curr = state.equivalent_angular_velocity_world
+            omega_err = vec3_sub(reference.target_angular_velocity_world, omega_curr)
+            alpha_fb = vec3_add(alpha_fb, vec3_scale(omega_err, gains.kd_rot))
+            has_rotational_feedback = True
 
-    if has_rotational_feedback:
-        # Full rigid body rotational equation in World coordinates:
-        # dL/dt = I_world * alpha + omega x L
-        # alpha_fb is world-space angular acceleration feedback.
-        # Gyroscopic coupling torque is tau_gyro = omega x L.
-        I_world = state.inertia_tensor_world
-        tau_acc = I_world.multiply_vec(alpha_fb)
-        tau_gyro = vec3_cross(state.equivalent_angular_velocity_world, state.angular_momentum_about_com_world)
-        tau_fb = vec3_add(tau_acc, tau_gyro)
-        dL_cmd = vec3_add(dL_cmd, tau_fb)
+        if has_rotational_feedback:
+            # Full rigid body rotational equation in World coordinates:
+            # dL/dt = I_world * alpha + omega x L
+            # alpha_fb is world-space angular acceleration feedback.
+            # Gyroscopic coupling torque is tau_gyro = omega x L.
+            I_world = state.inertia_tensor_world
+            tau_acc = I_world.multiply_vec(alpha_fb)
+            tau_gyro = vec3_cross(state.equivalent_angular_velocity_world, state.angular_momentum_about_com_world)
+            tau_fb = vec3_add(tau_acc, tau_gyro)
+            dL_cmd = vec3_add(dL_cmd, tau_fb)
 
     dL_cmd = vec3_clamp_norm(dL_cmd, gains.max_angular_momentum_rate_cmd)
 

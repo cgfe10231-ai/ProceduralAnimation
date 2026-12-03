@@ -12,6 +12,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 from src.motion.body_inertia import (
     compute_body_centroidal_momentum_matrix,
     compute_whole_body_inertia_from_snapshots,
+    resolve_root_velocity_for_centroidal_momentum,
 )
 from src.motion.body_kinematics import (
     compute_body_geometric_jacobians,
@@ -51,6 +52,11 @@ if TYPE_CHECKING:
 # SOURCE: src/motion/kinematic_bridge.py:973–2071
 # PURPOSE: Solve the existing finite whole-body candidate for reference reconstruction and dispatch.
 # REASON: Place the existing configuration decision in the coordinator while Bridge retains dispatch.
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: coordinate_articulated_planned_pose
+# PURPOSE: Resolve the Root reference increment from interval-averaged centroidal momentum, CoM velocity and planned internal tangent rates when dynamics omits a rigid-body Root pose.
+# REASON: Let the whole-body coordinator decide articulated Root and limb configuration while dynamics supplies centroidal CoM and angular momentum evolution.
 def coordinate_articulated_planned_pose(
     planned: KinematicPlannedPose,
     source_body: Optional[BodyMotionState],
@@ -267,13 +273,26 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose
     # PURPOSE: Use authored spatial inputs for the first solve and dynamic prediction for the interval solve.
     # REASON: Do not construct source velocity or momentum from a geometry sample.
-    predicted_root = motion_target.root_position_world if constrained_interval else planned.root_position
+    centroidal_target = constrained_interval and (
+        motion_target.root_position_world is None or motion_target.root_orientation_quat_world is None
+    )
+    if centroidal_target and (
+        motion_target.root_position_world is not None or motion_target.root_orientation_quat_world is not None
+    ):
+        raise ValueError("ARTICULATED_INFEASIBLE: incomplete DynamicsMotionTarget Root pose")
     spatial_inputs = {
         "source Root": (pose.root_position, 3),
         "planned Root": (planned.root_position, 3),
-        "predicted Root": (predicted_root, 3),
         "pelvis location": (planned.pelvis_location, 3),
     }
+    if not constrained_interval:
+        predicted_root = planned.root_position
+        spatial_inputs["predicted Root"] = (predicted_root, 3)
+    elif not centroidal_target:
+        predicted_root = motion_target.root_position_world
+        spatial_inputs["predicted Root"] = (predicted_root, 3)
+    else:
+        predicted_root = None
     if constrained_interval:
         predicted_com = motion_target.predicted_com_position_world
         predicted_momentum = motion_target.predicted_angular_momentum_about_com_world
@@ -322,17 +341,52 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose
     # PURPOSE: Express the initial Root preference as a finite world rotation vector.
     # REASON: An absolute geometry solve has no physical interval to divide by.
-    q_motion = (Quaternion(validate_root_orientation_quat_world(motion_target.root_orientation_quat_world))
-                if constrained_interval else q_plan)
+    # [UPDATED 2026-12-04T00:28:51+08:00]
+    # TASK 7-3
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Derive the local Root reference increment from centroidal momentum decomposition when motion_target carries no rigid-body Root pose.
+    # REASON: Keep the full finite coordinator as sole authority over final Root and limb configuration.
     source_root = np.asarray(pose.root_position, dtype=float)
     plan_root = np.asarray(planned.root_position, dtype=float)
-    if initializing:
-        from src.motion.body_kinematics import relative_rotation_vector
-
-        root_increment = q_source @ relative_rotation_vector(q_source, q_motion)
+    if centroidal_target:
+        if planned_reference_pose is None:
+            raise ValueError("ARTICULATED_INFEASIBLE: centroidal momentum target requires planned_reference_pose")
+        v_com_average = tuple(
+            (com_next - com_src) / dt
+            for com_next, com_src in zip(predicted_com, pose.com_world)
+        )
+        h_average = tuple(
+            0.5 * (h_src + h_next)
+            for h_src, h_next in zip(
+                source_endpoint_state.angular_momentum_about_com_world,
+                predicted_momentum,
+            )
+        )
+        reference_internal_velocity = compute_differential_velocity(
+            planned_reference_pose, pose, dt,
+        )
+        resolved_root = resolve_root_velocity_for_centroidal_momentum(
+            pose,
+            source_inertia,
+            reference_internal_velocity,
+            v_com_average,
+            h_average,
+            mass_distribution=mass_distribution,
+        )
+        nu_resolved = resolved_root["generalized_velocity"]
+        root_position_increment = np.asarray(nu_resolved[:3], dtype=float) * dt
+        root_increment = np.asarray(nu_resolved[3:6], dtype=float) * dt
+        ref = [*root_position_increment, *root_increment]
     else:
-        root_increment = relative_angular_velocity(q_source, q_motion, dt, frame="world") * dt
-    ref = [*(np.asarray(predicted_root) - source_root), *root_increment]
+        q_motion = (Quaternion(validate_root_orientation_quat_world(motion_target.root_orientation_quat_world))
+                    if constrained_interval else q_plan)
+        if initializing:
+            from src.motion.body_kinematics import relative_rotation_vector
+
+            root_increment = q_source @ relative_rotation_vector(q_source, q_motion)
+        else:
+            root_increment = relative_angular_velocity(q_source, q_motion, dt, frame="world") * dt
+        ref = [*(np.asarray(predicted_root) - source_root), *root_increment]
     basis_columns = list(np.eye(len(columns), 9, dtype=float).T)
     angles = {}
     variable_axes = {}

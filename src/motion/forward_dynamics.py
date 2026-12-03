@@ -455,6 +455,12 @@ class ForwardDynamicsState:
     # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
     # root_to_com_world is the current CoM minus Root position, needed to shift the linear estimate.
     root_to_com_world: Optional[Vec3] = None
+    # [INTRODUCED 2026-12-04T00:28:51+08:00]
+    # TASK 7-3
+    # FIELD: ForwardDynamicsState.configuration_time_sec
+    # PURPOSE: Record the actual configuration timestamp when a centroidal prediction retains source pose and inertia background.
+    # REASON: Prevent unsolved target configurations from masquerading as solved states at timestamp while preserving standalone rigid-body defaults.
+    configuration_time_sec: Optional[float] = None
 
     def __post_init__(self):
         # Validate mass
@@ -464,6 +470,18 @@ class ForwardDynamicsState:
         # Validate timestamp
         if not math.isfinite(self.timestamp) or self.timestamp < 0.0:
             raise ValueError(f"Timestamp must be non-negative and finite, got {self.timestamp}")
+
+        if self.configuration_time_sec is not None:
+            if isinstance(self.configuration_time_sec, bool) or not isinstance(self.configuration_time_sec, (int, float)):
+                raise TypeError(
+                    f"configuration_time_sec must be a finite non-negative float or None, got {type(self.configuration_time_sec).__name__}"
+                )
+            cfg_time = float(self.configuration_time_sec)
+            if not math.isfinite(cfg_time) or cfg_time < 0.0:
+                raise ValueError(
+                    f"configuration_time_sec must be non-negative and finite, got {self.configuration_time_sec}"
+                )
+            object.__setattr__(self, "configuration_time_sec", cfg_time)
 
         # Validate & standardize vectors to immutable tuples
         pos = _validate_vec3(self.com_position_world, "com_position_world")
@@ -667,7 +685,12 @@ class ForwardDynamicsStepResult:
     net_torque_about_com_world: Vec3
     actual_linear_acceleration_world: Vec3
     actual_angular_momentum_rate_world: Vec3
-    actual_angular_velocity_world: Vec3
+    # [UPDATED 2026-12-04T00:28:51+08:00]
+    # TASK 7-3
+    # FIELD: ForwardDynamicsStepResult.actual_angular_velocity_world
+    # PURPOSE: Allow None when centroidal momentum prediction has not resolved a target Root angular velocity.
+    # REASON: Decouple multi-joint human evolution from rigid-body I_world^-1 * H angular velocity prediction.
+    actual_angular_velocity_world: Optional[Vec3]
     target_linear_acceleration_world: Optional[Vec3] = None
     target_angular_momentum_rate_world: Optional[Vec3] = None
     linear_acceleration_tracking_error: Optional[Vec3] = None
@@ -683,13 +706,13 @@ class ForwardDynamicsStepResult:
             "net_torque_about_com_world",
             "actual_linear_acceleration_world",
             "actual_angular_momentum_rate_world",
-            "actual_angular_velocity_world",
         ):
             val = getattr(self, attr)
             if isinstance(val, (list, tuple)) and len(val) == 3:
                 object.__setattr__(self, attr, (float(val[0]), float(val[1]), float(val[2])))
 
         for attr in (
+            "actual_angular_velocity_world",
             "target_linear_acceleration_world",
             "target_angular_momentum_rate_world",
             "linear_acceleration_tracking_error",
@@ -704,6 +727,11 @@ class ForwardDynamicsStepResult:
 # 5. Core Single-Step Integration Algorithm
 # =============================================================================
 
+# [UPDATED 2026-12-04T00:28:51+08:00]
+# TASK 7-3
+# FUNCTION: integrate_forward_dynamics_single_step
+# PURPOSE: Evolve whole-body linear and angular momentum via shared Newton-Euler integration while restricting rigid-body attitude integration to standalone rigid-body states.
+# REASON: Articulated human states with 7-1 momentum decomposition or configuration_time_sec defer Root and limb configuration to the whole-body coordinator.
 def integrate_forward_dynamics_single_step(
     state: ForwardDynamicsState,
     step_input: ForwardDynamicsStepInput,
@@ -728,6 +756,7 @@ def integrate_forward_dynamics_single_step(
     """
     t0 = time.perf_counter()
     cfg = config or ForwardDynamicsConfig()
+    is_articulated_state = False
 
     # -------------------------------------------------------------------------
     # 1. Defensive Input Validation
@@ -738,6 +767,13 @@ def integrate_forward_dynamics_single_step(
         if not isinstance(step_input, ForwardDynamicsStepInput):
             raise TypeError(f"step_input must be ForwardDynamicsStepInput, got {type(step_input)}")
 
+        is_articulated_state = (
+            state.configuration_time_sec is not None
+            or state.internal_linear_momentum_world is not None
+            or state.internal_angular_momentum_world is not None
+            or state.root_to_com_world is not None
+        )
+
         # Verify positive definiteness of body inertia tensor
         if not state.inertia_tensor_body.is_positive_definite(tol=cfg.tolerance_positive_definite):
             return ForwardDynamicsStepResult(
@@ -747,7 +783,7 @@ def integrate_forward_dynamics_single_step(
                 net_torque_about_com_world=(0.0, 0.0, 0.0),
                 actual_linear_acceleration_world=(0.0, 0.0, 0.0),
                 actual_angular_momentum_rate_world=(0.0, 0.0, 0.0),
-                actual_angular_velocity_world=(0.0, 0.0, 0.0),
+                actual_angular_velocity_world=None if is_articulated_state else (0.0, 0.0, 0.0),
                 computation_time_sec=time.perf_counter() - t0,
                 is_physically_valid=False,
                 message=(
@@ -763,7 +799,7 @@ def integrate_forward_dynamics_single_step(
             net_torque_about_com_world=(0.0, 0.0, 0.0),
             actual_linear_acceleration_world=(0.0, 0.0, 0.0),
             actual_angular_momentum_rate_world=(0.0, 0.0, 0.0),
-            actual_angular_velocity_world=(0.0, 0.0, 0.0),
+            actual_angular_velocity_world=None if is_articulated_state else (0.0, 0.0, 0.0),
             computation_time_sec=time.perf_counter() - t0,
             is_physically_valid=False,
             message=f"INVALID_INPUT: {exc}",
@@ -797,7 +833,7 @@ def integrate_forward_dynamics_single_step(
             net_torque_about_com_world=tau_net,
             actual_linear_acceleration_world=(0.0, 0.0, 0.0),
             actual_angular_momentum_rate_world=(0.0, 0.0, 0.0),
-            actual_angular_velocity_world=(0.0, 0.0, 0.0),
+            actual_angular_velocity_world=None if is_articulated_state else (0.0, 0.0, 0.0),
             computation_time_sec=time.perf_counter() - t0,
             is_physically_valid=False,
             message="NUMERICAL_FAILURE: Non-finite net force or net torque encountered",
@@ -856,203 +892,240 @@ def integrate_forward_dynamics_single_step(
     )
     L_dot_actual = tau_net
 
-    # Evaluate current rotation matrix and world inertia tensor
-    q_curr = state.orientation_quat_world
-    R_curr = quat_to_rot_matrix(q_curr)
-    I_body = state.inertia_tensor_body
-    I_world_curr = I_body.rotate(R_curr)
+    if is_articulated_state:
+        if (
+            not vec3_is_finite(p_next)
+            or not vec3_is_finite(v_next)
+            or not vec3_is_finite(L_next)
+            or not quat_is_finite(state.orientation_quat_world)
+        ):
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.NUMERICAL_FAILURE,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=None,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message="NUMERICAL_FAILURE: Non-finite numbers detected in updated centroidal state",
+            )
 
-    # Verify conditioning of world inertia tensor
-    if not I_world_curr.is_positive_definite(tol=cfg.tolerance_positive_definite):
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=(0.0, 0.0, 0.0),
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=(
-                f"SINGULAR_INERTIA: World inertia tensor became singular/non-positive-definite "
-                f"(det={I_world_curr.determinant():.4e})"
-            ),
+        source_config_time = (
+            state.configuration_time_sec
+            if state.configuration_time_sec is not None
+            else state.timestamp
         )
-
-    # Current angular velocity: omega_curr = I_world^-1 * L_curr
-    try:
-        omega_curr = I_world_curr.solve_angular_velocity(L_curr, tol=cfg.tolerance_positive_definite)
-    except Exception as exc:
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=(0.0, 0.0, 0.0),
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=f"SINGULAR_INERTIA: Failed to solve angular velocity: {exc}",
+        state_next = ForwardDynamicsState(
+            timestamp=state.timestamp + dt,
+            mass=state.mass,
+            com_position_world=p_next,
+            com_velocity_world=v_next,
+            angular_momentum_about_com_world=L_next,
+            orientation_quat_world=state.orientation_quat_world,
+            inertia_tensor_body=state.inertia_tensor_body,
+            configuration_time_sec=source_config_time,
         )
-
-    # -------------------------------------------------------------------------
-    # 2-Stage Midpoint Attitude & Rotational Dynamics Integration
-    # -------------------------------------------------------------------------
-    # Step 1: omega_curr is already solved above:
-    # omega_curr = I_world_curr.solve_angular_velocity(L_curr)
-
-    # Step 2: Extrapolate half-step attitude q_half:
-    # theta_half = ||omega_curr|| * (dt / 2)
-    # Delta_q_half = exp(0.5 * omega_curr * (dt / 2))
-    # q_half = normalize(Delta_q_half * q_curr)
-    omega_curr_mag = vec3_length(omega_curr)
-    theta_half = omega_curr_mag * (0.5 * dt)
-
-    if theta_half < 1e-12:
-        q_half = q_curr
+        omega_next: Optional[Vec3] = None
     else:
-        half_theta_half = 0.5 * theta_half
-        s_half = math.sin(half_theta_half) / omega_curr_mag
-        c_half = math.cos(half_theta_half)
-        delta_q_half = (c_half, omega_curr[0] * s_half, omega_curr[1] * s_half, omega_curr[2] * s_half)
-        q_half = quat_normalize(quat_multiply(delta_q_half, q_curr))
+        # Evaluate current rotation matrix and world inertia tensor
+        q_curr = state.orientation_quat_world
+        R_curr = quat_to_rot_matrix(q_curr)
+        I_body = state.inertia_tensor_body
+        I_world_curr = I_body.rotate(R_curr)
 
-    # Step 3: Compute midpoint world inertia tensor:
-    # R_half = quat_to_rot_matrix(q_half)
-    # I_world_half = I_body.rotate(R_half)
-    R_half = quat_to_rot_matrix(q_half)
-    I_world_half = I_body.rotate(R_half)
+        # Verify conditioning of world inertia tensor
+        if not I_world_curr.is_positive_definite(tol=cfg.tolerance_positive_definite):
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=(0.0, 0.0, 0.0),
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=(
+                    f"SINGULAR_INERTIA: World inertia tensor became singular/non-positive-definite "
+                    f"(det={I_world_curr.determinant():.4e})"
+                ),
+            )
 
-    if not I_world_half.is_positive_definite(tol=cfg.tolerance_positive_definite):
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=omega_curr,
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=(
-                f"SINGULAR_INERTIA: Midpoint world inertia tensor became singular/non-positive-definite "
-                f"(det={I_world_half.determinant():.4e})"
-            ),
+        # Current angular velocity: omega_curr = I_world^-1 * L_curr
+        try:
+            omega_curr = I_world_curr.solve_angular_velocity(L_curr, tol=cfg.tolerance_positive_definite)
+        except Exception as exc:
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=(0.0, 0.0, 0.0),
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=f"SINGULAR_INERTIA: Failed to solve angular velocity: {exc}",
+            )
+
+        # -------------------------------------------------------------------------
+        # 2-Stage Midpoint Attitude & Rotational Dynamics Integration
+        # -------------------------------------------------------------------------
+        # Step 1: omega_curr is already solved above:
+        # omega_curr = I_world_curr.solve_angular_velocity(L_curr)
+
+        # Step 2: Extrapolate half-step attitude q_half:
+        # theta_half = ||omega_curr|| * (dt / 2)
+        # Delta_q_half = exp(0.5 * omega_curr * (dt / 2))
+        # q_half = normalize(Delta_q_half * q_curr)
+        omega_curr_mag = vec3_length(omega_curr)
+        theta_half = omega_curr_mag * (0.5 * dt)
+
+        if theta_half < 1e-12:
+            q_half = q_curr
+        else:
+            half_theta_half = 0.5 * theta_half
+            s_half = math.sin(half_theta_half) / omega_curr_mag
+            c_half = math.cos(half_theta_half)
+            delta_q_half = (c_half, omega_curr[0] * s_half, omega_curr[1] * s_half, omega_curr[2] * s_half)
+            q_half = quat_normalize(quat_multiply(delta_q_half, q_curr))
+
+        # Step 3: Compute midpoint world inertia tensor:
+        # R_half = quat_to_rot_matrix(q_half)
+        # I_world_half = I_body.rotate(R_half)
+        R_half = quat_to_rot_matrix(q_half)
+        I_world_half = I_body.rotate(R_half)
+
+        if not I_world_half.is_positive_definite(tol=cfg.tolerance_positive_definite):
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=omega_curr,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=(
+                    f"SINGULAR_INERTIA: Midpoint world inertia tensor became singular/non-positive-definite "
+                    f"(det={I_world_half.determinant():.4e})"
+                ),
+            )
+
+        # Step 4: Midpoint angular momentum:
+        # L_half = L_curr + 0.5 * tau_net * dt
+        L_half: Vec3 = (
+            L_curr[0] + 0.5 * tau_net[0] * dt,
+            L_curr[1] + 0.5 * tau_net[1] * dt,
+            L_curr[2] + 0.5 * tau_net[2] * dt,
         )
 
-    # Step 4: Midpoint angular momentum:
-    # L_half = L_curr + 0.5 * tau_net * dt
-    L_half: Vec3 = (
-        L_curr[0] + 0.5 * tau_net[0] * dt,
-        L_curr[1] + 0.5 * tau_net[1] * dt,
-        L_curr[2] + 0.5 * tau_net[2] * dt,
-    )
+        # Step 5: Solve midpoint angular velocity:
+        # omega_mid = I_world_half^-1 * L_half
+        try:
+            omega_mid = I_world_half.solve_angular_velocity(L_half, tol=cfg.tolerance_positive_definite)
+        except Exception as exc:
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=omega_curr,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=f"SINGULAR_INERTIA: Failed to solve midpoint angular velocity: {exc}",
+            )
 
-    # Step 5: Solve midpoint angular velocity:
-    # omega_mid = I_world_half^-1 * L_half
-    try:
-        omega_mid = I_world_half.solve_angular_velocity(L_half, tol=cfg.tolerance_positive_definite)
-    except Exception as exc:
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=omega_curr,
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=f"SINGULAR_INERTIA: Failed to solve midpoint angular velocity: {exc}",
+        # Step 6: Full-step attitude update using midpoint angular velocity:
+        # theta_full = ||omega_mid|| * dt
+        # Delta_q_full = exp(0.5 * omega_mid * dt)
+        # q_next = normalize(Delta_q_full * q_curr)
+        omega_mid_mag = vec3_length(omega_mid)
+        theta_full = omega_mid_mag * dt
+
+        if theta_full < 1e-12:
+            q_next = q_curr
+        else:
+            half_theta_full = 0.5 * theta_full
+            s_mid = math.sin(half_theta_full) / omega_mid_mag
+            c_mid = math.cos(half_theta_full)
+            delta_q_full = (c_mid, omega_mid[0] * s_mid, omega_mid[1] * s_mid, omega_mid[2] * s_mid)
+            q_next = quat_normalize(quat_multiply(delta_q_full, q_curr))
+
+        # Step 7: Update final world inertia and angular velocity at t_{k+1}:
+        R_next = quat_to_rot_matrix(q_next)
+        I_world_next = I_body.rotate(R_next)
+
+        if not I_world_next.is_positive_definite(tol=cfg.tolerance_positive_definite):
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=omega_curr,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=(
+                    f"SINGULAR_INERTIA: Next world inertia tensor became singular/non-positive-definite "
+                    f"(det={I_world_next.determinant():.4e})"
+                ),
+            )
+
+        try:
+            omega_next = I_world_next.solve_angular_velocity(L_next, tol=cfg.tolerance_positive_definite)
+        except Exception as exc:
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.SINGULAR_INERTIA,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=omega_curr,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message=f"SINGULAR_INERTIA: Failed to solve next angular velocity: {exc}",
+            )
+
+        # Check finite numbers on all updated state quantities
+        if (
+            not vec3_is_finite(p_next)
+            or not vec3_is_finite(v_next)
+            or not vec3_is_finite(L_next)
+            or not quat_is_finite(q_next)
+        ):
+            return ForwardDynamicsStepResult(
+                status=ForwardDynamicsStatus.NUMERICAL_FAILURE,
+                state_next=state,
+                net_force_world=F_net,
+                net_torque_about_com_world=tau_net,
+                actual_linear_acceleration_world=a_actual,
+                actual_angular_momentum_rate_world=L_dot_actual,
+                actual_angular_velocity_world=omega_curr,
+                computation_time_sec=time.perf_counter() - t0,
+                is_physically_valid=False,
+                message="NUMERICAL_FAILURE: Non-finite numbers detected in updated kinematic state",
+            )
+
+        # -------------------------------------------------------------------------
+        # 5. Assemble Next State & Diagnostics
+        # -------------------------------------------------------------------------
+        state_next = ForwardDynamicsState(
+            timestamp=state.timestamp + dt,
+            mass=state.mass,
+            com_position_world=p_next,
+            com_velocity_world=v_next,
+            angular_momentum_about_com_world=L_next,
+            orientation_quat_world=q_next,
+            inertia_tensor_body=state.inertia_tensor_body,  # Constant body-fixed inertia
         )
-
-    # Step 6: Full-step attitude update using midpoint angular velocity:
-    # theta_full = ||omega_mid|| * dt
-    # Delta_q_full = exp(0.5 * omega_mid * dt)
-    # q_next = normalize(Delta_q_full * q_curr)
-    omega_mid_mag = vec3_length(omega_mid)
-    theta_full = omega_mid_mag * dt
-
-    if theta_full < 1e-12:
-        q_next = q_curr
-    else:
-        half_theta_full = 0.5 * theta_full
-        s_mid = math.sin(half_theta_full) / omega_mid_mag
-        c_mid = math.cos(half_theta_full)
-        delta_q_full = (c_mid, omega_mid[0] * s_mid, omega_mid[1] * s_mid, omega_mid[2] * s_mid)
-        q_next = quat_normalize(quat_multiply(delta_q_full, q_curr))
-
-    # Step 7: Update final world inertia and angular velocity at t_{k+1}:
-    R_next = quat_to_rot_matrix(q_next)
-    I_world_next = I_body.rotate(R_next)
-
-    if not I_world_next.is_positive_definite(tol=cfg.tolerance_positive_definite):
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=omega_curr,
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=(
-                f"SINGULAR_INERTIA: Next world inertia tensor became singular/non-positive-definite "
-                f"(det={I_world_next.determinant():.4e})"
-            ),
-        )
-
-    try:
-        omega_next = I_world_next.solve_angular_velocity(L_next, tol=cfg.tolerance_positive_definite)
-    except Exception as exc:
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.SINGULAR_INERTIA,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=omega_curr,
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message=f"SINGULAR_INERTIA: Failed to solve next angular velocity: {exc}",
-        )
-
-    # Check finite numbers on all updated state quantities
-    if (
-        not vec3_is_finite(p_next)
-        or not vec3_is_finite(v_next)
-        or not vec3_is_finite(L_next)
-        or not quat_is_finite(q_next)
-    ):
-        return ForwardDynamicsStepResult(
-            status=ForwardDynamicsStatus.NUMERICAL_FAILURE,
-            state_next=state,
-            net_force_world=F_net,
-            net_torque_about_com_world=tau_net,
-            actual_linear_acceleration_world=a_actual,
-            actual_angular_momentum_rate_world=L_dot_actual,
-            actual_angular_velocity_world=omega_curr,
-            computation_time_sec=time.perf_counter() - t0,
-            is_physically_valid=False,
-            message="NUMERICAL_FAILURE: Non-finite numbers detected in updated kinematic state",
-        )
-
-    # -------------------------------------------------------------------------
-    # 5. Assemble Next State & Diagnostics
-    # -------------------------------------------------------------------------
-    state_next = ForwardDynamicsState(
-        timestamp=state.timestamp + dt,
-        mass=state.mass,
-        com_position_world=p_next,
-        com_velocity_world=v_next,
-        angular_momentum_about_com_world=L_next,
-        orientation_quat_world=q_next,
-        inertia_tensor_body=state.inertia_tensor_body,  # Constant body-fixed inertia
-    )
 
     # Diagnostic tracking error against reference targets (if provided)
     err_a = None
