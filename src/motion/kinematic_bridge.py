@@ -60,13 +60,13 @@ from src.motion.contact_model import (
     ContactLifecycle,
     ContactRecord,
     ContactType,
-    DEFAULT_LIMB_LOCAL_ANCHORS,
     EnvironmentalSurface,
     GeometricConstraintResult,
     LIMB_TO_BONE_NAME,
     MultiContactState,
+    confirm_frame_contacts,
     enrich_motion_state_with_contacts,
-    evaluate_limb_contacts_from_armature,
+    prepare_frame_contacts,
 )
 from src.motion.forward_dynamics import (
     ForwardDynamicsState,
@@ -108,7 +108,6 @@ from src.rig.arm_ik import (
 )
 from src.rig.foot_contact import (
     evaluate_foot_support,
-    get_foot_support_state,
     lock_foot_contact,
     unlock_foot_contact,
 )
@@ -2502,169 +2501,17 @@ class KinematicBridgeExecutor:
                 native_hinge_limits[hinge_name] = (hinge.ik_min_x, hinge.ik_max_x)
         committed_actuator_pose = source[0].pose if source is not None else None
 
-        committed_contacts = self.last_multi_contact.effective_contacts if self.last_multi_contact else {}
-        surfaces = list(self.surfaces) if self.surfaces else []
-        dynamics_enabled = self.dynamics_config is not None
-        use_environment_friction = dynamics_enabled and self.enable_environment_friction
-        whitebox_friction = dynamics_enabled and not use_environment_friction
-        if whitebox_friction:
-            surfaces = [replace(surface, friction_static=0.0, friction_dynamic=0.0) for surface in surfaces]
-        active_limb_targets = {}
-        support_targets = {}
-        for limb, target in (("foot_L", planned.foot_L), ("foot_R", planned.foot_R),
-                             ("hand_L", planned.hand_L), ("hand_R", planned.hand_R)):
-            is_foot = limb.startswith("foot")
-            local_anchor = DEFAULT_LIMB_LOCAL_ANCHORS[limb]
-            if target is None or not (target.is_locked or (not is_foot and target.contact_intent)):
-                active_limb_targets[limb] = {
-                    "surface_id": target.surface_id if target is not None and is_foot and target.contact_intent else "free",
-                    "target_world": target.world_xyz if target is not None else None,
-                    "normal_world": target.normal_world if target is not None else (0.0, 0.0, 1.0),
-                    "contact_type": ContactType.FREE,
-                    "lifecycle": ContactLifecycle.RELEASED,
-                    "local_anchor": local_anchor,
-                }
-                continue
-
-            # [INTRODUCED 2026-12-02T15:04:40+08:00]
-            # TASK: 全身统一架构收敛 / 第二项收尾
-            # FUNCTION: KinematicBridgeExecutor.execute_frame
-            # PURPOSE: Resolve new and persistent contacts with the same current environment query.
-            # REASON: Persistent support must still match the committed surface and fixed world anchor.
-            if not is_foot and target.world_xyz is None:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} contact requires a position target")
-            previous = committed_contacts.get(limb)
-            if previous is not None:
-                if is_foot:
-                    requested = target.contact_anchor_world_xyz
-                    # [INTRODUCED 2026-12-02T20:48:47+08:00]
-                    # TASK: 全身统一架构收敛 / 3-9
-                    # FUNCTION: KinematicBridgeExecutor.execute_frame
-                    # PURPOSE: Use the controller's model for persistent support queries.
-                    # REASON: Keep pre-execution anchor confirmation and reach feedback on the same anatomy.
-                    lock = get_foot_support_state(
-                        arm, limb[-1], joint_model=self.controller.joint_model, frame_resources=frame_resources,
-                    )
-                    if ((requested is not None and not math.dist(requested, previous.world_position) <= 1e-5)
-                            or not lock["is_locked"] or lock["contact_world"] is None
-                            or not math.dist(lock["contact_world"], previous.world_position) <= 1e-5):
-                        raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} has no matching physical lock")
-                elif target.surface_id is not None and target.surface_id != previous.surface_id:
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} established surface changed")
-                point = previous.world_position
-                local_anchor = previous.body_local_anchor
-            elif is_foot:
-                point = target.contact_anchor_world_xyz
-                if point is None:
-                    point = target.contact_anchor_reference_world_xyz or target.world_xyz
-            else:
-                if target.position_space != "WORLD" or target.rotation_deg is None:
-                    raise ValueError(f"{limb} contact requires a world target and a palm reference rotation")
-                rotation = Euler(tuple(math.radians(a) for a in target.rotation_deg), "XYZ").to_quaternion()
-                point = tuple(Vector(target.world_xyz) + rotation @ Vector(local_anchor))
-
-            if is_foot:
-                query = self.environment.query_ground_support_at(point[0], point[1])
-            else:
-                query = self.environment.query_surface_at_point(point, max_distance=0.015)
-
-            query_label = f"ARTICULATED_LOCK_CONFLICT: {limb}" if previous is not None else limb
-            if query.success:
-                for field in ("contact_point_world", "surface_normal_world"):
-                    vector = getattr(query, field)
-                    if (not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray))
-                            or len(vector) != 3 or any(isinstance(value, bool) or not isinstance(value, Real)
-                                                       or not math.isfinite(value) for value in vector)):
-                        raise ValueError(f"{query_label} environment {field} requires three finite numbers")
-                if abs(math.hypot(*query.surface_normal_world) - 1.0) > 1e-6:
-                    raise ValueError(f"{query_label} environment surface_normal_world must be unit length")
-                distance = query.signed_distance
-                if isinstance(distance, bool) or not isinstance(distance, Real) or not math.isfinite(distance):
-                    raise ValueError(f"{query_label} environment signed_distance must be finite")
-                identity = query.surface_id
-                if not isinstance(identity, str) or not identity.strip() or identity != identity.strip() or identity == "none":
-                    raise ValueError(f"{query_label} environment surface_id must identify a surface")
-                if type(query.allows_regular_support) is not bool:
-                    raise ValueError(f"{query_label} environment allows_regular_support must be a bool")
-
-            resolved = query.success and (
-                query.surface_id != "default_ground" or query.source_type in ("default", "analytical")
-            ) and (
-                query.allows_regular_support if is_foot else (
-                    (target.surface_id is None or target.surface_id == query.surface_id)
-                    and abs(query.signed_distance) <= 0.015 and math.dist(point, query.contact_point_world) <= 0.015
-                )
-            )
-            if previous is not None:
-                if not resolved or query.surface_id != previous.surface_id:
-                    reason = query.error_reason or "committed surface is no longer valid"
-                    raise ValueError(f"{query_label} {reason}")
-                if not math.dist(query.contact_point_world, previous.world_position) <= 1e-5:
-                    raise ValueError(f"{query_label} committed world anchor no longer matches the surface")
-            elif target.is_locked and not resolved:
-                reason = query.error_reason or "no valid environment support"
-                raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} {reason}")
-
-            contact_type = previous.contact_type if previous is not None else target.contact_type
-            if not is_foot and contact_type == ContactType.FREE:
-                contact_type = ContactType.UNILATERAL
-            if not resolved:
-                active_limb_targets[limb] = {
-                    "surface_id": target.surface_id,
-                    "target_world": None,
-                    "normal_world": target.normal_world,
-                    "contact_type": contact_type,
-                    "lifecycle": ContactLifecycle.CANDIDATE,
-                    "local_anchor": local_anchor,
-                }
-                continue
-
-            # [INTRODUCED 2026-12-02T15:04:40+08:00]
-            # TASK: 全身统一架构收敛 / 第二项收尾
-            # FUNCTION: KinematicBridgeExecutor.execute_frame
-            # PURPOSE: Keep the fixed anchor, identity and committed friction after reconfirming the surface.
-            # REASON: Publish fresh surface geometry through the existing frame contact data.
-            if previous is not None:
-                anchor = previous.world_position
-                friction_s = previous.friction_coeff_static
-                friction_d = previous.friction_coeff_dynamic
-            else:
-                anchor = query.contact_point_world
-                friction_s = 0.0 if whitebox_friction else query.friction_coeff
-                if use_environment_friction and (
-                    isinstance(friction_s, bool) or not isinstance(friction_s, Real)
-                    or not math.isfinite(friction_s) or friction_s < 0.0
-                ):
-                    raise ValueError(f"{limb} environment friction_coeff must be finite and non-negative")
-                friction_d = max(0.0, friction_s - 0.10)
-            surface_index = next((i for i, surface in enumerate(surfaces) if surface.surface_id == query.surface_id), None)
-            if surface_index is None:
-                surfaces.append(EnvironmentalSurface(
-                    surface_id=query.surface_id, surface_type=query.surface_type,
-                    center_world=query.contact_point_world, normal_world=query.surface_normal_world,
-                    friction_static=friction_s, friction_dynamic=friction_d,
-                ))
-            elif use_environment_friction:
-                surfaces[surface_index] = replace(
-                    surfaces[surface_index], friction_static=friction_s, friction_dynamic=friction_d,
-                )
-            active_limb_targets[limb] = {
-                "surface_id": query.surface_id,
-                "target_world": anchor,
-                "normal_world": query.surface_normal_world,
-                "contact_type": contact_type,
-                "lifecycle": previous.lifecycle if previous is not None else ContactLifecycle.CANDIDATE,
-                "local_anchor": local_anchor,
-                "allows_regular_support": query.allows_regular_support,
-                "friction_static": friction_s,
-                "friction_dynamic": friction_d,
-            }
-            if previous is not None:
-                active_limb_targets[limb]["contact_id"] = previous.contact_id
-            if is_foot:
-                support_targets[limb] = replace(target, contact_anchor_world_xyz=anchor)
-
-        effective_planned = replace(planned, **support_targets)
+        effective_planned, active_limb_targets, surfaces = prepare_frame_contacts(
+            planned=planned,
+            last_multi_contact=self.last_multi_contact,
+            surfaces=self.surfaces,
+            dynamics_enabled=self.dynamics_config is not None,
+            enable_environment_friction=self.enable_environment_friction,
+            environment=self.environment,
+            armature_obj=arm,
+            joint_model=self.controller.joint_model,
+            frame_resources=frame_resources,
+        )
 
         initial_pose = None
         reference_pose_target = None
@@ -3713,165 +3560,21 @@ class KinematicBridgeExecutor:
         com_res = wbc_res.com_result
         com_world = com_res.com_world
 
-        # [INTRODUCED 2026-12-02T14:46:31+08:00]
-        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Measure the executed soles and palms against the contacts supplied to the solver.
-        # REASON: Validate and promote tentative contacts using evaluated bone transforms without querying new anchors.
-        evaluated_arm = arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        actual_positions: Dict[str, Tuple[float, float, float]] = {}
-        for limb, target in active_limb_targets.items():
-            command = getattr(planned, limb)
-            bone = evaluated_arm.pose.bones.get(LIMB_TO_BONE_NAME[limb])
-            if bone is not None:
-                actual_world = evaluated_arm.matrix_world @ bone.matrix
-                actual_positions[limb] = tuple(actual_world @ Vector(target["local_anchor"]))
-            if limb.startswith("foot") and command.is_locked:
-                # [INTRODUCED 2026-12-02T20:48:47+08:00]
-                # TASK: 全身统一架构收敛 / 3-9
-                # FUNCTION: KinematicBridgeExecutor.execute_frame
-                # PURPOSE: Use the controller's model for executed support queries.
-                # REASON: Match post-execution support feedback to the model used to coordinate the frame.
-                lock = get_foot_support_state(
-                    arm, limb[-1], joint_model=self.controller.joint_model, frame_resources=frame_resources,
-                )
-                if (not lock["is_locked"] or lock["contact_world"] is None
-                        or not math.dist(lock["contact_world"], target["target_world"]) <= 1e-5):
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} executed location differs from its resolved anchor")
-
-        if dynamics_enabled:
-            for target in active_limb_targets.values():
-                target.setdefault("friction_static", 0.0)
-                target.setdefault("friction_dynamic", 0.0)
-
-        multi_contact = evaluate_limb_contacts_from_armature(
+        multi_contact, contact_geom_errors, effective_contacts, contacts_override = confirm_frame_contacts(
             armature_obj=arm,
-            surfaces=surfaces,
+            planned=planned,
+            reference_planned=reference_planned,
+            frame=frame,
+            time_sec=time_sec_f,
+            dynamics_enabled=dynamics_enabled,
             active_limb_targets=active_limb_targets,
+            surfaces=surfaces,
+            joint_model=self.controller.joint_model,
+            frame_resources=frame_resources,
+            last_multi_contact=self.last_multi_contact,
+            end_effectors=wbc_res.end_effectors,
+            unmet=unmet,
         )
-
-        multi_contact.frame = frame
-        multi_contact.time_sec = time_sec_f
-        # [INTRODUCED 2026-12-02T15:04:40+08:00]
-        # TASK: 全身统一架构收敛 / 第二项收尾
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Retain the committed contact identity in the actual record.
-        # REASON: The frame's confirmed geometry still undergoes the existing measured compliance check.
-        for limb, record in multi_contact.contacts.items():
-            contact = active_limb_targets[limb]
-            if "contact_id" in contact:
-                record.contact_id = contact["contact_id"]
-            record.metadata["allows_regular_support"] = contact.get("allows_regular_support", False)
-
-        # Contact Geometric Compliance Checking
-        contact_geom_errors: Dict[str, GeometricConstraintResult] = {}
-        if not all(
-            math.isfinite(component) for position in actual_positions.values() for component in position
-        ):
-            raise ValueError(f"Non-finite contact anchor measurement at frame {frame}")
-        for side in ("L", "R"):
-            limb = f"foot_{side}"
-            record = multi_contact.contacts.get(limb)
-            feedback = wbc_res.end_effectors.get(limb)
-            if record is not None and feedback is not None and feedback.enabled:
-                record.metadata.update(
-                    is_reachable=feedback.is_reachable,
-                    strictly_in_reach=feedback.strictly_in_reach,
-                    hip_to_target_dist=feedback.requested_reach_distance_m,
-                    ankle_target_world_xyz=feedback.requested_world_xyz,
-                    actual_ankle_world_xyz=feedback.actual_world_xyz,
-                    target_rotation_deg=feedback.requested_rotation_deg,
-                    knee_pole_world_xyz=feedback.knee_pole_world_xyz,
-                    ik_error_m=feedback.position_error_m,
-                )
-        geom_compliance = multi_contact.check_all_contacts(actual_positions)
-        # [INTRODUCED 2026-12-02T14:46:31+08:00]
-        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Establish tentative contacts only after the shared contact geometry check.
-        # REASON: Required locks fail precommit if their actual anchor is missing or noncompliant.
-        for limb, geom_res in geom_compliance.items():
-            rec = multi_contact.contacts[limb]
-            intent = getattr(reference_planned, limb)
-            required = intent is not None and intent.is_locked
-            if rec.lifecycle == ContactLifecycle.CANDIDATE and rec.world_position is not None:
-                actual = actual_positions.get(limb)
-                if geom_res.is_valid and actual is not None and (
-                    required or math.dist(actual, rec.world_position) <= 0.015
-                ):
-                    rec.lifecycle = ContactLifecycle.ESTABLISHED
-                    rec.set_compliance_result(geom_res)
-                    active_limb_targets[limb]["lifecycle"] = rec.lifecycle
-                elif required:
-                    raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} required contact failed actual geometry: "
-                                     f"{geom_res.violation_reason}")
-            if rec is not None and rec.is_lifecycle_active and not geom_res.is_valid:
-                contact_geom_errors[limb] = geom_res
-                unmet.append(
-                    UnmetConstraint(
-                        category="CONTACT_GEOMETRY",
-                        target_name=limb,
-                        description=geom_res.violation_reason or f"Geometric contact violation on {limb}",
-                        error_amount=geom_res.total_position_error_m,
-                        details={
-                            "gap_m": geom_res.distance_normal_m,
-                            "slip_m": geom_res.tangential_slip_m,
-                            "penetration_m": geom_res.penetration_depth_m,
-                        },
-                    )
-                )
-
-        if unmet:
-            raise RuntimeError(f"CONTACT_GEOMETRY failed at frame {frame}: {unmet!r}")
-
-        # [INTRODUCED 2026-11-27T21:22:20+08:00]
-        # FUNCTION: KinematicBridgeExecutor.execute_frame.effective_contact_and_com_telemetry
-        # PURPOSE: Derive effective contact booleans from MultiContactState.effective_contacts after ContactModel validation and forward them together with authoritative wbc_res.com_result into BodyKinematicsTracker and BodyInertia without duplicate CoM computation or overwritten contact_states loops.
-        # REASON: TASK 12-C BUG-02, BUG-03 & BUG-04
-        effective_contacts = multi_contact.effective_contacts
-        # [INTRODUCED 2026-11-29T18:16:00+08:00]
-        # TASK: 7D-4 FIX-2 BUG-03
-        # FUNCTION: _prepare_frame_result
-        # PURPOSE: Validate persistent measured contact identity
-        #          before publishing a coordinated frame.
-        # REASON: Candidate anchor consistency alone cannot
-        #         prove actual contact preservation.
-        # [INTRODUCED 2026-12-01T23:43:39+08:00]
-        # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
-        # PURPOSE: Check persistent contact identity only when an earlier contact state exists.
-        # REASON: Initial contact geometry was already measured and validated without any predecessor.
-        if self.last_multi_contact is not None:
-            previous_contacts = self.last_multi_contact.effective_contacts
-
-            for limb, target in active_limb_targets.items():
-                if target["lifecycle"] != ContactLifecycle.ESTABLISHED or limb not in previous_contacts:
-                    continue
-
-                old = previous_contacts[limb]
-                current = effective_contacts.get(limb)
-                if (
-                    current is None
-                    or current.surface_id != old.surface_id
-                    or current.contact_id != old.contact_id
-                    or math.dist(
-                        current.world_position,
-                        old.world_position,
-                    ) > 1e-5
-                    or math.dist(
-                        current.body_local_anchor,
-                        old.body_local_anchor,
-                    ) > 1e-5
-                ):
-                    raise ValueError(
-                        f"ARTICULATED_LOCK_CONFLICT: "
-                        f"{limb} persistent contact changed "
-                        f"before commit"
-                    )
-        contacts_override = {
-            limb_key: (limb_key in effective_contacts)
-            for limb_key in ("foot_L", "foot_R", "hand_L", "hand_R")
-        }
 
         # Telemetry C: Differential Kinematics (non-publishing until final frame commit)
         # [INTRODUCED 2026-12-01T23:44:47+08:00]
