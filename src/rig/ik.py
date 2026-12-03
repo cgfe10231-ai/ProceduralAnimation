@@ -1088,7 +1088,13 @@ def set_foot_ik_target(
 
         if math.dist(pole_obj.matrix_world.translation, pole_world) > 1e-5:
             raise ValueError("KneePole world target could not be placed")
-        state = get_leg_ik_state(arm, side)
+        # [UPDATED 2026-12-03T17:47:29+08:00] TASK: 全身统一架构收敛 / 6-1
+        # set_foot_ik_target passes the selected frame resources to the post-write measurement.
+        state = get_leg_ik_state(
+            arm,
+            side,
+            frame_resources=frame_resources,
+        )
     except Exception as primary_exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, primary_exc)
     state["requested_world"] = requested

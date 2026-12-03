@@ -558,32 +558,47 @@ class WholeBodyController:
     # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
     # _verify_frame_resource_identity checks the recorded references and bindings
     # so later stages reject replacements instead of selecting them.
-    def _verify_frame_resource_identity(self, resources: Dict[str, Any]) -> None:
-        from src.scene_transaction_integrity.layer3 import _controller_is_borrowed_by_other_armature
-
+    # [UPDATED 2026-12-03T17:47:29+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _verify_frame_resource_identity shares the WBC-owned checks between execution
+    # and restore so resources outside WBC recovery do not block compensation.
+    def _verify_frame_resource_identity(
+        self, resources: Dict[str, Any], *, restore_only: bool = False,
+    ) -> None:
         arm, root = resources["arm"], resources["root"]
         if arm != self.armature_obj or root != self.root_obj:
             raise RuntimeError("WBC_FRAME_IDENTITY_UNVERIFIED: frame rig differs from the controller rig")
         self._wbc_verify_live_object(arm, resources["arm_ptr"], "armature")
         self._wbc_verify_live_object(root, resources["root_ptr"], "root")
-        _resolve_rig_root(arm, root)
         pointers = resources["pointers"]
         bones = resources["bones"]
-        constraints = resources["constraints"]
         if {bone.name for bone in arm.pose.bones} != bones.keys():
             raise RuntimeError("WBC_FRAME_IDENTITY_UNVERIFIED: pose bone set changed")
         for name, bone in bones.items():
             current = arm.pose.bones.get(name)
             if current is None or current != bone or int(current.as_pointer()) != pointers["bones"][name]:
                 raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: PoseBone {name}")
-        for (bone_name, name), constraint in constraints.items():
-            current = bones[bone_name].constraints.get(name)
-            if current is None or current != constraint or int(current.as_pointer()) != pointers["constraints"][bone_name, name]:
-                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: constraint {bone_name}/{name}")
         _resolve_leg_controls(arm, frame_resources=resources)
+        if restore_only:
+            return
+
+        from src.scene_transaction_integrity.layer3 import _controller_is_borrowed_by_other_armature
+
+        _resolve_rig_root(arm, root)
+        constraints = resources["constraints"]
         for side in ("L", "R"):
-            ik = constraints[f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]]
-            rotation = constraints[f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]]
+            ik_key = (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side])
+            rotation_key = (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side])
+            for key in (ik_key, rotation_key):
+                bone_name, name = key
+                current = bones[bone_name].constraints.get(name)
+                if (
+                    current is None
+                    or current != constraints[key]
+                    or int(current.as_pointer()) != pointers["constraints"][key]
+                ):
+                    raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: constraint {bone_name}/{name}")
+            ik = constraints[ik_key]
+            rotation = constraints[rotation_key]
             for field, name in (
                 ("target", ARM_IK_TARGET_NAMES[side]), ("pole_target", ARM_POLE_TARGET_NAMES[side]),
             ):
@@ -646,7 +661,10 @@ class WholeBodyController:
         original exception to the Arm transaction's own rollback machinery.
         All resource identity checks precede the first compensating write.
         """
-        self._verify_frame_resource_identity(snap["resources"])
+        self._verify_frame_resource_identity(
+            snap["resources"],
+            restore_only=True,
+        )
         # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
         # _wbc_restore_frame_state checks current leg bindings before writing original resources.
         for label, data in snap["objects"].items():
@@ -1121,8 +1139,11 @@ class WholeBodyController:
         # Evaluate Foot IK tracking
         for side, foot_tgt in leg_targets:
             eff_id = f"foot_{side}"
-            proximal = arm.pose.bones.get(f"thigh.{side}")
-            hinge = arm.pose.bones.get(f"shin.{side}")
+            # [UPDATED 2026-12-03T17:47:29+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _execute_frame_dispatch derives feedback from the original frame bones
+            # so measurement uses the same resources as execution.
+            proximal = bones.get(f"thigh.{side}")
+            hinge = bones.get(f"shin.{side}")
             reach_bounds = None
             if proximal is not None and hinge is not None:
                 proximal_rest = proximal.bone
@@ -1194,8 +1215,8 @@ class WholeBodyController:
         # Evaluate Hand IK tracking
         for side, hand_tgt in arm_targets:
             eff_id = f"hand_{side}"
-            proximal = arm.pose.bones.get(f"upper_arm.{side}")
-            hinge = arm.pose.bones.get(f"forearm.{side}")
+            proximal = bones.get(f"upper_arm.{side}")
+            hinge = bones.get(f"forearm.{side}")
             reach_bounds = None
             if proximal is not None and hinge is not None:
                 proximal_rest = proximal.bone
@@ -1208,7 +1229,7 @@ class WholeBodyController:
                     native_x_limits,
                 )
             if hand_tgt is None or not hand_tgt.enabled or hand_tgt.weight <= 0.0:
-                p_hand = arm.pose.bones.get(f"hand.{side}")
+                p_hand = bones.get(f"hand.{side}")
                 actual_pos = (arm.matrix_world @ p_hand.head).to_tuple() if p_hand else (0.0, 0.0, 0.0)
                 effectors_feedback[eff_id] = EndEffectorFeedback(
                     effector_id=eff_id,
@@ -1287,7 +1308,7 @@ class WholeBodyController:
 
         # Positions for telemetry
         root_pos = root.location.to_tuple() if root is not None else (0.0, 0.0, 0.0)
-        p_pelvis = arm.pose.bones.get("pelvis")
+        p_pelvis = bones.get("pelvis")
         pelvis_pos = (arm.matrix_world @ p_pelvis.head).to_tuple() if p_pelvis is not None else (0.0, 0.0, 0.0)
 
         return WholeBodyControlResult(
