@@ -3464,7 +3464,11 @@ class KinematicBridgeExecutor:
     def _verify_frame_animation_state(
         self, state: Dict[str, Any], *, before_restore: bool = False, published_frame: Optional[int] = None,
     ) -> Dict:
+        from struct import Struct
+
         during_write = before_restore or published_frame is not None
+        native_float = Struct("f")
+        key_time_threshold = native_float.unpack(native_float.pack(0.01))[0]
         if state["record_error"] is not None:
             raise ReferenceError("Incomplete evidence after animation write") from state["record_error"]
         actions = {}
@@ -3546,23 +3550,56 @@ class KinematicBridgeExecutor:
                 original_points = state["curves"][identity][1]["points"] if identity in state["curves"] else ()
                 original_times = [point["co"][0] for point in original_points]
                 original_index = 0
-                added_count = 0
-                for point in observed["points"]:
+                inserted_index = None
+                points = observed["points"]
+                for index, point in enumerate(points):
                     time = point["co"][0]
                     if original_index < len(original_times) and time == original_times[original_index]:
                         original_index += 1
-                    elif time == action_frame:
-                        added_count += 1
+                    elif time == action_frame and inserted_index is None:
+                        inserted_index = index
                     else:
                         raise ReferenceError(f"An unproven key was added to {channel!r}")
-                if original_index != len(original_times) or added_count > 1:
+                if original_index != len(original_times):
                     raise ReferenceError(f"Original and observed key order differ on {channel!r}")
-                # The native overwrite search accepts keys within BEZT_BINARYSEARCH_THRESH.
-                if published_frame is not None and observed["finite"] and any(
-                    abs(point["co"][0] - action_frame) <= 0.01
-                    and (not raw_values or point["co"][1] == entry["attempted"][channel])
-                    and (channel[0] not in state["influences"] or point["interpolation"] == "CONSTANT")
-                    for point in observed["points"]
+                if published_frame is None or not observed["finite"] or not points:
+                    continue
+
+                # With no insertion, the original times are intact. Blender checks both
+                # endpoints before its midpoint search, using BEZT_BINARYSEARCH_THRESH.
+                key_index = inserted_index
+                if key_index is None:
+                    last = len(original_times) - 1
+                    for index in (0, last):
+                        distance = native_float.unpack(native_float.pack(abs(action_frame - original_times[index])))[0]
+                        if distance <= key_time_threshold:
+                            key_index = index
+                            break
+                    if key_index is None and original_times[0] < action_frame < original_times[last]:
+                        start, end = 0, len(original_times)
+                        while start <= end:
+                            index = (start + end) // 2
+                            time = original_times[index]
+                            distance = native_float.unpack(native_float.pack(abs(action_frame - time)))[0]
+                            if distance <= key_time_threshold:
+                                key_index = index
+                                break
+                            if action_frame > time:
+                                start = index + 1
+                            else:
+                                end = index - 1
+                if key_index is None:
+                    continue
+
+                target = points[key_index]
+                expected_value = entry["attempted"][channel]
+                if raw_values and inserted_index is None:
+                    # replace_bezt_keyframe_ypos rounds both the subtraction and the addition.
+                    original_value = original_points[key_index]["co"][1]
+                    delta = native_float.unpack(native_float.pack(expected_value - original_value))[0]
+                    expected_value = native_float.unpack(native_float.pack(original_value + delta))[0]
+                if (not raw_values or target["co"][1] == expected_value) and (
+                    channel[0] not in state["influences"] or target["interpolation"] == "CONSTANT"
                 ):
                     unverified_channels.discard(channel)
             if published_frame is not None and unverified_channels:
@@ -3639,39 +3676,62 @@ class KinematicBridgeExecutor:
     def _apply_constraint_keyframe_interpolation(
         self, arm: bpy.types.Object, frame: int, expected_influence_paths: set,
     ) -> None:
+        from struct import Struct
+
         adt = arm.animation_data
         action = adt.action if adt is not None else None
         if action is None:
             raise RuntimeError(
                 f"Armature {arm.name!r} has no Action after Phase 6 constraint influence keyframing"
             )
-        fcurve_groups = []
+        action_frame = adt.nla_tweak_strip_time_to_scene(frame, invert=True)
+        native_float = Struct("f")
+        key_time_threshold = native_float.unpack(native_float.pack(0.01))[0]
+        fcurves = ()
         slot = getattr(adt, "action_slot", None)
         if hasattr(action, "layers"):
             if slot is None:
                 raise RuntimeError(
                     f"Armature {arm.name!r} Action {action.name!r} has no assigned action_slot"
                 )
-            for layer in action.layers:
-                for strip in layer.strips:
-                    cb = strip.channelbag(slot)
-                    if cb is not None:
-                        fcurve_groups.append(cb.fcurves)
+            if action.layers and action.layers[0].strips:
+                bag = action.layers[0].strips[0].channelbag(slot)
+                if bag is not None:
+                    fcurves = bag.fcurves
         elif hasattr(action, "fcurves"):
-            fcurve_groups.append(action.fcurves)
+            fcurves = action.fcurves
 
         matched_paths = set()
-        for fcurves in fcurve_groups:
-            for fc in fcurves:
-                if fc.data_path not in expected_influence_paths:
-                    continue
-                key_found = False
-                for kp in fc.keyframe_points:
-                    if abs(float(kp.co[0]) - float(frame)) < 1e-4:
-                        kp.interpolation = "CONSTANT"
-                        key_found = True
-                if key_found:
-                    matched_paths.add(fc.data_path)
+        for curve in fcurves:
+            path = curve.data_path
+            points = curve.keyframe_points
+            if path not in expected_influence_paths or path in matched_paths or curve.array_index != 0 or not points:
+                continue
+            # Insertion leaves only the new time within range if no existing key
+            # matched. Overwrite preserves all times, so the native search still applies.
+            key_index = None
+            last = len(points) - 1
+            for index in (0, last):
+                distance = native_float.unpack(native_float.pack(abs(action_frame - points[index].co[0])))[0]
+                if distance <= key_time_threshold:
+                    key_index = index
+                    break
+            if key_index is None and points[0].co[0] < action_frame < points[last].co[0]:
+                start, end = 0, len(points)
+                while start <= end:
+                    index = (start + end) // 2
+                    time = points[index].co[0]
+                    distance = native_float.unpack(native_float.pack(abs(action_frame - time)))[0]
+                    if distance <= key_time_threshold:
+                        key_index = index
+                        break
+                    if action_frame > time:
+                        start = index + 1
+                    else:
+                        end = index - 1
+            if key_index is not None:
+                points[key_index].interpolation = "CONSTANT"
+                matched_paths.add(path)
 
         if matched_paths != expected_influence_paths:
             missing_paths = sorted(expected_influence_paths - matched_paths)
