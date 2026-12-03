@@ -222,6 +222,252 @@
 
 第六项仅负责现有完整逻辑帧的工程一致性，不重新定义人体数学、解剖约束、动作意图、接触物理或动力学算法。不扩大为整个动作序列的全量回滚，不擅自恢复外部环境资产，不重新拆分或合并已经完成的六层事务体系。具体新增或修改的函数、字段及事务接线必须由对应子节点 TASK 单独审定。上述问题登记不改变既有十六项历史 Finding 的编号、关闭状态及证据。
 
+### Bridge 职责边界专项审计（第六项完成后复核，暂不实施）
+
+审计日期：2026-12-03。
+源码基线：
+02718fdaa9ede358fc9f82d197649d6f5f816b65。
+
+依据 ARCHITECTURE.md 第五节及
+ARCHITECTURE_SYNC.md 中既有职责定义，
+Bridge 负责协调调用、接口数据转换、
+接口一致性核验、结果装配及跨帧状态发布，
+不得独立建立人体模型或决定人体运动。
+
+当前 src/motion/kinematic_bridge.py 共3656行。
+代码行数仅作为审计定位依据，
+不构成拆分门禁。
+
+#### 合法职责
+
+保留运动意图中间数据结构、
+上下游接口数据转换、
+跨模块接口一致性核验、
+全身协调器调用、动力学调用、
+WBC执行调度、Tracker采样调用、
+结果装配及自身跨帧状态发布。
+
+保留以下接口转换函数中的合法转换职责：
+
+convert_planned_pose_to_wbc_targets；
+convert_body_motion_to_dynamics_state；
+convert_effective_contacts_to_force_constraints。
+
+接口转换不得演变为独立人体运动决策。
+
+#### 已确认的职责集中问题
+
+1. 全身构型协调实现。
+
+coordinate_articulated_planned_pose，
+当前972–2072行。
+
+涉及有限构型候选重建、ROM约束、
+执行器约束、接触约束、雅可比、
+残差迭代、候选初值及最终构型决策。
+
+该函数是既有唯一全身协调实现，
+不是第二条求解路径。
+
+问题在于其业务实现物理集中于Bridge文件。
+
+后续应按全身协调器与统一人体模型职责
+进行独立审计，不得复制求解器，
+不得直接整体迁入WBC。
+
+2. 时间职责。
+
+execute_frame，当前2278–2326行。
+
+当前承担帧号、时间及dt解析，
+时间间隔选择和连续性核验。
+
+运动规划与统一运行上下文
+负责时间和参考运动区间。
+
+Bridge保留跨接口时间一致性核验，
+不得建立独立时钟，
+不得新增世界时间管理职责。
+
+3. 接触及环境职责。
+
+execute_frame，当前2424–2586行；
+_prepare_frame_result，当前3057–3222行。
+
+涉及四肢接触解析、接触锚点、
+环境表面身份、摩擦参数、
+持续接触复核、接触生命周期晋升
+及实际接触几何有效性判断。
+
+环境模块提供环境事实，
+接触模块负责接触业务，
+Bridge负责传递输入及调用结果。
+
+不得破坏既有接触身份、
+锚点、误差及接触类型合同。
+
+4. 动力学与参考运动职责。
+
+convert_dynamics_result_to_motion_target，
+当前650–971行；
+
+execute_frame，当前2590–2740行。
+
+涉及动力学结果转换、
+Root与CoM几何关系、
+参考运动历史外推、
+参考速度、动量及角速度计算。
+
+纯数据转换与接口一致性校验
+属于Bridge合法职责。
+
+参考轨迹预测、物理估计及人体几何推导
+应归对应的运动规划、人体模型、
+全身协调及动力学职责。
+
+调用step_closed_loop_dynamics本身
+属于合法调度，不属于独立动力学求解。
+
+后续不得擅自改变原有公式。
+
+5. 实际反馈与物理估计职责。
+
+_prepare_frame_result，
+当前3223–3258行及3290–3565行。
+
+涉及运动学采样、惯性计算、
+实际位移及区间动量误差、
+端点速度与动量估计、
+候选构型与实际构型一致性、
+原生执行器影响权重、
+Pole及骨骼旋转和关节位置验证。
+
+Bridge保留必要调用、接口核验及结果装配。
+
+数学估计归现有运动学及动力学模块。
+实际执行反馈归WBC对应职责。
+候选构型证据归全身协调器。
+
+禁止将整个反馈函数直接迁入
+Tracker或WBC形成新的职责膨胀。
+
+6. 动画持久化职责。
+
+_resolve_frame_animation_targets；
+_write_frame_keyframes；
+_apply_constraint_keyframe_interpolation。
+
+当前2852–2997行。
+
+涉及动画资源身份、
+Root、PoseBone、上下肢控制器、
+约束影响权重、Action Slot、
+Channelbag、FCurve及插值写入。
+
+动画持久化业务不等于Bridge调用调度职责。
+
+保留4-5及6-1已形成的唯一有效写入路径。
+第六项期间不提前开展物理拆分。
+
+6-4仅处理既有动画业务的可逆性与恢复，
+不得将整体场景恢复及全身事务管理
+扩张为Bridge业务。
+
+#### 现有职责及复用依据
+
+framework.py：
+MotionPlanner、MotionRuntimeContext。
+
+contact_model.py：
+ContactRecord、MultiContactState、
+evaluate_limb_contacts_from_armature。
+
+body_kinematics.py：
+sample_body_pose_snapshot、
+compute_differential_velocity、
+BodyKinematicsTracker。
+
+body_inertia.py：
+compute_whole_body_inertia_from_snapshots、
+compute_body_centroidal_momentum_matrix。
+
+closed_loop_dynamics.py：
+step_closed_loop_dynamics。
+
+forward_dynamics.py：
+integrate_forward_dynamics_single_step。
+
+whole_body_controller.py：
+execute_frame、_execute_frame_dispatch。
+
+上述模块为现有职责及候选复用依据，
+不构成直接搬运代码的实施授权。
+
+#### 第六项统一时间与快照语义
+
+世界、人体、环境及四肢
+共享同一连续时间轴。
+
+运动规划依据当前实际人体状态、
+环境感知与有效接触生成后续运动意图。
+
+接触求解、动力学及全身协调
+共同决定运动区间内的状态演化。
+
+不同肢体允许不同运动轨迹、
+接触状态及运动阶段，
+但不得独立推进世界时间。
+
+6-2原登记中的目标时间环境查询语义，
+仅表示环境样本或预测结果
+具有明确时间身份。
+
+不表示必须先将真实人体推进至未来帧，
+再执行环境感知和运动规划。
+
+Blender scene.frame_set属于场景求值接口，
+不得反向定义人体运动因果关系。
+
+统一权威快照捕获时刻，
+不等于统一各模块业务快照的所有权。
+
+#### 实施顺序及冻结边界
+
+项目负责人明确要求：
+首先完成整个第六项，
+即既有6-1至6-6全部节点。
+
+第六项完成之后，
+再专项处理Bridge职责及物理拆分。
+
+第六项期间不得将世界时间管理、
+全身权威快照、整体场景恢复、
+资源授权及事务状态机等
+非对应职责新增至Bridge。
+
+其他模块同样不得承接非对应业务。
+
+10-B Layer1–6继续承担上肢事务职责，
+不得扩大为全身业务事务体系。
+
+仅允许对应节点经过独立审定的
+最小生命周期接口接入。
+
+禁止建立第二套控制链、
+人体模型、求解器、事务协调器
+或恢复状态机。
+
+本次审计登记不授权代码迁移、
+新增模块、扩张第六项节点、
+修改人体数学、测试或运行门禁。
+
+状态：
+AUDITED — DEFERRED UNTIL ITEM 6 COMPLETE。
+
+未运行测试、Blender或数学实验。
+历史独立调用及最终物理迁移目标
+在第六项完成后继续独立审计。
+
 > **核验日期**：2026-11-30；**Task 12 / PKG-5** 冻结生产基线：`eee276b39d204ccd46f4c17f37a09ec483bfcbae`，冻结测试基线：`90f4628a0c4212f4bb0468941cdde362cd68bef2`，最终验收证据提交：`e15d342b805ef45e7d54db2edf1c2804973e81a7`（`docs/evidence/12/final_acceptance/`，过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`，收归分支 `task/12` 合并至 `master`）；**Task 7B-1** 专项验收提交：`fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`（`docs/evidence/7b-1/verification/`）、**Task 7B-2** 专项验收提交：`a92280bbcb2243f0b43edd10b61bbadb39c72869`（`docs/evidence/7b-2/verification/`，保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线：`added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`；Task 10-D 历史基线：`824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`；10-C 历史基线 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`；10-B 历史主干合并 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
 > **登记口径**：统一历史 Finding **16项**，**16 CLOSED / 0 OPEN**；不增删、不重编号。
 > **Task 12 / Task 7B-1 / Task 7B-2 / Task 7B-3 关闭项**：`Task 12-A/B/C/D` `COMPLETED`，**`Task 12-D BUG-01` `CLOSED`**，**`Task 12 / PKG-5` `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**；**`Task 7B-1` `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 T01–T12 `12 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`，`rc=0`，`BUG-01 CLOSED`，生产源码零修改）；**`Task 7B-2` `COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`**（Blender 5.1.1 T01–T14 `14 PASS / 0 FAIL / 0 SKIP / 0 NOT_RUN`，`rc=0`，`BUG-01、BUG-02 CLOSED`，证据提交 `a92280bbcb2243f0b43edd10b61bbadb39c72869`，证据目录 `docs/evidence/7b-2/verification/`，已合入 `master`）。`Task 7B-3`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。Blender 5.1.1 专项 T01–T20 两轮累计 20/20 PASS；第一轮 T01–T15 PASS、T16 FAIL、T17–T20 NOT_RUN，退出码 1；BUG-03 修复后第二轮 T16–T20 全部 PASS，退出码 0；BUG-01、BUG-02、BUG-03 CLOSED；生产源码零修改。第一轮证据提交 `238383869203aaa39218d2695c2592bd80d44a2e`，`docs/evidence/7b-3/verification/`；第二轮证据提交 `d9862ada5c392080a03efb38ea7f2e90201580d2`，`docs/evidence/7b-3/verification_round2/`。 `Task 7B-4`：`COMPLETED — OWNER ACCEPTED — MERGED TO MASTER`。
