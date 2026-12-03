@@ -27,10 +27,8 @@ from src.rig.foot_contact import get_foot_support_state
 from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
-    IK_CONSTRAINT_NAMES,
-    IK_TARGET_NAMES,
-    POLE_TARGET_NAMES,
     _resolve_armature,
+    _resolve_leg_controls,
 )
 
 
@@ -77,14 +75,16 @@ def _clear_existing_animation_data(
         scope="sequence_animation_cleanup",
     )
 
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _clear_existing_animation_data verifies lower-limb bindings before clearing any animation.
+    targets.extend(
+        _resolve_leg_controls(
+            arm_obj, allow_missing=True
+        ).values()
+    )
+
     for side in ("L", "R"):
         for bone_name, constraint_name, target_name, pole_name in (
-            (
-                f"shin.{side}",
-                IK_CONSTRAINT_NAMES[side],
-                IK_TARGET_NAMES[side],
-                POLE_TARGET_NAMES[side],
-            ),
             (
                 f"forearm.{side}",
                 ARM_IK_CONSTRAINT_NAMES[side],

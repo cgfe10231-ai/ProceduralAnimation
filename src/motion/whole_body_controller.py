@@ -65,6 +65,7 @@ from src.rig.foot_contact import (
 )
 from src.rig.ik import (
     IK_TARGET_NAMES,
+    _resolve_leg_controls,
     get_leg_ik_state,
     reset_leg_ik,
     set_foot_ik_target,
@@ -356,6 +357,12 @@ class WholeBodyController:
         # The WBC constructor must not mutate Leg IK before discovering an
         # Armature-wide Arm IK admission failure (CLEANUP_PENDING / FAILED).
         self._require_arm_ik_frame_admission()
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # WholeBodyController.__init__ verifies lower-limb ownership before cleanup or pose writes.
+        _resolve_leg_controls(
+            self.armature_obj,
+            allow_missing=True,
+        )
 
         # [UPDATED 2026-12-02T21:44:51+08:00]
         # TASK: 全身统一架构收敛 / 4-2
@@ -398,47 +405,12 @@ class WholeBodyController:
         # PURPOSE: Reset both arms through the existing transaction entrypoint for a new sequence.
         # REASON: Existing Arm IK controls and influences can outlive setup.
         if sequence_initial_state is not None:
-            # [UPDATED 2026-12-02T23:30:55+08:00]
-            # TASK: 全身统一架构收敛 / 4-5
-            # FUNCTION: WholeBodyController.__init__
-            # PURPOSE: Verify the configured upper-limb bindings before resetting the arms.
-            # REASON: Preserve the existing binding checks at the sequence initialization boundary.
-            arm = self.armature_obj
-            for side in ("L", "R"):
-                p_fore = arm.pose.bones.get(f"forearm.{side}")
-                p_hand = arm.pose.bones.get(f"hand.{side}")
-                ik_con = p_fore.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if p_fore is not None else None
-                rot_con = p_hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if p_hand is not None else None
-                if ik_con is None or rot_con is None:
-                    raise RuntimeError(
-                        f"WholeBodyController.__init__(): missing bound arm constraints for side {side!r} on {arm.name!r}"
-                    )
-                ik_obj = ik_con.target
-                pole_obj = ik_con.pole_target
-                rot_obj = rot_con.target
-                if (
-                    ik_obj is None
-                    or ik_obj.type != "EMPTY"
-                    or ik_obj.name != ARM_IK_TARGET_NAMES[side]
-                    or rot_obj is None
-                    or rot_obj != ik_obj
-                    or int(rot_obj.as_pointer()) != int(ik_obj.as_pointer())
-                ):
-                    raise RuntimeError(
-                        f"WholeBodyController.__init__(): HandIK binding ownership unverified for side {side!r} on {arm.name!r}"
-                    )
-                if (
-                    pole_obj is None
-                    or pole_obj.type != "EMPTY"
-                    or pole_obj.name != ARM_POLE_TARGET_NAMES[side]
-                ):
-                    raise RuntimeError(
-                        f"WholeBodyController.__init__(): ElbowPole binding ownership unverified for side {side!r} on {arm.name!r}"
-                    )
-
+            self._require_arm_ik_frame_admission(
+                require_initialized=True
+            )
             reset_arm_ik(self.armature_obj)
 
-    def _require_arm_ik_frame_admission(self) -> None:
+    def _require_arm_ik_frame_admission(self, *, require_initialized: bool = False) -> None:
         """Fail closed before any WBC-controlled Blender scene mutation.
 
         Registration resolves the current live Armature identity. The existing
@@ -456,6 +428,52 @@ class WholeBodyController:
             _require_existing_arm_ik_controller_ownership(
                 self.armature_obj, scope='WholeBodyController',
             )
+            # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _require_arm_ik_frame_admission reuses the 4-5 complete binding checks
+            # before sequence reset and production frames so frame dispatch cannot initialize resources.
+            if require_initialized:
+                arm = self.armature_obj
+                for side in ("L", "R"):
+                    p_fore = arm.pose.bones.get(f"forearm.{side}")
+                    p_hand = arm.pose.bones.get(f"hand.{side}")
+                    ik_con = p_fore.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if p_fore is not None else None
+                    rot_con = p_hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if p_hand is not None else None
+                    if ik_con is None or ik_con.type != "IK" or rot_con is None or rot_con.type != "COPY_ROTATION":
+                        raise RuntimeError(
+                            f"WBC_FRAME_ADMISSION_REJECTED: missing/invalid bound arm constraints for side {side!r} on {arm.name!r}"
+                        )
+                    ik_obj = ik_con.target
+                    pole_obj = ik_con.pole_target
+                    rot_obj = rot_con.target
+                    ik_name = ARM_IK_TARGET_NAMES[side]
+                    pole_name = ARM_POLE_TARGET_NAMES[side]
+                    registered_ik = bpy.data.objects.get(ik_name)
+                    registered_pole = bpy.data.objects.get(pole_name)
+                    if (
+                        ik_obj is None
+                        or ik_obj.type != "EMPTY"
+                        or ik_obj.name != ik_name
+                        or registered_ik is None
+                        or registered_ik != ik_obj
+                        or int(registered_ik.as_pointer()) != int(ik_obj.as_pointer())
+                        or rot_obj is None
+                        or rot_obj != ik_obj
+                        or int(rot_obj.as_pointer()) != int(ik_obj.as_pointer())
+                    ):
+                        raise RuntimeError(
+                            f"WBC_FRAME_ADMISSION_REJECTED: HandIK binding ownership unverified for side {side!r} on {arm.name!r}"
+                        )
+                    if (
+                        pole_obj is None
+                        or pole_obj.type != "EMPTY"
+                        or pole_obj.name != pole_name
+                        or registered_pole is None
+                        or registered_pole != pole_obj
+                        or int(registered_pole.as_pointer()) != int(pole_obj.as_pointer())
+                    ):
+                        raise RuntimeError(
+                            f"WBC_FRAME_ADMISSION_REJECTED: ElbowPole binding ownership unverified for side {side!r} on {arm.name!r}"
+                        )
             return
         raise RuntimeError(
             "WBC_FRAME_ADMISSION_REJECTED: Arm IK admission denied before scene writes "
@@ -557,10 +575,11 @@ class WholeBodyController:
         entries["armature"] = self._wbc_object_snapshot(arm, "armature")
         # Foot controllers must already be initialized. Refuse before any frame
         # write rather than letting legacy leg code create untracked resources.
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # _wbc_capture_frame_state snapshots the leg resources actually bound to the rig.
+        leg_controls = _resolve_leg_controls(arm)
         for label in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
-            obj = bpy.data.objects.get(label)
-            if obj is None or obj.type != "EMPTY":
-                raise RuntimeError(f"WBC_FRAME_SNAPSHOT_REJECTED: missing/invalid {label}")
+            obj = leg_controls[label]
             entries[label] = self._wbc_object_snapshot(obj, label, foot=True)
         bones: Dict[str, Dict[str, Any]] = {}
         for pb in arm.pose.bones:
@@ -590,6 +609,13 @@ class WholeBodyController:
         """
         arm = snap["arm_ref"]
         self._wbc_verify_live_object(arm, snap["arm_ptr"], "armature")
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # _wbc_restore_frame_state checks current leg bindings before writing original resources.
+        leg_controls = _resolve_leg_controls(arm)
+        for label, obj in leg_controls.items():
+            data = snap["objects"][label]
+            if obj != data["ref"] or int(obj.as_pointer()) != data["ptr"]:
+                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: leg binding changed for {label}")
         for label, data in snap["objects"].items():
             self._wbc_verify_live_object(data["ref"], data["ptr"], label)
             parent = data["parent"]
@@ -701,7 +727,7 @@ class WholeBodyController:
         The legacy enforce_rom_clamping argument is accepted for compatibility
         and has no effect on the executed pose.
         """
-        self._require_arm_ik_frame_admission()
+        self._require_arm_ik_frame_admission(require_initialized=True)
         # A WBC frame must own the outermost arm transaction. Entering while
         # another caller owns one would leave Root/Leg writes outside that
         # caller's rollback responsibilities if it aborts later.
@@ -795,7 +821,10 @@ class WholeBodyController:
 
         # Global frame-level admission comes BEFORE Root/Pelvis/FK/Leg dispatch.
         # Local Arm IK gates alone are too late for a WBC multi-system frame.
-        self._require_arm_ik_frame_admission()
+        self._require_arm_ik_frame_admission(require_initialized=True)
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # _execute_frame_dispatch checks leg bindings before pose writes and uses them for lock state.
+        leg_controls = _resolve_leg_controls(arm)
 
         # ---------------------------------------------------------------------
         # 1. Base / Floating Frame Dispatch
@@ -919,9 +948,8 @@ class WholeBodyController:
 
         for side, foot_tgt in leg_targets:
             if foot_tgt is not None and foot_tgt.enabled and foot_tgt.weight > 0.0:
-                ik_name = IK_TARGET_NAMES.get(side)
-                ik_obj = bpy.data.objects.get(ik_name) if ik_name else None
-                was_locked = bool(ik_obj.get("is_locked", False)) if ik_obj is not None else False
+                ik_obj = leg_controls[IK_TARGET_NAMES[side]]
+                was_locked = bool(ik_obj.get("is_locked", False))
 
                 # [INTRODUCED 2026-12-01T13:04:38+08:00] TASK 7D-4. WholeBodyController._execute_frame_dispatch
                 # Dispatch the same explicit actuator fields on contact entry and maintenance.
@@ -1238,6 +1266,9 @@ class WholeBodyController:
         It is not part of continuous action transitions or normal sequence completion,
         and does not replace the existing new-sequence initialization contract.
         """
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # reset_all_controls verifies legs before mutating upper-limb controls.
+        _resolve_leg_controls(self.armature_obj)
         reset_arm_ik(self.armature_obj)
         reset_leg_ik(self.armature_obj)
         reset_pose(self.armature_obj)

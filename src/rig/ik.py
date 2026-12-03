@@ -72,6 +72,127 @@ def _resolve_armature(armature_obj: Optional[bpy.types.Object] = None) -> bpy.ty
     return armature_obj
 
 
+# [INTRODUCED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1 | _resolve_leg_controls verifies live constraint bindings and ownership before callers use leg controllers.
+def _resolve_leg_controls(
+    arm: bpy.types.Object,
+    *,
+    allow_missing: bool = False,
+    side: Optional[str] = None,
+) -> Dict[str, bpy.types.Object]:
+    """Read the armature's verified leg controller bindings."""
+    from src.scene_transaction_integrity.layer3 import (
+        _controller_is_borrowed_by_other_armature,
+        _find_live_object_by_identity,
+    )
+
+    if side is not None and side not in ("L", "R"):
+        raise ValueError(f"Invalid leg side: {side!r}")
+
+    arm_ptr = int(arm.as_pointer())
+    if (
+        arm.type != "ARMATURE"
+        or arm_ptr <= 0
+        or _find_live_object_by_identity(arm, arm_ptr) is None
+    ):
+        raise RuntimeError("Leg controller Armature identity is unverified")
+
+    controls = {}
+    sides = (side,) if side is not None else ("L", "R")
+
+    for current_side in sides:
+        shin = arm.pose.bones[f"shin.{current_side}"]
+        foot = arm.pose.bones[f"foot.{current_side}"]
+
+        ik_con = shin.constraints.get(
+            IK_CONSTRAINT_NAMES[current_side]
+        )
+        rot_con = foot.constraints.get(
+            FOOT_ROT_CONSTRAINT_NAMES[current_side]
+        )
+
+        if ik_con is not None and ik_con.type != "IK":
+            raise RuntimeError(
+                f"Unexpected leg IK constraint type: {current_side}"
+            )
+
+        if rot_con is not None and rot_con.type != "COPY_ROTATION":
+            raise RuntimeError(
+                f"Unexpected foot rotation constraint type: {current_side}"
+            )
+
+        if not allow_missing and (
+            ik_con is None or rot_con is None
+        ):
+            raise RuntimeError(
+                f"Leg constraints are not initialized: {current_side}"
+            )
+
+        for name, field in (
+            (IK_TARGET_NAMES[current_side], "target"),
+            (POLE_TARGET_NAMES[current_side], "pole_target"),
+        ):
+            bound = (
+                getattr(ik_con, field)
+                if ik_con is not None
+                else None
+            )
+            registered = bpy.data.objects.get(name)
+
+            if registered is None and bound is None:
+                if allow_missing:
+                    continue
+                raise RuntimeError(
+                    f"Required leg controller is missing: {name}"
+                )
+
+            if (
+                registered is None
+                or bound is None
+                or registered.type != "EMPTY"
+                or bound != registered
+                or int(bound.as_pointer()) != int(registered.as_pointer())
+            ):
+                raise RuntimeError(
+                    f"Leg controller binding is unverified: {name}"
+                )
+
+            ptr = int(bound.as_pointer())
+
+            if (
+                ptr <= 0
+                or _find_live_object_by_identity(bound, ptr) is None
+                or _controller_is_borrowed_by_other_armature(
+                    arm, bound, (current_side, field)
+                )
+            ):
+                raise RuntimeError(
+                    f"Leg controller ownership is unverified: {name}"
+                )
+
+            controls[name] = bound
+
+        foot_target = controls.get(
+            IK_TARGET_NAMES[current_side]
+        )
+
+        if rot_con is not None and rot_con.target is not None:
+            if (
+                foot_target is None
+                or rot_con.target != foot_target
+                or int(rot_con.target.as_pointer())
+                    != int(foot_target.as_pointer())
+            ):
+                raise RuntimeError(
+                    f"Foot rotation binding is unverified: {current_side}"
+                )
+        elif not allow_missing:
+            raise RuntimeError(
+                f"Foot rotation target is missing: {current_side}"
+            )
+
+    return controls
+
+
 def _ensure_character_collection() -> bpy.types.Collection:
     scene = bpy.context.scene
     col = bpy.data.collections.get("Character")
@@ -87,11 +208,28 @@ def _get_or_create_empty(
     display_size: float,
     parent: Optional[bpy.types.Object],
     collection: bpy.types.Collection,
+    *,
+    existing_obj: Optional[bpy.types.Object],
 ) -> bpy.types.Object:
-    obj = bpy.data.objects.get(name)
-    if obj is not None and obj.type != "EMPTY":
-        bpy.data.objects.remove(obj, do_unlink=True)
-        obj = None
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _get_or_create_empty rechecks the selected identity before editing the object.
+    obj = existing_obj
+    registered = bpy.data.objects.get(name)
+
+    if obj is None:
+        if registered is not None:
+            raise RuntimeError(
+                f"Unverified existing leg controller: {name}"
+            )
+    elif (
+        registered is None
+        or obj.type != "EMPTY"
+        or registered != obj
+        or int(registered.as_pointer()) != int(obj.as_pointer())
+    ):
+        raise RuntimeError(
+            f"Leg controller identity changed before setup: {name}"
+        )
 
     if obj is None:
         obj = bpy.data.objects.new(name, None)
@@ -136,6 +274,11 @@ def setup_leg_ik(
         joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     arm = _resolve_armature(armature_obj)
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # setup_leg_ik checks both sides before changing any controller or constraint.
+    existing_controls = _resolve_leg_controls(
+        arm, allow_missing=True
+    )
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
     collection = _ensure_character_collection()
 
@@ -155,6 +298,7 @@ def setup_leg_ik(
             display_size=0.05,
             parent=None,
             collection=collection,
+            existing_obj=existing_controls.get(ik_name),
         )
         pole_obj = _get_or_create_empty(
             name=pole_name,
@@ -162,6 +306,7 @@ def setup_leg_ik(
             display_size=0.04,
             parent=None,
             collection=collection,
+            existing_obj=existing_controls.get(pole_name),
         )
 
         # Explicitly ensure existing parented objects are unparented
@@ -221,10 +366,13 @@ def setup_leg_ik(
         p_thigh.lock_ik_y = False
         p_thigh.lock_ik_z = False
 
-        # Remove any existing IK constraints on shin to keep idempotency
-        for con in list(p_shin.constraints):
-            if con.type == "IK" or con.name == IK_CONSTRAINT_NAMES[side]:
-                p_shin.constraints.remove(con)
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # setup_leg_ik replaces only the managed constraint to preserve unrelated constraints.
+        existing_ik = p_shin.constraints.get(
+            IK_CONSTRAINT_NAMES[side]
+        )
+        if existing_ik is not None:
+            p_shin.constraints.remove(existing_ik)
 
         ik_con = p_shin.constraints.new(type="IK")
         ik_con.name = IK_CONSTRAINT_NAMES[side]
@@ -239,9 +387,11 @@ def setup_leg_ik(
 
         # Decouple foot orientation from shin IK rotation so foot stays level by default
         arm.data.bones[f"foot.{side}"].use_inherit_rotation = False
-        for con in list(p_foot.constraints):
-            if con.type == "COPY_ROTATION" or con.name == FOOT_ROT_CONSTRAINT_NAMES[side]:
-                p_foot.constraints.remove(con)
+        existing_rotation = p_foot.constraints.get(
+            FOOT_ROT_CONSTRAINT_NAMES[side]
+        )
+        if existing_rotation is not None:
+            p_foot.constraints.remove(existing_rotation)
 
         rot_con = p_foot.constraints.new(type="COPY_ROTATION")
         rot_con.name = FOOT_ROT_CONSTRAINT_NAMES[side]
@@ -271,14 +421,19 @@ def setup_leg_ik(
 def reset_leg_ik(armature_obj: Optional[bpy.types.Object] = None) -> None:
     """Reset both legs and IK/Pole targets to the neutral grounded standing pose."""
     arm = _resolve_armature(armature_obj)
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # reset_leg_ik uses verified bound controls and permits genuinely absent controls.
+    controls = _resolve_leg_controls(
+        arm, allow_missing=True
+    )
     root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
     bpy.context.view_layer.update()
     root_mat = root_obj.matrix_world.copy() if root_obj is not None else Matrix.Identity(4)
     root_rot = root_mat.to_euler("XYZ")
 
     for side, sign in (("L", -1.0), ("R", 1.0)):
-        ik_obj = bpy.data.objects.get(IK_TARGET_NAMES[side])
-        pole_obj = bpy.data.objects.get(POLE_TARGET_NAMES[side])
+        ik_obj = controls.get(IK_TARGET_NAMES[side])
+        pole_obj = controls.get(POLE_TARGET_NAMES[side])
         if ik_obj is not None:
             ik_obj["is_locked"] = False
             # [INTRODUCED 2026-11-27T17:09:00+08:00]
@@ -326,14 +481,19 @@ def get_leg_ik_state(
         raise ValueError(f"Invalid leg side '{side}', expected 'L' or 'R'")
 
     arm = _resolve_armature(armature_obj)
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # get_leg_ik_state reads the verified controls driving this armature.
+    controls = _resolve_leg_controls(
+        arm, side=side
+    )
     if update_scene:
         bpy.context.view_layer.update()
 
     p_thigh = arm.pose.bones[f"thigh.{side}"]
     p_shin = arm.pose.bones[f"shin.{side}"]
     p_foot = arm.pose.bones[f"foot.{side}"]
-    ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
-    pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
+    ik_obj = controls[IK_TARGET_NAMES[side]]
+    pole_obj = controls[POLE_TARGET_NAMES[side]]
     foot_mesh = bpy.data.objects[f"Foot_{side}"]
 
     hip_world = arm.matrix_world @ p_thigh.head
@@ -402,12 +562,22 @@ _validate_effective_parent_transform = validate_effective_parent_transform
 
 def _snapshot_leg_rig_state(arm: bpy.types.Object) -> Tuple[Dict[str, dict], Dict[str, dict]]:
     """Capture full pre-commit state of the 4 leg controllers and 6 leg pose bones."""
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _snapshot_leg_rig_state records original identities so rollback cannot target replacements.
+    controls = _resolve_leg_controls(arm)
     ctrl_snap: Dict[str, dict] = {}
     for name in _LEG_CTRLS_4:
-        obj = bpy.data.objects.get(name)
+        obj = controls[name]
         if obj is not None:
             ctrl_snap[name] = {
+                "ref": obj,
+                "ptr": int(obj.as_pointer()),
                 "parent": obj.parent,
+                "parent_ptr": (
+                    int(obj.parent.as_pointer())
+                    if obj.parent is not None
+                    else None
+                ),
                 "matrix_parent_inverse": obj.matrix_parent_inverse.copy(),
                 "location": obj.location.copy(),
                 "rotation_mode": obj.rotation_mode,
@@ -448,18 +618,19 @@ def _snapshot_leg_rig_state(arm: bpy.types.Object) -> Tuple[Dict[str, dict], Dic
 
     bone_snap: Dict[str, dict] = {}
     for name in _LEG_BONES_6:
-        p_bone = arm.pose.bones.get(name)
-        if p_bone is not None:
-            bone_snap[name] = {
-                "rotation_mode": p_bone.rotation_mode,
-                "location": p_bone.location.copy(),
-                "rotation_euler": p_bone.rotation_euler.copy(),
-                "rotation_quaternion": p_bone.rotation_quaternion.copy(),
-                "rotation_axis_angle": tuple(p_bone.rotation_axis_angle),
-                "scale": p_bone.scale.copy(),
-                "matrix_basis": p_bone.matrix_basis.copy(),
-                "matrix": p_bone.matrix.copy(),
-            }
+        p_bone = arm.pose.bones[name]
+        bone_snap[name] = {
+            "ref": p_bone,
+            "ptr": int(p_bone.as_pointer()),
+            "rotation_mode": p_bone.rotation_mode,
+            "location": p_bone.location.copy(),
+            "rotation_euler": p_bone.rotation_euler.copy(),
+            "rotation_quaternion": p_bone.rotation_quaternion.copy(),
+            "rotation_axis_angle": tuple(p_bone.rotation_axis_angle),
+            "scale": p_bone.scale.copy(),
+            "matrix_basis": p_bone.matrix_basis.copy(),
+            "matrix": p_bone.matrix.copy(),
+        }
 
     return ctrl_snap, bone_snap
 
@@ -472,9 +643,31 @@ def _rollback_leg_rig_state(
 ) -> None:
     """Restore rig state from snapshot and verify atomicity. Re-raises or raises RuntimeError."""
     try:
-        # Restore pose bones
+        # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+        # _rollback_leg_rig_state verifies all original resources before the first restore write.
+        from src.scene_transaction_integrity.layer3 import _find_live_object_by_identity
+
+        controls = _resolve_leg_controls(arm)
+        if controls.keys() != ctrl_snap.keys():
+            raise RuntimeError("Leg controller identities changed before rollback")
+        for name, snap in ctrl_snap.items():
+            obj = controls[name]
+            if obj != snap["ref"] or int(obj.as_pointer()) != snap["ptr"]:
+                raise RuntimeError(f"Controller '{name}' identity changed before rollback")
+            parent = snap["parent"]
+            if parent is not None and (
+                int(parent.as_pointer()) != snap["parent_ptr"]
+                or _find_live_object_by_identity(parent, snap["parent_ptr"]) is None
+            ):
+                raise RuntimeError(f"Controller '{name}' original parent identity changed before rollback")
         for name, snap in bone_snap.items():
             p_bone = arm.pose.bones.get(name)
+            if p_bone is None or p_bone != snap["ref"] or int(p_bone.as_pointer()) != snap["ptr"]:
+                raise RuntimeError(f"Pose bone '{name}' identity changed before rollback")
+
+        # Restore pose bones
+        for name, snap in bone_snap.items():
+            p_bone = snap["ref"]
             if p_bone is not None:
                 p_bone.rotation_mode = snap["rotation_mode"]
                 p_bone.location = snap["location"].copy()
@@ -486,7 +679,7 @@ def _rollback_leg_rig_state(
 
         # Restore controllers
         for name, snap in ctrl_snap.items():
-            obj = bpy.data.objects.get(name)
+            obj = snap["ref"]
             if obj is not None:
                 obj.parent = snap["parent"]
                 obj.matrix_parent_inverse = snap["matrix_parent_inverse"].copy()
@@ -528,10 +721,13 @@ def _rollback_leg_rig_state(
         bpy.context.view_layer.update()
 
         # Verify restored state for all controllers (all fields from snapshot)
+        controls = _resolve_leg_controls(arm)
+        if controls.keys() != ctrl_snap.keys():
+            raise RuntimeError("Leg controller identities changed after rollback")
         for name, snap in ctrl_snap.items():
-            obj = bpy.data.objects.get(name)
-            if obj is None:
-                raise RuntimeError(f"Controller '{name}' missing after rollback")
+            obj = snap["ref"]
+            if controls[name] != obj or int(controls[name].as_pointer()) != snap["ptr"]:
+                raise RuntimeError(f"Controller '{name}' identity changed after rollback")
 
             diff = max(abs(obj.matrix_world[r][c] - snap["matrix_world"][r][c]) for r in range(4) for c in range(4))
             if diff > 1e-4:
@@ -560,7 +756,14 @@ def _rollback_leg_rig_state(
             if scale_diff > 1e-6:
                 raise RuntimeError(f"Controller '{name}' rollback verification failed: scale modified (diff={scale_diff:.6e})")
 
-            if obj.parent is not snap["parent"]:
+            parent = obj.parent
+            if parent != snap["parent"] or (
+                parent is not None
+                and (
+                    int(parent.as_pointer()) != snap["parent_ptr"]
+                    or _find_live_object_by_identity(snap["parent"], snap["parent_ptr"]) is None
+                )
+            ):
                 raise RuntimeError(f"Controller '{name}' rollback verification failed: parent modified")
 
             mpi_diff = max(abs(obj.matrix_parent_inverse[r][c] - snap["matrix_parent_inverse"][r][c]) for r in range(4) for c in range(4))
@@ -621,9 +824,10 @@ def _rollback_leg_rig_state(
 
         # Verify restored state for all pose bones (all fields from snapshot)
         for name, snap in bone_snap.items():
-            p_bone = arm.pose.bones.get(name)
-            if p_bone is None:
-                raise RuntimeError(f"Pose bone '{name}' missing after rollback")
+            p_bone = snap["ref"]
+            current_bone = arm.pose.bones.get(name)
+            if current_bone is None or current_bone != p_bone or int(current_bone.as_pointer()) != snap["ptr"]:
+                raise RuntimeError(f"Pose bone '{name}' identity changed after rollback")
 
             diff = max(abs(p_bone.matrix[r][c] - snap["matrix"][r][c]) for r in range(4) for c in range(4))
             if diff > 1e-4:
@@ -742,10 +946,13 @@ def set_foot_ik_target(
         raise ValueError(f"foot_rotation_deg coordinates must be finite, got {foot_rotation_deg}")
 
     arm = _resolve_armature(armature_obj)
-    ik_obj = bpy.data.objects.get(IK_TARGET_NAMES[side])
-    pole_obj = bpy.data.objects.get(POLE_TARGET_NAMES[side])
-    if ik_obj is None or pole_obj is None:
-        raise RuntimeError(f"FootIK.{side} and KneePole.{side} must be initialized before execution")
+    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+    # set_foot_ik_target writes the verified controls for this armature and side.
+    controls = _resolve_leg_controls(
+        arm, side=side
+    )
+    ik_obj = controls[IK_TARGET_NAMES[side]]
+    pole_obj = controls[POLE_TARGET_NAMES[side]]
 
     if bool(ik_obj.get("is_locked", False)):
         raise RuntimeError(

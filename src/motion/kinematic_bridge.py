@@ -100,8 +100,6 @@ from src.motion.whole_body_controller import (
 )
 from src.rig.arm_ik import (
     ARM_IK_CONSTRAINT_NAMES,
-    ARM_IK_TARGET_NAMES,
-    ARM_POLE_TARGET_NAMES,
     HAND_ROT_CONSTRAINT_NAMES,
 )
 from src.rig.foot_contact import (
@@ -115,6 +113,7 @@ from src.rig.ik import (
     IK_CONSTRAINT_NAMES,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
+    _resolve_leg_controls,
 )
 
 
@@ -3439,10 +3438,23 @@ class KinematicBridgeExecutor:
         for limb, command in native_commands.items():
             side = limb[-1]
             is_foot = limb.startswith("foot")
-            ik_names = IK_TARGET_NAMES if is_foot else ARM_IK_TARGET_NAMES
-            pole_names = POLE_TARGET_NAMES if is_foot else ARM_POLE_TARGET_NAMES
-            ik_matrix = bpy.data.objects[ik_names[side]].matrix_world
-            pole_world = tuple(bpy.data.objects[pole_names[side]].matrix_world.translation)
+            # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _prepare_frame_result reads the executing armature's bound controls for actual feedback.
+            if is_foot:
+                controls = _resolve_leg_controls(
+                    arm, side=side
+                )
+                ik_obj = controls[IK_TARGET_NAMES[side]]
+                pole_obj = controls[POLE_TARGET_NAMES[side]]
+            else:
+                arm_constraint = arm.pose.bones[
+                    f"forearm.{side}"
+                ].constraints[ARM_IK_CONSTRAINT_NAMES[side]]
+                ik_obj = arm_constraint.target
+                pole_obj = arm_constraint.pole_target
+
+            ik_matrix = ik_obj.matrix_world
+            pole_world = tuple(pole_obj.matrix_world.translation)
             if (not all(math.isfinite(v) for v in (*ik_matrix.translation, *pole_world))
                     or (command["pole_world_xyz"] is not None
                         and math.dist(pole_world, command["pole_world_xyz"]) > 1e-5)):

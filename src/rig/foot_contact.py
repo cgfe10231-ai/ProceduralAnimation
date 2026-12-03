@@ -31,6 +31,7 @@ from src.rig.ik import (
     POLE_TARGET_NAMES,
     _explicit_knee_pole,
     _resolve_armature,
+    _resolve_leg_controls,
     _rollback_leg_rig_state,
     _snapshot_leg_rig_state,
     get_leg_ik_state,
@@ -54,12 +55,19 @@ MAX_SUPPORT_DRIFT_TOLERANCE: float = 0.015  # 15 mm max allowable ankle drift ne
 MAX_EFFECTIVE_SUPPORT_REACH: float = MAX_LEG_REACH + MAX_SUPPORT_DRIFT_TOLERANCE  # 0.835 m
 
 
-def _ensure_ik_controls(side: str) -> Tuple[bpy.types.Object, bpy.types.Object]:
-    ik_obj = bpy.data.objects.get(IK_TARGET_NAMES[side])
-    pole_obj = bpy.data.objects.get(POLE_TARGET_NAMES[side])
-    if ik_obj is None or pole_obj is None:
-        raise RuntimeError(f"FootIK.{side} and KneePole.{side} must be initialized before execution")
-    return ik_obj, pole_obj
+# [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+# _ensure_ik_controls uses verified armature bindings for contact reads and writes.
+def _ensure_ik_controls(
+    arm: bpy.types.Object,
+    side: str,
+) -> Tuple[bpy.types.Object, bpy.types.Object]:
+    controls = _resolve_leg_controls(
+        arm, side=side
+    )
+    return (
+        controls[IK_TARGET_NAMES[side]],
+        controls[POLE_TARGET_NAMES[side]],
+    )
 
 
 # [INTRODUCED 2026-12-02T16:24:17+08:00]
@@ -110,7 +118,7 @@ def lock_foot_contact(
                for values in (contact_world_xyz, ankle_target_world_xyz, target_rotation_deg)):
         raise ValueError("Lock requires an explicit contact anchor, ankle target and foot rotation")
     arm = _resolve_armature(armature_obj)
-    ik_obj, pole_obj = _ensure_ik_controls(side)
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
     bpy.context.view_layer.update()
 
     contact_world = Vector(contact_world_xyz)
@@ -193,7 +201,7 @@ def unlock_foot_contact(
         )
 
     arm = _resolve_armature(armature_obj)
-    ik_obj, pole_obj = _ensure_ik_controls(side)
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
     bpy.context.view_layer.update()
 
     current_ik_world_mat = ik_obj.matrix_world.copy()
@@ -313,8 +321,7 @@ def evaluate_foot_support(
                for values in (ankle_target_world_xyz, target_rotation_deg)):
         raise ValueError("Support update requires explicit ankle and foot rotation")
     _explicit_knee_pole(pole_world_xyz)
-    ik_obj = bpy.data.objects[IK_TARGET_NAMES[side]]
-    pole_obj = bpy.data.objects[POLE_TARGET_NAMES[side]]
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
     bpy.context.view_layer.update()
     ankle = Vector(ankle_target_world_xyz)
     ankle_parent = compute_effective_parent_matrix(ik_obj)
@@ -360,18 +367,7 @@ def get_foot_support_state(
     arm = _resolve_armature(armature_obj)
     ik_name = IK_TARGET_NAMES[side]
     pole_name = POLE_TARGET_NAMES[side]
-    ik_obj = bpy.data.objects.get(ik_name)
-    pole_obj = bpy.data.objects.get(pole_name)
-    missing_controls = [
-        name for name, obj in ((ik_name, ik_obj), (pole_name, pole_obj))
-        if obj is None
-    ]
-    if missing_controls:
-        raise KeyError(
-            f"Missing required leg IK controller(s) for side '{side}': {', '.join(missing_controls)}"
-        )
-
-    assert ik_obj is not None and pole_obj is not None
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
     is_locked = bool(ik_obj.get("is_locked", False))
 
     if is_locked:
