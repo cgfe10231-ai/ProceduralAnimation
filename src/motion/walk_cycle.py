@@ -144,8 +144,9 @@ def generate_walk_cycle(
     unreachable_events: List[dict] = []
 
     # Generate frames 1 .. cycle_frames + 1 (frame 49 closes the loop identically to frame 1)
+    # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+    # generate_walk_cycle builds its target frame for Bridge while the scene remains at the current time.
     for frame in range(1, cycle_frames + 2):
-        scene.frame_set(frame)
         u = ((frame - 1) % cycle_frames) / float(cycle_frames)
         theta = 2.0 * math.pi * u
         sin_t = math.sin(theta)

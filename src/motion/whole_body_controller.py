@@ -382,9 +382,13 @@ class WholeBodyController:
             # FUNCTION: WholeBodyController.__init__
             # PURPOSE: Clear the sequence's old animation before initializing the pose.
             # REASON: Keep cleanup and initialization under the existing resource admission.
+            from src.motion.framework import _set_runtime_scene_time
             from src.motion.walk_cycle import _clear_existing_animation_data
 
             _clear_existing_animation_data(self.armature_obj, root_obj=self.root_obj)
+            # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+            # WholeBodyController.__init__ establishes the initial scene time after admission and cleanup.
+            _set_runtime_scene_time(bpy.context.scene, sequence_initial_state.frame, 0.0)
             self.root_obj.location = Vector(sequence_initial_state.position)
             if sequence_initial_state.root_orientation_quat_world is not None:
                 self.root_obj.rotation_mode = "QUATERNION"
@@ -761,6 +765,8 @@ class WholeBodyController:
         precommit_validate: Optional[Callable[[WholeBodyControlResult], None]] = None,
         *,
         frame_resources: Optional[Dict[str, Any]] = None,
+        advance_scene_time: Optional[Callable[[], None]] = None,
+        restore_scene_time: Optional[Callable[[], None]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
 
@@ -784,14 +790,21 @@ class WholeBodyController:
         if frame_resources is None:
             frame_resources = self._resolve_frame_resources()
         self._verify_frame_resource_identity(frame_resources)
-        frame_snapshot = self._wbc_capture_frame_state(frame_resources)
+        frame_snapshot = None
         # Existing Arm IK coordinator is the only owner of Arm IK transaction
         # state. Never implement another competing Arm IK state machine here.
         outer_tx = None
         compensation_attempted = False
         try:
-            with _arm_rig_transaction(self.armature_obj) as outer_tx:
+            # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+            # WholeBodyController.execute_frame captures WBC state after the Arm snapshot
+            # so both recovery baselines precede the first target-time evaluation.
+            with _arm_rig_transaction(self.armature_obj, restore_scene_time=restore_scene_time) as outer_tx:
+                frame_snapshot = self._wbc_capture_frame_state(frame_resources)
                 try:
+                    if advance_scene_time is not None:
+                        advance_scene_time()
+                    self._verify_frame_resource_identity(frame_resources)
                     outcome = self._execute_frame_dispatch(
                         targets,
                         update_scene=update_scene,
@@ -812,6 +825,8 @@ class WholeBodyController:
                     try:
                         # Restore Root/Leg/FK before the Arm IK coordinator
                         # executes its own rollback and snapshot verification.
+                        if restore_scene_time is not None:
+                            restore_scene_time()
                         self._wbc_restore_frame_state(frame_snapshot)
                     except BaseException as restore_exc:
                         raise RuntimeError(
@@ -828,7 +843,7 @@ class WholeBodyController:
             # A failure AFTER logical commit is different: CLEANUP_PENDING
             # retains irreversible committed work and must never be undone.
             state_name = getattr(getattr(outer_tx, "state", None), "value", None)
-            if (not compensation_attempted and outer_tx is not None
+            if (not compensation_attempted and outer_tx is not None and frame_snapshot is not None
                     and state_name != "COMMITTED" and state_name != "CLEANUP_PENDING"):
                 try:
                     self._wbc_restore_frame_state(frame_snapshot)

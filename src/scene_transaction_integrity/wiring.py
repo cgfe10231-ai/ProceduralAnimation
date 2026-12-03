@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Dict, Generator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generator, List, Optional, Tuple
 
 import bpy
 from mathutils import Matrix
@@ -868,11 +868,16 @@ def _create_arm_rig_transaction_context(
 # FUNCTION: _arm_rig_transaction
 # PURPOSE: 装配 Layer 1 门禁/清理裁决、Layer 2 唯一事务上下文与身份核验、Layer 4 依赖图更新、Layer 5 快照回滚及共享故障注入
 # REASON: 将原位于 arm_ik.py 的事务协调上下文管理器跨层接线迁入六层公共接线边界，供领域层与 WBC 统一调用
+# [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+# _arm_rig_transaction forwards the external time restore callable to the existing Layer 1 rollback.
 @contextmanager
-def _arm_rig_transaction(arm: bpy.types.Object) -> Generator[_ArmRigTransactionContext, None, None]:
+def _arm_rig_transaction(
+    arm: bpy.types.Object, *, restore_scene_time: Optional[Callable[[], None]] = None,
+) -> Generator[_ArmRigTransactionContext, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
     yield from _layer1_tx_coordinator._arm_rig_transaction(
         arm,
+        restore_scene_time=restore_scene_time,
         active_transaction_stack=_ACTIVE_TRANSACTION_STACK,
         transaction_context_cls=_ArmRigTransactionContext,
         transaction_context_factory=_create_arm_rig_transaction_context,

@@ -82,6 +82,7 @@ from src.motion.framework import (
     WORLD_FORWARD_AXIS,
     WORLD_RIGHT_AXIS,
     WORLD_UP_AXIS,
+    _prepare_scene_time_transition,
     forward_unit_vector_from_yaw,
 )
 from src.motion.joint_limits import (
@@ -2400,11 +2401,22 @@ class KinematicBridgeExecutor:
         # REASON: Only an existing effective record or the current environment can supply a contact anchor.
         from src.motion.body_kinematics import sample_body_pose_snapshot
 
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # KinematicBridgeExecutor.execute_frame labels the observation at its current time
+        # and passes the target transition to WBC for evaluation after snapshot capture.
+        scene = bpy.context.scene
+        advance_scene_time, restore_scene_time = _prepare_scene_time_transition(scene, frame)
+        observed_frame = self._last_frame if self._last_frame is not None else scene.frame_current
+        observed_time_sec = (
+            self._last_time_sec
+            if self._last_time_sec is not None
+            else (observed_frame - 1 + scene.frame_subframe) / scene.render.fps
+        )
         # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
         # execute_frame retains original rig resources across observation, execution and publication.
         frame_resources = self.controller._resolve_frame_resources()
         observed_pose = sample_body_pose_snapshot(
-            armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
+            armature_obj=arm, root_obj=root, frame=observed_frame, time_sec=observed_time_sec,
             mass_distribution=ref_dist, joint_model=self.controller.joint_model,
             include_joint_space=True, frame_resources=frame_resources,
         )
@@ -2780,6 +2792,8 @@ class KinematicBridgeExecutor:
                 enforce_rom_clamping=False,
                 precommit_validate=prepare_before_commit,
                 frame_resources=frame_resources,
+                advance_scene_time=advance_scene_time,
+                restore_scene_time=restore_scene_time,
             )
         except BaseException as exc:
             evidence = str(exc)

@@ -142,7 +142,6 @@ class SprintStartAction(MotionAction):
             raise ValueError(f"SprintStartAction cannot start from mode={initial_state.mode}")
 
         config = context.config
-        scene = context.scene
 
         # [UPDATED 2026-12-02T21:29:52+08:00]
         # TASK: 全身统一架构收敛 / 4-1
@@ -175,9 +174,10 @@ class SprintStartAction(MotionAction):
         unreachable: List[dict] = []
         clamp_events: List[dict] = []
 
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # SprintStartAction.execute uses current scene inputs and leaves target-time evaluation to dispatch.
         for tau in range(total):
             frame = start_frame + tau
-            scene.frame_set(frame)
 
             disp, speed, accel, stage = evaluate_sprint_root_kinematics(tau, config)
             root_y = sy + disp

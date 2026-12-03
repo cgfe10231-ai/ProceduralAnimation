@@ -99,7 +99,6 @@ class RunAction(MotionAction):
             raise ValueError(f"RunAction cannot start from mode={initial_state.mode}")
 
         config = context.config
-        scene = context.scene
 
         # [UPDATED 2026-12-02T21:29:52+08:00]
         # TASK: 全身统一架构收敛 / 4-1
@@ -154,9 +153,10 @@ class RunAction(MotionAction):
         frame_records: List[dict] = []
         unreachable_events: List[dict] = []
 
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # RunAction.execute keeps scene time unchanged while planning the target frame for Bridge.
         for tau in range(total_frames):
             frame = start_frame + tau
-            scene.frame_set(frame)
 
             k = tau // half_step
             local_f = tau - k * half_step

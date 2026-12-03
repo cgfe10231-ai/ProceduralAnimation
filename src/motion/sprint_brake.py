@@ -114,7 +114,6 @@ class SprintBrakeAction(MotionAction):
             )
 
         config = context.config
-        scene = context.scene
 
         # [UPDATED 2026-12-02T21:29:52+08:00]
         # TASK: 全身统一架构收敛 / 4-1
@@ -161,9 +160,10 @@ class SprintBrakeAction(MotionAction):
         states: List[MotionState] = []
         records: List[dict] = []
 
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # SprintBrakeAction.execute uses current scene inputs and leaves target-time evaluation to dispatch.
         for tau in range(t_total):
             frame = start_frame + tau
-            scene.frame_set(frame)
 
             step_idx = tau + 1
             disp, speed, accel = evaluate_brake_root_kinematics(step_idx, v0, t_brake, fps)

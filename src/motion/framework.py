@@ -24,9 +24,10 @@ Establishes the minimal, modular architecture required to chain and compose proc
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from functools import partial
 import inspect
 import math
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import bpy
 from mathutils import Euler, Quaternion, Vector
@@ -507,6 +508,27 @@ def build_upper_limb_feedback_metadata(
         "upper_limb_source_L": compose_diag["L"]["source"],
         "upper_limb_source_R": compose_diag["R"]["source"],
     }
+
+
+# [INTRODUCED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+# _set_runtime_scene_time evaluates the requested scene time and makes repeated restores a no-op.
+def _set_runtime_scene_time(scene: bpy.types.Scene, frame: int, subframe: float) -> None:
+    if scene.frame_current == frame and scene.frame_subframe == subframe:
+        return
+    scene.frame_set(frame, subframe=subframe)
+
+
+# [INTRODUCED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+# _prepare_scene_time_transition binds the target and original scene times
+# so the existing execution lifecycle can apply either without managing scene time.
+def _prepare_scene_time_transition(
+    scene: bpy.types.Scene, target_frame: int,
+) -> Tuple[Callable[[], None], Callable[[], None]]:
+    frame = scene.frame_current
+    subframe = scene.frame_subframe
+    advance_scene_time = partial(_set_runtime_scene_time, scene, target_frame, 0.0)
+    restore_scene_time = partial(_set_runtime_scene_time, scene, frame, subframe)
+    return advance_scene_time, restore_scene_time
 
 
 @dataclass
@@ -1025,7 +1047,6 @@ class StartStopWalkAction(MotionAction):
             )
 
         config = context.config
-        scene = context.scene
 
         from src.motion.kinematic_bridge import (
             KinematicPlannedPose,
@@ -1061,9 +1082,10 @@ class StartStopWalkAction(MotionAction):
         frame_records: List[dict] = []
         unreachable_events: List[dict] = []
 
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # StartStopWalkAction.execute plans against the current scene before Bridge dispatches the target frame.
         for tau in range(total_frames):
             frame = start_frame + tau
-            scene.frame_set(frame)
 
             disp_y, speed_mps, stage = evaluate_root_kinematics(tau, config)
             accel_mps2 = evaluate_root_acceleration_mps2(tau, config)

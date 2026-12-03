@@ -350,8 +350,9 @@ def generate_start_stop_walk(
     frame_records: List[dict] = []
     unreachable_events: List[dict] = []
 
+    # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+    # generate_start_stop_walk leaves target-frame evaluation to the shared Bridge dispatch.
     for frame in range(1, total_frames + 1):
-        scene.frame_set(frame)
         tau = frame - 1
 
         disp_y, speed_mps, stage = evaluate_root_kinematics(tau, config)

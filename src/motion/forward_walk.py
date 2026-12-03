@@ -144,8 +144,9 @@ def generate_forward_walk(
     frame_records: List[dict] = []
     unreachable_events: List[dict] = []
 
+    # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+    # generate_forward_walk leaves target-frame evaluation to the shared Bridge dispatch.
     for frame in range(1, total_frames + 1):
-        scene.frame_set(frame)
         tau = frame - 1
         k = tau // half_cycle  # Half-step index: 0..5 across 144 frames
         s = (tau - k * half_cycle) / float(half_cycle)  # Progress [0, 23/24] within half-step k

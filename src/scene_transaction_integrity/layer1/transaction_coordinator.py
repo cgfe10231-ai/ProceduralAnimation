@@ -30,6 +30,9 @@ from src.scene_transaction_integrity.layer1.post_commit_cleanup import (
 # FUNCTION: _arm_rig_transaction
 # PURPOSE: 持有完整事务生命周期调度及原异常传播控制流
 # REASON: 将事务总入口实际控制权归入 Layer 1，保留兼容入口和既有下游实现
+# [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+# _arm_rig_transaction restores the external scene time before an authorized commit-preparation rollback
+# so the original arm snapshot is applied at its capture time.
 def _arm_rig_transaction(
     arm: Any,
     *,
@@ -54,6 +57,7 @@ def _arm_rig_transaction(
     coordinator_validate_cleanup_preflight: Callable[..., None],
     coordinator_preserve_cleanup_pending: Callable[..., None],
     coordinator_apply_cleanup_result: Callable[..., None],
+    restore_scene_time: Optional[Callable[[], None]] = None,
 ) -> Generator[Any, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
     if active_transaction_stack:
@@ -107,6 +111,7 @@ def _arm_rig_transaction(
         active_transaction_stack=active_transaction_stack,
     )
     pre_snap_fp = None
+    commit_preparation_started = False
 
     try:
         pre_snap_fp = _capture_transaction_entry_fingerprint(
@@ -128,6 +133,7 @@ def _arm_rig_transaction(
 
         yield tx
 
+        commit_preparation_started = True
         _commit_arm_rig_transaction(
             arm,
             tx,
@@ -172,6 +178,8 @@ def _arm_rig_transaction(
                 else:
                     rollback_execution_completed = False
                     try:
+                        if commit_preparation_started and restore_scene_time is not None:
+                            restore_scene_time()
                         rollback_arm_rig_state(arm, tx.snapshot, tx)
                         depsgraph_update()
                         rollback_execution_completed = True
