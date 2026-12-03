@@ -182,7 +182,24 @@
 >
 > 第六项全部六个节点完成源码实施及独立静态审查。未执行测试、Blender或数学实验。实际运行、动态故障恢复、动画播放一致性及性能仍待统一验收。
 >
-> 下一工作范围为已登记的Bridge职责边界专项复核与收敛。第七项动力学统一继续保持NOT IMPLEMENTED，不提前实施。
+> Bridge职责边界专项已完成主要生产调用链复核，进入物理拆分阶段。第一项至第六项的既有静态审查结论保持不变。Bridge拆分不属于新的正式大节点。第七项动力学统一尚未实施，其数学及上下游范围由ChatGPT独立审计。动画表现层统一归属独立于人体一致性第一项至第七项，待第七项完成后开展全仓库专项审计。
+>
+> Bridge拆分按现有业务依赖划分为四个节点：
+>
+> 1. 时间解析与人体质量参数核验。
+> 2. 接触准备及实际接触确认。
+> 3. 全身构型协调。
+> 4. 动力学参考及实际反馈。
+>
+> Bridge保留数据流转、接口转换、接口一致性核验、调用调度、结果装配及自身跨帧状态发布职责。
+>
+> 拆分只迁移现有业务实现，不改变人体数学、物理公式、控制权、运动策略、既有接口合同及完整逻辑帧提交语义。
+>
+> 原有动画持久化业务暂时保留原位，并登记待迁移标记。暂时保留不代表认可其长期归属。动画不作为本轮Bridge拆分的收尾条件。
+>
+> 第七项完成后，由ChatGPT独立审计全仓库中的动画业务、资源所有权、调用关系及生命周期接口，再由执行Agent根据审定清单统一标记。完成全仓库审计前，不决定动画模块的最终物理结构。
+>
+> 动画表现层不纳入人体一致性第一项至第七项，不新增第八项，不重新开启已完成节点。
 >
 > 第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
@@ -439,6 +456,8 @@ Channelbag、FCurve及插值写入。
 不得将整体场景恢复及全身事务管理
 扩张为Bridge业务。
 
+DEFERRED — FULL REPOSITORY ANIMATION AUDIT AFTER ITEM 7。
+
 #### 现有职责及复用依据
 
 framework.py：
@@ -528,11 +547,34 @@ Blender scene.frame_set属于场景求值接口，
 修改人体数学、测试或运行门禁。
 
 状态：
-AUDITED — PENDING UPDATED INDEPENDENT REVIEW。
+IN PROGRESS — BRIDGE RESPONSIBILITY SPLIT。
 
 未运行测试、Blender或数学实验。
 历史独立调用及最终物理迁移目标
 在第六项完成后继续独立审计。
+
+Bridge拆分按现有业务依赖划分为四个节点：
+
+1. 时间解析与人体质量参数核验。
+2. 接触准备及实际接触确认。
+3. 全身构型协调。
+4. 动力学参考及实际反馈。
+
+Bridge保留数据流转、接口转换、接口一致性核验、调用调度、结果装配及自身跨帧状态发布职责。
+
+拆分只迁移现有业务实现，不改变人体数学、物理公式、控制权、运动策略、既有接口合同及完整逻辑帧提交语义。
+
+原有动画持久化业务暂时保留原位，并登记待迁移标记。暂时保留不代表认可其长期归属。动画不作为本轮Bridge拆分的收尾条件。
+
+第七项完成后，由ChatGPT独立审计全仓库中的动画业务、资源所有权、调用关系及生命周期接口，再由执行Agent根据审定清单统一标记。完成全仓库审计前，不决定动画模块的最终物理结构。
+
+动画表现层不纳入人体一致性第一项至第七项，不新增第八项，不重新开启已完成节点。
+
+节点1：
+IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。
+
+节点2至4：
+AUDITED — NOT IMPLEMENTED。
 
 > **核验日期**：2026-11-30；**Task 12 / PKG-5** 冻结生产基线：`eee276b39d204ccd46f4c17f37a09ec483bfcbae`，冻结测试基线：`90f4628a0c4212f4bb0468941cdde362cd68bef2`，最终验收证据提交：`e15d342b805ef45e7d54db2edf1c2804973e81a7`（`docs/evidence/12/final_acceptance/`，过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`，收归分支 `task/12` 合并至 `master`）；**Task 7B-1** 专项验收提交：`fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`（`docs/evidence/7b-1/verification/`）、**Task 7B-2** 专项验收提交：`a92280bbcb2243f0b43edd10b61bbadb39c72869`（`docs/evidence/7b-2/verification/`，保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线：`added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`；Task 10-D 历史基线：`824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`；10-C 历史基线 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`；10-B 历史主干合并 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
 > **登记口径**：统一历史 Finding **16项**，**16 CLOSED / 0 OPEN**；不增删、不重编号。

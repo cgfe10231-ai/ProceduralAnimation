@@ -84,6 +84,7 @@ from src.motion.framework import (
     WORLD_UP_AXIS,
     _prepare_scene_time_transition,
     forward_unit_vector_from_yaw,
+    resolve_frame_timing,
 )
 from src.motion.joint_limits import (
     ROM_CANDIDATE_TOLERANCE_RAD,
@@ -91,7 +92,7 @@ from src.motion.joint_limits import (
     compute_two_bone_reach_bounds,
     normalize_angle_rad,
 )
-from src.motion.rigid_link import BodyMassDistribution
+from src.motion.rigid_link import BodyMassDistribution, validate_mass_distribution_consistency
 from src.motion.whole_body_controller import (
     EndEffectorTarget,
     UnmetConstraint,
@@ -2420,103 +2421,16 @@ class KinematicBridgeExecutor:
         # ---------------------------------------------------------------------
         # Time Step Resolution & Validation
         # ---------------------------------------------------------------------
-        # [INTRODUCED 2026-11-27T21:05:10+08:00]
-        # FUNCTION: KinematicBridgeExecutor.execute_frame.timing_admission_validation
-        # PURPOSE: Reject invalid frame/time ordering before WBC and enforce a single unified finite and > 1e-9s validity gate on the final resolved effective_dt across all timestep sources.
-        # REASON: TASK 12-B BUG-04
-        if isinstance(frame, bool) or not isinstance(frame, int):
-            raise ValueError(f"Frame number must be an integer, got {frame!r}")
+        time_sec_f, effective_dt = resolve_frame_timing(
+            frame, planned.time_seconds, dt, planned.dt, self._last_frame, self._last_time_sec, self.default_fps,
+        )
 
-        time_sec = planned.time_seconds
-        if isinstance(time_sec, bool) or not isinstance(time_sec, (int, float)) or not math.isfinite(float(time_sec)):
-            raise ValueError(f"Planned time_seconds={time_sec!r} must be a finite number")
-        time_sec_f = float(time_sec)
-
-        if self._last_frame is not None and frame <= self._last_frame:
-            raise ValueError(
-                f"Non-increasing frame number detected: current frame={frame} "
-                f"<= previous committed frame={self._last_frame}"
-            )
-        if self._last_time_sec is not None and (time_sec_f <= self._last_time_sec or (time_sec_f - self._last_time_sec) <= 1e-9):
-            raise ValueError(
-                f"Non-increasing time step detected: current time_seconds={time_sec_f} "
-                f"<= previous committed time_seconds={self._last_time_sec}"
-            )
-
-        if dt is not None:
-            dt_source = "explicit dt"
-            raw_dt = dt
-        elif planned.dt is not None:
-            dt_source = "planned.dt"
-            raw_dt = planned.dt
-        elif self._last_time_sec is not None:
-            dt_source = "timestamp delta"
-            raw_dt = time_sec_f - self._last_time_sec
-        else:
-            dt_source = f"default_fps={self.default_fps!r}"
-            if isinstance(self.default_fps, bool) or not isinstance(self.default_fps, (int, float)):
-                raise ValueError(f"Bridge default_fps={self.default_fps!r} must be numeric")
-            fps_val = float(self.default_fps)
-            raw_dt = (1.0 / fps_val) if fps_val != 0.0 else 0.0
-
-        if isinstance(raw_dt, bool) or not isinstance(raw_dt, (int, float)):
-            raise ValueError(f"Resolved timestep from {dt_source} must be numeric, got {raw_dt!r}")
-        effective_dt = float(raw_dt)
-        if not math.isfinite(effective_dt) or effective_dt <= 1e-9:
-            raise ValueError(
-                f"Resolved effective_dt={effective_dt!r} (from {dt_source}) must be finite and strictly greater than 1e-9s"
-            )
-
-        # [INTRODUCED 2026-11-27T21:22:00+08:00]
-        # FUNCTION: KinematicBridgeExecutor.execute_frame.mass_distribution_consistency_gate
-        # PURPOSE: Reject physically inconsistent BodyMassDistribution parameters across controller, kinematics_tracker, and inertia_model before WBC pose solving without relying on model_name or creating a global registry.
-        # REASON: TASK 12-C BUG-02
         mass_dists = (
             ("controller", getattr(self.controller, "mass_distribution", None)),
             ("kinematics_tracker", getattr(self.kinematics_tracker, "mass_distribution", None)),
             ("inertia_model", getattr(self.inertia_model, "mass_distribution", None)),
         )
-        ref_owner, ref_dist = mass_dists[0]
-        if ref_dist is None or not hasattr(ref_dist, "total_mass_kg") or not hasattr(ref_dist, "segments"):
-            raise ValueError(f"Missing valid mass_distribution on {ref_owner}")
-        ref_segments = {seg.segment_id: seg for seg in ref_dist.segments}
-        for owner_name, dist in mass_dists[1:]:
-            if dist is ref_dist:
-                continue
-            if dist is None or not hasattr(dist, "total_mass_kg") or not hasattr(dist, "segments"):
-                raise ValueError(f"Missing valid mass_distribution on {owner_name}")
-            if not math.isclose(float(dist.total_mass_kg), float(ref_dist.total_mass_kg), rel_tol=1e-9, abs_tol=1e-9):
-                raise ValueError(
-                    f"Mass distribution total_mass_kg mismatch between {ref_owner} "
-                    f"({ref_dist.total_mass_kg}) and {owner_name} ({dist.total_mass_kg})"
-                )
-            cand_segments = {seg.segment_id: seg for seg in dist.segments}
-            if len(cand_segments) != len(dist.segments) or set(cand_segments.keys()) != set(ref_segments.keys()):
-                raise ValueError(
-                    f"Mass distribution segment mapping mismatch between {ref_owner} and {owner_name}"
-                )
-            for seg_id, ref_seg in ref_segments.items():
-                cand_seg = cand_segments[seg_id]
-                if cand_seg.bone_name != ref_seg.bone_name:
-                    raise ValueError(
-                        f"Mass distribution bone_name mismatch for segment '{seg_id}' between "
-                        f"{ref_owner} ({ref_seg.bone_name!r}) and {owner_name} ({cand_seg.bone_name!r})"
-                    )
-                if not (
-                    math.isclose(float(cand_seg.mass_ratio), float(ref_seg.mass_ratio), rel_tol=1e-9, abs_tol=1e-9)
-                    and math.isclose(float(cand_seg.nominal_length), float(ref_seg.nominal_length), rel_tol=1e-9, abs_tol=1e-9)
-                    and math.isclose(float(cand_seg.local_com_fraction), float(ref_seg.local_com_fraction), rel_tol=1e-9, abs_tol=1e-9)
-                    and len(cand_seg.local_com_offset) == 3
-                    and len(ref_seg.local_com_offset) == 3
-                    and all(
-                        math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
-                        for a, b in zip(cand_seg.local_com_offset, ref_seg.local_com_offset)
-                    )
-                ):
-                    raise ValueError(
-                        f"Mass distribution physical parameter mismatch for segment '{seg_id}' between "
-                        f"{ref_owner} and {owner_name}"
-                    )
+        ref_dist = validate_mass_distribution_consistency(mass_dists)
 
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
@@ -3034,6 +2948,13 @@ class KinematicBridgeExecutor:
         return prepared[0]
 
 
+    # [DEFERRED: ANIMATION_PRESENTATION]
+    # Existing animation business is temporarily retained here.
+    # Unified animation ownership is outside the current human
+    # consistency and Bridge responsibility split scope.
+    # Audit all repository animation responsibilities after Item 7
+    # before deciding their ownership and physical migration.
+    # Preserve the existing publication and recovery contracts.
     # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
     # _resolve_frame_animation_targets resolves channel paths on the original frame targets
     # so missing or replaced resources are rejected before animation writes begin.

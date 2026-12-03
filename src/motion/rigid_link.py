@@ -165,6 +165,62 @@ class BodyMassDistribution:
         )
 
 
+# [INTRODUCED 2026-11-27T21:22:00+08:00]
+# FUNCTION: KinematicBridgeExecutor.execute_frame.mass_distribution_consistency_gate
+# PURPOSE: Reject physically inconsistent BodyMassDistribution parameters across controller, kinematics_tracker, and inertia_model before WBC pose solving without relying on model_name or creating a global registry.
+# REASON: TASK 12-C BUG-02
+# [INTRODUCED 2026-12-03T22:17:46+08:00] TASK: Bridge拆分 / 1
+# SOURCE: KinematicBridgeExecutor.execute_frame
+# FUNCTION: validate_mass_distribution_consistency
+# PURPOSE: Validate the three existing mass distributions and return their reference model.
+# REASON: Keep validation of body mass parameters with BodyMassDistribution.
+def validate_mass_distribution_consistency(
+    mass_dists: Sequence[Tuple[str, Optional[BodyMassDistribution]]],
+) -> BodyMassDistribution:
+    ref_owner, ref_dist = mass_dists[0]
+    if ref_dist is None or not hasattr(ref_dist, "total_mass_kg") or not hasattr(ref_dist, "segments"):
+        raise ValueError(f"Missing valid mass_distribution on {ref_owner}")
+    ref_segments = {seg.segment_id: seg for seg in ref_dist.segments}
+    for owner_name, dist in mass_dists[1:]:
+        if dist is ref_dist:
+            continue
+        if dist is None or not hasattr(dist, "total_mass_kg") or not hasattr(dist, "segments"):
+            raise ValueError(f"Missing valid mass_distribution on {owner_name}")
+        if not math.isclose(float(dist.total_mass_kg), float(ref_dist.total_mass_kg), rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError(
+                f"Mass distribution total_mass_kg mismatch between {ref_owner} "
+                f"({ref_dist.total_mass_kg}) and {owner_name} ({dist.total_mass_kg})"
+            )
+        cand_segments = {seg.segment_id: seg for seg in dist.segments}
+        if len(cand_segments) != len(dist.segments) or set(cand_segments.keys()) != set(ref_segments.keys()):
+            raise ValueError(
+                f"Mass distribution segment mapping mismatch between {ref_owner} and {owner_name}"
+            )
+        for seg_id, ref_seg in ref_segments.items():
+            cand_seg = cand_segments[seg_id]
+            if cand_seg.bone_name != ref_seg.bone_name:
+                raise ValueError(
+                    f"Mass distribution bone_name mismatch for segment '{seg_id}' between "
+                    f"{ref_owner} ({ref_seg.bone_name!r}) and {owner_name} ({cand_seg.bone_name!r})"
+                )
+            if not (
+                math.isclose(float(cand_seg.mass_ratio), float(ref_seg.mass_ratio), rel_tol=1e-9, abs_tol=1e-9)
+                and math.isclose(float(cand_seg.nominal_length), float(ref_seg.nominal_length), rel_tol=1e-9, abs_tol=1e-9)
+                and math.isclose(float(cand_seg.local_com_fraction), float(ref_seg.local_com_fraction), rel_tol=1e-9, abs_tol=1e-9)
+                and len(cand_seg.local_com_offset) == 3
+                and len(ref_seg.local_com_offset) == 3
+                and all(
+                    math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
+                    for a, b in zip(cand_seg.local_com_offset, ref_seg.local_com_offset)
+                )
+            ):
+                raise ValueError(
+                    f"Mass distribution physical parameter mismatch for segment '{seg_id}' between "
+                    f"{ref_owner} and {owner_name}"
+                )
+    return ref_dist
+
+
 @dataclass
 class SegmentCoMResult:
     """Evaluated Center of Mass position and mass properties for an individual segment."""

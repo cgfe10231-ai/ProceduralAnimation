@@ -510,6 +510,67 @@ def build_upper_limb_feedback_metadata(
     }
 
 
+# [INTRODUCED 2026-11-27T21:05:10+08:00]
+# FUNCTION: KinematicBridgeExecutor.execute_frame.timing_admission_validation
+# PURPOSE: Reject invalid frame/time ordering before WBC and enforce a single unified finite and > 1e-9s validity gate on the final resolved effective_dt across all timestep sources.
+# REASON: TASK 12-B BUG-04
+# [INTRODUCED 2026-12-03T22:17:46+08:00] TASK: Bridge拆分 / 1
+# SOURCE: KinematicBridgeExecutor.execute_frame
+# FUNCTION: resolve_frame_timing
+# PURPOSE: Resolve and validate logical frame timing using the existing timestep priority.
+# REASON: Keep timing resolution with the framework time interfaces.
+def resolve_frame_timing(
+    frame: int,
+    time_sec: float,
+    dt: Optional[float],
+    planned_dt: Optional[float],
+    last_frame: Optional[int],
+    last_time_sec: Optional[float],
+    default_fps: float,
+) -> Tuple[float, float]:
+    if isinstance(frame, bool) or not isinstance(frame, int):
+        raise ValueError(f"Frame number must be an integer, got {frame!r}")
+    if isinstance(time_sec, bool) or not isinstance(time_sec, (int, float)) or not math.isfinite(float(time_sec)):
+        raise ValueError(f"Planned time_seconds={time_sec!r} must be a finite number")
+    time_sec_f = float(time_sec)
+
+    if last_frame is not None and frame <= last_frame:
+        raise ValueError(
+            f"Non-increasing frame number detected: current frame={frame} "
+            f"<= previous committed frame={last_frame}"
+        )
+    if last_time_sec is not None and (time_sec_f <= last_time_sec or (time_sec_f - last_time_sec) <= 1e-9):
+        raise ValueError(
+            f"Non-increasing time step detected: current time_seconds={time_sec_f} "
+            f"<= previous committed time_seconds={last_time_sec}"
+        )
+
+    if dt is not None:
+        dt_source = "explicit dt"
+        raw_dt = dt
+    elif planned_dt is not None:
+        dt_source = "planned.dt"
+        raw_dt = planned_dt
+    elif last_time_sec is not None:
+        dt_source = "timestamp delta"
+        raw_dt = time_sec_f - last_time_sec
+    else:
+        dt_source = f"default_fps={default_fps!r}"
+        if isinstance(default_fps, bool) or not isinstance(default_fps, (int, float)):
+            raise ValueError(f"Bridge default_fps={default_fps!r} must be numeric")
+        fps_val = float(default_fps)
+        raw_dt = (1.0 / fps_val) if fps_val != 0.0 else 0.0
+
+    if isinstance(raw_dt, bool) or not isinstance(raw_dt, (int, float)):
+        raise ValueError(f"Resolved timestep from {dt_source} must be numeric, got {raw_dt!r}")
+    effective_dt = float(raw_dt)
+    if not math.isfinite(effective_dt) or effective_dt <= 1e-9:
+        raise ValueError(
+            f"Resolved effective_dt={effective_dt!r} (from {dt_source}) must be finite and strictly greater than 1e-9s"
+        )
+    return time_sec_f, effective_dt
+
+
 # [INTRODUCED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
 # _set_runtime_scene_time evaluates the requested scene time and makes repeated restores a no-op.
 def _set_runtime_scene_time(scene: bpy.types.Scene, frame: int, subframe: float) -> None:
