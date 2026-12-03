@@ -1188,9 +1188,87 @@ class BodyKinematicsTracker:
 
     def reset(self) -> None:
         """Reset internal history and tracking buffers."""
-        self._prev_snapshot = None
-        self._prev_velocity = None
-        self._history.clear()
+        # [UPDATED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+        # BodyKinematicsTracker.reset protects the existing history when clearing it or verifying the reset fails.
+        original = self._capture_history_state(for_reset=True)
+        try:
+            self._prev_snapshot = None
+            self._prev_velocity = None
+            self._history.clear()
+            self._verify_history_state(original, expect_empty=True)
+        except BaseException as reset_error:
+            try:
+                self._restore_history_state(original)
+                self._verify_history_state(original)
+            except BaseException as recovery_error:
+                raise BaseExceptionGroup(
+                    "Tracker reset and history recovery failed", [reset_error, recovery_error],
+                ) from None
+            raise
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _capture_history_state records the original history boundary and predecessor references
+    # so frame recovery needs constant space and only an explicit reset saves all shallow references.
+    def _capture_history_state(self, *, for_reset: bool = False) -> Dict[str, Any]:
+        history = self._history
+        return {
+            "history": history,
+            "length": len(history),
+            "tail": history[-1] if history else None,
+            "previous_pose": self._prev_snapshot,
+            "previous_velocity": self._prev_velocity,
+            "reset_items": tuple(history) if for_reset else None,
+        }
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _restore_history_state preserves the original list and restores its append boundary
+    # or original reset contents so existing history entries retain their identities.
+    def _restore_history_state(self, original: Dict[str, Any]) -> None:
+        history = self._history
+        if history is not original["history"]:
+            raise RuntimeError("Tracker history recovery unverified: original list identity changed")
+        reset_items = original["reset_items"]
+        if reset_items is not None:
+            history[:] = reset_items
+        else:
+            length = original["length"]
+            if len(history) < length or (length and history[length - 1] is not original["tail"]):
+                raise RuntimeError("Tracker history recovery unverified: original history boundary changed")
+            del history[length:]
+        self._prev_snapshot = original["previous_pose"]
+        self._prev_velocity = original["previous_velocity"]
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _verify_history_state verifies reference identities after recovery or an explicit reset.
+    def _verify_history_state(self, original: Dict[str, Any], *, expect_empty: bool = False) -> None:
+        history = self._history
+        length = 0 if expect_empty else original["length"]
+        previous_pose = None if expect_empty else original["previous_pose"]
+        previous_velocity = None if expect_empty else original["previous_velocity"]
+        if (
+            history is not original["history"]
+            or len(history) != length
+            or (length and history[-1] is not original["tail"])
+            or self._prev_snapshot is not previous_pose
+            or self._prev_velocity is not previous_velocity
+        ):
+            raise RuntimeError("Tracker history verification failed: list, boundary, or predecessor changed")
+        reset_items = original["reset_items"]
+        if reset_items is not None and not expect_empty and any(
+            actual is not expected for actual, expected in zip(history, reset_items)
+        ):
+            raise RuntimeError("Tracker history verification failed: original reset entry identity changed")
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _verify_committed_predecessor confirms the actual motion state and both pointers share one publication.
+    def _verify_committed_predecessor(self, expected_state: BodyMotionState) -> None:
+        if (
+            not self._history
+            or self._history[-1] is not expected_state
+            or self._prev_snapshot is not expected_state.pose
+            or self._prev_velocity is not expected_state.velocity
+        ):
+            raise RuntimeError("Tracker committed predecessor does not match the expected motion state")
 
     # [INTRODUCED 2026-11-27T20:56:20+08:00]
     # FUNCTION: BodyKinematicsTracker.update() / BodyKinematicsTracker.sample_and_update()
@@ -1211,7 +1289,6 @@ class BodyKinematicsTracker:
             if precomputed_state.pose is not snapshot:
                 raise ValueError("precomputed_state.pose must match the passed snapshot")
             motion_state = precomputed_state
-            vel_state = precomputed_state.velocity
         else:
             if self._prev_snapshot is None:
                 # First frame: initialize with zero velocity (or dt from config)
@@ -1238,10 +1315,28 @@ class BodyKinematicsTracker:
         # FUNCTION: BodyKinematicsTracker.update.commit
         # PURPOSE: Append the exact prepared state before publishing history pointers.
         # REASON: A failed append must preserve the previous frame.
+        # [UPDATED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+        # BodyKinematicsTracker.update restores all three history fields when publication cannot be verified.
         if commit:
-            self._history.append(motion_state)
-            self._prev_snapshot = snapshot
-            self._prev_velocity = vel_state
+            original = self._capture_history_state()
+            if original["tail"] is motion_state:
+                raise RuntimeError("Tracker motion state is already the committed predecessor")
+            try:
+                self._history.append(motion_state)
+                self._prev_snapshot = motion_state.pose
+                self._prev_velocity = motion_state.velocity
+                if self._history is not original["history"] or len(self._history) != original["length"] + 1:
+                    raise RuntimeError("Tracker publication did not append exactly one state to the original list")
+                self._verify_committed_predecessor(motion_state)
+            except BaseException as publication_error:
+                try:
+                    self._restore_history_state(original)
+                    self._verify_history_state(original)
+                except BaseException as recovery_error:
+                    raise BaseExceptionGroup(
+                        "Tracker publication and history recovery failed", [publication_error, recovery_error],
+                    ) from None
+                raise
         return motion_state
 
     # [INTRODUCED 2026-11-27T21:21:10+08:00]

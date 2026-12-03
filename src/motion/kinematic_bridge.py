@@ -2234,17 +2234,11 @@ class KinematicBridgeExecutor:
         This is not an action-transition or normal sequence-completion operation.
         An existing recovery requirement remains in force after this reset.
         """
-        self._last_time_sec = None
-        self._last_frame = None
-        self.last_multi_contact = None
-        self.last_active_limb_targets = None
-        # [INTRODUCED 2026-11-30T16:28:34+08:00]
-        # TASK: 7D-5
-        # FUNCTION: KinematicBridgeExecutor.reset
-        # PURPOSE: Reset the independent reference with the frame sequence.
-        # REASON: Avoid using reference derivatives across resets.
-        self._reference_history = ()
-        self._reference_bootstrap_frame = None
+        # [UPDATED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+        # KinematicBridgeExecutor.reset verifies both histories are empty and restores both on failure.
+        tracker = self.kinematics_tracker
+        tracker_original = tracker._capture_history_state(for_reset=True)
+        bridge_original = self._capture_frame_history()
         # [INTRODUCED 2026-11-28T22:19:49+08:00]
         # TASK: 7C-4 FIX-1 / BUG-02
         # FUNCTION: BUG-02 KinematicBridgeExecutor.reset.root_rotation_encoding
@@ -2255,10 +2249,179 @@ class KinematicBridgeExecutor:
         # FUNCTION: KinematicBridgeExecutor.reset
         # PURPOSE: Clear the common committed source and independent reference history with the sequence.
         # REASON: Kinematic and dynamic intervals share the same state lifetime.
-        self._last_dynamics_source = None
-        self._committed_root_rotation_encoding = None
-        if hasattr(self.kinematics_tracker, "reset"):
-            self.kinematics_tracker.reset()
+        cleared = dict.fromkeys(bridge_original)
+        # [INTRODUCED 2026-11-30T16:28:34+08:00]
+        # TASK: 7D-5
+        # FUNCTION: KinematicBridgeExecutor.reset
+        # PURPOSE: Reset the independent reference with the frame sequence.
+        # REASON: Avoid using reference derivatives across resets.
+        cleared["_reference_history"] = ()
+        try:
+            tracker.reset()
+            for field, value in cleared.items():
+                setattr(self, field, value)
+            tracker._verify_history_state(tracker_original, expect_empty=True)
+            self._verify_frame_history(cleared)
+        except BaseException as reset_error:
+            recovery_errors = []
+            for operation, original in (
+                (tracker._restore_history_state, tracker_original),
+                (self._restore_frame_history, bridge_original),
+                (tracker._verify_history_state, tracker_original),
+                (self._verify_frame_history, bridge_original),
+            ):
+                try:
+                    operation(original)
+                except BaseException as recovery_error:
+                    recovery_errors.append(recovery_error)
+            if recovery_errors:
+                self._dynamics_requires_reinitialization = True
+                raise BaseExceptionGroup(
+                    "Tracker and Bridge reset recovery failed", [reset_error, *recovery_errors],
+                ) from None
+            raise
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _capture_frame_history records the eight original Bridge values for call-local recovery.
+    def _capture_frame_history(self) -> Dict[str, Any]:
+        return {
+            "_last_frame": self._last_frame,
+            "_last_time_sec": self._last_time_sec,
+            "last_multi_contact": self.last_multi_contact,
+            "last_active_limb_targets": self.last_active_limb_targets,
+            "_last_dynamics_source": self._last_dynamics_source,
+            "_reference_history": self._reference_history,
+            "_reference_bootstrap_frame": self._reference_bootstrap_frame,
+            "_committed_root_rotation_encoding": self._committed_root_rotation_encoding,
+        }
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _restore_frame_history reinstates the original Bridge references after a failed publication or reset.
+    def _restore_frame_history(self, original: Dict[str, Any]) -> None:
+        for field, value in original.items():
+            setattr(self, field, value)
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _verify_frame_history checks scalars by value and history objects by identity to prove the expected state.
+    def _verify_frame_history(self, expected: Dict[str, Any]) -> None:
+        for field, value in expected.items():
+            current = getattr(self, field)
+            if field in ("_last_frame", "_last_time_sec", "_reference_bootstrap_frame", "_committed_root_rotation_encoding"):
+                matches = current == value
+            else:
+                matches = current is value
+            if not matches:
+                raise RuntimeError(f"Bridge history verification failed: {field}")
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _prepare_frame_history assembles the complete next history from already prepared results
+    # so reference tuple construction and checks finish before Tracker starts publishing.
+    def _prepare_frame_history(
+        self,
+        execution_result: BridgeExecutionResult,
+        kin_result: BodyMotionState,
+        active_limb_targets: Dict[str, Dict[str, Any]],
+        next_source: Tuple[
+            BodyMotionState, Optional[ForwardDynamicsState], Tuple[ContactConstraintSpec, ...],
+            WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+        ],
+        next_reference: Optional[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState]],
+        root_encoding: str,
+        frame: int,
+        time_sec_f: float,
+        *,
+        initializing: bool,
+    ) -> Dict[str, Any]:
+        if next_source[0] is not kin_result or execution_result.body_motion_state is not kin_result:
+            raise RuntimeError("Bridge history requires a shared actual motion state")
+        multi_contact = execution_result.multi_contact
+        if multi_contact is None or multi_contact.frame != frame or multi_contact.time_sec != time_sec_f:
+            raise RuntimeError("Bridge history requires actual contacts for the frame being published")
+
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Publish the mathematical reference alongside the verified actual source.
+        # REASON: Keep reference endpoints distinct and preserve the original midpoint extrapolation history.
+        reference_history = self._reference_history
+        bootstrap_frame = self._reference_bootstrap_frame
+        if initializing:
+            reference_history = (next_reference,)
+            bootstrap_frame = frame
+        elif next_reference is not None:
+            reference_history = (*reference_history[-1:], next_reference)
+        # [INTRODUCED 2026-11-28T22:19:49+08:00]
+        # TASK: 7C-4 FIX-1 / BUG-02
+        # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.publish_root_rotation_encoding
+        # PURPOSE: Publish the encoding with the other Bridge frame metadata after keyframes and Tracker commit.
+        # REASON: Preserve the previous encoding across failures.
+        return {
+            "_last_frame": frame,
+            "_last_time_sec": time_sec_f,
+            "last_multi_contact": multi_contact,
+            "last_active_limb_targets": active_limb_targets,
+            "_last_dynamics_source": next_source,
+            "_reference_history": reference_history,
+            "_reference_bootstrap_frame": bootstrap_frame,
+            "_committed_root_rotation_encoding": root_encoding,
+        }
+
+    # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+    # _publish_frame_history publishes and verifies both histories from precomputed data,
+    # giving each owner a recovery and verification attempt if either publication fails.
+    def _publish_frame_history(
+        self,
+        execution_result: BridgeExecutionResult,
+        kin_result: BodyMotionState,
+        active_limb_targets: Dict[str, Dict[str, Any]],
+        next_source: Tuple[
+            BodyMotionState, Optional[ForwardDynamicsState], Tuple[ContactConstraintSpec, ...],
+            WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
+        ],
+        next_reference: Optional[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState]],
+        root_encoding: str,
+        frame: int,
+        time_sec_f: float,
+        effective_dt: float,
+        *,
+        initializing: bool,
+    ) -> None:
+        prepared = self._prepare_frame_history(
+            execution_result, kin_result, active_limb_targets, next_source, next_reference,
+            root_encoding, frame, time_sec_f, initializing=initializing,
+        )
+        tracker = self.kinematics_tracker
+        tracker_original = tracker._capture_history_state()
+        bridge_original = self._capture_frame_history()
+        try:
+            tracker.update(
+                snapshot=kin_result.pose,
+                dt=effective_dt,
+                commit=True,
+                precomputed_state=kin_result,
+            )
+            for field, value in prepared.items():
+                setattr(self, field, value)
+            tracker._verify_committed_predecessor(next_source[0])
+            self._verify_frame_history(prepared)
+        except BaseException as publication_error:
+            self._dynamics_requires_reinitialization = True
+            recovery_errors = []
+            for operation, original in (
+                (tracker._restore_history_state, tracker_original),
+                (self._restore_frame_history, bridge_original),
+                (tracker._verify_history_state, tracker_original),
+                (self._verify_frame_history, bridge_original),
+            ):
+                try:
+                    operation(original)
+                except BaseException as recovery_error:
+                    recovery_errors.append(recovery_error)
+            if recovery_errors:
+                raise BaseExceptionGroup(
+                    "Tracker and Bridge publication recovery failed", [publication_error, *recovery_errors],
+                ) from None
+            raise
 
     def execute_frame(
         self,
@@ -2393,6 +2556,10 @@ class KinematicBridgeExecutor:
         telemetry = None
         motion_target = None
         source = self._last_dynamics_source
+        # [UPDATED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+        # execute_frame verifies a shared committed predecessor before solving a continuous frame.
+        if source is not None:
+            self.kinematics_tracker._verify_committed_predecessor(source[0])
         next_reference = None
         # [INTRODUCED 2026-12-02T14:46:31+08:00]
         # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
@@ -2816,7 +2983,6 @@ class KinematicBridgeExecutor:
             self._dynamics_requires_reinitialization = True
             raise RuntimeError("WBC returned without preparing the frame")
         execution_result, kin_result, active_limb_targets, next_source = prepared
-        multi_contact = execution_result.multi_contact
         overall_success = execution_result.success
 
         # [INTRODUCED 2026-11-27T20:57:40+08:00]
@@ -2836,34 +3002,12 @@ class KinematicBridgeExecutor:
                     )
                     self._write_frame_keyframes(arm, frame, animation_targets)
 
-                # Publish precomputed causal kinematics and cross-frame state after successful solve & keyframing
-                self.kinematics_tracker.update(
-                    kin_result.pose,
-                    dt=effective_dt,
-                    commit=True,
-                    precomputed_state=kin_result,
+                # [UPDATED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
+                # execute_frame sends either keyframing path through one verified history publication.
+                self._publish_frame_history(
+                    execution_result, kin_result, active_limb_targets, next_source, next_reference,
+                    root_encoding, frame, time_sec_f, effective_dt, initializing=source is None,
                 )
-                self._last_time_sec = time_sec_f
-                self._last_frame = frame
-                self.last_multi_contact = multi_contact
-                self.last_active_limb_targets = active_limb_targets
-                self._last_dynamics_source = next_source
-                # [INTRODUCED 2026-12-02T13:38:13+08:00]
-                # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-                # FUNCTION: KinematicBridgeExecutor.execute_frame
-                # PURPOSE: Publish the mathematical reference alongside the verified actual source.
-                # REASON: Keep reference endpoints distinct and preserve the original midpoint extrapolation history.
-                if source is None:
-                    self._reference_history = (next_reference,)
-                    self._reference_bootstrap_frame = frame
-                elif next_reference is not None:
-                    self._reference_history = (*self._reference_history[-1:], next_reference)
-                # [INTRODUCED 2026-11-28T22:19:49+08:00]
-                # TASK: 7C-4 FIX-1 / BUG-02
-                # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.publish_root_rotation_encoding
-                # PURPOSE: Publish the encoding with the other Bridge frame metadata after keyframes and Tracker commit.
-                # REASON: Preserve the previous encoding across failures.
-                self._committed_root_rotation_encoding = root_encoding
         except BaseException:
             self._dynamics_requires_reinitialization = True
             raise
