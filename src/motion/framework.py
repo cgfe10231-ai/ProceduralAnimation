@@ -522,10 +522,20 @@ def _set_runtime_scene_time(scene: bpy.types.Scene, frame: int, subframe: float)
 # _prepare_scene_time_transition binds the target and original scene times
 # so the existing execution lifecycle can apply either without managing scene time.
 def _prepare_scene_time_transition(
-    scene: bpy.types.Scene, target_frame: int,
+    scene: bpy.types.Scene,
+    target_frame: int,
+    *,
+    expected_source_frame: Optional[int] = None,
 ) -> Tuple[Callable[[], None], Callable[[], None]]:
     frame = scene.frame_current
     subframe = scene.frame_subframe
+    # [UPDATED 2026-12-03T19:37:06+08:00] TASK: 全身统一架构收敛 / 6-2
+    # _prepare_scene_time_transition checks the committed scene time before a continuous-frame observation.
+    if expected_source_frame is not None and (frame != expected_source_frame or subframe != 0.0):
+        raise ValueError(
+            f"Scene time identity mismatch: expected frame {expected_source_frame} at subframe 0.0, "
+            f"got frame {frame} at subframe {subframe}"
+        )
     advance_scene_time = partial(_set_runtime_scene_time, scene, target_frame, 0.0)
     restore_scene_time = partial(_set_runtime_scene_time, scene, frame, subframe)
     return advance_scene_time, restore_scene_time

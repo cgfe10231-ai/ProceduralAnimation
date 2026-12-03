@@ -2404,20 +2404,28 @@ class KinematicBridgeExecutor:
         # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
         # KinematicBridgeExecutor.execute_frame labels the observation at its current time
         # and passes the target transition to WBC for evaluation after snapshot capture.
+        # [UPDATED 2026-12-03T19:37:06+08:00] TASK: 全身统一架构收敛 / 6-2
+        # execute_frame distinguishes the initialization seed from a verified continuous observation
+        # so Blender playback settings do not determine logical snapshot timestamps.
         scene = bpy.context.scene
-        advance_scene_time, restore_scene_time = _prepare_scene_time_transition(scene, frame)
-        observed_frame = self._last_frame if self._last_frame is not None else scene.frame_current
-        observed_time_sec = (
-            self._last_time_sec
-            if self._last_time_sec is not None
-            else (observed_frame - 1 + scene.frame_subframe) / scene.render.fps
+        advance_scene_time, restore_scene_time = _prepare_scene_time_transition(
+            scene, frame, expected_source_frame=self._last_frame,
         )
+        if source is None:
+            observed_frame = planned.frame
+            observed_time_sec = planned.time_seconds
+            observation_source = "initial_configuration_seed"
+        else:
+            observed_frame = scene.frame_current
+            observed_time_sec = self._last_time_sec
+            observation_source = "evaluated_armature"
         # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
         # execute_frame retains original rig resources across observation, execution and publication.
         frame_resources = self.controller._resolve_frame_resources()
         observed_pose = sample_body_pose_snapshot(
             armature_obj=arm, root_obj=root, frame=observed_frame, time_sec=observed_time_sec,
             mass_distribution=ref_dist, joint_model=self.controller.joint_model,
+            source=observation_source,
             include_joint_space=True, frame_resources=frame_resources,
         )
         # [INTRODUCED 2026-12-02T14:48:54+08:00]
