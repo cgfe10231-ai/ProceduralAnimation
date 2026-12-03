@@ -1740,16 +1740,121 @@ def coordinate_articulated_planned_pose(
             else:
                 directions[index] = 2
             if plus is not None or minus is not None:
-                q0 = minus[4]["head"].to_quaternion() if minus is not None else current_head
-                q1 = plus[4]["head"].to_quaternion() if plus is not None else current_head
-                spacing = 2e-4 if minus is not None and plus is not None else 1e-4
-                head_jacobian[:, index] = tuple(relative_angular_velocity(q0, q1, spacing, frame="world"))
+                # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+                # coordinate_articulated_planned_pose differences the head error itself
+                # with the sign required by the existing reference step.
+                spacing = (
+                    2e-4 if minus is not None and plus is not None
+                    else 1e-4
+                )
+
+                prior_head_error = (
+                    np.asarray(tuple(relative_angular_velocity(
+                        minus[4]["head"].to_quaternion(),
+                        authored_head,
+                        1.0,
+                        frame="world",
+                    )))
+                    if minus is not None
+                    else head_error
+                )
+
+                after_head_error = (
+                    np.asarray(tuple(relative_angular_velocity(
+                        plus[4]["head"].to_quaternion(),
+                        authored_head,
+                        1.0,
+                        frame="world",
+                    )))
+                    if plus is not None
+                    else head_error
+                )
+
+                head_jacobian[:, index] = (
+                    prior_head_error - after_head_error
+                ) / spacing
+
                 prior = minus[7] if minus is not None else anchored_error
                 after = plus[7] if plus is not None else anchored_error
                 anchored_jacobian[:, index] = (prior - after) / spacing
+        # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+        # coordinate_articulated_planned_pose maps the candidate CoM derivatives
+        # into the current finite coordinates for the available solve directions.
         if constrained_interval:
-            _, _, _, candidate_com_columns = compute_body_geometric_jacobians(evaluated[1], mass_distribution)
-            jacobian[:3, :3] = np.asarray(candidate_com_columns, dtype=float).T[:, :3]
+            _, _, _, candidate_com_columns = compute_body_geometric_jacobians(
+                evaluated[1], mass_distribution,
+            )
+
+            candidate_basis = basis.copy()
+
+            phi = np.asarray(u[3:6], dtype=float)
+            phi_x, phi_y, phi_z = phi
+            skew_phi = np.asarray((
+                (0.0, -phi_z, phi_y),
+                (phi_z, 0.0, -phi_x),
+                (-phi_y, phi_x, 0.0),
+            ), dtype=float)
+
+            theta_sq = float(phi @ phi)
+
+            if theta_sq < 1e-8:
+                coefficient_a = (
+                    0.5 - theta_sq / 24.0
+                    + theta_sq * theta_sq / 720.0
+                )
+                coefficient_b = (
+                    1.0 / 6.0 - theta_sq / 120.0
+                    + theta_sq * theta_sq / 5040.0
+                )
+            else:
+                theta = math.sqrt(theta_sq)
+                coefficient_a = (
+                    (1.0 - math.cos(theta)) / theta_sq
+                )
+                coefficient_b = (
+                    (theta - math.sin(theta))
+                    / (theta_sq * theta)
+                )
+
+            candidate_basis[3:6, 3:6] = (
+                np.eye(3, dtype=float)
+                + coefficient_a * skew_phi
+                + coefficient_b * (skew_phi @ skew_phi)
+            )
+
+            for bone, axes in variable_axes.items():
+                local = evaluated[5][bone]
+
+                rx_t = Matrix.Rotation(
+                    local[0], 3, "X",
+                ).transposed()
+                ry_t = Matrix.Rotation(
+                    local[1], 3, "Y",
+                ).transposed()
+
+                euler_to_tangent = np.asarray((
+                    (1.0, 0.0, 0.0),
+                    tuple(rx_t @ Vector((0.0, 1.0, 0.0))),
+                    tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
+                ), dtype=float).T
+
+                row = columns.index(("JOINT_ROTATION", bone, "X"))
+
+                for axis, index in axes:
+                    candidate_basis[row:row + 3, index] = (
+                        euler_to_tangent[:, axis]
+                    )
+
+            candidate_com_jacobian = (
+                np.asarray(candidate_com_columns, dtype=float).T
+                @ candidate_basis
+            )
+
+            available = directions != 2
+
+            jacobian[:3, available] = (
+                candidate_com_jacobian[:, available]
+            )
         free = directions != 2
         step = np.zeros_like(u)
         for _ in range(len(u)):
@@ -1892,7 +1997,11 @@ def coordinate_articulated_planned_pose(
         pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
         **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
     )
-    geometric = basis @ u
+    # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+    # coordinate_articulated_planned_pose preserves the source linear increment
+    # separately from the finite joint rotations returned in the feedback.
+    linear_geometric = basis @ u
+    geometric = linear_geometric.copy()
     geometric_reference = basis @ reference
     for bone in eulers:
         row = columns.index(("JOINT_ROTATION", bone, "X"))
@@ -1937,9 +2046,12 @@ def coordinate_articulated_planned_pose(
         evidence["reference_state"] = (candidate_pose, candidate_velocity, candidate_inertia)
     else:
         candidate_displacement = np.asarray(candidate_pose.com_world) - np.asarray(pose.com_world)
+        # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+        # coordinate_articulated_planned_pose pairs the source CoM and momentum maps
+        # with the source linear increment so both predictions expand about the same pose.
         evidence.update(
             source_frame=pose.frame,
-            linear_com_displacement=tuple(jc @ geometric),
+            linear_com_displacement=tuple(jc @ linear_geometric),
             candidate_com_displacement=tuple(float(x) for x in candidate_displacement),
             candidate_average_angular_momentum=tuple(candidate_inertia.angular_momentum_body_com),
             finite_candidate_com_world=candidate_pose.com_world,
@@ -1952,7 +2064,7 @@ def coordinate_articulated_planned_pose(
         )
         if constrained_interval:
             evidence.update(
-                linear_angular_momentum=tuple((ah @ geometric) / dt),
+                linear_angular_momentum=tuple((ah @ linear_geometric) / dt),
                 target_com_displacement=tuple(float(x) for x in delta_c),
                 target_average_angular_momentum=tuple(float(x) for x in h_mid),
             )

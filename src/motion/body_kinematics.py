@@ -1163,6 +1163,12 @@ def compute_body_geometric_jacobians(
 
     This is geometric differentiation with other relative
     transforms held fixed, not differentiation of the IK solver.
+    For the fixed-geometry configuration model, these columns
+    map instantaneous geometric tangent rates, not arbitrary
+    finite Euler or rotation-vector coordinates. A finite
+    coordinate chart must apply its differential mapping at
+    the configuration being differentiated before using these
+    Jacobians as coordinate derivatives.
     Columns are not independent actuation permissions.
     """
     if not isinstance(snapshot, BodyPoseSnapshot):
