@@ -23,6 +23,7 @@ Key Capabilities:
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from enum import Enum
 import math
@@ -42,6 +43,7 @@ from src.rig.foot_contact import get_foot_support_state
 from src.scene.environment_query import SurfaceQueryResult
 
 if TYPE_CHECKING:
+    from src.motion.body_kinematics import BodyPoseSnapshot
     from src.motion.joint_limits import JointModel
     from src.motion.kinematic_bridge import KinematicPlannedPose
     from src.motion.whole_body_controller import EndEffectorFeedback, UnmetConstraint
@@ -1012,12 +1014,16 @@ def prepare_frame_contacts(
         # FUNCTION: KinematicBridgeExecutor.execute_frame
         # PURPOSE: Keep the fixed anchor, identity and committed friction after reconfirming the surface.
         # REASON: Publish fresh surface geometry through the existing frame contact data.
+        # [UPDATED 2026-12-04T00:08:03+08:00] TASK 7-2
+        # Dynamics uses the current surface friction while preserving the committed anchor.
         if previous is not None:
             anchor = previous.world_position
+        else:
+            anchor = query.contact_point_world
+        if previous is not None and not dynamics_enabled:
             friction_s = previous.friction_coeff_static
             friction_d = previous.friction_coeff_dynamic
         else:
-            anchor = query.contact_point_world
             friction_s = 0.0 if whitebox_friction else query.friction_coeff
             if use_environment_friction and (
                 isinstance(friction_s, bool) or not isinstance(friction_s, Real)
@@ -1054,6 +1060,103 @@ def prepare_frame_contacts(
 
     effective_planned = replace(planned, **support_targets)
     return effective_planned, active_limb_targets, surfaces
+
+
+# [INTRODUCED 2026-12-04T00:08:03+08:00] TASK 7-2
+# FUNCTION: refresh_source_contacts
+# PURPOSE: Reconfirm interval force sources at the observed start of the interval.
+# REASON: Keep released or stale historical geometry from supplying an invalid force.
+def refresh_source_contacts(
+    last_multi_contact: MultiContactState,
+    observed_pose: BodyPoseSnapshot,
+    active_limb_targets: Mapping[str, Mapping[str, Any]],
+    environment: EnvironmentQuery,
+    enable_environment_friction: bool,
+) -> MultiContactState:
+    """Build a frame-local set of physical force sources from historical contacts."""
+    refreshed = MultiContactState(
+        frame=last_multi_contact.frame,
+        time_sec=last_multi_contact.time_sec,
+        metadata=deepcopy(last_multi_contact.metadata),
+    )
+    matrices = observed_pose.bone_world_matrices or {}
+    for limb, previous in last_multi_contact.effective_contacts.items():
+        bone_world = matrices.get(LIMB_TO_BONE_NAME[limb])
+        if bone_world is None:
+            continue
+        measured_anchor = tuple(Matrix(bone_world) @ Vector(previous.body_local_anchor))
+        if not all(math.isfinite(component) for component in measured_anchor):
+            continue
+
+        prepared = active_limb_targets.get(limb)
+        if prepared is not None and prepared.get("contact_id") == previous.contact_id:
+            surface_id = prepared["surface_id"]
+            anchor = prepared["target_world"]
+            if surface_id != previous.surface_id or not math.dist(anchor, previous.world_position) <= 1e-5:
+                continue
+            normal = prepared["normal_world"]
+            allows_support = prepared["allows_regular_support"]
+            friction_static = prepared["friction_static"]
+            friction_dynamic = prepared["friction_dynamic"]
+        else:
+            # A planned release has no target contact query to reuse.
+            point = previous.world_position
+            is_foot = limb.startswith("foot")
+            query = (
+                environment.query_ground_support_at(point[0], point[1])
+                if is_foot else environment.query_surface_at_point(point, max_distance=0.015)
+            )
+            if not query.success or (
+                query.surface_id == "default_ground" and query.source_type not in ("default", "analytical")
+            ):
+                continue
+            surface_id = query.surface_id
+            anchor = query.contact_point_world
+            normal = query.surface_normal_world
+            allows_support = query.allows_regular_support
+            distance = query.signed_distance
+            if (
+                any(
+                    not isinstance(vector, Sequence) or isinstance(vector, (str, bytes, bytearray))
+                    or len(vector) != 3 or any(
+                        isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value)
+                        for value in vector
+                    )
+                    for vector in (anchor, normal)
+                )
+                or abs(math.hypot(*normal) - 1.0) > 1e-6
+                or isinstance(distance, bool) or not isinstance(distance, Real) or not math.isfinite(distance)
+                or type(allows_support) is not bool
+            ):
+                raise ValueError(f"{limb} environment returned invalid source contact geometry")
+            if (
+                (is_foot and not allows_support)
+                or (not is_foot and (abs(distance) > 0.015 or math.dist(point, anchor) > 0.015))
+                or surface_id != previous.surface_id
+                or not math.dist(anchor, previous.world_position) <= 1e-5
+            ):
+                continue
+            friction_static = query.friction_coeff if enable_environment_friction else 0.0
+            if (
+                isinstance(friction_static, bool) or not isinstance(friction_static, Real)
+                or not math.isfinite(friction_static) or friction_static < 0.0
+            ):
+                raise ValueError(f"{limb} environment friction_coeff must be finite and non-negative")
+            friction_dynamic = max(0.0, friction_static - 0.10)
+
+        record = replace(
+            previous,
+            world_normal=tuple(normal),
+            friction_coeff_static=friction_static,
+            friction_coeff_dynamic=friction_dynamic,
+            metadata=deepcopy(previous.metadata),
+            last_compliance_result=None,
+        )
+        record.metadata["allows_regular_support"] = allows_support
+        record.set_compliance_result(record.check_geometric_compliance(measured_anchor))
+        if record.is_effective_support:
+            refreshed.contacts[limb] = record
+    return refreshed
 
 
 # [INTRODUCED 2026-12-03T22:29:30+08:00] TASK: Bridge拆分 / 2

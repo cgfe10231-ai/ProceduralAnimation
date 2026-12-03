@@ -68,6 +68,7 @@ from src.motion.contact_model import (
     confirm_frame_contacts,
     enrich_motion_state_with_contacts,
     prepare_frame_contacts,
+    refresh_source_contacts,
 )
 from src.motion.forward_dynamics import (
     ForwardDynamicsState,
@@ -1429,6 +1430,18 @@ class KinematicBridgeExecutor:
             if self.dynamics_config is not None:
                 if source_state is None or source_state.timestamp != source_pose.time_sec:
                     raise ValueError("Dynamics endpoint must match the last committed frame")
+                # [UPDATED 2026-12-04T00:08:03+08:00] TASK 7-2
+                # Approximate this integration interval with the verified source-time contacts.
+                previous_contact_ids = {
+                    record.contact_id for record in source_contact.effective_contacts.values()
+                }
+                source_contact = refresh_source_contacts(
+                    source_contact, observed_pose, active_limb_targets,
+                    self.environment, self.enable_environment_friction,
+                )
+                source_constraints = convert_effective_contacts_to_force_constraints(source_contact)
+                source_interval_contact_ids = tuple(sorted(spec.contact_id for spec in source_constraints))
+                source_invalidated_contact_ids = tuple(sorted(previous_contact_ids.difference(source_interval_contact_ids)))
                 reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
                 reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
                 _, reference_evidence = self._reconstruct_reference(
@@ -1474,6 +1487,11 @@ class KinematicBridgeExecutor:
             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
         )
+        if motion_target is not None:
+            coordination_evidence.update(
+                source_interval_contact_ids=source_interval_contact_ids,
+                source_invalidated_contact_ids=source_invalidated_contact_ids,
+            )
         if initial_pose is not None:
             reference_pose = coordination_evidence["candidate_pose"]
             reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)

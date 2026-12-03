@@ -59,6 +59,7 @@ from src.motion.contact_dynamics import (
     SingleContactDynamics,
     Vec3,
     _to_vec3,
+    compute_external_wrench,
     vec3_add,
     vec3_cross,
     vec3_dot,
@@ -211,29 +212,19 @@ class ContactWrenchTarget:
         dL = _to_vec3(dL_com_dt, "dL_com_dt")
         com = _to_vec3(com_world, "com_world")
 
-        # Full 3D Gravity force: m * g
         if gravity_acceleration_world is not None:
             g_vec = _to_vec3(gravity_acceleration_world, "gravity_acceleration_world")
-            f_grav: Vec3 = vec3_scale(g_vec, mass)
         else:
-            f_grav = (0.0, 0.0, mass * gravity_z)
-
-        # Total required net force: m * a
-        f_net: Vec3 = vec3_scale(acc, mass)
-
-        # Target contact force: F_net - F_grav - sum(F_ext)
-        f_contact = vec3_sub(f_net, f_grav)
-        for f_ext in external_forces:
-            f_contact = vec3_sub(f_contact, _to_vec3(f_ext, "external_force"))
-
-        # Target contact torque: dL/dt - sum(tau_ext)
-        tau_contact = dL
-        for t_ext in external_torques:
-            tau_contact = vec3_sub(tau_contact, _to_vec3(t_ext, "external_torque"))
+            g_vec = (0.0, 0.0, gravity_z)
+        noncontact_force, noncontact_torque = compute_external_wrench(
+            mass, com, g_vec,
+            external_forces_world=tuple(_to_vec3(force, "external_force") for force in external_forces),
+            external_torques_about_com_world=tuple(_to_vec3(torque, "external_torque") for torque in external_torques),
+        )
 
         return cls(
-            target_force_world=f_contact,
-            target_torque_world=tau_contact,
+            target_force_world=vec3_sub(vec3_scale(acc, mass), noncontact_force),
+            target_torque_world=vec3_sub(dL, noncontact_torque),
             com_world=com,
         )
 

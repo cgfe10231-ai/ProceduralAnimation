@@ -108,6 +108,44 @@ def mat3_mul_vec(rot_mat: Sequence[Sequence[float]], v: Vec3) -> Vec3:
     )
 
 
+# [INTRODUCED 2026-12-04T00:08:03+08:00] TASK 7-2
+# FUNCTION: compute_external_wrench
+# PURPOSE: Sum physical world-space forces and moments about the whole-body CoM.
+# REASON: Share one wrench evaluation between force allocation and integration.
+def compute_external_wrench(
+    mass: float,
+    com_world: Vec3,
+    gravity_acceleration_world: Vec3,
+    contact_forces: Sequence[Tuple[Vec3, Vec3]] = (),
+    external_forces_world: Sequence[Vec3] = (),
+    external_torques_about_com_world: Sequence[Vec3] = (),
+) -> Tuple[Vec3, Vec3]:
+    """Return net force (N) and moment about CoM (N m) in WORLD_Z_UP.
+
+    Each contact pair holds its world position in metres and force in newtons.
+    Gravity acts through CoM. Extra forces have no specified lever arm.
+    """
+    contact_force = (0.0, 0.0, 0.0)
+    contact_torque = (0.0, 0.0, 0.0)
+    for point, force in contact_forces:
+        contact_force = vec3_add(contact_force, force)
+        contact_torque = vec3_add(contact_torque, vec3_cross(vec3_sub(point, com_world), force))
+    external_force = (
+        sum(force[0] for force in external_forces_world),
+        sum(force[1] for force in external_forces_world),
+        sum(force[2] for force in external_forces_world),
+    )
+    external_torque = (
+        sum(torque[0] for torque in external_torques_about_com_world),
+        sum(torque[1] for torque in external_torques_about_com_world),
+        sum(torque[2] for torque in external_torques_about_com_world),
+    )
+    return (
+        vec3_add(vec3_add(contact_force, external_force), vec3_scale(gravity_acceleration_world, mass)),
+        vec3_add(contact_torque, external_torque),
+    )
+
+
 # =============================================================================
 # 2. Friction Cone Status and Evaluation Contracts
 # =============================================================================
@@ -220,6 +258,8 @@ class SingleContactDynamics:
     @property
     def is_in_contact(self) -> bool:
         """True if contact point is in physical contact with surface."""
+        if self.is_in_contact_override is False:
+            return False
         if self.surface_distance is not None:
             return abs(self.surface_distance) <= self.contact_tolerance
         if self.is_in_contact_override is not None:

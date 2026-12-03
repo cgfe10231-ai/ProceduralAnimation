@@ -53,7 +53,6 @@ from src.motion.contact_dynamics import (
 )
 from src.motion.contact_force_solver import (
     ContactConstraintSpec,
-    ContactForceSolution,
     ContactSolverConfig,
     ContactSolverStatus,
     ContactWrenchTarget,
@@ -838,59 +837,8 @@ def step_closed_loop_dynamics(
     # 3. Contact Force Optimization Solving
     active_contacts = [c for c in contacts if c.is_in_contact]
 
-    if len(active_contacts) == 0:
-        # Ballistic free-flight or no active surface contacts
-        f_req_norm = vec3_length(target_wrench.target_force_world)
-        tau_req_norm = vec3_length(target_wrench.target_torque_world)
-
-        if f_req_norm < 1e-4 and tau_req_norm < 1e-4:
-            # Demanded zero contact wrench (e.g. pure free fall): naturally solved with zero force
-            sol = ContactForceSolution(
-                status=ContactSolverStatus.SOLVED,
-                contact_forces={},
-                total_contact_force=(0.0, 0.0, 0.0),
-                total_contact_torque_about_com=(0.0, 0.0, 0.0),
-                force_error_vector=(0.0, 0.0, 0.0),
-                force_residual_n=0.0,
-                torque_error_vector=(0.0, 0.0, 0.0),
-                torque_residual_nm=0.0,
-                max_normal_violation_n=0.0,
-                max_friction_violation_n=0.0,
-                iterations=0,
-                computation_time_sec=0.0,
-                is_physically_valid=True,
-                message="Free flight zero contact wrench naturally satisfied",
-                solver_engine="analytical_free_flight",
-                optimizer_converged=True,
-                optimizer_message="Free flight zero contact wrench naturally satisfied",
-            )
-            is_control_feasible = True
-        else:
-            # Non-zero contact wrench demanded in free air (e.g. hover demanded without contact)
-            is_control_feasible = False
-            sol = ContactForceSolution(
-                status=ContactSolverStatus.INFEASIBLE,
-                contact_forces={},
-                total_contact_force=(0.0, 0.0, 0.0),
-                total_contact_torque_about_com=(0.0, 0.0, 0.0),
-                force_error_vector=target_wrench.target_force_world,
-                force_residual_n=f_req_norm,
-                torque_error_vector=target_wrench.target_torque_world,
-                torque_residual_nm=tau_req_norm,
-                max_normal_violation_n=0.0,
-                max_friction_violation_n=0.0,
-                iterations=0,
-                computation_time_sec=0.0,
-                is_physically_valid=True,  # 0 contact force in air is 100% physically valid
-                message="Zero active contacts cannot produce required contact wrench",
-                solver_engine="zero_contact_check",
-                optimizer_converged=False,
-                optimizer_message="Zero active contacts cannot produce required contact wrench",
-            )
-    else:
-        # Call Contact Force Solver
-        sol = solve_contact_forces(target_wrench, contacts, config=cfg.solver_config)
-        is_control_feasible = (sol.status == ContactSolverStatus.SOLVED)
+    sol = solve_contact_forces(target_wrench, contacts, config=cfg.solver_config)
+    is_control_feasible = (sol.status == ContactSolverStatus.SOLVED)
 
     # 4. Admissibility Gating and Policy Evaluation
     state_next = state_curr

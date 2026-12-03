@@ -776,53 +776,17 @@ def integrate_forward_dynamics_single_step(
     com = state.com_position_world
     dt = step_input.dt
 
-    # Contact forces and their moments about Whole-Body CoM
-    f_contact_x, f_contact_y, f_contact_z = 0.0, 0.0, 0.0
-    tau_contact_x, tau_contact_y, tau_contact_z = 0.0, 0.0, 0.0
+    from src.motion.contact_dynamics import compute_external_wrench
 
-    for cp in step_input.contact_forces:
-        Fx, Fy, Fz = cp.contact_force_world
-        f_contact_x += Fx
-        f_contact_y += Fy
-        f_contact_z += Fz
-
-        # r_i = p_contact - CoM
-        rx = cp.contact_point_world[0] - com[0]
-        ry = cp.contact_point_world[1] - com[1]
-        rz = cp.contact_point_world[2] - com[2]
-
-        # tau_i = r_i x F_i
-        tau_contact_x += ry * Fz - rz * Fy
-        tau_contact_y += rz * Fx - rx * Fz
-        tau_contact_z += rx * Fy - ry * Fx
-
-    # Additional external forces
-    f_ext_x = sum(ef[0] for ef in step_input.external_forces_world)
-    f_ext_y = sum(ef[1] for ef in step_input.external_forces_world)
-    f_ext_z = sum(ef[2] for ef in step_input.external_forces_world)
-
-    # Additional external torques about CoM
-    tau_ext_x = sum(et[0] for et in step_input.external_torques_about_com_world)
-    tau_ext_y = sum(et[1] for et in step_input.external_torques_about_com_world)
-    tau_ext_z = sum(et[2] for et in step_input.external_torques_about_com_world)
-
-    # Gravity force: F_grav = mass * gravity
-    gx, gy, gz = step_input.gravity_acceleration_world
-    f_grav_x = m * gx
-    f_grav_y = m * gy
-    f_grav_z = m * gz
-    # Note: Gravity acts through CoM, so tau_grav_about_com = (0, 0, 0) identically.
-
-    # Net force and net torque
-    F_net: Vec3 = (
-        f_contact_x + f_ext_x + f_grav_x,
-        f_contact_y + f_ext_y + f_grav_y,
-        f_contact_z + f_ext_z + f_grav_z,
-    )
-    tau_net: Vec3 = (
-        tau_contact_x + tau_ext_x,
-        tau_contact_y + tau_ext_y,
-        tau_contact_z + tau_ext_z,
+    F_net, tau_net = compute_external_wrench(
+        m,
+        com,
+        step_input.gravity_acceleration_world,
+        contact_forces=tuple(
+            (cp.contact_point_world, cp.contact_force_world) for cp in step_input.contact_forces
+        ),
+        external_forces_world=step_input.external_forces_world,
+        external_torques_about_com_world=step_input.external_torques_about_com_world,
     )
 
     if not vec3_is_finite(F_net) or not vec3_is_finite(tau_net):
