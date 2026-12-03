@@ -817,6 +817,8 @@ class WholeBodyController:
         verify_scene_time: Optional[Callable[[], None]] = None,
         publish_external_state: Optional[Callable[[], None]] = None,
         restore_external_history: Optional[Callable[[], None]] = None,
+        restore_external_output: Optional[Callable[[], None]] = None,
+        verify_external_output: Optional[Callable[[], None]] = None,
         transaction_outcome: Optional[Dict[str, Any]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
@@ -857,6 +859,8 @@ class WholeBodyController:
             restore_scene_time=restore_scene_time,
             publish_external_state=publish_external_state,
             restore_external_history=restore_external_history,
+            restore_external_output=restore_external_output,
+            verify_external_output=verify_external_output,
             transaction_outcome=transaction_outcome,
             preflight_external_restore=partial(self._wbc_preflight_frame_restore, frame_snapshot),
             restore_external_state=partial(self._wbc_restore_frame_state, frame_snapshot),

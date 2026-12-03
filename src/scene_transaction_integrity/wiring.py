@@ -882,6 +882,8 @@ def _arm_rig_transaction(
     verify_external_state: Optional[Callable[[], None]] = None,
     publish_external_state: Optional[Callable[[], None]] = None,
     restore_external_history: Optional[Callable[[], None]] = None,
+    restore_external_output: Optional[Callable[[], None]] = None,
+    verify_external_output: Optional[Callable[[], None]] = None,
     transaction_outcome: Optional[Dict[str, Any]] = None,
 ) -> Generator[_ArmRigTransactionContext, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
@@ -895,6 +897,8 @@ def _arm_rig_transaction(
         verify_external_state=verify_external_state,
         publish_external_state=publish_external_state,
         restore_external_history=restore_external_history,
+        restore_external_output=restore_external_output,
+        verify_external_output=verify_external_output,
         transaction_outcome=transaction_outcome,
         active_transaction_stack=_ACTIVE_TRANSACTION_STACK,
         transaction_context_cls=_ArmRigTransactionContext,

@@ -68,6 +68,8 @@ def _arm_rig_transaction(
     verify_external_state: Optional[Callable[[], None]] = None,
     publish_external_state: Optional[Callable[[], None]] = None,
     restore_external_history: Optional[Callable[[], None]] = None,
+    restore_external_output: Optional[Callable[[], None]] = None,
+    verify_external_output: Optional[Callable[[], None]] = None,
     transaction_outcome: Optional[Dict[str, Any]] = None,
 ) -> Generator[Any, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
@@ -126,6 +128,7 @@ def _arm_rig_transaction(
         callback is not None
         for callback in (
             preflight_external_restore, restore_external_state, verify_external_state, restore_external_history,
+            restore_external_output, verify_external_output,
         )
     )
 
@@ -213,6 +216,13 @@ def _arm_rig_transaction(
                         try:
                             if preflight_external_restore is not None:
                                 preflight_external_restore()
+                            # [INTRODUCED 2026-12-03T21:30:04+08:00] TASK6-6
+                            # FUNCTION: _arm_rig_transaction external output recovery
+                            # PURPOSE: Restore external output before evaluating the original scene time.
+                            # REASON: Prevent failed output from affecting the restored scene evaluation.
+                            rollback_stage = "external output restore"
+                            if restore_external_output is not None:
+                                restore_external_output()
                             rollback_stage = "scene time restore"
                             if restore_scene_time is not None:
                                 restore_scene_time()
@@ -237,6 +247,9 @@ def _arm_rig_transaction(
                             rollback_stage = "external state verification"
                             if verify_external_state is not None:
                                 verify_external_state()
+                            rollback_stage = "external output verification"
+                            if verify_external_output is not None:
+                                verify_external_output()
                             if history_error is not None:
                                 rollback_stage = "external history verification"
                                 raise history_error
@@ -269,7 +282,13 @@ def _arm_rig_transaction(
                                 f_class = failed_transaction_class_cls.FAILED_C
                                 ev_status = "SNAPSHOT_AVAILABLE"
                                 ev_reasons = []
-                            elif rollback_stage in ("scene time restore", "external state restore", "arm rig restore"):
+                            elif rollback_stage == "external output restore" and isinstance(rb_exc, ReferenceError):
+                                f_class = failed_transaction_class_cls.FAILED_C
+                                ev_status = "SNAPSHOT_AVAILABLE"
+                                ev_reasons = []
+                            elif rollback_stage in (
+                                "external output restore", "scene time restore", "external state restore", "arm rig restore",
+                            ):
                                 f_class = failed_transaction_class_cls.FAILED_B
                                 ev_status = "SNAPSHOT_AVAILABLE"
                                 ev_reasons = []
