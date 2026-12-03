@@ -116,13 +116,19 @@
 > Bridge 参考历史直接消费真实 measurement_interval_sec 确定既有线性外推的时间参数，首帧初始化条件继续使用其状态时间。保留现有参考历史结构、端点估计、Tracker 提交及实际反馈。
 > 5-6 不修改固定骨架几何、有限构型、原生执行映射、雅可比、差分公式、动作、接触、动画或动力学公式。端点构型与区间速度组合所得的角动量仍属于既有估计，完整动力学数学归第七项。
 > 5-6 已通过独立静态审查并按连续推进规则接受，未执行测试、Blender 或数学实验。第五项六个节点全部完成源码实施及独立静态审查，整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED。历史接口兼容性、实际数值一致性及运行表现仍待统一验收。完整逻辑帧事务提交归第六项，端点构型与区间速度组合所得的角动量近似及完整人体动力学归第七项。
-> 第六项（完整逻辑帧状态提交边界）已完成主要生产调用链及现有事务依赖范围审计，按六个子节点登记实施范围，整体状态为 IN PROGRESS。
+> 第六项（完整逻辑帧状态提交边界）已完成主要生产调用链及现有事务依赖范围审计，按六个子节点登记实施范围，整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED。
 > 第六项复用既有 Scene Transaction Integrity 六层体系、WBC 场景补偿、原生下肢局部操作保护、Tracker 预计算与 Bridge 历史发布合同，统一完整逻辑帧的资源身份、入口快照、恢复验证、动画持久化、跨帧发布及最终提交语义。
-> 第六项按实施依赖顺序划分为：6-1 完整逻辑帧资源身份与写入范围收敛；6-2 逻辑帧入口及权威快照统一；6-3 场景恢复顺序及既有失败分类收敛；6-4 动画持久化可逆写入及恢复；6-5 Tracker 与 Bridge 跨帧状态共同发布；6-6 完整逻辑帧唯一提交边界及调用链收尾。
+> 第六项按实施依赖顺序划分为：
+> 6-1 完整逻辑帧资源身份与写入范围收敛。
+> 6-2 逻辑帧入口及权威快照统一。
+> 6-3 场景恢复顺序及既有失败分类收敛。
+> 6-4 Tracker 与 Bridge 跨帧状态共同发布。
+> 6-5 完整逻辑帧唯一提交基础设施。
+> 6-6 动画持久化可逆写入、恢复及最终接入。
 > 第六项不新增第二套事务体系、事务协调器、失败状态机、恢复管理器或独立准入系统。完整逻辑帧提交前失败与已提交后的不可逆清理失败必须保持不同语义，复用现有 FAILED 隔离及 CLEANUP_PENDING 合同。
 > 负责人进一步限定：10-B 既有 Layer 1–6 继续承担上肢事务职责，不扩张为全身业务事务系统。Root、下肢、动画、Tracker 和 Bridge 历史的具体数据及操作继续由现有所属模块管理。完整逻辑帧统一提交仅通过后续独立审定的最小生命周期接口接入既有事务，不扩大上肢事务上下文、资源注册表或快照的业务所有权。
 > 第六项范围审计覆盖主要生产帧路径、现有六层事务相关入口及主要资源、动画和状态发布依赖，尚未穷尽全部历史独立调用、外部 Blender 扩展及动态故障注入合同。
-> 6-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。6-2 至 6-6 为 AUDITED — NOT IMPLEMENTED。
+> 6-1 至 6-6 全部完成源码实施及独立静态审查，按负责人已批准的连续推进合同接受。第六项整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED，尚未执行统一运行验收。
 > 6-1 前置漏洞修复，提交
 > 5d5e976b2b03973916c4b3086eb892779238e6b0，
 > 已获负责人接受，保留源码成果。
@@ -147,7 +153,37 @@
 > 及最终逻辑提交边界。
 >
 > 本节点未执行测试、Blender 或数学实验。
-> 静态审查及运行验收尚未完成。
+>
+> 第六项独立静态审查通过基线：
+>
+> 6-1：02718fdaa9ede358fc9f82d197649d6f5f816b65。
+> 6-2：4d0ce86e3be94830726bad18086f751c55e8fea0。
+> 6-3：3eb568f66959006856878f532b4553875a5236ff。
+> 6-4：fd03701a39a1a19be5f12dea67153f9dbfb81a49。
+> 6-5：81156acf971a6e2590a5ee74778f140d81deb62f。
+> 6-6：8f9067ca9eb49b481e103c10384c6dd0dcc60a7f。
+>
+> 6-6主体实施证据：
+> 950009e0e47f4d1c586b9c98c9f2d78189c75b05。
+>
+> 完整逻辑帧继续使用既有Layer 1唯一事务提交及失败裁决边界。WBC、Tracker、Bridge及动画业务保留各自数据所有权，通过调用局部生命周期接口接入，不扩张10-B上肢事务上下文及资源注册表。
+>
+> 正常逻辑帧依次完成实际人体执行、实际反馈准备、跨帧状态准备、既有提交准备、跨帧共同发布、可选动画输出及唯一逻辑提交确认，之后才执行不可逆资源清理。
+>
+> keyframe=False与keyframe=True共享同一人体运动及逻辑提交链。动画是最终输出，不是人体运动决策或动力学计算的上游依赖。
+>
+> 提交前失败按照既有失败分类及恢复合同处理。正常恢复顺序为历史恢复、原始资源身份核验、动画恢复、原始场景时间恢复、WBC及上肢恢复、依赖图求值和最终完整性验证。无法证明完整恢复时保留真实失败证据及既有隔离。
+>
+> COMMITTED之后不得撤销已经提交的人体状态、历史及动画输出。提交后不可逆清理继续遵守既有CLEANUP_PENDING合同。
+>
+> Blender原有动画资源必须保留身份及业务状态。对于具有源码依据且无法通过现有公开RNA接口安全恢复的具体动画写入，允许在首次动画写入之前精确拒绝，不扩大为全局动画准入系统。
+>
+> Blender原生Slot handle分配计数允许单调推进，不要求复用已撤销资源的编号。该例外不扩张至原有Slot身份、动画绑定、关键点或其他业务状态。
+>
+> 第六项全部六个节点完成源码实施及独立静态审查。未执行测试、Blender或数学实验。实际运行、动态故障恢复、动画播放一致性及性能仍待统一验收。
+>
+> 下一工作范围为已登记的Bridge职责边界专项复核与收敛。第七项动力学统一继续保持NOT IMPLEMENTED，不提前实施。
+>
 > 第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -214,11 +250,20 @@
 - **6-1 完整逻辑帧资源身份与写入范围收敛。** 下肢快照、执行及动画持久化的对象来源尚未完全统一，既有下肢资源初始化存在同名对象复用及错误类型对象删除风险。统一实际约束绑定、原始资源身份及既有资源授权，明确完整逻辑帧写入范围。参见 `src/motion/whole_body_controller.py:441–468`、`:549–579`、`src/rig/ik.py:84–175`、`:403–465`、`src/rig/foot_contact.py:80–170`、`src/scene_transaction_integrity/layer3/controller_ownership.py:30–86`、`:181–248` 及 `layer3/resource_contracts.py:32–70`。
 - **6-2 逻辑帧入口及权威快照统一。** 部分动作在现有 WBC 快照之前执行 scene.frame_set，地形动作未使用相同时间推进路径。WBC、原生下肢及 Layer 5 快照存在覆盖范围与捕获时机差异。统一完整逻辑帧入口和权威恢复基线，保留目标时间环境查询语义及必要局部操作保护。参见 `src/motion/framework.py:1065`、`run_cycle.py:159`、`sprint_start.py:180`、`sprint_brake.py:166`、`walk_cycle.py:169`、`forward_walk.py:147`、`start_stop_walk.py:353`、`terrain_walk.py:1046–1057`、`whole_body_controller.py:514–718` 及 `src/scene_transaction_integrity/layer5/snapshot_capture.py:171–387`。
 - **6-3 场景恢复顺序及既有失败分类收敛。** WBC 执行异常与事务提交准备异常具有不同补偿顺序，现有局部恢复裁决不能完整证明 Root、FK、上下肢和接触元数据共同恢复。统一恢复执行及完整性验证，复用既有身份核验、FAILED 分类和隔离合同。参见 `src/motion/whole_body_controller.py:584–767`、`src/scene_transaction_integrity/layer1/transaction_coordinator.py`、`layer1/transaction_commit.py`、`layer5/rollback_execution.py` 及 `layer5/rollback_verification.py`。
-- **6-4 动画持久化可逆写入及恢复。** Root、PoseBone、实际绑定控制器、约束影响权重及插值修改当前发生于 WBC 事务提交之后，缺少完整失败帧动画补偿。覆盖 AnimationData、Action、Slot、Channelbag、FCurve 及被新增或覆盖的关键点，不污染既有外部动画或无关通道。参见 `src/motion/kinematic_bridge.py:2797–2933`，以及既有动画数据读取和验证参考 `src/scene/playground_asset_preservation.py`。
-- **6-5 Tracker 与 Bridge 跨帧状态共同发布。** Tracker 历史及前驱与 Bridge 帧、时间、接触、实际动力学来源、独立参考历史及 Root 编码依次发布，缺少共同失败补偿。统一正常跨帧状态的准备、发布及恢复，不重新计算已准备的数学结果。参见 `src/motion/body_kinematics.py` 中 `BodyKinematicsTracker.update`，及 `src/motion/kinematic_bridge.py:2936–2965`。
-- **6-6 完整逻辑帧唯一提交边界及调用链收尾。** WBC 与 Arm Rig 局部事务已经提交后，仍有动画及跨帧状态写入；现有重新初始化标记不能替代完整恢复。统一前述组件的可逆准备及最终提交，区分提交前失败、恢复失败、完整提交及提交后清理挂起，收敛正式动作及历史生产入口。参见 `src/motion/kinematic_bridge.py:2757–2965`、`src/motion/whole_body_controller.py:686–767`、`src/scene_transaction_integrity/layer1/transaction_coordinator.py`、`layer1/transaction_commit.py`、`layer1/post_commit_cleanup.py`、`layer2/transaction_states.py` 及 `wiring.py:872–914`。
+- **6-4 Tracker 与 Bridge 跨帧状态共同发布。** Tracker 历史及前驱与 Bridge 帧、时间、接触、实际动力学来源、独立参考历史及 Root 编码依次发布，缺少共同失败补偿。统一正常跨帧状态的准备、发布及恢复，不重新计算已准备的数学结果。参见 `src/motion/body_kinematics.py` 中 `BodyKinematicsTracker.update`，及 `src/motion/kinematic_bridge.py:2936–2965`。
+- **6-5 完整逻辑帧唯一提交基础设施。** WBC 与 Arm Rig 局部事务已经提交后，仍有动画及跨帧状态写入；现有重新初始化标记不能替代完整恢复。统一前述组件的可逆准备及最终提交，区分提交前失败、恢复失败、完整提交及提交后清理挂起，收敛正式动作及历史生产入口。参见 `src/motion/kinematic_bridge.py:2757–2965`、`src/motion/whole_body_controller.py:686–767`、`src/scene_transaction_integrity/layer1/transaction_coordinator.py`、`layer1/transaction_commit.py`、`layer1/post_commit_cleanup.py`、`layer2/transaction_states.py` 及 `wiring.py:872–914`。
+- **6-6 动画持久化可逆写入、恢复及最终接入。** Root、PoseBone、实际绑定控制器、约束影响权重及插值修改当前发生于 WBC 事务提交之后，缺少完整失败帧动画补偿。覆盖 AnimationData、Action、Slot、Channelbag、FCurve 及被新增或覆盖的关键点，不污染既有外部动画或无关通道。参见 `src/motion/kinematic_bridge.py:2797–2933`，以及既有动画数据读取和验证参考 `src/scene/playground_asset_preservation.py`。
 
-6-1 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。6-2 至 6-6 为 AUDITED — NOT IMPLEMENTED。
+原登记问题映射：
+
+6-1：01。
+6-2：02、03。
+6-3：03、04、08。
+6-4：06。
+6-5：07、08。
+6-6：05及全链收尾。
+
+6-1 至 6-6 全部完成源码实施及独立静态审查，按负责人已批准的连续推进合同接受。第六项整体状态为 STATICALLY REVIEWED — OWNER ACCEPTED，尚未执行统一运行验收。
 
 第六项仅负责现有完整逻辑帧的工程一致性，不重新定义人体数学、解剖约束、动作意图、接触物理或动力学算法。不扩大为整个动作序列的全量回滚，不擅自恢复外部环境资产，不重新拆分或合并已经完成的六层事务体系。具体新增或修改的函数、字段及事务接线必须由对应子节点 TASK 单独审定。上述问题登记不改变既有十六项历史 Finding 的编号、关闭状态及证据。
 
@@ -238,14 +283,10 @@ Bridge仅传递时间接口，不新增时间管理、
 不扩张Layer1–6业务范围。
 完整场景恢复及失败分类继续归6-3。
 
-6-2为IMPLEMENTED —
-PENDING INDEPENDENT STATIC REVIEW。
-
-6-3至6-6尚未实施。
+6-2至6-6全部完成源码实施及独立静态审查，尚未执行统一运行验收。
 Bridge职责拆分延后至整个第六项完成之后。
 
 未执行测试、Blender或数学实验。
-静态审查及运行验收尚未完成。
 
 ### Bridge 职责边界专项审计（第六项完成后复核，暂不实施）
 
@@ -394,7 +435,7 @@ Channelbag、FCurve及插值写入。
 保留4-5及6-1已形成的唯一有效写入路径。
 第六项期间不提前开展物理拆分。
 
-6-4仅处理既有动画业务的可逆性与恢复，
+6-6仅处理既有动画业务的可逆性与恢复，
 不得将整体场景恢复及全身事务管理
 扩张为Bridge业务。
 
@@ -487,7 +528,7 @@ Blender scene.frame_set属于场景求值接口，
 修改人体数学、测试或运行门禁。
 
 状态：
-AUDITED — DEFERRED UNTIL ITEM 6 COMPLETE。
+AUDITED — PENDING UPDATED INDEPENDENT REVIEW。
 
 未运行测试、Blender或数学实验。
 历史独立调用及最终物理迁移目标
