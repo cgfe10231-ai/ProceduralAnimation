@@ -19,6 +19,73 @@ def _resolve_armature(armature_obj: Optional[bpy.types.Object] = None) -> bpy.ty
     return armature_obj
 
 
+# [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+# _resolve_rig_root checks the live assembly parent so frame operations use the same Root.
+def _resolve_rig_root(
+    arm: bpy.types.Object,
+    root: Optional[bpy.types.Object] = None,
+    *,
+    allow_unparented: bool = False,
+) -> Optional[bpy.types.Object]:
+    from src.scene_transaction_integrity.layer3 import _find_live_object_by_identity
+
+    if arm.type != "ARMATURE" or _find_live_object_by_identity(arm, int(arm.as_pointer())) is None:
+        raise RuntimeError("Armature identity is unverified")
+    parent = arm.parent
+    if parent is None and allow_unparented:
+        parent = root if root is not None else bpy.data.objects.get("CharacterRoot")
+        if parent is None:
+            return None
+    elif parent is None or arm.parent_type != "OBJECT":
+        raise ValueError("Armature requires an object-parent Root")
+    if root is None:
+        root = parent
+    root_ptr = int(root.as_pointer())
+    if (
+        root != parent
+        or root_ptr != int(parent.as_pointer())
+        or _find_live_object_by_identity(root, root_ptr) is None
+    ):
+        raise ValueError("Root does not belong to the current Armature assembly")
+    return root
+
+
+# [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+# _resolve_bound_body_part identifies the rig's mesh by its actual bone binding
+# so foot measurements cannot read an unrelated same-named mesh.
+def _resolve_bound_body_part(
+    arm: bpy.types.Object,
+    part_name: str,
+    *,
+    original: Optional[bpy.types.Object] = None,
+) -> bpy.types.Object:
+    from src.rig.builder import PART_TO_BONE_MAP
+    from src.scene_transaction_integrity.layer3 import _find_live_object_by_identity
+
+    bone_name = PART_TO_BONE_MAP[part_name]
+    if original is None:
+        parts = [
+            obj for obj in arm.children
+            if obj.type == "MESH" and obj.parent_type == "BONE" and obj.parent_bone == bone_name
+        ]
+        if len(parts) != 1:
+            raise KeyError(f"Expected one bound mesh for character part {part_name!r}")
+        original = parts[0]
+    parent = original.parent
+    if (
+        original.type != "MESH"
+        or parent is None
+        or parent != arm
+        or int(parent.as_pointer()) != int(arm.as_pointer())
+        or original.parent_type != "BONE"
+        or original.parent_bone != bone_name
+        or arm.pose.bones.get(bone_name) is None
+        or _find_live_object_by_identity(original, int(original.as_pointer())) is None
+    ):
+        raise KeyError(f"Binding for character part {part_name!r} is unverified")
+    return original
+
+
 def reset_pose(armature_obj: Optional[bpy.types.Object] = None) -> None:
     """Reset all pose bones of the armature back to rest pose."""
     arm = _resolve_armature(armature_obj)

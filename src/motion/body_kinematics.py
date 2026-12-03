@@ -52,9 +52,15 @@ from src.motion.rigid_link import (
     compute_whole_body_com,
 )
 from src.motion.whole_body_controller import WholeBodyControlResult
-from src.rig.arm_ik import ARM_IK_CONSTRAINT_NAMES, HAND_ROT_CONSTRAINT_NAMES
+from src.rig.arm_ik import (
+    ARM_IK_CONSTRAINT_NAMES,
+    ARM_IK_TARGET_NAMES,
+    HAND_ROT_CONSTRAINT_NAMES,
+    _resolve_arm_controls,
+)
 from src.rig.builder import BONE_HIERARCHY
-from src.rig.ik import FOOT_ROT_CONSTRAINT_NAMES, IK_CONSTRAINT_NAMES
+from src.rig.ik import FOOT_ROT_CONSTRAINT_NAMES, IK_CONSTRAINT_NAMES, IK_TARGET_NAMES, _resolve_leg_controls
+from src.rig.pose import _resolve_rig_root
 
 
 # [INTRODUCED 2026-11-29T15:26:26+08:00]
@@ -398,6 +404,7 @@ def sample_body_pose_snapshot(
     *,
     com_result: Optional[WholeBodyCoMResult] = None,
     include_joint_space: bool = False,
+    frame_resources: Optional[Mapping[str, Any]] = None,
 ) -> BodyPoseSnapshot:
     """Sample a complete, evaluated BodyPoseSnapshot from the active Blender scene.
 
@@ -411,18 +418,27 @@ def sample_body_pose_snapshot(
     - 4 end effectors (`hand_L`, `hand_R`, `foot_L`, `foot_R`) evaluated world positions.
     - Contact lock state for feet and hands.
     """
+    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # sample_body_pose_snapshot uses the frame's original bindings for measured contacts and rig identity.
+    if frame_resources is not None:
+        if ((armature_obj is not None and armature_obj != frame_resources["arm"])
+                or (root_obj is not None and root_obj != frame_resources["root"])):
+            raise ValueError("Snapshot rig differs from the selected frame resources")
+        armature_obj, root_obj = frame_resources["arm"], frame_resources["root"]
     if armature_obj is None:
         armature_obj = bpy.data.objects.get("CharacterArmature")
     if armature_obj is None or armature_obj.type != "ARMATURE":
         raise RuntimeError("Valid CharacterArmature object not found in scene")
 
-    if root_obj is None:
-        root_obj = armature_obj.parent or bpy.data.objects.get("CharacterRoot")
+    root_obj = _resolve_rig_root(
+        armature_obj, root_obj, allow_unparented=not include_joint_space and frame_resources is None,
+    )
     if root_obj is None:
         raise RuntimeError("Valid CharacterRoot object not found in scene")
 
     dist = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
     jm = joint_model or DEFAULT_HUMANOID_ROM_MODEL
+    bones = armature_obj.pose.bones if frame_resources is None else frame_resources["bones"]
 
     # [INTRODUCED 2026-11-29T15:21:32+08:00]
     # TASK: 7D-1
@@ -439,11 +455,7 @@ def sample_body_pose_snapshot(
             raise ValueError("joint-space time_sec must be finite and non-negative")
         if frame is not None and (isinstance(frame, bool) or not isinstance(frame, int)):
             raise TypeError("joint-space frame must be an integer or None")
-        if armature_obj.parent != root_obj:
-            raise ValueError("CharacterArmature must belong to the sampled CharacterRoot")
-
-        bones = armature_obj.pose.bones
-        actual_names = {bone.name for bone in bones}
+        actual_names = set(bones.keys())
         if actual_names != set(BONE_HIERARCHY):
             raise ValueError("Pose bones do not match the canonical BONE_HIERARCHY")
         if any(segment.bone_name not in actual_names for segment in dist.segments):
@@ -526,7 +538,10 @@ def sample_body_pose_snapshot(
                     ("rotation", f"{rotation_bone}.{side}", rotation_names[side], "COPY_ROTATION"),
                 ):
                     expected_constraints[placement] = constraint_name
-                    constraint = bones[placement].constraints.get(constraint_name)
+                    constraint = (
+                        bones[placement].constraints.get(constraint_name) if frame_resources is None
+                        else frame_resources["constraints"][placement, constraint_name]
+                    )
                     if constraint is None:
                         values[channel] = None
                         continue
@@ -614,7 +629,7 @@ def sample_body_pose_snapshot(
     )
 
     # 2. Pelvis Pose
-    pb_pelvis = armature_obj.pose.bones.get("pelvis")
+    pb_pelvis = bones.get("pelvis")
     if pb_pelvis is not None:
         pelvis_world_pos_v = armature_obj.matrix_world @ pb_pelvis.head
         pelvis_pos = (pelvis_world_pos_v.x, pelvis_world_pos_v.y, pelvis_world_pos_v.z)
@@ -709,7 +724,7 @@ def sample_body_pose_snapshot(
 
     for seg_id, s_res in com_res.segments.items():
         seg_positions[seg_id] = (s_res.world_com.x, s_res.world_com.y, s_res.world_com.z)
-        pb = armature_obj.pose.bones.get(s_res.bone_name)
+        pb = bones.get(s_res.bone_name)
         if pb is not None:
             seg_mat = armature_obj.matrix_world.to_3x3() @ pb.matrix.to_3x3()
             sq = seg_mat.to_quaternion()
@@ -730,7 +745,7 @@ def sample_body_pose_snapshot(
     )
 
     for bone_name in rotation_bone_names:
-        pb = armature_obj.pose.bones.get(bone_name)
+        pb = bones.get(bone_name)
         if pb is None:
             continue
         rx, ry, rz = extract_evaluated_bone_rotation_rad(pb)
@@ -747,23 +762,30 @@ def sample_body_pose_snapshot(
         "hand_R": False,
     }
 
+    if frame_resources is None:
+        leg_controls = _resolve_leg_controls(armature_obj, allow_missing=True)
+        arm_controls = _resolve_arm_controls(armature_obj, allow_missing=True)
+    else:
+        leg_controls = frame_resources["leg_controls"]
+        arm_controls = frame_resources["arm_controls"]
+
     # Feet (ankle / shin.tail)
     for side in ("L", "R"):
-        p_shin = armature_obj.pose.bones.get(f"shin.{side}")
+        p_shin = bones.get(f"shin.{side}")
         if p_shin is not None:
             ankle_w = armature_obj.matrix_world @ p_shin.tail
             end_effs[f"foot_{side}"] = (ankle_w.x, ankle_w.y, ankle_w.z)
-        ik_obj = bpy.data.objects.get(f"FootIK.{side}")
+        ik_obj = leg_controls.get(IK_TARGET_NAMES[side])
         if ik_obj is not None:
             contacts[f"foot_{side}"] = bool(ik_obj.get("is_locked", False))
 
     # Hands (wrist / forearm.tail)
     for side in ("L", "R"):
-        p_fore = armature_obj.pose.bones.get(f"forearm.{side}")
+        p_fore = bones.get(f"forearm.{side}")
         if p_fore is not None:
             wrist_w = armature_obj.matrix_world @ p_fore.tail
             end_effs[f"hand_{side}"] = (wrist_w.x, wrist_w.y, wrist_w.z)
-        ik_obj = bpy.data.objects.get(f"HandIK.{side}")
+        ik_obj = arm_controls.get(ARM_IK_TARGET_NAMES[side])
         if ik_obj is not None:
             contacts[f"hand_{side}"] = bool(ik_obj.get("is_locked", False))
 
@@ -802,6 +824,7 @@ def sample_body_pose_from_controller_result(
     commanded_velocity: Optional[Tuple[float, float, float]] = None,
     *,
     include_joint_space: bool = False,
+    frame_resources: Optional[Mapping[str, Any]] = None,
 ) -> BodyPoseSnapshot:
     """Sample a BodyPoseSnapshot directly from a WholeBodyControlResult and its armature."""
     # [INTRODUCED 2026-11-29T15:21:32+08:00]
@@ -821,6 +844,7 @@ def sample_body_pose_from_controller_result(
         source="whole_body_controller",
         com_result=com_result,
         include_joint_space=include_joint_space,
+        frame_resources=frame_resources,
     )
 
 
@@ -1151,8 +1175,8 @@ class BodyKinematicsTracker:
             armature_obj = bpy.data.objects.get("CharacterArmature")
         self.armature_obj = armature_obj
 
-        if root_obj is None and self.armature_obj is not None:
-            root_obj = self.armature_obj.parent or bpy.data.objects.get("CharacterRoot")
+        if self.armature_obj is not None:
+            root_obj = _resolve_rig_root(self.armature_obj, root_obj, allow_unparented=True)
         self.root_obj = root_obj
 
         self.mass_distribution = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
@@ -1235,6 +1259,7 @@ class BodyKinematicsTracker:
         com_result: Optional[WholeBodyCoMResult] = None,
         contacts_override: Optional[Mapping[str, bool]] = None,
         include_joint_space: bool = False,
+        frame_resources: Optional[Mapping[str, Any]] = None,
     ) -> BodyMotionState:
         """Sample current scene state and perform sequential differential update."""
         # [INTRODUCED 2026-11-29T15:21:32+08:00]
@@ -1253,6 +1278,7 @@ class BodyKinematicsTracker:
             contacts_override=contacts_override,
             com_result=com_result,
             include_joint_space=include_joint_space,
+            frame_resources=frame_resources,
         )
         return self.update(snap, dt=dt, commit=commit)
 

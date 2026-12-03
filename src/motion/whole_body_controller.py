@@ -45,6 +45,7 @@ from src.rig.arm_ik import (
     ARM_IK_TARGET_NAMES,
     ARM_POLE_TARGET_NAMES,
     HAND_ROT_CONSTRAINT_NAMES,
+    _resolve_arm_controls,
     get_arm_ik_state,
     reset_arm_ik,
     set_arm_ik_influence,
@@ -64,14 +65,17 @@ from src.rig.foot_contact import (
     unlock_foot_contact,
 )
 from src.rig.ik import (
+    FOOT_ROT_CONSTRAINT_NAMES,
+    IK_CONSTRAINT_NAMES,
     IK_TARGET_NAMES,
+    POLE_TARGET_NAMES,
     _resolve_leg_controls,
     get_leg_ik_state,
     reset_leg_ik,
     set_foot_ik_target,
     setup_leg_ik,
 )
-from src.rig.pose import reset_pose
+from src.rig.pose import _resolve_bound_body_part, _resolve_rig_root, reset_pose
 
 if TYPE_CHECKING:
     from src.motion.framework import MotionState
@@ -347,9 +351,12 @@ class WholeBodyController:
             raise RuntimeError("Valid CharacterArmature object not found in scene")
         self.armature_obj = armature_obj
 
-        if root_obj is None:
-            root_obj = self.armature_obj.parent or bpy.data.objects.get("CharacterRoot")
-        self.root_obj = root_obj
+        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+        # WholeBodyController.__init__ resolves the assembly Root before initialization can write.
+        self.root_obj = _resolve_rig_root(
+            self.armature_obj, root_obj,
+            allow_unparented=sequence_initial_state is None and root_obj is None,
+        )
 
         self.joint_model = DEFAULT_HUMANOID_ROM_MODEL if joint_model is None else joint_model
         self.mass_distribution = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
@@ -405,12 +412,11 @@ class WholeBodyController:
         # PURPOSE: Reset both arms through the existing transaction entrypoint for a new sequence.
         # REASON: Existing Arm IK controls and influences can outlive setup.
         if sequence_initial_state is not None:
-            self._require_arm_ik_frame_admission(
-                require_initialized=True
-            )
+            self._require_arm_ik_frame_admission()
+            _resolve_arm_controls(self.armature_obj)
             reset_arm_ik(self.armature_obj)
 
-    def _require_arm_ik_frame_admission(self, *, require_initialized: bool = False) -> None:
+    def _require_arm_ik_frame_admission(self) -> None:
         """Fail closed before any WBC-controlled Blender scene mutation.
 
         Registration resolves the current live Armature identity. The existing
@@ -428,52 +434,6 @@ class WholeBodyController:
             _require_existing_arm_ik_controller_ownership(
                 self.armature_obj, scope='WholeBodyController',
             )
-            # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
-            # _require_arm_ik_frame_admission reuses the 4-5 complete binding checks
-            # before sequence reset and production frames so frame dispatch cannot initialize resources.
-            if require_initialized:
-                arm = self.armature_obj
-                for side in ("L", "R"):
-                    p_fore = arm.pose.bones.get(f"forearm.{side}")
-                    p_hand = arm.pose.bones.get(f"hand.{side}")
-                    ik_con = p_fore.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if p_fore is not None else None
-                    rot_con = p_hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if p_hand is not None else None
-                    if ik_con is None or ik_con.type != "IK" or rot_con is None or rot_con.type != "COPY_ROTATION":
-                        raise RuntimeError(
-                            f"WBC_FRAME_ADMISSION_REJECTED: missing/invalid bound arm constraints for side {side!r} on {arm.name!r}"
-                        )
-                    ik_obj = ik_con.target
-                    pole_obj = ik_con.pole_target
-                    rot_obj = rot_con.target
-                    ik_name = ARM_IK_TARGET_NAMES[side]
-                    pole_name = ARM_POLE_TARGET_NAMES[side]
-                    registered_ik = bpy.data.objects.get(ik_name)
-                    registered_pole = bpy.data.objects.get(pole_name)
-                    if (
-                        ik_obj is None
-                        or ik_obj.type != "EMPTY"
-                        or ik_obj.name != ik_name
-                        or registered_ik is None
-                        or registered_ik != ik_obj
-                        or int(registered_ik.as_pointer()) != int(ik_obj.as_pointer())
-                        or rot_obj is None
-                        or rot_obj != ik_obj
-                        or int(rot_obj.as_pointer()) != int(ik_obj.as_pointer())
-                    ):
-                        raise RuntimeError(
-                            f"WBC_FRAME_ADMISSION_REJECTED: HandIK binding ownership unverified for side {side!r} on {arm.name!r}"
-                        )
-                    if (
-                        pole_obj is None
-                        or pole_obj.type != "EMPTY"
-                        or pole_obj.name != pole_name
-                        or registered_pole is None
-                        or registered_pole != pole_obj
-                        or int(registered_pole.as_pointer()) != int(pole_obj.as_pointer())
-                    ):
-                        raise RuntimeError(
-                            f"WBC_FRAME_ADMISSION_REJECTED: ElbowPole binding ownership unverified for side {side!r} on {arm.name!r}"
-                        )
             return
         raise RuntimeError(
             "WBC_FRAME_ADMISSION_REJECTED: Arm IK admission denied before scene writes "
@@ -564,25 +524,104 @@ class WholeBodyController:
             "metadata": meta,
         }
 
-    def _wbc_capture_frame_state(self) -> Dict[str, Any]:
-        """Read-only pre-frame snapshot of every non-Arm-IK WBC-controlled write."""
+    # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _resolve_frame_resources records original bindings so every frame stage uses the same objects.
+    def _resolve_frame_resources(self) -> Dict[str, Any]:
         arm = self.armature_obj
-        arm_ptr = int(arm.as_pointer())
-        self._wbc_verify_live_object(arm, arm_ptr, "armature")
+        root = _resolve_rig_root(arm, self.root_obj)
+        bones = {bone.name: bone for bone in arm.pose.bones}
+        leg_controls = _resolve_leg_controls(arm)
+        arm_controls = _resolve_arm_controls(arm)
+        foot_meshes = {side: _resolve_bound_body_part(arm, f"Foot_{side}") for side in ("L", "R")}
+        constraints = {
+            (bone_name, names[side]): bones[bone_name].constraints[names[side]]
+            for side in ("L", "R")
+            for bone_name, names in (
+                (f"shin.{side}", IK_CONSTRAINT_NAMES),
+                (f"foot.{side}", FOOT_ROT_CONSTRAINT_NAMES),
+                (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES),
+                (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES),
+            )
+        }
+        resources = {
+            "arm": arm, "root": root, "bones": bones, "constraints": constraints,
+            "leg_controls": leg_controls, "arm_controls": arm_controls, "foot_meshes": foot_meshes,
+        }
+        resources["pointers"] = {
+            group: {key: int(obj.as_pointer()) for key, obj in resources[group].items()}
+            for group in ("bones", "constraints", "leg_controls", "arm_controls", "foot_meshes")
+        }
+        resources["arm_ptr"] = int(arm.as_pointer())
+        resources["root_ptr"] = int(root.as_pointer())
+        return resources
+
+    # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _verify_frame_resource_identity checks the recorded references and bindings
+    # so later stages reject replacements instead of selecting them.
+    def _verify_frame_resource_identity(self, resources: Dict[str, Any]) -> None:
+        from src.scene_transaction_integrity.layer3 import _controller_is_borrowed_by_other_armature
+
+        arm, root = resources["arm"], resources["root"]
+        if arm != self.armature_obj or root != self.root_obj:
+            raise RuntimeError("WBC_FRAME_IDENTITY_UNVERIFIED: frame rig differs from the controller rig")
+        self._wbc_verify_live_object(arm, resources["arm_ptr"], "armature")
+        self._wbc_verify_live_object(root, resources["root_ptr"], "root")
+        _resolve_rig_root(arm, root)
+        pointers = resources["pointers"]
+        bones = resources["bones"]
+        constraints = resources["constraints"]
+        if {bone.name for bone in arm.pose.bones} != bones.keys():
+            raise RuntimeError("WBC_FRAME_IDENTITY_UNVERIFIED: pose bone set changed")
+        for name, bone in bones.items():
+            current = arm.pose.bones.get(name)
+            if current is None or current != bone or int(current.as_pointer()) != pointers["bones"][name]:
+                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: PoseBone {name}")
+        for (bone_name, name), constraint in constraints.items():
+            current = bones[bone_name].constraints.get(name)
+            if current is None or current != constraint or int(current.as_pointer()) != pointers["constraints"][bone_name, name]:
+                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: constraint {bone_name}/{name}")
+        _resolve_leg_controls(arm, frame_resources=resources)
+        for side in ("L", "R"):
+            ik = constraints[f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]]
+            rotation = constraints[f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]]
+            for field, name in (
+                ("target", ARM_IK_TARGET_NAMES[side]), ("pole_target", ARM_POLE_TARGET_NAMES[side]),
+            ):
+                original = resources["arm_controls"][name]
+                ptr = pointers["arm_controls"][name]
+                current = getattr(ik, field)
+                self._wbc_verify_live_object(original, ptr, name)
+                if (
+                    current is None or current != original or int(current.as_pointer()) != ptr
+                    or original.name != name
+                    or _controller_is_borrowed_by_other_armature(arm, original, (side, field))
+                ):
+                    raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: binding for {name}")
+            target = rotation.target
+            target_name = ARM_IK_TARGET_NAMES[side]
+            if (target is None or target != resources["arm_controls"][target_name]
+                    or int(target.as_pointer()) != pointers["arm_controls"][target_name]):
+                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: rotation target for {side}")
+            mesh = resources["foot_meshes"][side]
+            self._wbc_verify_live_object(mesh, pointers["foot_meshes"][side], f"Foot_{side}")
+            _resolve_bound_body_part(arm, f"Foot_{side}", original=mesh)
+
+    def _wbc_capture_frame_state(self, frame_resources: Dict[str, Any]) -> Dict[str, Any]:
+        """Read-only pre-frame snapshot of every non-Arm-IK WBC-controlled write."""
+        arm = frame_resources["arm"]
         entries: Dict[str, Dict[str, Any]] = {}
-        if self.root_obj is not None:
-            entries["root"] = self._wbc_object_snapshot(self.root_obj, "root")
+        entries["root"] = self._wbc_object_snapshot(frame_resources["root"], "root")
         entries["armature"] = self._wbc_object_snapshot(arm, "armature")
         # Foot controllers must already be initialized. Refuse before any frame
         # write rather than letting legacy leg code create untracked resources.
         # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
         # _wbc_capture_frame_state snapshots the leg resources actually bound to the rig.
-        leg_controls = _resolve_leg_controls(arm)
+        leg_controls = frame_resources["leg_controls"]
         for label in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
             obj = leg_controls[label]
             entries[label] = self._wbc_object_snapshot(obj, label, foot=True)
         bones: Dict[str, Dict[str, Any]] = {}
-        for pb in arm.pose.bones:
+        for pb in frame_resources["bones"].values():
             bones[pb.name] = {
                 "ref": pb,
                 "ptr": int(pb.as_pointer()),
@@ -594,7 +633,7 @@ class WholeBodyController:
                 "scale": pb.scale.copy(),
                 "matrix_basis": pb.matrix_basis.copy(),
             }
-        return {"arm_ref": arm, "arm_ptr": arm_ptr, "objects": entries, "bones": bones}
+        return {"resources": frame_resources, "objects": entries, "bones": bones}
 
     @staticmethod
     def _wbc_max_difference(actual: Any, expected: Any) -> float:
@@ -607,28 +646,13 @@ class WholeBodyController:
         original exception to the Arm transaction's own rollback machinery.
         All resource identity checks precede the first compensating write.
         """
-        arm = snap["arm_ref"]
-        self._wbc_verify_live_object(arm, snap["arm_ptr"], "armature")
+        self._verify_frame_resource_identity(snap["resources"])
         # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
         # _wbc_restore_frame_state checks current leg bindings before writing original resources.
-        leg_controls = _resolve_leg_controls(arm)
-        for label, obj in leg_controls.items():
-            data = snap["objects"][label]
-            if obj != data["ref"] or int(obj.as_pointer()) != data["ptr"]:
-                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: leg binding changed for {label}")
         for label, data in snap["objects"].items():
-            self._wbc_verify_live_object(data["ref"], data["ptr"], label)
             parent = data["parent"]
             if parent is not None:
                 self._wbc_verify_live_object(parent, data["parent_ptr"], f"{label}.original_parent")
-        for name, data in snap["bones"].items():
-            try:
-                bone = arm.pose.bones.get(name)
-                if bone is None or bone != data["ref"] or int(bone.as_pointer()) != data["ptr"]:
-                    raise RuntimeError("original PoseBone identity lost")
-            except BaseException as exc:
-                raise RuntimeError(f"WBC_FRAME_IDENTITY_UNVERIFIED: PoseBone {name}: {exc}") from exc
-
         for label, data in snap["objects"].items():
             obj = data["ref"]
             obj.parent = data["parent"]
@@ -717,6 +741,8 @@ class WholeBodyController:
         tolerance_position_m: float = 0.005,
         tolerance_rotation_deg: float = 1.0,
         precommit_validate: Optional[Callable[[WholeBodyControlResult], None]] = None,
+        *,
+        frame_resources: Optional[Dict[str, Any]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
 
@@ -727,7 +753,7 @@ class WholeBodyController:
         The legacy enforce_rom_clamping argument is accepted for compatibility
         and has no effect on the executed pose.
         """
-        self._require_arm_ik_frame_admission(require_initialized=True)
+        self._require_arm_ik_frame_admission()
         # A WBC frame must own the outermost arm transaction. Entering while
         # another caller owns one would leave Root/Leg writes outside that
         # caller's rollback responsibilities if it aborts later.
@@ -735,7 +761,12 @@ class WholeBodyController:
             raise RuntimeError(
                 "WBC_FRAME_NESTED_TRANSACTION_REJECTED: another Arm IK transaction is active"
             )
-        frame_snapshot = self._wbc_capture_frame_state()
+        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+        # WholeBodyController.execute_frame shares the selected frame identities with snapshot and dispatch.
+        if frame_resources is None:
+            frame_resources = self._resolve_frame_resources()
+        self._verify_frame_resource_identity(frame_resources)
+        frame_snapshot = self._wbc_capture_frame_state(frame_resources)
         # Existing Arm IK coordinator is the only owner of Arm IK transaction
         # state. Never implement another competing Arm IK state machine here.
         outer_tx = None
@@ -749,6 +780,7 @@ class WholeBodyController:
                         enforce_rom_clamping=enforce_rom_clamping,
                         tolerance_position_m=tolerance_position_m,
                         tolerance_rotation_deg=tolerance_rotation_deg,
+                        frame_resources=frame_resources,
                     )
                     # [INTRODUCED 2026-11-28T21:33:34+08:00]
                     # TASK: 7C-4
@@ -799,6 +831,8 @@ class WholeBodyController:
         enforce_rom_clamping: bool = False,
         tolerance_position_m: float = 0.005,
         tolerance_rotation_deg: float = 1.0,
+        *,
+        frame_resources: Dict[str, Any],
     ) -> WholeBodyControlResult:
         """Execute a single-frame whole-body posture and tracking dispatch.
 
@@ -816,15 +850,17 @@ class WholeBodyController:
         Returns:
             WholeBodyControlResult with complete metrics, feedback, and constraint status.
         """
-        arm = self.armature_obj
-        root = self.root_obj
+        arm = frame_resources["arm"]
+        root = frame_resources["root"]
+        bones = frame_resources["bones"]
 
         # Global frame-level admission comes BEFORE Root/Pelvis/FK/Leg dispatch.
         # Local Arm IK gates alone are too late for a WBC multi-system frame.
-        self._require_arm_ik_frame_admission(require_initialized=True)
+        self._require_arm_ik_frame_admission()
         # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
         # _execute_frame_dispatch checks leg bindings before pose writes and uses them for lock state.
-        leg_controls = _resolve_leg_controls(arm)
+        self._verify_frame_resource_identity(frame_resources)
+        leg_controls = frame_resources["leg_controls"]
 
         # ---------------------------------------------------------------------
         # 1. Base / Floating Frame Dispatch
@@ -841,7 +877,7 @@ class WholeBodyController:
             if targets.root_yaw_deg is not None:
                 raise ValueError("Conflicting Root orientation commands: quaternion and Yaw")
             root_rotation = Quaternion(validate_root_orientation_quat_world(targets.root_orientation_quat_world))
-            if root is None or root != bpy.data.objects.get("CharacterRoot"):
+            if root is None:
                 raise ValueError("World quaternion requires a valid CharacterRoot")
             if root.parent is not None:
                 raise ValueError("World quaternion requires an unparented CharacterRoot")
@@ -880,7 +916,7 @@ class WholeBodyController:
             root.rotation_mode = "XYZ"
             root.rotation_euler.z = math.radians(targets.root_yaw_deg)
 
-        p_pelvis = arm.pose.bones.get("pelvis")
+        p_pelvis = bones.get("pelvis")
         if p_pelvis is not None:
             if targets.pelvis_location is not None:
                 p_pelvis.location = Vector(targets.pelvis_location)
@@ -893,19 +929,19 @@ class WholeBodyController:
         # 2. Axial / Trunk Posture FK Dispatch
         # ---------------------------------------------------------------------
         if targets.spine_rotation_deg is not None:
-            pb = arm.pose.bones.get("spine")
+            pb = bones.get("spine")
             if pb is not None:
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = Euler(tuple(math.radians(v) for v in targets.spine_rotation_deg), "XYZ")
 
         if targets.neck_rotation_deg is not None:
-            pb = arm.pose.bones.get("neck")
+            pb = bones.get("neck")
             if pb is not None:
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = Euler(tuple(math.radians(v) for v in targets.neck_rotation_deg), "XYZ")
 
         if targets.head_rotation_deg is not None:
-            pb = arm.pose.bones.get("head")
+            pb = bones.get("head")
             if pb is not None:
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = Euler(tuple(math.radians(v) for v in targets.head_rotation_deg), "XYZ")
@@ -925,7 +961,7 @@ class WholeBodyController:
         for b_name, rot_deg in targets.fk_joint_rotations_deg.items():
             if b_name in ik_owned_bones:
                 continue
-            pb = arm.pose.bones.get(b_name)
+            pb = bones.get(b_name)
             if pb is not None:
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = Euler(tuple(math.radians(v) for v in rot_deg), "XYZ")
@@ -942,7 +978,7 @@ class WholeBodyController:
         if seeds is not None:
             for side in ("L", "R"):
                 for bone in (f"thigh.{side}", f"shin.{side}"):
-                    pose_bone = arm.pose.bones[bone]
+                    pose_bone = bones[bone]
                     pose_bone.rotation_mode = "XYZ"
                     pose_bone.rotation_euler = Euler(tuple(math.radians(v) for v in seeds[bone]), "XYZ")
 
@@ -973,6 +1009,7 @@ class WholeBodyController:
                             target_rotation_deg=foot_tgt.target_rotation_deg,
                             pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                             joint_model=self.joint_model,
+                            frame_resources=frame_resources,
                         )
                     else:
                         lock_foot_contact(
@@ -981,10 +1018,14 @@ class WholeBodyController:
                             target_rotation_deg=foot_tgt.target_rotation_deg,
                             pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                             joint_model=self.joint_model,
+                            frame_resources=frame_resources,
                         )
                 else:
                     if was_locked:
-                        unlock_foot_contact(arm, side, reparent_to_root=False, joint_model=self.joint_model)
+                        unlock_foot_contact(
+                            arm, side, reparent_to_root=False, joint_model=self.joint_model,
+                            frame_resources=frame_resources,
+                        )
                     set_foot_ik_target(
                         arm,
                         side,
@@ -994,17 +1035,19 @@ class WholeBodyController:
                         clamp_ground=foot_tgt.clamp_ground,
                         pole_world_xyz=foot_tgt.pole_hint_world_xyz,
                         joint_model=self.joint_model,
+                        frame_resources=frame_resources,
                     )
 
         # ---------------------------------------------------------------------
         # 4. Hand IK Dispatch (Left and Right)
         # ---------------------------------------------------------------------
+        self._verify_frame_resource_identity(frame_resources)
         for side, hand_tgt in arm_targets:
             if hand_tgt is not None and hand_tgt.enabled and hand_tgt.weight > 0.0:
                 arm_seeds = targets.arm_ik_seed_rotations_deg
                 if arm_seeds is not None:
                     for bone in (f"upper_arm.{side}", f"forearm.{side}"):
-                        pose_bone = arm.pose.bones[bone]
+                        pose_bone = bones[bone]
                         pose_bone.rotation_mode = "XYZ"
                         pose_bone.rotation_euler = Euler(tuple(math.radians(value) for value in arm_seeds[bone]), "XYZ")
                 # [INTRODUCED 2026-12-02T20:48:47+08:00]
@@ -1028,6 +1071,7 @@ class WholeBodyController:
         # Update scene to evaluate native Blender IK solvers
         if update_scene:
             bpy.context.view_layer.update()
+        self._verify_frame_resource_identity(frame_resources)
 
         unmet_constraints: List[UnmetConstraint] = []
 
@@ -1107,7 +1151,7 @@ class WholeBodyController:
                 )
                 continue
 
-            leg_state = get_leg_ik_state(arm, side)
+            leg_state = get_leg_ik_state(arm, side, frame_resources=frame_resources)
             min_reach, max_reach = reach_bounds
             actual_pos = leg_state["ankle_world"].to_tuple()
             req_pos = foot_tgt.target_world_xyz

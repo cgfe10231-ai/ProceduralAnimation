@@ -51,6 +51,7 @@ from src.rig.ik import (
     HIP_X_OFFSET,
     _resolve_armature,
 )
+from src.rig.pose import _resolve_rig_root
 
 # ============================================================================
 # 1. Coordinate Conventions & Spatial Helpers
@@ -1774,9 +1775,9 @@ class MotionPlanner:
                     )
 
         arm = _resolve_armature(self.armature_obj)
-        root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
-        if root_obj is None:
-            raise RuntimeError("CharacterRoot object not found")
+        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+        # MotionPlanner passes the assembly Root to the production action path.
+        root_obj = _resolve_rig_root(arm)
 
         current_state = entry_state
         scene = bpy.context.scene

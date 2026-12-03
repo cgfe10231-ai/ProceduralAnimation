@@ -30,6 +30,7 @@ from src.rig.ik import (
     HIP_X_OFFSET,
     _resolve_armature,
 )
+from src.rig.pose import _resolve_rig_root
 
 
 def _smoothstep01(x: float) -> float:
@@ -304,9 +305,9 @@ def generate_start_stop_walk(
     from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget
 
     arm = _resolve_armature(armature_obj)
-    root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
-    if root_obj is None:
-        raise RuntimeError("CharacterRoot object not found")
+    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # generate_start_stop_walk uses the Root of the rig passed to Bridge.
+    root_obj = _resolve_rig_root(arm)
 
     scene = bpy.context.scene
     total_frames = config.start_stop_total_frames

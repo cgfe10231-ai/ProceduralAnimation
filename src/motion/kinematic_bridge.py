@@ -100,6 +100,8 @@ from src.motion.whole_body_controller import (
 )
 from src.rig.arm_ik import (
     ARM_IK_CONSTRAINT_NAMES,
+    ARM_IK_TARGET_NAMES,
+    ARM_POLE_TARGET_NAMES,
     HAND_ROT_CONSTRAINT_NAMES,
 )
 from src.rig.foot_contact import (
@@ -110,11 +112,10 @@ from src.rig.foot_contact import (
 )
 from src.rig.ik import (
     ANKLE_REST_Z,
-    IK_CONSTRAINT_NAMES,
     IK_TARGET_NAMES,
     POLE_TARGET_NAMES,
-    _resolve_leg_controls,
 )
+from src.rig.pose import _resolve_rig_root
 
 
 # =============================================================================
@@ -2166,7 +2167,7 @@ class KinematicBridgeExecutor:
         # REASON: Keep sequence identity independent of mutable scene properties and animation data.
         self._committed_root_rotation_encoding: Optional[str] = None
         self.armature_obj = armature_obj
-        self.root_obj = root_obj or armature_obj.parent or bpy.data.objects.get("CharacterRoot")
+        self.root_obj = _resolve_rig_root(armature_obj, root_obj)
         # [UPDATED 2026-12-02T21:44:51+08:00]
         # TASK: 全身统一架构收敛 / 4-2
         # FUNCTION: KinematicBridgeExecutor.__init__
@@ -2399,10 +2400,13 @@ class KinematicBridgeExecutor:
         # REASON: Only an existing effective record or the current environment can supply a contact anchor.
         from src.motion.body_kinematics import sample_body_pose_snapshot
 
+        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+        # execute_frame retains original rig resources across observation, execution and publication.
+        frame_resources = self.controller._resolve_frame_resources()
         observed_pose = sample_body_pose_snapshot(
             armature_obj=arm, root_obj=root, frame=frame, time_sec=time_sec_f,
             mass_distribution=ref_dist, joint_model=self.controller.joint_model,
-            include_joint_space=True,
+            include_joint_space=True, frame_resources=frame_resources,
         )
         # [INTRODUCED 2026-12-02T14:48:54+08:00]
         # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
@@ -2412,7 +2416,7 @@ class KinematicBridgeExecutor:
         native_hinge_limits = {}
         for limb in observed_pose.limb_constraint_influences:
             hinge_name = observed_pose.bone_parent_names[LIMB_TO_BONE_NAME[limb]]
-            hinge = arm.pose.bones[hinge_name]
+            hinge = frame_resources["bones"][hinge_name]
             if hinge.use_ik_limit_x:
                 native_hinge_limits[hinge_name] = (hinge.ik_min_x, hinge.ik_max_x)
         committed_actuator_pose = source[0].pose if source is not None else None
@@ -2457,7 +2461,9 @@ class KinematicBridgeExecutor:
                     # FUNCTION: KinematicBridgeExecutor.execute_frame
                     # PURPOSE: Use the controller's model for persistent support queries.
                     # REASON: Keep pre-execution anchor confirmation and reach feedback on the same anatomy.
-                    lock = get_foot_support_state(arm, limb[-1], joint_model=self.controller.joint_model)
+                    lock = get_foot_support_state(
+                        arm, limb[-1], joint_model=self.controller.joint_model, frame_resources=frame_resources,
+                    )
                     if ((requested is not None and not math.dist(requested, previous.world_position) <= 1e-5)
                             or not lock["is_locked"] or lock["contact_world"] is None
                             or not math.dist(lock["contact_world"], previous.world_position) <= 1e-5):
@@ -2759,6 +2765,7 @@ class KinematicBridgeExecutor:
                 effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
                 coordination_evidence=coordination_evidence,
                 active_limb_targets=active_limb_targets, surfaces=surfaces,
+                frame_resources=frame_resources,
             )
 
         # [INTRODUCED 2026-12-02T13:38:13+08:00]
@@ -2772,6 +2779,7 @@ class KinematicBridgeExecutor:
                 update_scene=True,
                 enforce_rom_clamping=False,
                 precommit_validate=prepare_before_commit,
+                frame_resources=frame_resources,
             )
         except BaseException as exc:
             evidence = str(exc)
@@ -2798,138 +2806,10 @@ class KinematicBridgeExecutor:
         try:
             if overall_success:
                 if keyframe:
-                    # [INTRODUCED 2026-11-27T21:05:30+08:00]
-                    # FUNCTION: KinematicBridgeExecutor.execute_frame.keyframe_return_checks
-                    # PURPOSE: Enforce strict return-value checks on every Root, PoseBone, Leg controller, and Upper-limb controller keyframe_insert() call so any False return aborts frame commit with frame, target identity, and data_path before updating Tracker or Bridge state.
-                    # REASON: TASK 12-B BUG-05
-                    # Keyframe root object
-                    if root is not None:
-                        rotation_path = "rotation_quaternion" if quaternion_mode else "rotation_euler"
-                        for data_path in ("location", rotation_path):
-                            if not root.keyframe_insert(data_path, frame=frame):
-                                raise RuntimeError(
-                                    f"Failed to insert keyframe for object {root.name!r}.{data_path} at frame {frame}"
-                                )
-
-                    # [UPDATED 2026-12-02T23:31:17+08:00]
-                    # TASK: 全身统一架构收敛 / 4-5
-                    # FUNCTION: KinematicBridgeExecutor.execute_frame
-                    # PURPOSE: Record the active rotation channel on bones and bound controllers.
-                    # REASON: Persist the successfully executed pose using its actual rig bindings.
-                    for pb in arm.pose.bones:
-                        rot_mode = str(pb.rotation_mode)
-                        if rot_mode == "QUATERNION":
-                            rot_path = "rotation_quaternion"
-                        elif rot_mode == "AXIS_ANGLE":
-                            rot_path = "rotation_axis_angle"
-                        else:
-                            rot_path = "rotation_euler"
-                        for data_path in ("location", rot_path):
-                            if not pb.keyframe_insert(data_path, frame=frame):
-                                raise RuntimeError(
-                                    f"Failed to insert keyframe for pose bone {arm.name!r}.{pb.name}.{data_path} at frame {frame}"
-                                )
-
-                    leg_l = arm.pose.bones["shin.L"].constraints[IK_CONSTRAINT_NAMES["L"]]
-                    leg_r = arm.pose.bones["shin.R"].constraints[IK_CONSTRAINT_NAMES["R"]]
-                    arm_l = arm.pose.bones["forearm.L"].constraints[ARM_IK_CONSTRAINT_NAMES["L"]]
-                    arm_r = arm.pose.bones["forearm.R"].constraints[ARM_IK_CONSTRAINT_NAMES["R"]]
-                    controllers = (
-                        leg_l.target,
-                        leg_r.target,
-                        leg_l.pole_target,
-                        leg_r.pole_target,
-                        arm_l.target,
-                        arm_r.target,
-                        arm_l.pole_target,
-                        arm_r.pole_target,
+                    animation_targets = self._resolve_frame_animation_targets(
+                        frame_resources, frame, quaternion_mode,
                     )
-                    for obj in controllers:
-                        if obj is not None:
-                            rot_mode = str(obj.rotation_mode)
-                            if rot_mode == "QUATERNION":
-                                rot_path = "rotation_quaternion"
-                            elif rot_mode == "AXIS_ANGLE":
-                                rot_path = "rotation_axis_angle"
-                            elif rot_mode in ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"):
-                                rot_path = "rotation_euler"
-                            else:
-                                raise ValueError(
-                                    f"Unsupported rotation_mode {rot_mode!r} on controller {obj.name!r} at frame {frame}"
-                                )
-                            for data_path in ("location", rot_path):
-                                if not obj.keyframe_insert(data_path, frame=frame):
-                                    raise RuntimeError(
-                                        f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
-                                    )
-
-                    # [INTRODUCED 2026-11-26T17:52:00+08:00]
-                    # TASK: TASK 10-d-4
-                    # BLOCK: Phase 6 arm constraint influence keyframing
-                    # PURPOSE: Persist actual ArmIK/HandRotation influences with CONSTANT interpolation via the active Action Slot and Channelbag.
-                    # REASON: Resolve P02 while preserving actual constraint weights and unrelated FCurves.
-                    expected_influence_paths = set()
-                    for side in ("L", "R"):
-                        for bone_name, con_name in (
-                            (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]),
-                            (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]),
-                        ):
-                            pbone = arm.pose.bones.get(bone_name)
-                            if pbone is None:
-                                raise RuntimeError(
-                                    f"Missing required pose bone {bone_name!r} on {arm.name!r} for Phase 6 influence keyframing"
-                                )
-                            con = pbone.constraints.get(con_name)
-                            if con is None:
-                                raise RuntimeError(
-                                    f"Missing required constraint {con_name!r} on {bone_name!r} for Phase 6 influence keyframing"
-                                )
-                            _ = float(con.influence)
-                            if not con.keyframe_insert("influence", frame=frame):
-                                raise RuntimeError(
-                                    f"Failed to insert influence keyframe for {bone_name!r}/{con_name!r} at frame {frame}"
-                                )
-                            expected_influence_paths.add(con.path_from_id("influence"))
-
-                    adt = arm.animation_data
-                    action = adt.action if adt is not None else None
-                    if action is None:
-                        raise RuntimeError(
-                            f"Armature {arm.name!r} has no Action after Phase 6 constraint influence keyframing"
-                        )
-                    fcurve_groups = []
-                    slot = getattr(adt, "action_slot", None)
-                    if hasattr(action, "layers"):
-                        if slot is None:
-                            raise RuntimeError(
-                                f"Armature {arm.name!r} Action {action.name!r} has no assigned action_slot"
-                            )
-                        for layer in action.layers:
-                            for strip in layer.strips:
-                                cb = strip.channelbag(slot)
-                                if cb is not None:
-                                    fcurve_groups.append(cb.fcurves)
-                    elif hasattr(action, "fcurves"):
-                        fcurve_groups.append(action.fcurves)
-
-                    matched_paths = set()
-                    for fcurves in fcurve_groups:
-                        for fc in fcurves:
-                            if fc.data_path not in expected_influence_paths:
-                                continue
-                            key_found = False
-                            for kp in fc.keyframe_points:
-                                if abs(float(kp.co[0]) - float(frame)) < 1e-4:
-                                    kp.interpolation = "CONSTANT"
-                                    key_found = True
-                            if key_found:
-                                matched_paths.add(fc.data_path)
-
-                    if matched_paths != expected_influence_paths:
-                        missing_paths = sorted(expected_influence_paths - matched_paths)
-                        raise RuntimeError(
-                            f"Failed to locate Phase 6 influence FCurves/keyframes on {arm.name!r} at frame {frame}: {missing_paths}"
-                        )
+                    self._write_frame_keyframes(arm, frame, animation_targets)
 
                 # Publish precomputed causal kinematics and cross-frame state after successful solve & keyframing
                 self.kinematics_tracker.update(
@@ -2966,6 +2846,156 @@ class KinematicBridgeExecutor:
         return execution_result
 
 
+    # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _resolve_frame_animation_targets resolves channel paths on the original frame targets
+    # so missing or replaced resources are rejected before animation writes begin.
+    def _resolve_frame_animation_targets(
+        self, frame_resources: Dict[str, Any], frame: int, quaternion_mode: bool,
+    ) -> Tuple:
+        self.controller._verify_frame_resource_identity(frame_resources)
+        root = frame_resources["root"]
+        root_channels = (root, ("location", "rotation_quaternion" if quaternion_mode else "rotation_euler"))
+
+        # [UPDATED 2026-12-02T23:31:17+08:00]
+        # TASK: 全身统一架构收敛 / 4-5
+        # FUNCTION: KinematicBridgeExecutor.execute_frame
+        # PURPOSE: Record the active rotation channel on bones and bound controllers.
+        # REASON: Persist the successfully executed pose using its actual rig bindings.
+        bones = []
+        for bone in frame_resources["bones"].values():
+            rotation_mode = str(bone.rotation_mode)
+            if rotation_mode == "QUATERNION":
+                rotation_path = "rotation_quaternion"
+            elif rotation_mode == "AXIS_ANGLE":
+                rotation_path = "rotation_axis_angle"
+            else:
+                rotation_path = "rotation_euler"
+            bones.append((bone, ("location", rotation_path)))
+
+        controllers = []
+        seen = {frame_resources["root_ptr"], frame_resources["arm_ptr"]}
+        for group, target_names, pole_names in (
+            ("leg_controls", IK_TARGET_NAMES, POLE_TARGET_NAMES),
+            ("arm_controls", ARM_IK_TARGET_NAMES, ARM_POLE_TARGET_NAMES),
+        ):
+            for role in (target_names, pole_names):
+                for side in ("L", "R"):
+                    name = role[side]
+                    obj = frame_resources[group][name]
+                    ptr = frame_resources["pointers"][group][name]
+                    if ptr in seen:
+                        continue
+                    seen.add(ptr)
+                    rotation_mode = str(obj.rotation_mode)
+                    if rotation_mode == "QUATERNION":
+                        rotation_path = "rotation_quaternion"
+                    elif rotation_mode == "AXIS_ANGLE":
+                        rotation_path = "rotation_axis_angle"
+                    elif rotation_mode in ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"):
+                        rotation_path = "rotation_euler"
+                    else:
+                        raise ValueError(
+                            f"Unsupported rotation_mode {rotation_mode!r} on controller {obj.name!r} at frame {frame}"
+                        )
+                    controllers.append((obj, ("location", rotation_path)))
+
+        influences = []
+        for side in ("L", "R"):
+            for bone_name, constraint_name in (
+                (f"forearm.{side}", ARM_IK_CONSTRAINT_NAMES[side]),
+                (f"hand.{side}", HAND_ROT_CONSTRAINT_NAMES[side]),
+            ):
+                constraint = frame_resources["constraints"][bone_name, constraint_name]
+                _ = float(constraint.influence)
+                influences.append((bone_name, constraint_name, constraint, constraint.path_from_id("influence")))
+        return root_channels, bones, controllers, influences
+
+    # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _write_frame_keyframes persists the preselected targets and retains the existing write order.
+    def _write_frame_keyframes(self, arm: bpy.types.Object, frame: int, targets: Tuple) -> None:
+        (root, root_paths), bones, controllers, influences = targets
+        # [INTRODUCED 2026-11-27T21:05:30+08:00]
+        # FUNCTION: KinematicBridgeExecutor.execute_frame.keyframe_return_checks
+        # PURPOSE: Enforce strict return-value checks on every Root, PoseBone, Leg controller, and Upper-limb controller keyframe_insert() call so any False return aborts frame commit with frame, target identity, and data_path before updating Tracker or Bridge state.
+        # REASON: TASK 12-B BUG-05
+        for data_path in root_paths:
+            if not root.keyframe_insert(data_path, frame=frame):
+                raise RuntimeError(
+                    f"Failed to insert keyframe for object {root.name!r}.{data_path} at frame {frame}"
+                )
+        for bone, paths in bones:
+            for data_path in paths:
+                if not bone.keyframe_insert(data_path, frame=frame):
+                    raise RuntimeError(
+                        f"Failed to insert keyframe for pose bone {arm.name!r}.{bone.name}.{data_path} at frame {frame}"
+                    )
+        for obj, paths in controllers:
+            for data_path in paths:
+                if not obj.keyframe_insert(data_path, frame=frame):
+                    raise RuntimeError(
+                        f"Failed to insert keyframe for controller {obj.name!r}.{data_path} at frame {frame}"
+                    )
+
+        # [INTRODUCED 2026-11-26T17:52:00+08:00]
+        # TASK: TASK 10-d-4
+        # BLOCK: Phase 6 arm constraint influence keyframing
+        # PURPOSE: Persist actual ArmIK/HandRotation influences with CONSTANT interpolation via the active Action Slot and Channelbag.
+        # REASON: Resolve P02 while preserving actual constraint weights and unrelated FCurves.
+        expected_influence_paths = set()
+        for bone_name, constraint_name, constraint, influence_path in influences:
+            if not constraint.keyframe_insert("influence", frame=frame):
+                raise RuntimeError(
+                    f"Failed to insert influence keyframe for {bone_name!r}/{constraint_name!r} at frame {frame}"
+                )
+            expected_influence_paths.add(influence_path)
+        self._apply_constraint_keyframe_interpolation(arm, frame, expected_influence_paths)
+
+    # [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _apply_constraint_keyframe_interpolation retains the existing Action lookup
+    # so only the keyed managed influence curves receive CONSTANT interpolation.
+    def _apply_constraint_keyframe_interpolation(
+        self, arm: bpy.types.Object, frame: int, expected_influence_paths: set,
+    ) -> None:
+        adt = arm.animation_data
+        action = adt.action if adt is not None else None
+        if action is None:
+            raise RuntimeError(
+                f"Armature {arm.name!r} has no Action after Phase 6 constraint influence keyframing"
+            )
+        fcurve_groups = []
+        slot = getattr(adt, "action_slot", None)
+        if hasattr(action, "layers"):
+            if slot is None:
+                raise RuntimeError(
+                    f"Armature {arm.name!r} Action {action.name!r} has no assigned action_slot"
+                )
+            for layer in action.layers:
+                for strip in layer.strips:
+                    cb = strip.channelbag(slot)
+                    if cb is not None:
+                        fcurve_groups.append(cb.fcurves)
+        elif hasattr(action, "fcurves"):
+            fcurve_groups.append(action.fcurves)
+
+        matched_paths = set()
+        for fcurves in fcurve_groups:
+            for fc in fcurves:
+                if fc.data_path not in expected_influence_paths:
+                    continue
+                key_found = False
+                for kp in fc.keyframe_points:
+                    if abs(float(kp.co[0]) - float(frame)) < 1e-4:
+                        kp.interpolation = "CONSTANT"
+                        key_found = True
+                if key_found:
+                    matched_paths.add(fc.data_path)
+
+        if matched_paths != expected_influence_paths:
+            missing_paths = sorted(expected_influence_paths - matched_paths)
+            raise RuntimeError(
+                f"Failed to locate Phase 6 influence FCurves/keyframes on {arm.name!r} at frame {frame}: {missing_paths}"
+            )
+
     # [INTRODUCED 2026-11-28T21:59:56+08:00]
     # TASK: 7C-4
     # FUNCTION: KinematicBridgeExecutor._prepare_frame_result()
@@ -2984,6 +3014,7 @@ class KinematicBridgeExecutor:
         coordination_evidence: Dict[str, Any],
         active_limb_targets: Dict[str, Dict[str, Any]],
         surfaces: Sequence[EnvironmentalSurface],
+        frame_resources: Dict[str, Any],
     ) -> Tuple[
         BridgeExecutionResult,
         BodyMotionState,
@@ -2993,8 +3024,9 @@ class KinematicBridgeExecutor:
             WholeBodyInertiaState, Optional[ClosedLoopFrameTelemetry],
         ],
     ]:
-        arm = self.armature_obj
-        root = self.root_obj
+        self.controller._verify_frame_resource_identity(frame_resources)
+        arm = frame_resources["arm"]
+        root = frame_resources["root"]
         frame = planned.frame
         dynamics_enabled = self.dynamics_config is not None
         # ---------------------------------------------------------------------
@@ -3036,7 +3068,9 @@ class KinematicBridgeExecutor:
                 # FUNCTION: KinematicBridgeExecutor.execute_frame
                 # PURPOSE: Use the controller's model for executed support queries.
                 # REASON: Match post-execution support feedback to the model used to coordinate the frame.
-                lock = get_foot_support_state(arm, limb[-1], joint_model=self.controller.joint_model)
+                lock = get_foot_support_state(
+                    arm, limb[-1], joint_model=self.controller.joint_model, frame_resources=frame_resources,
+                )
                 if (not lock["is_locked"] or lock["contact_world"] is None
                         or not math.dist(lock["contact_world"], target["target_world"]) <= 1e-5):
                     raise ValueError(f"ARTICULATED_LOCK_CONFLICT: {limb} executed location differs from its resolved anchor")
@@ -3195,6 +3229,7 @@ class KinematicBridgeExecutor:
                 mass_distribution=self.kinematics_tracker.mass_distribution,
                 joint_model=self.controller.joint_model, com_result=com_res,
                 contacts_override=contacts_override, include_joint_space=True,
+                frame_resources=frame_resources,
             )
             kin_result = BodyMotionState(
                 pose=initial_pose, velocity=create_zero_velocity_state(initial_pose, effective_dt),
@@ -3208,6 +3243,7 @@ class KinematicBridgeExecutor:
                 com_result=com_res,
                 contacts_override=contacts_override,
                 include_joint_space=True,
+                frame_resources=frame_resources,
             )
 
         # Telemetry D: Rigid Link Inertia Tensor & Whole-Body Angular Momentum
@@ -3441,17 +3477,13 @@ class KinematicBridgeExecutor:
             # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
             # _prepare_frame_result reads the executing armature's bound controls for actual feedback.
             if is_foot:
-                controls = _resolve_leg_controls(
-                    arm, side=side
-                )
+                controls = frame_resources["leg_controls"]
                 ik_obj = controls[IK_TARGET_NAMES[side]]
                 pole_obj = controls[POLE_TARGET_NAMES[side]]
             else:
-                arm_constraint = arm.pose.bones[
-                    f"forearm.{side}"
-                ].constraints[ARM_IK_CONSTRAINT_NAMES[side]]
-                ik_obj = arm_constraint.target
-                pole_obj = arm_constraint.pole_target
+                controls = frame_resources["arm_controls"]
+                ik_obj = controls[ARM_IK_TARGET_NAMES[side]]
+                pole_obj = controls[ARM_POLE_TARGET_NAMES[side]]
 
             ik_matrix = ik_obj.matrix_world
             pole_world = tuple(pole_obj.matrix_world.translation)

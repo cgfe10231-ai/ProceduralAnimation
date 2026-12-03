@@ -72,6 +72,65 @@ _REQUIRED_ARM_IK_BONE_NAMES: Tuple[str, ...] = (
 )
 
 
+# [INTRODUCED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+# _resolve_arm_controls verifies the actual IK, Pole and rotation bindings for readers
+# while the existing transaction entry points retain write authority.
+def _resolve_arm_controls(
+    arm: bpy.types.Object, *, allow_missing: bool = False,
+) -> Dict[str, bpy.types.Object]:
+    from src.scene_transaction_integrity.layer3 import (
+        _controller_is_borrowed_by_other_armature,
+        _find_live_object_by_identity,
+    )
+
+    if arm.type != "ARMATURE" or _find_live_object_by_identity(arm, int(arm.as_pointer())) is None:
+        raise RuntimeError("Arm controller Armature identity is unverified")
+
+    controls = {}
+    for side in ("L", "R"):
+        forearm = arm.pose.bones.get(f"forearm.{side}")
+        hand = arm.pose.bones.get(f"hand.{side}")
+        ik = forearm.constraints.get(ARM_IK_CONSTRAINT_NAMES[side]) if forearm is not None else None
+        rotation = hand.constraints.get(HAND_ROT_CONSTRAINT_NAMES[side]) if hand is not None else None
+        if (
+            (ik is not None and ik.type != "IK")
+            or (rotation is not None and rotation.type != "COPY_ROTATION")
+            or (not allow_missing and (ik is None or rotation is None))
+        ):
+            raise RuntimeError(f"Missing or invalid managed arm constraints for {side}")
+        for name, field in (
+            (ARM_IK_TARGET_NAMES[side], "target"),
+            (ARM_POLE_TARGET_NAMES[side], "pole_target"),
+        ):
+            bound = getattr(ik, field) if ik is not None else None
+            registered = bpy.data.objects.get(name)
+            if allow_missing and registered is None and bound is None:
+                continue
+            if (
+                bound is None
+                or registered is None
+                or bound.type != "EMPTY"
+                or bound != registered
+                or int(bound.as_pointer()) != int(registered.as_pointer())
+                or _find_live_object_by_identity(bound, int(bound.as_pointer())) is None
+                or _controller_is_borrowed_by_other_armature(arm, bound, (side, field))
+            ):
+                raise RuntimeError(f"Arm controller binding or ownership is unverified: {name}")
+            controls[name] = bound
+        ik_target = controls.get(ARM_IK_TARGET_NAMES[side])
+        rotation_target = rotation.target if rotation is not None else None
+        if rotation_target is not None:
+            if (
+                ik_target is None
+                or rotation_target != ik_target
+                or int(rotation_target.as_pointer()) != int(ik_target.as_pointer())
+            ):
+                raise RuntimeError(f"Hand rotation binding is unverified: {side}")
+        elif not allow_missing:
+            raise RuntimeError(f"Hand rotation target is missing: {side}")
+    return controls
+
+
 def setup_arm_ik(
     armature_obj: Optional[bpy.types.Object] = None,
     initial_influence: float = 0.0,

@@ -17,7 +17,7 @@ Builds on the Task 4C two-bone leg IK system (`FootIK.L/R`, `KneePole.L/R`):
 """
 
 import math
-from typing import TYPE_CHECKING, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -36,7 +36,7 @@ from src.rig.ik import (
     _snapshot_leg_rig_state,
     get_leg_ik_state,
 )
-from src.rig.pose import get_part_world_center
+from src.rig.pose import _resolve_bound_body_part
 from src.rig.transform_utils import (
     compute_effective_parent_matrix,
     validate_effective_parent_transform,
@@ -60,10 +60,10 @@ MAX_EFFECTIVE_SUPPORT_REACH: float = MAX_LEG_REACH + MAX_SUPPORT_DRIFT_TOLERANCE
 def _ensure_ik_controls(
     arm: bpy.types.Object,
     side: str,
+    *,
+    frame_resources: Optional[Dict[str, Any]] = None,
 ) -> Tuple[bpy.types.Object, bpy.types.Object]:
-    controls = _resolve_leg_controls(
-        arm, side=side
-    )
+    controls = _resolve_leg_controls(arm, side=side, frame_resources=frame_resources)
     return (
         controls[IK_TARGET_NAMES[side]],
         controls[POLE_TARGET_NAMES[side]],
@@ -100,6 +100,7 @@ def lock_foot_contact(
     # REASON: Keep the physical support anchor independent of the actuator.
     ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
     joint_model: Optional["JointModel"] = None,
+    frame_resources: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """Record a physical contact anchor and apply the explicit ankle, rotation and Pole commands.
 
@@ -118,12 +119,18 @@ def lock_foot_contact(
                for values in (contact_world_xyz, ankle_target_world_xyz, target_rotation_deg)):
         raise ValueError("Lock requires an explicit contact anchor, ankle target and foot rotation")
     arm = _resolve_armature(armature_obj)
-    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # lock_foot_contact selects the bound mesh before writing, then reads both geometry values from it.
+    foot_mesh = _resolve_bound_body_part(
+        arm, f"Foot_{side}", original=frame_resources["foot_meshes"][side] if frame_resources is not None else None,
+    )
+    bones = arm.pose.bones if frame_resources is None else frame_resources["bones"]
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side, frame_resources=frame_resources)
     bpy.context.view_layer.update()
 
     contact_world = Vector(contact_world_xyz)
     locked_ankle_world = Vector(ankle_target_world_xyz)
-    hip_world = arm.matrix_world @ arm.pose.bones[f"thigh.{side}"].head
+    hip_world = arm.matrix_world @ bones[f"thigh.{side}"].head
     explicit_pole = _explicit_knee_pole(pole_world_xyz, hip_world=hip_world, ankle_world=locked_ankle_world)
     for controller in (ik_obj, pole_obj):
         validate_effective_parent_transform(compute_effective_parent_matrix(controller), controller.name)
@@ -144,11 +151,10 @@ def lock_foot_contact(
         raise ValueError("KneePole world target could not be placed during lock")
 
     # Record baseline bone and geometry world positions at the moment of locking
-    p_foot = arm.pose.bones[f"foot.{side}"]
-    foot_mesh = bpy.data.objects[f"Foot_{side}"]
+    p_foot = bones[f"foot.{side}"]
     foot_head_world = arm.matrix_world @ p_foot.head
     foot_tail_world = arm.matrix_world @ p_foot.tail
-    foot_center_world = get_part_world_center(f"Foot_{side}")
+    foot_center_world = foot_mesh.matrix_world.translation.copy()
     foot_min_z = world_min_z(foot_mesh)
 
     # Persist lock metadata on the controller object so .blend reopen retains full state
@@ -174,7 +180,7 @@ def lock_foot_contact(
     # FUNCTION: lock_foot_contact
     # PURPOSE: Forward the current model to support feedback after locking.
     # REASON: Keep support reach on the model selected by the caller.
-    return get_foot_support_state(arm, side, joint_model=joint_model)
+    return get_foot_support_state(arm, side, joint_model=joint_model, frame_resources=frame_resources)
 
 
 def unlock_foot_contact(
@@ -183,6 +189,7 @@ def unlock_foot_contact(
     reparent_to_root: bool = False,
     *,
     joint_model: Optional["JointModel"] = None,
+    frame_resources: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """Release the support lock on the specified foot ('L' or 'R') and return it to normal IK control.
 
@@ -201,7 +208,7 @@ def unlock_foot_contact(
         )
 
     arm = _resolve_armature(armature_obj)
-    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side, frame_resources=frame_resources)
     bpy.context.view_layer.update()
 
     current_ik_world_mat = ik_obj.matrix_world.copy()
@@ -233,7 +240,7 @@ def unlock_foot_contact(
         )
 
     # Phase B transaction: capture pre-commit state of controllers and bones for failure rollback
-    ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
+    ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm, frame_resources=frame_resources)
 
     try:
         ik_obj["is_locked"] = False
@@ -276,7 +283,7 @@ def unlock_foot_contact(
         # FUNCTION: unlock_foot_contact
         # PURPOSE: Forward the current model to support feedback after unlocking.
         # REASON: Keep the existing rollback path while preserving anatomy in the query.
-        return get_foot_support_state(arm, side, joint_model=joint_model)
+        return get_foot_support_state(arm, side, joint_model=joint_model, frame_resources=frame_resources)
     except Exception as exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
@@ -294,6 +301,7 @@ def evaluate_foot_support(
     ankle_target_world_xyz: Optional[Tuple[float, float, float]] = None,
     target_rotation_deg: Optional[Tuple[float, float, float]] = None,
     joint_model: Optional["JointModel"] = None,
+    frame_resources: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """Read support or execute its full command while preserving the physical anchor.
 
@@ -312,7 +320,7 @@ def evaluate_foot_support(
     # FUNCTION: evaluate_foot_support
     # PURPOSE: Use the current model in read-only and command feedback queries.
     # REASON: Keep the same anatomy before and after support updates.
-    state = get_foot_support_state(arm, side, joint_model=joint_model)
+    state = get_foot_support_state(arm, side, joint_model=joint_model, frame_resources=frame_resources)
     if ankle_target_world_xyz is None and target_rotation_deg is None and pole_world_xyz is None:
         return state
     if not state["is_locked"]:
@@ -321,7 +329,8 @@ def evaluate_foot_support(
                for values in (ankle_target_world_xyz, target_rotation_deg)):
         raise ValueError("Support update requires explicit ankle and foot rotation")
     _explicit_knee_pole(pole_world_xyz)
-    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side, frame_resources=frame_resources)
+    bones = arm.pose.bones if frame_resources is None else frame_resources["bones"]
     bpy.context.view_layer.update()
     ankle = Vector(ankle_target_world_xyz)
     ankle_parent = compute_effective_parent_matrix(ik_obj)
@@ -330,9 +339,9 @@ def evaluate_foot_support(
     validate_effective_parent_transform(pole_parent, pole_obj.name)
     world_rotation = Euler(tuple(math.radians(v) for v in target_rotation_deg), "XYZ").to_quaternion()
     pole = _explicit_knee_pole(
-        pole_world_xyz, hip_world=arm.matrix_world @ arm.pose.bones[f"thigh.{side}"].head, ankle_world=ankle,
+        pole_world_xyz, hip_world=arm.matrix_world @ bones[f"thigh.{side}"].head, ankle_world=ankle,
     )
-    ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm)
+    ctrl_snap, bone_snap = _snapshot_leg_rig_state(arm, frame_resources=frame_resources)
     try:
         ik_obj.location = ankle_parent.inverted() @ ankle
         ik_obj.rotation_euler = (ankle_parent.to_quaternion().inverted() @ world_rotation).to_euler("XYZ")
@@ -342,7 +351,7 @@ def evaluate_foot_support(
         bpy.context.view_layer.update()
         if math.dist(pole_obj.matrix_world.translation, pole) > 1e-5:
             raise ValueError("KneePole world target could not be placed during support")
-        return get_foot_support_state(arm, side, joint_model=joint_model)
+        return get_foot_support_state(arm, side, joint_model=joint_model, frame_resources=frame_resources)
     except Exception as exc:
         _rollback_leg_rig_state(arm, ctrl_snap, bone_snap, exc)
 
@@ -356,6 +365,7 @@ def get_foot_support_state(
     side: str,
     *,
     joint_model: Optional["JointModel"] = None,
+    frame_resources: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """Read current solved support state, reachability, and drift metrics for foot ('L' or 'R')
     without modifying objects, bones, constraints, custom properties, or refreshing the scene.
@@ -367,7 +377,7 @@ def get_foot_support_state(
     arm = _resolve_armature(armature_obj)
     ik_name = IK_TARGET_NAMES[side]
     pole_name = POLE_TARGET_NAMES[side]
-    ik_obj, pole_obj = _ensure_ik_controls(arm, side)
+    ik_obj, pole_obj = _ensure_ik_controls(arm, side, frame_resources=frame_resources)
     is_locked = bool(ik_obj.get("is_locked", False))
 
     if is_locked:
@@ -432,12 +442,12 @@ def get_foot_support_state(
             round(math.degrees(euler.z), 4),
         )
 
-    ik_state = get_leg_ik_state(arm, side, update_scene=False)
+    ik_state = get_leg_ik_state(arm, side, update_scene=False, frame_resources=frame_resources)
     hip_world = ik_state["hip_world"]
     current_controller_world = ik_obj.matrix_world.translation.copy()
     current_foot_head_world = ik_state["foot_head_world"]
     current_foot_tail_world = ik_state["foot_tail_world"]
-    current_foot_center_world = get_part_world_center(f"Foot_{side}")
+    current_foot_center_world = ik_state["foot_center_world"]
     current_foot_min_z = ik_state["foot_min_z"]
 
     hip_to_target_vec = locked_ankle_world - hip_world
@@ -462,7 +472,8 @@ def get_foot_support_state(
         joint_model = DEFAULT_HUMANOID_ROM_MODEL
 
     thigh_rest = arm.data.bones[f"thigh.{side}"]
-    shin = arm.pose.bones[f"shin.{side}"]
+    bones = arm.pose.bones if frame_resources is None else frame_resources["bones"]
+    shin = bones[f"shin.{side}"]
     shin_rest = shin.bone
     world_basis = arm.matrix_world.to_3x3()
     native_x_limits = (shin.ik_min_x, shin.ik_max_x) if shin.use_ik_limit_x else None

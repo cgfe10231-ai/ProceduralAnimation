@@ -30,6 +30,7 @@ from src.rig.ik import (
     _resolve_armature,
     _resolve_leg_controls,
 )
+from src.rig.pose import _resolve_rig_root
 
 
 def compute_swing_trajectory(
@@ -61,11 +62,13 @@ def _clear_existing_animation_data(
     # FUNCTION: _clear_existing_animation_data
     # PURPOSE: Resolve bound controllers and clear each rig object once.
     # REASON: Use current constraint bindings and preserve upper-limb ownership admission.
-    from src.rig.arm_ik import ARM_IK_CONSTRAINT_NAMES, ARM_IK_TARGET_NAMES, ARM_POLE_TARGET_NAMES
+    from src.rig.arm_ik import _resolve_arm_controls
     from src.scene_transaction_integrity import _require_existing_arm_ik_controller_ownership
 
-    if root_obj is None:
-        root_obj = arm_obj.parent or bpy.data.objects.get("CharacterRoot")
+    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # _clear_existing_animation_data selects only the assembly Root and verified controls.
+    if root_obj is not None or arm_obj.parent is not None:
+        root_obj = _resolve_rig_root(arm_obj, root_obj)
     targets = [arm_obj]
     if root_obj is not None:
         targets.append(root_obj)
@@ -83,31 +86,7 @@ def _clear_existing_animation_data(
         ).values()
     )
 
-    for side in ("L", "R"):
-        for bone_name, constraint_name, target_name, pole_name in (
-            (
-                f"forearm.{side}",
-                ARM_IK_CONSTRAINT_NAMES[side],
-                ARM_IK_TARGET_NAMES[side],
-                ARM_POLE_TARGET_NAMES[side],
-            ),
-        ):
-            pbone = arm_obj.pose.bones.get(bone_name)
-            con = pbone.constraints.get(constraint_name) if pbone is not None else None
-            if con is None or con.type != "IK":
-                continue
-
-            for obj, expected_name in ((con.target, target_name), (con.pole_target, pole_name)):
-                live_obj = bpy.data.objects.get(expected_name)
-                if (
-                    obj is not None
-                    and obj.type == "EMPTY"
-                    and obj.name == expected_name
-                    and live_obj is not None
-                    and obj == live_obj
-                    and int(obj.as_pointer()) == int(live_obj.as_pointer())
-                ):
-                    targets.append(obj)
+    targets.extend(_resolve_arm_controls(arm_obj, allow_missing=True).values())
 
     seen_controller_ptrs = set()
     for obj in targets:
@@ -129,9 +108,9 @@ def generate_walk_cycle(
     from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget
 
     arm = _resolve_armature(armature_obj)
-    root_obj = arm.parent or bpy.data.objects.get("CharacterRoot")
-    if root_obj is None:
-        raise RuntimeError("CharacterRoot object not found")
+    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+    # generate_walk_cycle uses the Root of the rig passed to Bridge.
+    root_obj = _resolve_rig_root(arm)
 
     scene = bpy.context.scene
     cycle_frames = config.walk_cycle_frames
