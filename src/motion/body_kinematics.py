@@ -98,10 +98,25 @@ def relative_angular_velocity(
     Properties:
         - 100% free of Euler angle wrap-around spikes at +/-180 deg.
         - Robust against gimbal lock and kinematic singularities.
-        - Returns Vector((0.0, 0.0, 0.0)) when dt <= 0 or when q0 == q1.
+        - Returns a zero vector for a zero relative rotation within
+          the existing numerical resolution. Invalid elapsed time
+          does not represent a zero angular velocity.
+
+    The result is the shortest relative-rotation vector divided
+    by the supplied duration. It does not reconstruct an
+    unobserved rotation path between the endpoints.
     """
-    if dt <= 1e-9:
-        return Vector((0.0, 0.0, 0.0))
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # relative_angular_velocity rejects invalid time to preserve zero for measured zero rotation.
+    if (
+        isinstance(dt, bool)
+        or not isinstance(dt, Real)
+        or not math.isfinite(dt)
+        or dt <= 1e-9
+    ):
+        raise ValueError(
+            "Angular differentiation requires a finite positive dt"
+        )
 
     # [INTRODUCED 2026-11-29T20:08:20+08:00]
     # TASK: 7D-4 FIX-3 BUG-01
@@ -167,8 +182,17 @@ def linear_velocity(
     dt: float,
 ) -> Tuple[float, float, float]:
     """Compute 3D linear velocity (p1 - p0) / dt in m/s."""
-    if dt <= 1e-9:
-        return (0.0, 0.0, 0.0)
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # linear_velocity rejects invalid time so an undefined difference cannot appear stationary.
+    if (
+        isinstance(dt, bool)
+        or not isinstance(dt, Real)
+        or not math.isfinite(dt)
+        or dt <= 1e-9
+    ):
+        raise ValueError(
+            "Linear differentiation requires a finite positive dt"
+        )
     return (
         (p1[0] - p0[0]) / dt,
         (p1[1] - p0[1]) / dt,
@@ -182,8 +206,17 @@ def linear_acceleration(
     dt: float,
 ) -> Tuple[float, float, float]:
     """Compute 3D linear acceleration (v1 - v0) / dt in m/s^2."""
-    if dt <= 1e-9:
-        return (0.0, 0.0, 0.0)
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # linear_acceleration rejects invalid time so an undefined change cannot appear constant.
+    if (
+        isinstance(dt, bool)
+        or not isinstance(dt, Real)
+        or not math.isfinite(dt)
+        or dt <= 1e-9
+    ):
+        raise ValueError(
+            "Acceleration differentiation requires a finite positive dt"
+        )
     return (
         (v1[0] - v0[0]) / dt,
         (v1[1] - v0[1]) / dt,
@@ -249,7 +282,12 @@ class BodyPoseSnapshot:
 
 @dataclass(frozen=True)
 class BodyVelocityState:
-    """Derived differential kinematic velocities and accelerations at instant t."""
+    """Derived finite-interval kinematic measurements or an initial velocity condition.
+
+    time_sec labels the associated state. measurement_interval_sec records
+    the actual sampled interval when available. Interval measurements are
+    not guaranteed to equal instantaneous endpoint velocities.
+    """
     time_sec: float
     dt: float                                                     # Time step used for differentiation (s)
     root_linear_velocity: Tuple[float, float, float]              # World frame (m/s)
@@ -259,14 +297,22 @@ class BodyVelocityState:
     com_linear_velocity: Tuple[float, float, float]               # World frame (m/s)
     segment_linear_velocities: Dict[str, Tuple[float, float, float]]    # segment_id -> World CoM linear v (m/s)
     segment_angular_velocities: Dict[str, Tuple[float, float, float]]   # segment_id -> World angular v (rad/s)
-    joint_angular_velocities: Dict[str, Tuple[float, float, float]]     # bone_name -> Local angular v in parent frame (rad/s)
-    joint_angular_velocities_deg: Dict[str, Tuple[float, float, float]] # bone_name -> Local angular v (deg/s)
+    joint_angular_velocities: Dict[str, Tuple[float, float, float]]     # bone_name -> Local right-trivialized relative rotation rate (rad/s)
+    joint_angular_velocities_deg: Dict[str, Tuple[float, float, float]] # bone_name -> Local right-trivialized relative rotation rate (deg/s)
     end_effector_velocities: Dict[str, Tuple[float, float, float]]      # limb -> World linear v (m/s)
     root_linear_acceleration: Tuple[float, float, float] = (0.0, 0.0, 0.0)  # World (m/s^2)
     root_angular_acceleration: Tuple[float, float, float] = (0.0, 0.0, 0.0) # World (rad/s^2)
     com_linear_acceleration: Tuple[float, float, float] = (0.0, 0.0, 0.0)   # World (m/s^2)
     commanded_velocity: Optional[Tuple[float, float, float]] = None         # Controller reference velocity
     velocity_tracking_error_mps: Optional[float] = None                     # ||derived_v - commanded_v|| (m/s)
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # BodyVelocityState records the parent-rest rate and sampled times to identify each measurement.
+    pelvis_local_linear_velocity: Optional[
+        Tuple[float, float, float]
+    ] = None
+    measurement_interval_sec: Optional[
+        Tuple[float, float]
+    ] = None
 
     @property
     def root_speed_mps(self) -> float:
@@ -360,6 +406,8 @@ def sample_body_pose_snapshot(
     - `pelvis` PoseBone evaluated position and rotation quaternion.
     - Whole-Body CoM and 15 segment positions via `compute_whole_body_com`.
     - 17 anatomical joint evaluated relative rotations and quaternions via `extract_evaluated_bone_rotation_rad`.
+    - Joint-space sampling also includes the pelvis relative rotation,
+      without treating the pelvis as an anatomical ROM joint.
     - 4 end effectors (`hand_L`, `hand_R`, `foot_L`, `foot_R`) evaluated world positions.
     - Contact lock state for feet and hands.
     """
@@ -673,7 +721,15 @@ def sample_body_pose_snapshot(
     joint_rot_rad: Dict[str, Tuple[float, float, float]] = {}
     joint_quats: Dict[str, Tuple[float, float, float, float]] = {}
 
-    for bone_name in jm.joints:
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # sample_body_pose_snapshot aligns joint-space rotation keys with finite candidates.
+    rotation_bone_names = (
+        tuple(name for name in BONE_HIERARCHY if name != "root")
+        if include_joint_space
+        else tuple(jm.joints)
+    )
+
+    for bone_name in rotation_bone_names:
         pb = armature_obj.pose.bones.get(bone_name)
         if pb is None:
             continue
@@ -783,15 +839,36 @@ def compute_differential_velocity(
     Args:
         curr: Current pose snapshot at time t.
         prev: Previous pose snapshot at time t - dt.
-        dt: Optional explicit delta time. If None, computes curr.time_sec - prev.time_sec.
+        dt: Optional interval to check against curr.time_sec - prev.time_sec.
         prev_velocity: Optional preceding velocity state to compute linear/angular accelerations.
 
     Returns:
         BodyVelocityState containing all linear and angular velocities.
     """
-    effective_dt = dt if dt is not None else (curr.time_sec - prev.time_sec)
-    if effective_dt <= 1e-9:
-        effective_dt = 1e-6
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # compute_differential_velocity checks explicit dt and measures over the sampled interval.
+    elapsed = curr.time_sec - prev.time_sec
+    effective_dt = elapsed if dt is None else dt
+
+    if (
+        isinstance(effective_dt, bool)
+        or not isinstance(effective_dt, Real)
+        or not math.isfinite(effective_dt)
+        or not math.isfinite(elapsed)
+        or effective_dt <= 1e-9
+        or elapsed <= 1e-9
+        or not math.isclose(
+            effective_dt,
+            elapsed,
+            rel_tol=0.0,
+            abs_tol=1e-9,
+        )
+    ):
+        raise ValueError(
+            "Differential velocity requires the actual positive snapshot interval"
+        )
+
+    effective_dt = elapsed
 
     # 1. Root Linear & Angular Velocities
     root_v = linear_velocity(prev.root_position, curr.root_position, effective_dt)
@@ -809,25 +886,61 @@ def compute_differential_velocity(
     pelvis_v = linear_velocity(prev.pelvis_position, curr.pelvis_position, effective_dt)
     com_v = linear_velocity(prev.com_world, curr.com_world, effective_dt)
 
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # compute_differential_velocity uses the finite pose's parent-rest frame for pelvis translation.
+    pelvis_local_v = None
+
+    if (
+        curr.bone_world_matrices is not None
+        or prev.bone_world_matrices is not None
+    ):
+        curr_pelvis_local = (
+            Matrix(curr.bone_rest_parent_matrices["pelvis"]).inverted()
+            @ Matrix(
+                curr.bone_world_matrices[
+                    curr.bone_parent_names["pelvis"]
+                ]
+            ).inverted()
+            @ Matrix(curr.bone_world_matrices["pelvis"])
+        ).translation
+
+        prev_pelvis_local = (
+            Matrix(prev.bone_rest_parent_matrices["pelvis"]).inverted()
+            @ Matrix(
+                prev.bone_world_matrices[
+                    prev.bone_parent_names["pelvis"]
+                ]
+            ).inverted()
+            @ Matrix(prev.bone_world_matrices["pelvis"])
+        ).translation
+
+        pelvis_local_v = linear_velocity(
+            prev_pelvis_local,
+            curr_pelvis_local,
+            effective_dt,
+        )
+
     # 3. Segment Linear & Angular Velocities
     seg_v: Dict[str, Tuple[float, float, float]] = {}
     seg_w: Dict[str, Tuple[float, float, float]] = {}
 
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # compute_differential_velocity reads prior samples directly so missing history surfaces.
     for seg_id, p_curr in curr.segment_positions.items():
-        p_prev = prev.segment_positions.get(seg_id, p_curr)
+        p_prev = prev.segment_positions[seg_id]
         seg_v[seg_id] = linear_velocity(p_prev, p_curr, effective_dt)
 
-        q_prev_s = Quaternion(prev.segment_orientations.get(seg_id, curr.segment_orientations[seg_id]))
+        q_prev_s = Quaternion(prev.segment_orientations[seg_id])
         q_curr_s = Quaternion(curr.segment_orientations[seg_id])
         w_s = relative_angular_velocity(q_prev_s, q_curr_s, effective_dt, frame="world")
         seg_w[seg_id] = (w_s.x, w_s.y, w_s.z)
 
-    # 4. Joint Angular Velocities (in parent bone local frame)
+    # 4. Local right-trivialized relative rotation rates
     joint_w: Dict[str, Tuple[float, float, float]] = {}
     joint_w_deg: Dict[str, Tuple[float, float, float]] = {}
 
     for bone_name, q_curr_t in curr.joint_quats.items():
-        q_prev_t = prev.joint_quats.get(bone_name, q_curr_t)
+        q_prev_t = prev.joint_quats[bone_name]
         jq_prev = Quaternion(q_prev_t)
         jq_curr = Quaternion(q_curr_t)
         jw = relative_angular_velocity(jq_prev, jq_curr, effective_dt, frame="local")
@@ -837,16 +950,46 @@ def compute_differential_velocity(
     # 5. End Effector Linear Velocities
     eff_v: Dict[str, Tuple[float, float, float]] = {}
     for eff_id, pos_curr in curr.end_effectors.items():
-        pos_prev = prev.end_effectors.get(eff_id, pos_curr)
+        pos_prev = prev.end_effectors[eff_id]
         eff_v[eff_id] = linear_velocity(pos_prev, pos_curr, effective_dt)
 
     # 6. Accelerations (if previous velocity is provided)
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # compute_differential_velocity uses the reference times of the two velocity values
+    # so unequal intervals and initial conditions carry their actual timing.
     if prev_velocity is not None and prev_velocity.dt > 1e-9:
-        root_a = linear_acceleration(prev_velocity.root_linear_velocity, root_v, effective_dt)
-        com_a = linear_acceleration(prev_velocity.com_linear_velocity, com_v, effective_dt)
+        current_midpoint = (
+            prev.time_sec + curr.time_sec
+        ) * 0.5
+
+        if prev_velocity.measurement_interval_sec is None:
+            previous_midpoint = prev_velocity.time_sec
+        else:
+            previous_start, previous_end = (
+                prev_velocity.measurement_interval_sec
+            )
+            previous_midpoint = (
+                previous_start + previous_end
+            ) * 0.5
+
+        acceleration_dt = current_midpoint - previous_midpoint
+
+        root_a = linear_acceleration(
+            prev_velocity.root_linear_velocity,
+            root_v,
+            acceleration_dt,
+        )
+        com_a = linear_acceleration(
+            prev_velocity.com_linear_velocity,
+            com_v,
+            acceleration_dt,
+        )
         prev_root_w = Vector(prev_velocity.root_angular_velocity)
-        root_alpha = (root_w - prev_root_w) / effective_dt
-        root_alpha_tuple = (root_alpha.x, root_alpha.y, root_alpha.z)
+        root_alpha_tuple = linear_acceleration(
+            prev_root_w,
+            root_w,
+            acceleration_dt,
+        )
     else:
         root_a = (0.0, 0.0, 0.0)
         com_a = (0.0, 0.0, 0.0)
@@ -877,6 +1020,11 @@ def compute_differential_velocity(
         com_linear_acceleration=com_a,
         commanded_velocity=curr.commanded_velocity,
         velocity_tracking_error_mps=tracking_err,
+        pelvis_local_linear_velocity=pelvis_local_v,
+        measurement_interval_sec=(
+            prev.time_sec,
+            curr.time_sec,
+        ),
     )
 
 
@@ -884,7 +1032,21 @@ def create_zero_velocity_state(
     snapshot: BodyPoseSnapshot,
     dt: float = 1.0 / 24.0,
 ) -> BodyVelocityState:
-    """Create a stationary zero-velocity state for an initial frame."""
+    """Create the explicit stationary initial velocity condition without
+    inventing a preceding measurement interval.
+    """
+    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+    # create_zero_velocity_state validates the initial time scale and records no sampled interval.
+    if (
+        isinstance(dt, bool)
+        or not isinstance(dt, Real)
+        or not math.isfinite(dt)
+        or dt <= 1e-9
+    ):
+        raise ValueError(
+            "Initial velocity condition requires a finite positive dt"
+        )
+
     zeros_3 = (0.0, 0.0, 0.0)
     seg_zeros = {s: zeros_3 for s in snapshot.segment_positions}
     joint_zeros = {j: zeros_3 for j in snapshot.joint_rotations_rad}
@@ -907,6 +1069,12 @@ def create_zero_velocity_state(
         com_linear_acceleration=zeros_3,
         commanded_velocity=snapshot.commanded_velocity,
         velocity_tracking_error_mps=0.0 if snapshot.commanded_velocity is not None else None,
+        pelvis_local_linear_velocity=(
+            zeros_3
+            if snapshot.bone_world_matrices is not None
+            else None
+        ),
+        measurement_interval_sec=None,
     )
 
 
@@ -973,7 +1141,13 @@ class BodyKinematicsTracker:
         else:
             if self._prev_snapshot is None:
                 # First frame: initialize with zero velocity (or dt from config)
-                default_dt = dt or (1.0 / self.config.fps)
+                # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+                # BodyKinematicsTracker.update defaults only when the caller omits dt.
+                default_dt = (
+                    1.0 / self.config.fps
+                    if dt is None
+                    else dt
+                )
                 vel_state = create_zero_velocity_state(snapshot, dt=default_dt)
             else:
                 vel_state = compute_differential_velocity(
@@ -1042,13 +1216,23 @@ class BodyKinematicsTracker:
 
         Methods:
             - "backward": Causal backward difference (v[k] = (p[k] - p[k-1]) / dt).
-            - "central": 2nd-order central difference for interior frames (v[k] = (p[k+1] - p[k-1]) / 2dt).
+            - "central": Two-sided interval differences for interior frames,
+              with one-sided endpoint estimates. The full sampled duration
+              and actual measurement interval are retained. The interior
+              estimate has the usual second-order central-difference
+              interpretation for uniform time spacing.
         """
         n = len(snapshots)
         if n == 0:
             return []
         if n == 1:
-            dt = default_dt or (1.0 / self.config.fps)
+            # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+            # BodyKinematicsTracker.compute_trajectory_motion_states defaults only an omitted initial dt.
+            dt = (
+                1.0 / self.config.fps
+                if default_dt is None
+                else default_dt
+            )
             return [BodyMotionState(pose=snapshots[0], velocity=create_zero_velocity_state(snapshots[0], dt=dt))]
 
         results: List[BodyMotionState] = []
@@ -1057,7 +1241,9 @@ class BodyKinematicsTracker:
             prev_v = None
             for i, snap in enumerate(snapshots):
                 if i == 0:
-                    dt = snapshots[1].time_sec - snapshots[0].time_sec if snapshots[1].time_sec > snapshots[0].time_sec else (default_dt or (1.0 / self.config.fps))
+                    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+                    # BodyKinematicsTracker.compute_trajectory_motion_states uses available sample times.
+                    dt = snapshots[1].time_sec - snapshots[0].time_sec
                     vel = create_zero_velocity_state(snap, dt=dt)
                 else:
                     vel = compute_differential_velocity(snap, snapshots[i - 1], prev_velocity=prev_v)
@@ -1080,7 +1266,10 @@ class BodyKinematicsTracker:
                     # Central difference: compare i+1 with i-1 over total span (t[i+1] - t[i-1])
                     dt_span = snapshots[i + 1].time_sec - snapshots[i - 1].time_sec
                     vel = compute_differential_velocity(snapshots[i + 1], snapshots[i - 1], dt=dt_span)
-                    vel = replace(vel, time_sec=snapshots[i].time_sec, dt=dt_span * 0.5)
+                    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+                    # BodyKinematicsTracker.compute_trajectory_motion_states labels the central estimate
+                    # with its state time while preserving the full sampled duration.
+                    vel = replace(vel, time_sec=snapshots[i].time_sec)
                 vel_states.append(vel)
 
             # Compute accelerations via central difference on velocity states
@@ -1088,7 +1277,26 @@ class BodyKinematicsTracker:
                 snap = snapshots[i]
                 v_curr = vel_states[i]
                 if 0 < i < n - 1:
-                    dt_span = snapshots[i + 1].time_sec - snapshots[i - 1].time_sec
+                    # [UPDATED 2026-12-03T14:15:55+08:00] TASK: 全身统一架构收敛 / 5-5
+                    # BodyKinematicsTracker.compute_trajectory_motion_states compares velocity samples
+                    # at their interval midpoints to account for the actual measurement times.
+                    previous_start, previous_end = (
+                        vel_states[i - 1].measurement_interval_sec
+                    )
+
+                    next_start, next_end = (
+                        vel_states[i + 1].measurement_interval_sec
+                    )
+
+                    previous_midpoint = (
+                        previous_start + previous_end
+                    ) * 0.5
+
+                    next_midpoint = (
+                        next_start + next_end
+                    ) * 0.5
+
+                    dt_span = next_midpoint - previous_midpoint
                     if dt_span > 1e-9:
                         a_root = linear_velocity(vel_states[i - 1].root_linear_velocity, vel_states[i + 1].root_linear_velocity, dt_span)
                         a_com = linear_velocity(vel_states[i - 1].com_linear_velocity, vel_states[i + 1].com_linear_velocity, dt_span)

@@ -81,7 +81,7 @@
 > 第五项按数学上下游关系依次实施：5-1 静止骨架几何与构型底座统一；5-2 有限旋转编码与解码统一；5-3 有限构型映射与原生执行映射统一；5-4 几何雅可比与求解变量映射统一；5-5 广义速度与微分运动学统一；5-6 候选、实际反馈及下游数学接口收尾。
 > 第五项保留第三项已确定的人体解剖参数及第四项已确定的执行器生命周期，不新增求解器、控制器或备用生产路径。固定几何及运动学定义不得由下游动力学、动画或局部执行器反向决定。
 > 第五项范围审计已覆盖主要生产数学调用链，尚未穷尽当前分支全部外部调用者及历史测试合同。原生执行映射的实际数值等价性尚待统一运行验收。
-> 5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。5-5 至 5-6 为 AUDITED — NOT IMPLEMENTED。
+> 5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 07409451df07985642c1c0165b76d5bdfcbb650e。5-5 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。5-6 为 AUDITED — NOT IMPLEMENTED。
 > 5-1 在现有 BodyPoseSnapshot 中增加 bone_rest_lengths 与 root_to_armature_matrix 两个可选几何字段。生产 joint-space 快照使用既有 Bone 静止长度及普通对象父级装配关系，不新增几何类型或管理器。
 > 有限候选使用固定 Root 与 Armature 装配关系及内部 root 静止矩阵，删除非骨盆局部平移的历史继承。骨盆保留现有平移自由度，其他骨骼保留固定静止偏移及现有旋转参数化。
 > 分段局部质心、有限两骨初始化、实际惯性及候选惯性统一消费静止骨长，复用既有局部质心及惯性公式。保留独立非 joint-space 历史快照的既有名义长度兼容语义。
@@ -103,7 +103,13 @@
 > 头部软参考的有限差分直接计算原有旋转误差函数的负导数，复用现有两侧候选，不增加候选求解次数。保留其他残差有限差分、权重、优先级、迭代预算及线搜索。
 > 区分源构型一阶切空间增量与最终有限旋转变化反馈。线性质心位移及线性角动量估计使用同一源构型的一阶映射，不覆盖实际有限候选结果，不新增反馈字段。
 > 5-4 不修改固定骨架几何、有限构型解码、原生执行映射、ROM、微分运动学、时间合同或动力学公式。Euler 奇异点及旋转对数分支处的可微性限制仍然存在，实际数值一致性尚待统一运行验收。
-> 5-4 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
+> 5-4 已通过独立静态审查并获负责人接受，未执行测试、Blender 或数学实验。
+> 5-5 将生产 joint-space 实际快照的局部旋转范围统一为骨盆及十七个解剖关节，与有限候选的十八个非内部 root 骨骼旋转一致。骨盆不新增为 ROM 解剖关节，内部 root 保持固定。
+> 在现有 BodyVelocityState 中增加 pelvis_local_linear_velocity 和 measurement_interval_sec 两个可选字段。骨盆局部平移差分使用统一有限构型的 parent-rest 坐标，保留原有骨盆世界线速度及 SO(3) 局部相对旋转变化率。
+> 微分运动学使用真实快照时间间隔，取消无效时间替代及以当前数据伪造缺失历史的补偿。保留明确的首帧零速度条件，初始条件不登记为已经完成的测量区间。
+> 相邻区间的 Root、CoM 及 Root 角加速度估计使用测量区间中心之间的时间尺度。历史双端点差分保留完整采样时长和实际测量区间，不将区间割线估计宣称为精确瞬时端点速度。
+> 5-5 保留现有 Tracker 提交合同、固定骨架几何、有限旋转坐标、原生执行映射、几何雅可比及动力学公式。完整下游接口一致性归 5-6，事务提交归第六项，动力学统一归第七项。
+> 5-5 源码已实施，尚待独立静态审查，未执行测试、Blender 或数学实验。
 > 第六至第七项保持待审计，状态为 NOT IMPLEMENTED。
 > 禁止新增测试及运行门禁。禁止运行测试、Blender、数学实验或四级回归。禁止合并master。
 >
@@ -159,7 +165,7 @@
 - **5-5 广义速度与微分运动学统一。** 实际与候选快照的骨盆局部旋转数据范围不同，微分函数存在无效时间及缺失历史的隐式补偿；区间测量、局部切空间速度与瞬时广义速度需要统一定义并区分用途。参见 `src/motion/body_kinematics.py:624–637`、`src/motion/body_kinematics.py:753–894`、`src/motion/body_kinematics.py:935–1066`、`src/motion/kinematic_bridge.py:1473–1480`。
 - **5-6 候选、实际反馈及下游数学接口收尾。** 核对前五个节点的固定几何、有限构型及微分运动学合同在候选快照、实际快照、Tracker、质心动量矩阵及现有惯性接口中的完整传递。参见 `src/motion/kinematic_bridge.py:2419–2520`、`src/motion/kinematic_bridge.py:2990–3040`、`src/motion/kinematic_bridge.py:3217–3332`、`src/motion/body_inertia.py:921–1415`。
 
-5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。5-5 至 5-6 为 AUDITED — NOT IMPLEMENTED。
+5-1 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 35bbe046c4c84f96000108d5fbc683befb9f8d7b。5-2 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 c608cbeefd49ef89b20372ca2e8b1e94c574832b。5-3 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 3ca2ef9804ea8bc3a5064e66e999f063e6cad98b。5-4 为 STATICALLY REVIEWED — OWNER ACCEPTED，接受基线 07409451df07985642c1c0165b76d5bdfcbb650e。5-5 为 IMPLEMENTED — PENDING INDEPENDENT STATIC REVIEW。5-6 为 AUDITED — NOT IMPLEMENTED。
 
 第五项不重新定义人体解剖参数，不修改接触物理、动作数学及动画资源生命周期。完整逻辑帧事务提交归第六项，整体刚体及多关节动力学数学归第七项。上述问题登记不改变既有十六项历史 Finding 的编号、关闭状态及证据。
 
