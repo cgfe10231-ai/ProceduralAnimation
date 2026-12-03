@@ -1,6 +1,6 @@
 """Transaction logical commit coordination and active stack release migrated from `src/rig/arm_ik.py` (Task 10-B Layer 1 L1-05)."""
 
-from typing import Any, Callable, List
+from typing import Any, Callable, List, Optional
 
 
 # [INTRODUCED 2026-11-24T13:37:00+08:00]
@@ -17,6 +17,7 @@ def _commit_arm_rig_transaction(
     trigger_fault_injection: Callable[..., None],
     depsgraph_update: Callable[[], None],
     verify_armature_session_identity_record: Callable[..., Any],
+    publish_external_state: Optional[Callable[[], None]] = None,
 ) -> None:
     """Prepare and confirm the logical transaction commit."""
     if tx.rollback_only:
@@ -41,6 +42,11 @@ def _commit_arm_rig_transaction(
             "Armature session identity invalidated during COMMITTING: "
             + "; ".join(commit_id_check["reasons"])
         )
+
+    # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: _commit_arm_rig_transaction publishes verified
+    # external history while scene and history writes can still be rolled back together.
+    if publish_external_state is not None:
+        publish_external_state()
 
     # Phase 2: Logical Commit Confirmation
     tx.state = transaction_state_cls.COMMITTED

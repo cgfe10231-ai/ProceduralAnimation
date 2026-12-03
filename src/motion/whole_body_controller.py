@@ -815,6 +815,9 @@ class WholeBodyController:
         advance_scene_time: Optional[Callable[[], None]] = None,
         restore_scene_time: Optional[Callable[[], None]] = None,
         verify_scene_time: Optional[Callable[[], None]] = None,
+        publish_external_state: Optional[Callable[[], None]] = None,
+        restore_external_history: Optional[Callable[[], None]] = None,
+        transaction_outcome: Optional[Dict[str, Any]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
 
@@ -849,7 +852,12 @@ class WholeBodyController:
         # recovery callbacks so execution and commit preparation use one recovery order.
         with _arm_rig_transaction(
             self.armature_obj,
+            # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5
+            # WholeBodyController.execute_frame binds call-local publication and recovery to the existing transaction.
             restore_scene_time=restore_scene_time,
+            publish_external_state=publish_external_state,
+            restore_external_history=restore_external_history,
+            transaction_outcome=transaction_outcome,
             preflight_external_restore=partial(self._wbc_preflight_frame_restore, frame_snapshot),
             restore_external_state=partial(self._wbc_restore_frame_state, frame_snapshot),
             verify_external_state=partial(

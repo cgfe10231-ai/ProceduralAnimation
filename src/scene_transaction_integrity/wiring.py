@@ -880,6 +880,9 @@ def _arm_rig_transaction(
     preflight_external_restore: Optional[Callable[[], None]] = None,
     restore_external_state: Optional[Callable[[], None]] = None,
     verify_external_state: Optional[Callable[[], None]] = None,
+    publish_external_state: Optional[Callable[[], None]] = None,
+    restore_external_history: Optional[Callable[[], None]] = None,
+    transaction_outcome: Optional[Dict[str, Any]] = None,
 ) -> Generator[_ArmRigTransactionContext, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
     yield from _layer1_tx_coordinator._arm_rig_transaction(
@@ -887,7 +890,12 @@ def _arm_rig_transaction(
         restore_scene_time=restore_scene_time,
         preflight_external_restore=preflight_external_restore,
         restore_external_state=restore_external_state,
+        # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5
+        # _arm_rig_transaction forwards call-local publication, recovery and outcome to their Layer 1 owner.
         verify_external_state=verify_external_state,
+        publish_external_state=publish_external_state,
+        restore_external_history=restore_external_history,
+        transaction_outcome=transaction_outcome,
         active_transaction_stack=_ACTIVE_TRANSACTION_STACK,
         transaction_context_cls=_ArmRigTransactionContext,
         transaction_context_factory=_create_arm_rig_transaction_context,
