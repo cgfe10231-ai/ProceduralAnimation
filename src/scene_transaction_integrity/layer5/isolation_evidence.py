@@ -101,6 +101,22 @@ def verify_armature_deisolation_evidence(
             "reasons": reasons,
         }
 
+    # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # verify_armature_deisolation_evidence keeps full-frame isolation when arm evidence alone is available.
+    if iso_rec.get("evidence_status") == "FULL_FRAME_RECOVERY_UNVERIFIED":
+        reasons = ["Arm recovery evidence is insufficient to establish full logical frame restoration"]
+        reasons.extend(iso_rec.get("missing_evidence_reasons") or [])
+        return {
+            "can_deisolate": False,
+            "status": "RECOVERY_EVIDENCE_INSUFFICIENT",
+            "case": "NONE",
+            "registry_session_id": resolved_session_id,
+            "transaction_id": iso_rec.get("transaction_id"),
+            "failure_class": failure_class,
+            "isolation_state": session_rec.isolation_state.value,
+            "reasons": reasons,
+        }
+
     # Case 2: No trusted pre-transaction snapshot available
     snapshot = iso_rec.get("snapshot_reference")
     snapshot_trusted = bool(iso_rec.get("snapshot_trusted", False) and snapshot is not None)

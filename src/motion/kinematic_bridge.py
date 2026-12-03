@@ -2408,7 +2408,9 @@ class KinematicBridgeExecutor:
         # execute_frame distinguishes the initialization seed from a verified continuous observation
         # so Blender playback settings do not determine logical snapshot timestamps.
         scene = bpy.context.scene
-        advance_scene_time, restore_scene_time = _prepare_scene_time_transition(
+        # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+        # execute_frame forwards scene-time verification with the existing time callbacks.
+        advance_scene_time, restore_scene_time, verify_scene_time = _prepare_scene_time_transition(
             scene, frame, expected_source_frame=self._last_frame,
         )
         if source is None:
@@ -2802,6 +2804,7 @@ class KinematicBridgeExecutor:
                 frame_resources=frame_resources,
                 advance_scene_time=advance_scene_time,
                 restore_scene_time=restore_scene_time,
+                verify_scene_time=verify_scene_time,
             )
         except BaseException as exc:
             evidence = str(exc)

@@ -3,7 +3,9 @@
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import bpy
-from mathutils import Euler, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
+
+from src.scene_transaction_integrity.layer5.value_evidence import _has_nan_or_inf
 
 
 # [INTRODUCED 2026-11-25T00:39:00+08:00]
@@ -29,15 +31,28 @@ def _verify_arm_rig_state_restored(
     diffs: List[str] = []
     TOL = 1e-5
 
+    # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # _verify_arm_rig_state_restored rejects malformed or non-finite comparison inputs
+    # so tolerance checks cannot report success on incomplete recovery evidence.
     def _vec_diff(v1, v2) -> float:
+        if not len(v1) or len(v1) != len(v2) or _has_nan_or_inf((v1, v2)):
+            raise ValueError("Arm rollback verification requires equal, nonempty finite vectors")
         return max(abs(a - b) for a, b in zip(v1, v2))
 
     def _quat_diff(q1, q2) -> float:
+        if len(q1) != 4 or len(q2) != 4 or _has_nan_or_inf((q1, q2)):
+            raise ValueError("Arm rollback verification requires finite four-component quaternions")
         d1 = sum((a - b)**2 for a, b in zip(q1, q2))**0.5
         d2 = sum((a + b)**2 for a, b in zip(q1, q2))**0.5
         return min(d1, d2)
 
     def _mat_diff(m1, m2) -> Tuple[float, int, int]:
+        if (
+            len(m1) != 4 or len(m2) != 4
+            or any(len(row) != 4 for matrix in (m1, m2) for row in matrix)
+            or _has_nan_or_inf((m1, m2))
+        ):
+            raise ValueError("Arm rollback verification requires finite 4x4 matrices")
         max_d = 0.0
         max_r, max_c = 0, 0
         for r in range(4):
@@ -212,7 +227,7 @@ def _verify_arm_rig_state_restored(
         if quat_diff > TOL:
             diffs.append(f"Controller {c_name} rotation_quaternion diff {quat_diff:.6e} > {TOL}")
 
-        d_angle = abs(sc["rotation_axis_angle"][0] - cc["rotation_axis_angle"][0])
+        d_angle = _vec_diff(sc["rotation_axis_angle"][:1], cc["rotation_axis_angle"][:1])
         d_axis = _vec_diff(sc["rotation_axis_angle"][1:], cc["rotation_axis_angle"][1:])
         axis_diff = max(d_angle, d_axis)
         if axis_diff > TOL:
@@ -232,7 +247,7 @@ def _verify_arm_rig_state_restored(
         if sc["type"] == "EMPTY":
             if sc["empty_display_type"] != cc["empty_display_type"]:
                 diffs.append(f"Controller {c_name} empty_display_type {cc['empty_display_type']} != {sc['empty_display_type']}")
-            if abs(sc["empty_display_size"] - cc["empty_display_size"]) > TOL:
+            if _vec_diff((sc["empty_display_size"],), (cc["empty_display_size"],)) > TOL:
                 diffs.append(f"Controller {c_name} empty_display_size {cc['empty_display_size']} != {sc['empty_display_size']}")
 
     # 3. Pose bones check
@@ -259,7 +274,7 @@ def _verify_arm_rig_state_restored(
         if quat_diff > TOL:
             diffs.append(f"Bone {b_name} rotation_quaternion diff {quat_diff:.6e} > {TOL}")
 
-        d_angle = abs(sb["rotation_axis_angle"][0] - cb["rotation_axis_angle"][0])
+        d_angle = _vec_diff(sb["rotation_axis_angle"][:1], cb["rotation_axis_angle"][:1])
         d_axis = _vec_diff(sb["rotation_axis_angle"][1:], cb["rotation_axis_angle"][1:])
         axis_diff = max(d_angle, d_axis)
         if axis_diff > TOL:
@@ -278,9 +293,9 @@ def _verify_arm_rig_state_restored(
                 diffs.append(f"Bone {b_name} lock_ik_{axis} {cb[f'lock_ik_{axis}']} != {sb[f'lock_ik_{axis}']}")
             if sb[f"use_ik_limit_{axis}"] != cb[f"use_ik_limit_{axis}"]:
                 diffs.append(f"Bone {b_name} use_ik_limit_{axis} {cb[f'use_ik_limit_{axis}']} != {sb[f'use_ik_limit_{axis}']}")
-            if abs(sb[f"ik_min_{axis}"] - cb[f"ik_min_{axis}"]) > TOL:
+            if _vec_diff((sb[f"ik_min_{axis}"],), (cb[f"ik_min_{axis}"],)) > TOL:
                 diffs.append(f"Bone {b_name} ik_min_{axis} {cb[f'ik_min_{axis}']} != {sb[f'ik_min_{axis}']}")
-            if abs(sb[f"ik_max_{axis}"] - cb[f"ik_max_{axis}"]) > TOL:
+            if _vec_diff((sb[f"ik_max_{axis}"],), (cb[f"ik_max_{axis}"],)) > TOL:
                 diffs.append(f"Bone {b_name} ik_max_{axis} {cb[f'ik_max_{axis}']} != {sb[f'ik_max_{axis}']}")
 
         # Constraints
@@ -345,7 +360,7 @@ def _verify_arm_rig_state_restored(
                 diffs.append(f"{label} name {cc['name']} != {sc['name']}")
             if sc["type"] != cc["type"]:
                 diffs.append(f"{label} type {cc['type']} != {sc['type']}")
-            if abs(sc["influence"] - cc["influence"]) > TOL:
+            if _vec_diff((sc["influence"],), (cc["influence"],)) > TOL:
                 diffs.append(f"{label} influence {cc['influence']} != {sc['influence']}")
             if sc["mute"] != cc["mute"]:
                 diffs.append(f"{label} mute {cc['mute']} != {sc['mute']}")
@@ -365,7 +380,7 @@ def _verify_arm_rig_state_restored(
                     diffs.append(f"{label} use_tail {cc.get('use_tail')} != {sc.get('use_tail')}")
                 if sc.get("use_stretch") != cc.get("use_stretch"):
                     diffs.append(f"{label} use_stretch {cc.get('use_stretch')} != {sc.get('use_stretch')}")
-                if abs(sc.get("pole_angle", 0.0) - cc.get("pole_angle", 0.0)) > TOL:
+                if _vec_diff((sc.get("pole_angle", 0.0),), (cc.get("pole_angle", 0.0),)) > TOL:
                     diffs.append(f"{label} pole_angle {cc.get('pole_angle')} != {sc.get('pole_angle')}")
                 if sc.get("iterations") != cc.get("iterations"):
                     diffs.append(f"{label} iterations {cc.get('iterations')} != {sc.get('iterations')}")
@@ -401,12 +416,16 @@ def _verify_arm_rig_state_restored(
                     else:
                         for arr_i, (sv, cv) in enumerate(zip(s_val, c_val)):
                             if isinstance(sv, float):
-                                if abs(sv - cv) > TOL:
-                                    diffs.append(f"{label} {g_prop}[{arr_i}] {cv} != {sv} (diff {abs(sv - cv):.6e} > {TOL})")
+                                delta = _vec_diff((sv,), (cv,))
+                                if delta > TOL:
+                                    diffs.append(f"{label} {g_prop}[{arr_i}] {cv} != {sv} (diff {delta:.6e} > {TOL})")
                             elif sv != cv:
                                 diffs.append(f"{label} {g_prop}[{arr_i}] {cv} != {sv}")
                 elif isinstance(s_val, float):
-                    if c_val is None or abs(s_val - c_val) > TOL:
+                    if c_val is None or _vec_diff((s_val,), (c_val,)) > TOL:
+                        diffs.append(f"{label} {g_prop} {c_val} != {s_val}")
+                elif isinstance(s_val, Matrix):
+                    if _has_nan_or_inf((s_val, c_val)) or s_val != c_val:
                         diffs.append(f"{label} {g_prop} {c_val} != {s_val}")
                 else:
                     if s_val != c_val:

@@ -518,15 +518,27 @@ def _set_runtime_scene_time(scene: bpy.types.Scene, frame: int, subframe: float)
     scene.frame_set(frame, subframe=subframe)
 
 
+# [INTRODUCED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+# _verify_runtime_scene_time verifies the original frame and subframe without evaluating the scene again.
+def _verify_runtime_scene_time(scene: bpy.types.Scene, frame: int, subframe: float) -> None:
+    if scene.frame_current != frame or scene.frame_subframe != subframe:
+        raise ValueError(
+            f"Scene time restoration unverified: expected frame {frame} at subframe {subframe}, "
+            f"got frame {scene.frame_current} at subframe {scene.frame_subframe}"
+        )
+
+
 # [INTRODUCED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
 # _prepare_scene_time_transition binds the target and original scene times
 # so the existing execution lifecycle can apply either without managing scene time.
+# [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+# _prepare_scene_time_transition binds read-only verification to the same original scene time as restore.
 def _prepare_scene_time_transition(
     scene: bpy.types.Scene,
     target_frame: int,
     *,
     expected_source_frame: Optional[int] = None,
-) -> Tuple[Callable[[], None], Callable[[], None]]:
+) -> Tuple[Callable[[], None], Callable[[], None], Callable[[], None]]:
     frame = scene.frame_current
     subframe = scene.frame_subframe
     # [UPDATED 2026-12-03T19:37:06+08:00] TASK: 全身统一架构收敛 / 6-2
@@ -538,7 +550,8 @@ def _prepare_scene_time_transition(
         )
     advance_scene_time = partial(_set_runtime_scene_time, scene, target_frame, 0.0)
     restore_scene_time = partial(_set_runtime_scene_time, scene, frame, subframe)
-    return advance_scene_time, restore_scene_time
+    verify_scene_time = partial(_verify_runtime_scene_time, scene, frame, subframe)
+    return advance_scene_time, restore_scene_time, verify_scene_time
 
 
 @dataclass

@@ -33,6 +33,9 @@ from src.scene_transaction_integrity.layer1.post_commit_cleanup import (
 # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
 # _arm_rig_transaction restores the external scene time before an authorized commit-preparation rollback
 # so the original arm snapshot is applied at its capture time.
+# [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+# _arm_rig_transaction orders external and arm recovery in one pre-commit path
+# and publishes rollback success only after both recovery scopes are verified.
 def _arm_rig_transaction(
     arm: Any,
     *,
@@ -58,6 +61,9 @@ def _arm_rig_transaction(
     coordinator_preserve_cleanup_pending: Callable[..., None],
     coordinator_apply_cleanup_result: Callable[..., None],
     restore_scene_time: Optional[Callable[[], None]] = None,
+    preflight_external_restore: Optional[Callable[[], None]] = None,
+    restore_external_state: Optional[Callable[[], None]] = None,
+    verify_external_state: Optional[Callable[[], None]] = None,
 ) -> Generator[Any, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
     if active_transaction_stack:
@@ -111,7 +117,10 @@ def _arm_rig_transaction(
         active_transaction_stack=active_transaction_stack,
     )
     pre_snap_fp = None
-    commit_preparation_started = False
+    has_external_restore = any(
+        callback is not None
+        for callback in (preflight_external_restore, restore_external_state, verify_external_state)
+    )
 
     try:
         pre_snap_fp = _capture_transaction_entry_fingerprint(
@@ -133,7 +142,6 @@ def _arm_rig_transaction(
 
         yield tx
 
-        commit_preparation_started = True
         _commit_arm_rig_transaction(
             arm,
             tx,
@@ -148,7 +156,7 @@ def _arm_rig_transaction(
 
     except BaseException as orig_exc:
         # If failure occurred before Phase 2 (Logical Commit), execute classification & rollback!
-        if tx.state != transaction_state_cls.COMMITTED:
+        if tx.state not in (transaction_state_cls.COMMITTED, transaction_state_cls.CLEANUP_PENDING):
             if tx.snapshot is not None:
                 tx.state = transaction_state_cls.ROLLING_BACK
                 rollback_err: Optional[BaseException] = None
@@ -164,6 +172,13 @@ def _arm_rig_transaction(
                         f"(registry_session_id={session_rec.registry_session_id}): "
                         + "; ".join(pre_rb_id["reasons"])
                     )
+                    ev_status = ("ARMATURE_IDENTITY_UNVERIFIED_BEFORE_ROLLBACK" if uncertain
+                                 else "ARMATURE_DESTROYED_DURING_TRANSACTION")
+                    ev_reasons = pre_rb_id["reasons"]
+                    if has_external_restore and uncertain:
+                        ev_status = "FULL_FRAME_RECOVERY_UNVERIFIED"
+                        ev_reasons = ["Full frame recovery blocked by unverified pre-rollback Armature identity",
+                                      *ev_reasons]
                     record_armature_failure_isolation_by_coordinator(
                         session_rec=session_rec,
                         tx=tx,
@@ -171,26 +186,49 @@ def _arm_rig_transaction(
                                        else failed_transaction_class_cls.FAILED_D),
                         primary_exception=orig_exc,
                         secondary_exception=rollback_err,
-                        evidence_status=("ARMATURE_IDENTITY_UNVERIFIED_BEFORE_ROLLBACK" if uncertain
-                                         else "ARMATURE_DESTROYED_DURING_TRANSACTION"),
-                        missing_evidence_reasons=pre_rb_id["reasons"],
+                        evidence_status=ev_status,
+                        missing_evidence_reasons=ev_reasons,
                     )
                 else:
-                    rollback_execution_completed = False
+                    rollback_stage = "external restore preflight"
+                    after_time_id = None
                     try:
-                        if commit_preparation_started and restore_scene_time is not None:
+                        if preflight_external_restore is not None:
+                            preflight_external_restore()
+                        rollback_stage = "scene time restore"
+                        if restore_scene_time is not None:
                             restore_scene_time()
+                            rollback_stage = "post-time restore identity"
+                            after_time_id = verify_armature_session_identity_record(session_rec, candidate_arm=arm)
+                            if not after_time_id["is_valid"]:
+                                raise RuntimeError(
+                                    "Armature session identity invalidated after scene time restoration: "
+                                    + "; ".join(after_time_id["reasons"])
+                                )
+                            if preflight_external_restore is not None:
+                                preflight_external_restore()
+                        rollback_stage = "external state restore"
+                        if restore_external_state is not None:
+                            restore_external_state()
+                        rollback_stage = "arm rig restore"
                         rollback_arm_rig_state(arm, tx.snapshot, tx)
                         depsgraph_update()
-                        rollback_execution_completed = True
+                        rollback_stage = "arm rig verification"
                         trigger_fault_injection("during_rollback_verification", {"arm": arm, "tx": tx})
                         verify_arm_rig_state_restored(arm, tx.snapshot, active_tx=tx)
+                        rollback_stage = "external state verification"
+                        if verify_external_state is not None:
+                            verify_external_state()
                         tx.state = transaction_state_cls.ROLLED_BACK
                         session_rec.lifecycle_stage = "NORMAL_TERMINAL"
                     except BaseException as rb_exc:
                         tx.state = transaction_state_cls.FAILED
                         rollback_err = rb_exc
-                        post_rb_id = verify_armature_session_identity_record(session_rec, candidate_arm=arm)
+                        post_rb_id = (
+                            after_time_id
+                            if after_time_id is not None and not after_time_id["is_valid"]
+                            else verify_armature_session_identity_record(session_rec, candidate_arm=arm)
+                        )
                         if not post_rb_id["is_valid"]:
                             uncertain = _identity_failure_is_uncertain(post_rb_id)
                             f_class = (failed_transaction_class_cls.FAILED_C if uncertain
@@ -209,7 +247,7 @@ def _arm_rig_transaction(
                             f_class = failed_transaction_class_cls.FAILED_C
                             ev_status = "SNAPSHOT_AVAILABLE"
                             ev_reasons = []
-                        elif not rollback_execution_completed:
+                        elif rollback_stage in ("scene time restore", "external state restore", "arm rig restore"):
                             f_class = failed_transaction_class_cls.FAILED_B
                             ev_status = "SNAPSHOT_AVAILABLE"
                             ev_reasons = []
@@ -217,6 +255,12 @@ def _arm_rig_transaction(
                             f_class = failed_transaction_class_cls.FAILED_C
                             ev_status = "SNAPSHOT_AVAILABLE"
                             ev_reasons = []
+                        if has_external_restore and f_class != failed_transaction_class_cls.FAILED_D:
+                            ev_status = "FULL_FRAME_RECOVERY_UNVERIFIED"
+                            ev_reasons = [
+                                f"Full frame recovery unverified during {rollback_stage}: {type(rb_exc).__name__}: {rb_exc}",
+                                *ev_reasons,
+                            ]
                         record_armature_failure_isolation_by_coordinator(
                             session_rec=session_rec,
                             tx=tx,
@@ -242,14 +286,20 @@ def _arm_rig_transaction(
                     uncertain = _identity_failure_is_uncertain(pre_active_id)
                     f_class = (failed_transaction_class_cls.FAILED_C if uncertain
                                else failed_transaction_class_cls.FAILED_D)
+                    ev_status = ("RECOVERY_EVIDENCE_INSUFFICIENT" if uncertain
+                                 else "ARMATURE_DESTROYED_DURING_SNAPSHOTTING")
+                    ev_reasons = pre_active_id["reasons"]
+                    if has_external_restore and uncertain:
+                        ev_status = "FULL_FRAME_RECOVERY_UNVERIFIED"
+                        ev_reasons = ["Full frame recovery has no verified pre-write baseline",
+                                      *ev_reasons]
                     record_armature_failure_isolation_by_coordinator(
                         session_rec=session_rec,
                         tx=tx,
                         failure_class=f_class,
                         primary_exception=orig_exc,
-                        evidence_status=("RECOVERY_EVIDENCE_INSUFFICIENT" if uncertain
-                                         else "ARMATURE_DESTROYED_DURING_SNAPSHOTTING"),
-                        missing_evidence_reasons=pre_active_id["reasons"],
+                        evidence_status=ev_status,
+                        missing_evidence_reasons=ev_reasons,
                     )
                     raise RuntimeError(
                         f"Arm rig transaction failed during SNAPSHOTTING with {type(orig_exc).__name__}: {orig_exc}, "

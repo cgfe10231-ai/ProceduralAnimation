@@ -870,14 +870,24 @@ def _create_arm_rig_transaction_context(
 # REASON: 将原位于 arm_ik.py 的事务协调上下文管理器跨层接线迁入六层公共接线边界，供领域层与 WBC 统一调用
 # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
 # _arm_rig_transaction forwards the external time restore callable to the existing Layer 1 rollback.
+# [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+# _arm_rig_transaction passes call-local WBC recovery callbacks to Layer 1 for ordered recovery.
 @contextmanager
 def _arm_rig_transaction(
-    arm: bpy.types.Object, *, restore_scene_time: Optional[Callable[[], None]] = None,
+    arm: bpy.types.Object,
+    *,
+    restore_scene_time: Optional[Callable[[], None]] = None,
+    preflight_external_restore: Optional[Callable[[], None]] = None,
+    restore_external_state: Optional[Callable[[], None]] = None,
+    verify_external_state: Optional[Callable[[], None]] = None,
 ) -> Generator[_ArmRigTransactionContext, None, None]:
     """Context manager executing Arm IK mutations under atomic transaction protection."""
     yield from _layer1_tx_coordinator._arm_rig_transaction(
         arm,
         restore_scene_time=restore_scene_time,
+        preflight_external_restore=preflight_external_restore,
+        restore_external_state=restore_external_state,
+        verify_external_state=verify_external_state,
         active_transaction_stack=_ACTIVE_TRANSACTION_STACK,
         transaction_context_cls=_ArmRigTransactionContext,
         transaction_context_factory=_create_arm_rig_transaction_context,

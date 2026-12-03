@@ -19,6 +19,7 @@ import math
 import copy
 from dataclasses import dataclass, field
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import bpy
@@ -45,6 +46,7 @@ from src.rig.arm_ik import (
     ARM_IK_TARGET_NAMES,
     ARM_POLE_TARGET_NAMES,
     HAND_ROT_CONSTRAINT_NAMES,
+    _REQUIRED_ARM_IK_BONE_NAMES,
     _resolve_arm_controls,
     get_arm_ik_state,
     reset_arm_ik,
@@ -639,6 +641,9 @@ class WholeBodyController:
         for label in ("FootIK.L", "FootIK.R", "KneePole.L", "KneePole.R"):
             obj = leg_controls[label]
             entries[label] = self._wbc_object_snapshot(obj, label, foot=True)
+        # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+        # _wbc_capture_frame_state records evaluated bone and managed leg-constraint evidence
+        # so final verification can compare the whole rig after both restore participants finish.
         bones: Dict[str, Dict[str, Any]] = {}
         for pb in frame_resources["bones"].values():
             bones[pb.name] = {
@@ -651,20 +656,34 @@ class WholeBodyController:
                 "rotation_axis_angle": tuple(pb.rotation_axis_angle),
                 "scale": pb.scale.copy(),
                 "matrix_basis": pb.matrix_basis.copy(),
+                "matrix": pb.matrix.copy(),
             }
-        return {"resources": frame_resources, "objects": entries, "bones": bones}
+        leg_constraints = {}
+        for side in ("L", "R"):
+            for key in ((f"shin.{side}", IK_CONSTRAINT_NAMES[side]),
+                        (f"foot.{side}", FOOT_ROT_CONSTRAINT_NAMES[side])):
+                constraint = frame_resources["constraints"][key]
+                leg_constraints[key] = (float(constraint.influence), bool(constraint.mute))
+        return {"resources": frame_resources, "objects": entries, "bones": bones,
+                "leg_constraints": leg_constraints}
 
+    # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # _wbc_max_difference rejects incomplete and non-finite evidence before comparing values.
     @staticmethod
     def _wbc_max_difference(actual: Any, expected: Any) -> float:
-        return max((abs(float(a) - float(b)) for a, b in zip(actual, expected)), default=0.0)
+        actual_values = tuple(float(value) for value in actual)
+        expected_values = tuple(float(value) for value in expected)
+        if len(actual_values) != len(expected_values):
+            raise ValueError("WBC recovery evidence has mismatched lengths")
+        if not all(math.isfinite(value) for value in (*actual_values, *expected_values)):
+            raise ValueError("WBC recovery evidence contains non-finite values")
+        return max((abs(a - b) for a, b in zip(actual_values, expected_values)), default=0.0)
 
-    def _wbc_restore_frame_state(self, snap: Dict[str, Any]) -> None:
-        """Restore Root, all pose channels, and leg controllers; Arm IK then rolls back itself.
-
-        Called *inside* the outer Arm IK transaction, before propagating the
-        original exception to the Arm transaction's own rollback machinery.
-        All resource identity checks precede the first compensating write.
-        """
+    # [INTRODUCED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # _wbc_preflight_frame_restore moves the identity checks ahead of all coordinated recovery writes.
+    def _wbc_preflight_frame_restore(self, snap: Dict[str, Any]) -> None:
+        if not snap:
+            return
         self._verify_frame_resource_identity(
             snap["resources"],
             restore_only=True,
@@ -675,6 +694,13 @@ class WholeBodyController:
             parent = data["parent"]
             if parent is not None:
                 self._wbc_verify_live_object(parent, data["parent_ptr"], f"{label}.original_parent")
+
+    # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # _wbc_restore_frame_state writes WBC-owned state while Layer 5 restores its six arm pose bones.
+    def _wbc_restore_frame_state(self, snap: Dict[str, Any]) -> None:
+        """Restore original WBC-owned state after resource preflight."""
+        if not snap:
+            return
         for label, data in snap["objects"].items():
             obj = data["ref"]
             obj.parent = data["parent"]
@@ -697,6 +723,8 @@ class WholeBodyController:
                         del obj[key]
 
         for name, data in snap["bones"].items():
+            if name in _REQUIRED_ARM_IK_BONE_NAMES:
+                continue
             bone = data["ref"]
             bone.rotation_mode = data["rotation_mode"]
             bone.location = data["location"].copy()
@@ -706,8 +734,15 @@ class WholeBodyController:
             bone.scale = data["scale"].copy()
             bone.matrix_basis = data["matrix_basis"].copy()
 
-        bpy.context.view_layer.update()
-        # Prove restored state, do not merely assume setter calls succeeded.
+    # [INTRODUCED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+    # _wbc_verify_restored_frame_state proves the final evaluated rig and scene time
+    # after Layer 5 recovery and the coordinator's dependency graph update.
+    def _wbc_verify_restored_frame_state(
+        self, snap: Dict[str, Any], *, verify_scene_time: Optional[Callable[[], None]] = None,
+    ) -> None:
+        if not snap:
+            raise RuntimeError("WBC_FRAME_ROLLBACK_UNVERIFIED: missing WBC recovery snapshot")
+        self._wbc_preflight_frame_restore(snap)
         tol = 1e-5
         for label, data in snap["objects"].items():
             obj = data["ref"]
@@ -728,9 +763,9 @@ class WholeBodyController:
             for matrix_field in ("matrix_parent_inverse", "matrix_world"):
                 now_mat = getattr(obj, matrix_field)
                 saved_mat = data[matrix_field]
-                max_diff = max(
-                    abs(float(now_mat[row][col]) - float(saved_mat[row][col]))
-                    for row in range(4) for col in range(4)
+                max_diff = self._wbc_max_difference(
+                    (value for row in now_mat for value in row),
+                    (value for row in saved_mat for value in row),
                 )
                 if max_diff > 1e-4:
                     raise RuntimeError(
@@ -745,15 +780,27 @@ class WholeBodyController:
                             raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {label}[{key}] value")
         for name, data in snap["bones"].items():
             bone = data["ref"]
-            if str(bone.rotation_mode) != data["rotation_mode"]:
-                raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {name}.rotation_mode")
-            for field in ("location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale"):
-                if self._wbc_max_difference(getattr(bone, field), data[field]) > tol:
+            if name not in _REQUIRED_ARM_IK_BONE_NAMES:
+                if str(bone.rotation_mode) != data["rotation_mode"]:
+                    raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {name}.rotation_mode")
+                for field in ("location", "rotation_euler", "rotation_quaternion", "rotation_axis_angle", "scale"):
+                    if self._wbc_max_difference(getattr(bone, field), data[field]) > tol:
+                        raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {name}.{field}")
+            for field in ("matrix_basis", "matrix"):
+                if self._wbc_max_difference(
+                    (value for row in getattr(bone, field) for value in row),
+                    (value for row in data[field] for value in row),
+                ) > 1e-4:
                     raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {name}.{field}")
-            basis = bone.matrix_basis
-            old_basis = data["matrix_basis"]
-            if max(abs(float(basis[i][j]) - float(old_basis[i][j])) for i in range(4) for j in range(4)) > 1e-4:
-                raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {name}.matrix_basis")
+
+        for key, (influence, mute) in snap["leg_constraints"].items():
+            constraint = snap["resources"]["constraints"][key]
+            if self._wbc_max_difference((constraint.influence,), (influence,)) > tol:
+                raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {key}.influence")
+            if bool(constraint.mute) != mute:
+                raise RuntimeError(f"WBC_FRAME_ROLLBACK_UNVERIFIED: {key}.mute")
+        if verify_scene_time is not None:
+            verify_scene_time()
 
     def execute_frame(
         self,
@@ -767,6 +814,7 @@ class WholeBodyController:
         frame_resources: Optional[Dict[str, Any]] = None,
         advance_scene_time: Optional[Callable[[], None]] = None,
         restore_scene_time: Optional[Callable[[], None]] = None,
+        verify_scene_time: Optional[Callable[[], None]] = None,
     ) -> WholeBodyControlResult:
         """Atomic WBC failure domain; preserves genuine negative reachability feedback.
 
@@ -790,70 +838,43 @@ class WholeBodyController:
         if frame_resources is None:
             frame_resources = self._resolve_frame_resources()
         self._verify_frame_resource_identity(frame_resources)
-        frame_snapshot = None
+        frame_snapshot: Dict[str, Any] = {}
         # Existing Arm IK coordinator is the only owner of Arm IK transaction
         # state. Never implement another competing Arm IK state machine here.
-        outer_tx = None
-        compensation_attempted = False
-        try:
-            # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
-            # WholeBodyController.execute_frame captures WBC state after the Arm snapshot
-            # so both recovery baselines precede the first target-time evaluation.
-            with _arm_rig_transaction(self.armature_obj, restore_scene_time=restore_scene_time) as outer_tx:
-                frame_snapshot = self._wbc_capture_frame_state(frame_resources)
-                try:
-                    if advance_scene_time is not None:
-                        advance_scene_time()
-                    self._verify_frame_resource_identity(frame_resources)
-                    outcome = self._execute_frame_dispatch(
-                        targets,
-                        update_scene=update_scene,
-                        enforce_rom_clamping=enforce_rom_clamping,
-                        tolerance_position_m=tolerance_position_m,
-                        tolerance_rotation_deg=tolerance_rotation_deg,
-                        frame_resources=frame_resources,
-                    )
-                    # [INTRODUCED 2026-11-28T21:33:34+08:00]
-                    # TASK: 7C-4
-                    # FUNCTION: WholeBodyController.execute_frame.precommit_validate
-                    # PURPOSE: Prepare and validate read-only frame feedback inside the current WBC transaction.
-                    # REASON: Reuse existing compensation for failed frame preparation.
-                    if precommit_validate is not None:
-                        precommit_validate(outcome)
-                except BaseException as primary_exc:
-                    compensation_attempted = True
-                    try:
-                        # Restore Root/Leg/FK before the Arm IK coordinator
-                        # executes its own rollback and snapshot verification.
-                        if restore_scene_time is not None:
-                            restore_scene_time()
-                        self._wbc_restore_frame_state(frame_snapshot)
-                    except BaseException as restore_exc:
-                        raise RuntimeError(
-                            "WBC_FRAME_ROLLBACK_FAILED: non-Arm frame compensation "
-                            f"failed after {type(primary_exc).__name__}: {primary_exc}; "
-                            f"restoration error {type(restore_exc).__name__}: {restore_exc}"
-                        ) from restore_exc
-                    raise
-        except BaseException as coordinator_exc:
-            # A failure during coordinator COMMIT preparation happens *after*
-            # dispatch returned, i.e. outside its exception handler. Make a
-            # best-effort, identity-verified WBC compensation, but do not
-            # conceal or clear FAILED isolation created by Arm IK itself.
-            # A failure AFTER logical commit is different: CLEANUP_PENDING
-            # retains irreversible committed work and must never be undone.
-            state_name = getattr(getattr(outer_tx, "state", None), "value", None)
-            if (not compensation_attempted and outer_tx is not None and frame_snapshot is not None
-                    and state_name != "COMMITTED" and state_name != "CLEANUP_PENDING"):
-                try:
-                    self._wbc_restore_frame_state(frame_snapshot)
-                except BaseException as restore_exc:
-                    raise RuntimeError(
-                        "WBC_FRAME_ROLLBACK_FAILED: coordinator failure followed "
-                        f"by non-Arm rollback failure: {type(restore_exc).__name__}: {restore_exc}; "
-                        f"coordinator error: {type(coordinator_exc).__name__}: {coordinator_exc}"
-                    ) from restore_exc
-            raise
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # WholeBodyController.execute_frame captures WBC state after the Arm snapshot
+        # so both recovery baselines precede the first target-time evaluation.
+        # [UPDATED 2026-12-03T20:32:01+08:00] TASK: 全身统一架构收敛 / 6-3
+        # WholeBodyController.execute_frame binds its original frame snapshot to the coordinator's
+        # recovery callbacks so execution and commit preparation use one recovery order.
+        with _arm_rig_transaction(
+            self.armature_obj,
+            restore_scene_time=restore_scene_time,
+            preflight_external_restore=partial(self._wbc_preflight_frame_restore, frame_snapshot),
+            restore_external_state=partial(self._wbc_restore_frame_state, frame_snapshot),
+            verify_external_state=partial(
+                self._wbc_verify_restored_frame_state, frame_snapshot, verify_scene_time=verify_scene_time,
+            ),
+        ):
+            frame_snapshot.update(self._wbc_capture_frame_state(frame_resources))
+            if advance_scene_time is not None:
+                advance_scene_time()
+            self._verify_frame_resource_identity(frame_resources)
+            outcome = self._execute_frame_dispatch(
+                targets,
+                update_scene=update_scene,
+                enforce_rom_clamping=enforce_rom_clamping,
+                tolerance_position_m=tolerance_position_m,
+                tolerance_rotation_deg=tolerance_rotation_deg,
+                frame_resources=frame_resources,
+            )
+            # [INTRODUCED 2026-11-28T21:33:34+08:00]
+            # TASK: 7C-4
+            # FUNCTION: WholeBodyController.execute_frame.precommit_validate
+            # PURPOSE: Prepare and validate read-only frame feedback inside the current WBC transaction.
+            # REASON: Reuse existing compensation for failed frame preparation.
+            if precommit_validate is not None:
+                precommit_validate(outcome)
         # Success or a truthful nonexception 'unreachable target' result.
         return outcome
 
