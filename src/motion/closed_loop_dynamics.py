@@ -32,12 +32,12 @@ coordination module for humanoid procedural animation:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 import math
 import time
 from types import MappingProxyType
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from src.motion.contact_dynamics import (
     Vec3,
@@ -72,6 +72,12 @@ from src.motion.forward_dynamics import (
     quat_multiply,
     quat_normalize,
 )
+
+if TYPE_CHECKING:
+    from src.motion.body_inertia import WholeBodyInertiaState
+    from src.motion.body_kinematics import BodyPoseSnapshot, BodyVelocityState
+    from src.motion.contact_model import MultiContactState
+    from src.motion.kinematic_bridge import DynamicsMotionTarget
 
 Vec4 = Tuple[float, float, float, float]  # Quaternion (w, x, y, z)
 
@@ -488,6 +494,235 @@ class ClosedLoopSimulationTrajectory:
 # =============================================================================
 # 4. Feedback Computation Engine
 # =============================================================================
+
+# [INTRODUCED 2026-12-03T23:22:49+08:00] TASK: Bridge拆分 / 4
+# FUNCTION: prepare_dynamics_reference
+# SOURCE: KinematicBridgeExecutor.execute_frame
+# PURPOSE: Build the existing dynamics reference from measured reference history.
+# REASON: Keep reference extrapolation with the dynamics feedback calculations.
+def prepare_dynamics_reference(
+    reference_history: Sequence[Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState]],
+    next_reference: Tuple[BodyPoseSnapshot, BodyVelocityState, WholeBodyInertiaState],
+) -> DesiredMotionReference:
+    from mathutils import Vector
+
+    reference_pose, reference_interval, reference_inertia = reference_history[-1]
+    reference_speed = Vector(reference_interval.com_linear_velocity)
+    reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
+    if len(reference_history) == 2:
+        # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+        # KinematicBridgeExecutor.execute_frame uses measured interval midpoints
+        # to extrapolate the reference using the actual sample times.
+        _, older_interval, older_inertia = reference_history[0]
+
+        reference_start, reference_end = (
+            reference_interval.measurement_interval_sec
+        )
+        reference_midpoint = (
+            reference_start + reference_end
+        ) * 0.5
+
+        if older_interval.measurement_interval_sec is None:
+            older_midpoint = older_interval.time_sec
+        else:
+            older_start, older_end = (
+                older_interval.measurement_interval_sec
+            )
+            older_midpoint = (
+                older_start + older_end
+            ) * 0.5
+
+        midpoint_spacing = reference_midpoint - older_midpoint
+
+        factor = (
+            reference_pose.time_sec - reference_midpoint
+        ) / midpoint_spacing
+
+        reference_speed += factor * (
+            reference_speed - Vector(older_interval.com_linear_velocity)
+        )
+        reference_momentum += factor * (
+            reference_momentum - Vector(older_inertia.angular_momentum_body_com)
+        )
+    reference_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
+    return DesiredMotionReference(
+        target_com_position_world=next_reference[0].com_world,
+        target_orientation_quat_world=next_reference[0].root_orientation_quat,
+        target_com_velocity_world=tuple(reference_speed),
+        target_angular_velocity_world=tuple(reference_omega),
+    )
+
+
+# [INTRODUCED 2026-11-29T16:35:01+08:00]
+# TASK: 7D-4
+# FUNCTION: KinematicBridgeExecutor._prepare_frame_result.articulated_tracking
+# PURPOSE: Validate measured tracking in the existing precommit callback.
+# REASON: Keep failed articulation out of animation and cross-frame state publication.
+# [INTRODUCED 2026-12-01T23:43:39+08:00]
+# TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+# FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+# PURPOSE: Keep interval tracking and endpoint estimates conditional on a measured time advance.
+# REASON: Initial precommit feedback must remain measured and have no synthetic source or interval telemetry.
+# [INTRODUCED 2026-12-03T23:22:49+08:00] TASK: Bridge拆分 / 4
+# FUNCTION: prepare_dynamics_feedback
+# SOURCE: KinematicBridgeExecutor._prepare_frame_result
+# PURPOSE: Derive interval tracking and the existing corrected endpoint estimate.
+# REASON: Keep dynamics feedback calculations together while Bridge retains publication.
+def prepare_dynamics_feedback(
+    source_pose: BodyPoseSnapshot,
+    pose: BodyPoseSnapshot,
+    velocity: BodyVelocityState,
+    inertia_state: WholeBodyInertiaState,
+    feedback_state: ForwardDynamicsState,
+    telemetry: ClosedLoopFrameTelemetry,
+    motion_target: DynamicsMotionTarget,
+    effective_dt: float,
+    coordination_evidence: Dict[str, Any],
+    last_multi_contact: MultiContactState,
+    multi_contact: MultiContactState,
+    frame: int,
+) -> ForwardDynamicsState:
+    actual_displacement = tuple(a - b for a, b in zip(pose.com_world, source_pose.com_world))
+    actual_velocity = tuple(velocity.com_linear_velocity)
+    actual_momentum = tuple(inertia_state.angular_momentum_body_com)
+    actual_omega = tuple(velocity.root_angular_velocity)
+    actual_local_rates = {bone: tuple(rate) for bone, rate in velocity.joint_angular_velocities.items()}
+    target_displacement = coordination_evidence["target_com_displacement"]
+    target_average_velocity = tuple(x / motion_target.dt for x in target_displacement)
+    target_average_momentum = coordination_evidence["target_average_angular_momentum"]
+    displacement_error = math.dist(actual_displacement, target_displacement)
+    average_velocity_error = math.dist(actual_velocity, target_average_velocity)
+    interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
+    # PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
+    # REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
+    predicted_interval_velocity = tuple(
+        (b - a) / effective_dt
+        for a, b in zip(
+            telemetry.state_current.com_position_world,
+            telemetry.state_next.com_position_world,
+        )
+    )
+    velocity_correction = tuple(
+        endpoint - average
+        for endpoint, average in zip(
+            telemetry.state_next.com_velocity_world,
+            predicted_interval_velocity,
+        )
+    )
+    momentum_correction = tuple(
+        0.5 * (b - a)
+        for a, b in zip(
+            telemetry.state_current.angular_momentum_about_com_world,
+            telemetry.state_next.angular_momentum_about_com_world,
+        )
+    )
+    estimated_endpoint_velocity = tuple(
+        measured + correction
+        for measured, correction in zip(actual_velocity, velocity_correction)
+    )
+    estimated_endpoint_momentum = tuple(
+        measured + correction
+        for measured, correction in zip(actual_momentum, momentum_correction)
+    )
+    endpoint_velocity_error = math.dist(
+        estimated_endpoint_velocity, motion_target.predicted_com_velocity_world,
+    )
+    endpoint_momentum_error = math.dist(
+        estimated_endpoint_momentum, motion_target.predicted_angular_momentum_about_com_world,
+    )
+    momentum_limit = max(0.1, 0.1 * math.hypot(*target_average_momentum))
+    if not all(math.isfinite(x) for x in (
+        *actual_displacement, *actual_velocity, *actual_momentum, *actual_omega,
+        *(x for rate in actual_local_rates.values() for x in rate),
+        *predicted_interval_velocity, *velocity_correction, *momentum_correction,
+        *estimated_endpoint_velocity, *estimated_endpoint_momentum,
+        displacement_error, average_velocity_error, interval_momentum_error,
+        endpoint_velocity_error, endpoint_momentum_error, momentum_limit,
+    )):
+        raise ValueError("ARTICULATED_TRACKING_FAILURE: non-finite feedback")
+    if displacement_error > 0.005 or interval_momentum_error > momentum_limit:
+        raise ValueError(
+            f"ARTICULATED_TRACKING_FAILURE: frame {frame}, CoM displacement error "
+            f"{displacement_error:.9g} m, interval angular momentum error "
+            f"{interval_momentum_error:.9g} kg*m^2/s (limit {momentum_limit:.9g})"
+        )
+    feedback_state = replace(
+        feedback_state,
+        com_velocity_world=estimated_endpoint_velocity,
+        angular_momentum_about_com_world=estimated_endpoint_momentum,
+    )
+    # [INTRODUCED 2026-11-29T21:44:58+08:00]
+    # TASK: 7D-5 FIX-1
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_transition
+    # PURPOSE: Record contact identity changes at the committed frame boundary.
+    # REASON: Keep source-interval forces and unmodeled onset impulses distinct.
+    source_contact_ids = {
+        record.contact_id for record in last_multi_contact.effective_contacts.values()
+    }
+    target_contact_ids = {
+        record.contact_id for record in multi_contact.effective_contacts.values()
+    }
+    added = tuple(sorted(target_contact_ids - source_contact_ids))
+    removed = tuple(sorted(source_contact_ids - target_contact_ids))
+    if added:
+        coordination_evidence["contact_transition_note"] = "CONTACT_ONSET_NO_IMPULSE_MODEL"
+    coordination_evidence.update(
+        actual_com_displacement=actual_displacement,
+        actual_com_velocity_world=actual_velocity,
+        actual_angular_momentum_world=actual_momentum,
+        actual_root_angular_velocity_world=actual_omega,
+        actual_joint_angular_velocities_local_rad_per_sec=actual_local_rates,
+        actual_com_displacement_error=displacement_error,
+        actual_average_velocity_error=average_velocity_error,
+        actual_angular_momentum_interval_error=interval_momentum_error,
+        actual_endpoint_velocity_error=endpoint_velocity_error,
+        actual_endpoint_angular_momentum_error=endpoint_momentum_error,
+        estimated_endpoint_com_velocity_world=estimated_endpoint_velocity,
+        estimated_endpoint_angular_momentum_world=estimated_endpoint_momentum,
+        endpoint_velocity_correction_world=velocity_correction,
+        endpoint_momentum_correction_world=momentum_correction,
+        predicted_interval_com_velocity_world=predicted_interval_velocity,
+        feedback_time_semantics="MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE",
+        contact_ids_added=added,
+        contact_ids_removed=removed,
+        contact_transition=bool(added or removed),
+        impact_resolved=False,
+    )
+    return feedback_state
+
+
+# [INTRODUCED 2026-12-03T23:22:49+08:00] TASK: Bridge拆分 / 4
+# FUNCTION: compute_dynamics_feedback_error
+# SOURCE: KinematicBridgeExecutor._prepare_frame_result
+# PURPOSE: Compute the existing tracking errors against the planned dynamics target.
+# REASON: Keep actual-versus-predicted error calculation with dynamics feedback.
+def compute_dynamics_feedback_error(
+    pose: BodyPoseSnapshot,
+    feedback_state: ForwardDynamicsState,
+    motion_target: DynamicsMotionTarget,
+    frame: int,
+) -> Dict[str, Any]:
+    feedback_error = {}
+    for name, actual, predicted in (
+        ("root_position", pose.root_position, motion_target.root_position_world),
+        ("com_position", feedback_state.com_position_world, motion_target.predicted_com_position_world),
+        ("com_velocity", feedback_state.com_velocity_world, motion_target.predicted_com_velocity_world),
+        ("angular_momentum", feedback_state.angular_momentum_about_com_world,
+         motion_target.predicted_angular_momentum_about_com_world),
+    ):
+        error = tuple(a - b for a, b in zip(actual, predicted))
+        norm = math.hypot(*error)
+        if not math.isfinite(norm):
+            raise ValueError(f"Non-finite {name} feedback error at frame {frame}")
+        feedback_error[name] = {"vector": error, "norm": norm}
+    dot = math.fsum(a * b for a, b in zip(feedback_state.orientation_quat_world,
+                                          motion_target.root_orientation_quat_world))
+    feedback_error["orientation_rad"] = 2.0 * math.acos(min(1.0, abs(dot)))
+    return feedback_error
+
 
 def compute_commanded_accelerations(
     state: ForwardDynamicsState,

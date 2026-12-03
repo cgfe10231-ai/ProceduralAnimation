@@ -80,6 +80,7 @@ from src.rig.ik import (
 from src.rig.pose import _resolve_bound_body_part, _resolve_rig_root, reset_pose
 
 if TYPE_CHECKING:
+    from src.motion.body_kinematics import BodyPoseSnapshot
     from src.motion.framework import MotionState
 
 
@@ -626,6 +627,174 @@ class WholeBodyController:
             mesh = resources["foot_meshes"][side]
             self._wbc_verify_live_object(mesh, pointers["foot_meshes"][side], f"Foot_{side}")
             _resolve_bound_body_part(arm, f"Foot_{side}", original=mesh)
+
+    # [INTRODUCED 2026-12-02T14:48:54+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: KinematicBridgeExecutor.execute_frame
+    # PURPOSE: Read the configured native hinge ranges for this frame.
+    # REASON: The actuator domain consumes rig limits without defining anatomical coordinates.
+    # [INTRODUCED 2026-12-03T23:22:49+08:00] TASK: Bridge拆分 / 4
+    # FUNCTION: _read_native_hinge_limits
+    # SOURCE: KinematicBridgeExecutor.execute_frame
+    # PURPOSE: Read the native hinge ranges of the selected frame resources.
+    # REASON: Keep read-only actuator configuration access with WBC.
+    def _read_native_hinge_limits(
+        self, observed_pose: BodyPoseSnapshot, frame_resources: Dict[str, Any],
+    ) -> Dict[str, Tuple[float, float]]:
+        from src.motion.contact_model import LIMB_TO_BONE_NAME
+
+        native_hinge_limits = {}
+        for limb in observed_pose.limb_constraint_influences:
+            hinge_name = observed_pose.bone_parent_names[LIMB_TO_BONE_NAME[limb]]
+            hinge = frame_resources["bones"][hinge_name]
+            if hinge.use_ik_limit_x:
+                native_hinge_limits[hinge_name] = (hinge.ik_min_x, hinge.ik_max_x)
+        return native_hinge_limits
+
+
+    # [INTRODUCED 2026-12-02T13:39:21+08:00]
+    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+    # PURPOSE: Verify native IK feedback for every production candidate.
+    # REASON: The articulated posture checks also apply when no physical interval was integrated.
+    # [INTRODUCED 2026-11-29T22:04:51+08:00]
+    # TASK: 7D-5 FIX-2
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+    # PURPOSE: Sample the controller transforms and joint orientations after production IK evaluation.
+    # REASON: Distinguish finite candidates from actual controller writes and evaluated feedback in precommit.
+    # [INTRODUCED 2026-12-02T14:47:49+08:00]
+    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+    # PURPOSE: Verify the whole candidate against evaluated geometry inside the existing precommit callback.
+    # REASON: Native controller checks alone do not validate the Root, axial joints, shoulders and direct limb execution.
+    # [INTRODUCED 2026-12-03T23:22:49+08:00] TASK: Bridge拆分 / 4
+    # FUNCTION: _verify_coordinated_pose
+    # SOURCE: KinematicBridgeExecutor._prepare_frame_result
+    # PURPOSE: Compare measured execution with the candidate and update frame-local evidence.
+    # REASON: Keep native execution feedback verification with WBC.
+    def _verify_coordinated_pose(
+        self, pose: BodyPoseSnapshot, coordination_evidence: Dict[str, Any], frame_resources: Dict[str, Any],
+    ) -> None:
+        from src.motion.body_kinematics import relative_angular_velocity
+
+        candidate_pose = coordination_evidence.pop("candidate_pose")
+        position_limit = 0.005
+        rotation_limit = math.radians(1.0)
+        if set(candidate_pose.bone_world_matrices) != set(pose.bone_world_matrices):
+            raise ValueError("ARTICULATED_TRACKING_FAILURE: actual and candidate bone topology differ")
+        configuration_errors = {}
+        for bone, candidate_matrix in candidate_pose.bone_world_matrices.items():
+            actual_matrix = Matrix(pose.bone_world_matrices[bone])
+            expected_matrix = Matrix(candidate_matrix)
+            position_error = math.dist(actual_matrix.translation, expected_matrix.translation)
+            rotation_error = relative_angular_velocity(
+                expected_matrix.to_quaternion(), actual_matrix.to_quaternion(), 1.0, frame="world",
+            ).length
+            if (not math.isfinite(position_error) or position_error > position_limit
+                    or not math.isfinite(rotation_error) or rotation_error > rotation_limit):
+                raise ValueError(
+                    f"ARTICULATED_TRACKING_FAILURE: {bone} candidate pose error "
+                    f"{position_error:.9g} m, {math.degrees(rotation_error):.9g} deg"
+                )
+            configuration_errors[bone] = (position_error, rotation_error)
+        root_position_error = math.dist(candidate_pose.root_position, pose.root_position)
+        root_rotation_error = relative_angular_velocity(
+            Quaternion(candidate_pose.root_orientation_quat), Quaternion(pose.root_orientation_quat),
+            1.0, frame="world",
+        ).length
+        if (not math.isfinite(root_position_error) or root_position_error > position_limit
+                or not math.isfinite(root_rotation_error) or root_rotation_error > rotation_limit):
+            raise ValueError(
+                f"ARTICULATED_TRACKING_FAILURE: CharacterRoot candidate pose error "
+                f"{root_position_error:.9g} m, {math.degrees(root_rotation_error):.9g} deg"
+            )
+        configuration_errors["CharacterRoot"] = (root_position_error, root_rotation_error)
+
+        # [INTRODUCED 2026-12-02T14:49:16+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Compare commanded native participation with measured actuator weights.
+        # REASON: An aligned endpoint alone cannot prove that the rig executed the admitted configuration.
+        native_commands = coordination_evidence["ik_controller_targets"]
+        for limb, measured_influences in pose.limb_constraint_influences.items():
+            expected_influence = 1.0 if limb in native_commands else 0.0
+            if any(value != expected_influence for value in measured_influences.values()):
+                raise ValueError(f"ARTICULATED_TRACKING_FAILURE: {limb} actual actuator influence differs from command")
+        actual_ik_controls = {}
+        actual_world = pose.bone_world_matrices
+        for limb, command in native_commands.items():
+            side = limb[-1]
+            is_foot = limb.startswith("foot")
+            # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _prepare_frame_result reads the executing armature's bound controls for actual feedback.
+            if is_foot:
+                controls = frame_resources["leg_controls"]
+                ik_obj = controls[IK_TARGET_NAMES[side]]
+                pole_obj = controls[POLE_TARGET_NAMES[side]]
+            else:
+                controls = frame_resources["arm_controls"]
+                ik_obj = controls[ARM_IK_TARGET_NAMES[side]]
+                pole_obj = controls[ARM_POLE_TARGET_NAMES[side]]
+
+            ik_matrix = ik_obj.matrix_world
+            pole_world = tuple(pole_obj.matrix_world.translation)
+            if (not all(math.isfinite(v) for v in (*ik_matrix.translation, *pole_world))
+                    or (command["pole_world_xyz"] is not None
+                        and math.dist(pole_world, command["pole_world_xyz"]) > 1e-5)):
+                raise ValueError(f"ARTICULATED_TRACKING: {limb} executed Pole differs from command")
+            rotations = {}
+            errors = {}
+            candidates = command["candidate_joint_rotations_rad"]
+            for bone, candidate in candidates.items():
+                parent = pose.bone_parent_names[bone]
+                actual_local = (
+                    Matrix(pose.bone_rest_parent_matrices[bone]).inverted()
+                    @ Matrix(actual_world[parent]).inverted() @ Matrix(actual_world[bone])
+                )
+                actual_rotation = actual_local.to_quaternion()
+                rotations[bone] = tuple(actual_rotation)
+                errors[bone] = relative_angular_velocity(
+                    Euler(candidate, "XYZ").to_quaternion(), actual_rotation,
+                    1.0, frame="world",
+                ).length
+
+            # [INTRODUCED 2026-11-29T22:21:26+08:00]
+            # TASK: 7D-5 FIX-2
+            # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+            # PURPOSE: Gate measured IK joint rotations and hinge positions in precommit.
+            # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
+            for bone, error in errors.items():
+                if not math.isfinite(error) or error > rotation_limit:
+                    raise ValueError(
+                        f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
+                        f"{math.degrees(error):.9g} deg"
+                    )
+
+            hinge = f"shin.{side}" if is_foot else f"forearm.{side}"
+            actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
+            candidate_hinge = command["candidate_hinge_world_xyz"]
+            hinge_error = math.dist(actual_hinge, candidate_hinge)
+            if not math.isfinite(hinge_error) or hinge_error > position_limit:
+                raise ValueError(
+                    f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
+                )
+
+            actual_ik_controls[limb] = {
+                "controller_endpoint_world_xyz": tuple(ik_matrix.translation),
+                "controller_orientation_quat_world": tuple(ik_matrix.to_quaternion()),
+                "controller_pole_world_xyz": pole_world,
+                "actual_endpoint_world_xyz": tuple(pose.end_effectors[limb]),
+                "actual_joint_quaternions": rotations,
+                "candidate_joint_rotation_error_rad": errors,
+                "actual_hinge_world_xyz": actual_hinge,
+                "candidate_hinge_error_m": hinge_error,
+                "constraint_influences": dict(pose.limb_constraint_influences[limb]),
+            }
+        coordination_evidence.update(
+            actual_ik_controls=actual_ik_controls,
+            actual_configuration_errors=configuration_errors,
+            actual_tracking_satisfied=True,
+        )
 
     def _wbc_capture_frame_state(self, frame_resources: Dict[str, Any]) -> Dict[str, Any]:
         """Read-only pre-frame snapshot of every non-Arm-IK WBC-controlled write."""
