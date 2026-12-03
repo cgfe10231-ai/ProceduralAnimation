@@ -297,8 +297,8 @@ class BodyVelocityState:
     com_linear_velocity: Tuple[float, float, float]               # World frame (m/s)
     segment_linear_velocities: Dict[str, Tuple[float, float, float]]    # segment_id -> World CoM linear v (m/s)
     segment_angular_velocities: Dict[str, Tuple[float, float, float]]   # segment_id -> World angular v (rad/s)
-    joint_angular_velocities: Dict[str, Tuple[float, float, float]]     # bone_name -> Local right-trivialized relative rotation rate (rad/s)
-    joint_angular_velocities_deg: Dict[str, Tuple[float, float, float]] # bone_name -> Local right-trivialized relative rotation rate (deg/s)
+    joint_angular_velocities: Dict[str, Tuple[float, float, float]]     # bone_name -> Body-local rate from the right-multiplied relative rotation (rad/s)
+    joint_angular_velocities_deg: Dict[str, Tuple[float, float, float]] # bone_name -> Body-local rate from the right-multiplied relative rotation (deg/s)
     end_effector_velocities: Dict[str, Tuple[float, float, float]]      # limb -> World linear v (m/s)
     root_linear_acceleration: Tuple[float, float, float] = (0.0, 0.0, 0.0)  # World (m/s^2)
     root_angular_acceleration: Tuple[float, float, float] = (0.0, 0.0, 0.0) # World (rad/s^2)
@@ -870,6 +870,34 @@ def compute_differential_velocity(
 
     effective_dt = elapsed
 
+    # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+    # compute_differential_velocity matches the identities at both endpoints
+    # so a missing entry cannot be skipped by the current-snapshot traversal.
+    if not (
+        set(curr.segment_positions)
+        == set(curr.segment_orientations)
+        == set(prev.segment_positions)
+        == set(prev.segment_orientations)
+    ):
+        raise ValueError(
+            "Differential segment identities must match across both snapshots"
+        )
+
+    if not (
+        set(curr.joint_rotations_rad)
+        == set(curr.joint_quats)
+        == set(prev.joint_rotations_rad)
+        == set(prev.joint_quats)
+    ):
+        raise ValueError(
+            "Differential joint identities must match across both snapshots"
+        )
+
+    if set(curr.end_effectors) != set(prev.end_effectors):
+        raise ValueError(
+            "Differential end-effector identities must match across both snapshots"
+        )
+
     # 1. Root Linear & Angular Velocities
     root_v = linear_velocity(prev.root_position, curr.root_position, effective_dt)
     q_root_prev = Quaternion(prev.root_orientation_quat)
@@ -894,6 +922,28 @@ def compute_differential_velocity(
         curr.bone_world_matrices is not None
         or prev.bone_world_matrices is not None
     ):
+        # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+        # compute_differential_velocity requires both joint-space inputs
+        # to define the same full set of local rotations and pelvis geometry.
+        if (
+            curr.bone_world_matrices is None
+            or prev.bone_world_matrices is None
+            or curr.bone_rest_parent_matrices is None
+            or prev.bone_rest_parent_matrices is None
+            or curr.bone_parent_names is None
+            or prev.bone_parent_names is None
+        ):
+            raise ValueError(
+                "Joint-space differentiation requires geometry at both endpoints"
+            )
+
+        expected_rotation_bones = set(BONE_HIERARCHY) - {"root"}
+
+        if set(curr.joint_quats) != expected_rotation_bones:
+            raise ValueError(
+                "Joint-space differentiation requires all non-root bone rotations"
+            )
+
         curr_pelvis_local = (
             Matrix(curr.bone_rest_parent_matrices["pelvis"]).inverted()
             @ Matrix(
@@ -935,7 +985,7 @@ def compute_differential_velocity(
         w_s = relative_angular_velocity(q_prev_s, q_curr_s, effective_dt, frame="world")
         seg_w[seg_id] = (w_s.x, w_s.y, w_s.z)
 
-    # 4. Local right-trivialized relative rotation rates
+    # 4. Body-local rates from right-multiplied relative rotations
     joint_w: Dict[str, Tuple[float, float, float]] = {}
     joint_w_deg: Dict[str, Tuple[float, float, float]] = {}
 

@@ -818,6 +818,42 @@ def compute_whole_body_inertia_from_snapshots(
     model = inertia_model if inertia_model is not None else DEFAULT_15_SEGMENT_INERTIA_MODEL
     mass_dist = model.mass_distribution
 
+    # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+    # compute_whole_body_inertia_from_snapshots checks model identities and state time
+    # so every modeled segment contributes measured geometry and any supplied velocity.
+    segment_ids = {
+        spec.segment_id for spec in mass_dist.segments
+    }
+
+    if not (
+        set(pose_snapshot.segment_positions)
+        == set(pose_snapshot.segment_orientations)
+        == segment_ids
+    ):
+        raise ValueError(
+            "Snapshot inertia requires complete model segment geometry"
+        )
+
+    if velocity_state is not None:
+        if not (
+            set(velocity_state.segment_linear_velocities)
+            == set(velocity_state.segment_angular_velocities)
+            == segment_ids
+        ):
+            raise ValueError(
+                "Snapshot inertia requires complete segment velocity data"
+            )
+
+        if not math.isclose(
+            velocity_state.time_sec,
+            pose_snapshot.time_sec,
+            rel_tol=0.0,
+            abs_tol=1e-9,
+        ):
+            raise ValueError(
+                "Snapshot inertia pose and velocity timestamps must agree"
+            )
+
     com_world = Vector(pose_snapshot.com_world)
     if velocity_state is not None:
         com_vel = Vector(velocity_state.com_linear_velocity)
@@ -833,8 +869,6 @@ def compute_whole_body_inertia_from_snapshots(
 
     for seg_spec in mass_dist.segments:
         seg_id = seg_spec.segment_id
-        if seg_id not in pose_snapshot.segment_positions:
-            continue
 
         mass_kg = seg_spec.mass_ratio * mass_dist.total_mass_kg
         geom = model.get_geometry(seg_id)
@@ -843,9 +877,14 @@ def compute_whole_body_inertia_from_snapshots(
         # FUNCTION: compute_whole_body_inertia_from_snapshots
         # PURPOSE: Use the snapshot's rest length for segment inertia.
         # REASON: Share actual and candidate geometry while preserving nominal lengths for legacy snapshots.
+        # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+        # compute_whole_body_inertia_from_snapshots requires rest lengths for joint-space geometry.
         actual_length = (
             pose_snapshot.bone_rest_lengths[seg_spec.bone_name]
-            if pose_snapshot.bone_rest_lengths is not None
+            if (
+                pose_snapshot.bone_world_matrices is not None
+                or pose_snapshot.bone_rest_lengths is not None
+            )
             else None
         )
         local_tensor = geom.compute_local_tensor(
@@ -854,7 +893,7 @@ def compute_whole_body_inertia_from_snapshots(
         )
 
         # Read orientation quaternion from snapshot
-        sq = pose_snapshot.segment_orientations.get(seg_id, (1.0, 0.0, 0.0, 0.0))
+        sq = pose_snapshot.segment_orientations[seg_id]
         q = Quaternion((sq[0], sq[1], sq[2], sq[3])).normalized()
         r_world = q.to_matrix()
 
@@ -870,14 +909,16 @@ def compute_whole_body_inertia_from_snapshots(
         orbital_h = Vector((0.0, 0.0, 0.0))
 
         if velocity_state is not None:
-            if seg_id in velocity_state.segment_angular_velocities:
-                omega_w = Vector(velocity_state.segment_angular_velocities[seg_id])
-                spin_h = world_tensor_com_i.multiply(omega_w)
+            omega_w = Vector(
+                velocity_state.segment_angular_velocities[seg_id]
+            )
+            spin_h = world_tensor_com_i.multiply(omega_w)
 
-            if seg_id in velocity_state.segment_linear_velocities:
-                v_w = Vector(velocity_state.segment_linear_velocities[seg_id])
-                v_rel = v_w - com_vel
-                orbital_h = r_i.cross(mass_kg * v_rel)
+            v_w = Vector(
+                velocity_state.segment_linear_velocities[seg_id]
+            )
+            v_rel = v_w - com_vel
+            orbital_h = r_i.cross(mass_kg * v_rel)
 
         seg_total_h = spin_h + orbital_h
         total_spin_h += spin_h

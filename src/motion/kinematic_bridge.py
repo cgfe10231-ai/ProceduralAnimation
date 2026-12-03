@@ -34,7 +34,6 @@ from src.motion.body_inertia import (
     InertiaTensor,
     WholeBodyInertiaState,
     compute_body_centroidal_momentum_matrix,
-    compute_whole_body_inertia,
     compute_whole_body_inertia_from_snapshots,
     enrich_motion_state_with_inertia,
 )
@@ -2616,14 +2615,34 @@ class KinematicBridgeExecutor:
                 reference_speed = Vector(reference_interval.com_linear_velocity)
                 reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
                 if len(self._reference_history) == 2:
-                    older_pose, older_interval, older_inertia = self._reference_history[0]
-                    completed_dt = reference_pose.time_sec - older_pose.time_sec
-                    if older_pose.frame != self._reference_bootstrap_frame:
-                        midpoint_spacing = (completed_dt + older_interval.dt) * 0.5
+                    # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+                    # KinematicBridgeExecutor.execute_frame uses measured interval midpoints
+                    # to extrapolate the reference using the actual sample times.
+                    _, older_interval, older_inertia = self._reference_history[0]
+
+                    reference_start, reference_end = (
+                        reference_interval.measurement_interval_sec
+                    )
+                    reference_midpoint = (
+                        reference_start + reference_end
+                    ) * 0.5
+
+                    if older_interval.measurement_interval_sec is None:
+                        older_midpoint = older_interval.time_sec
                     else:
-                        midpoint_spacing = completed_dt * 0.5
-                    # Extrapolate the two completed measurements to the current endpoint.
-                    factor = (completed_dt * 0.5) / midpoint_spacing
+                        older_start, older_end = (
+                            older_interval.measurement_interval_sec
+                        )
+                        older_midpoint = (
+                            older_start + older_end
+                        ) * 0.5
+
+                    midpoint_spacing = reference_midpoint - older_midpoint
+
+                    factor = (
+                        reference_pose.time_sec - reference_midpoint
+                    ) / midpoint_spacing
+
                     reference_speed += factor * (
                         reference_speed - Vector(older_interval.com_linear_velocity)
                     )
@@ -3193,14 +3212,13 @@ class KinematicBridgeExecutor:
             )
 
         # Telemetry D: Rigid Link Inertia Tensor & Whole-Body Angular Momentum
-        inertia_state = compute_whole_body_inertia(
-            armature_obj=arm,
-            velocity_state=kin_result.velocity,
-            inertia_model=self.inertia_model,
-            update_scene=False,
-            time_sec=time_sec_f,
-            frame=frame,
-            com_result=com_res,
+        # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
+        # KinematicBridgeExecutor._prepare_frame_result reuses the actual pose and velocity
+        # so actual and candidate inertia use the same snapshot calculation.
+        inertia_state = compute_whole_body_inertia_from_snapshots(
+            kin_result.pose,
+            kin_result.velocity,
+            self.inertia_model,
         )
 
         # ---------------------------------------------------------------------
