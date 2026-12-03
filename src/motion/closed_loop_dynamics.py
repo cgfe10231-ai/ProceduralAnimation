@@ -544,12 +544,12 @@ def prepare_dynamics_reference(
         reference_momentum += factor * (
             reference_momentum - Vector(older_inertia.angular_momentum_body_com)
         )
-    reference_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
+    reference_equivalent_omega = reference_inertia.inertia_tensor_body_com.to_matrix().inverted() @ reference_momentum
     return DesiredMotionReference(
         target_com_position_world=next_reference[0].com_world,
         target_orientation_quat_world=next_reference[0].root_orientation_quat,
         target_com_velocity_world=tuple(reference_speed),
-        target_angular_velocity_world=tuple(reference_omega),
+        target_angular_velocity_world=tuple(reference_equivalent_omega),
     )
 
 
@@ -770,7 +770,7 @@ def compute_commanded_accelerations(
         has_rotational_feedback = True
 
     if reference.target_angular_velocity_world is not None:
-        omega_curr = state.angular_velocity_world
+        omega_curr = state.equivalent_angular_velocity_world
         omega_err = vec3_sub(reference.target_angular_velocity_world, omega_curr)
         alpha_fb = vec3_add(alpha_fb, vec3_scale(omega_err, gains.kd_rot))
         has_rotational_feedback = True
@@ -782,7 +782,7 @@ def compute_commanded_accelerations(
         # Gyroscopic coupling torque is tau_gyro = omega x L.
         I_world = state.inertia_tensor_world
         tau_acc = I_world.multiply_vec(alpha_fb)
-        tau_gyro = vec3_cross(state.angular_velocity_world, state.angular_momentum_about_com_world)
+        tau_gyro = vec3_cross(state.equivalent_angular_velocity_world, state.angular_momentum_about_com_world)
         tau_fb = vec3_add(tau_acc, tau_gyro)
         dL_cmd = vec3_add(dL_cmd, tau_fb)
 

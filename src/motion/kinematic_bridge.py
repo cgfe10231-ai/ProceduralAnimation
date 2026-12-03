@@ -35,6 +35,7 @@ from src.motion.body_inertia import (
     WholeBodyInertiaState,
     compute_whole_body_inertia_from_snapshots,
     enrich_motion_state_with_inertia,
+    resolve_root_velocity_for_centroidal_momentum,
 )
 from src.motion.body_kinematics import (
     BodyKinematicsTracker,
@@ -344,6 +345,8 @@ def convert_planned_pose_to_wbc_targets(
 def convert_body_motion_to_dynamics_state(
     body_motion: BodyMotionState,
     inertia: WholeBodyInertiaState,
+    *,
+    mass_distribution: Optional[BodyMassDistribution] = None,
 ) -> ForwardDynamicsState:
     """Convert same-frame whole-body telemetry without updating either pipeline."""
     if not isinstance(body_motion, BodyMotionState):
@@ -481,6 +484,22 @@ def convert_body_motion_to_dynamics_state(
     if not inertia_body.is_positive_definite():
         raise ValueError("Body inertia tensor must be positive definite")
 
+    articulated_momentum = {}
+    if mass_distribution is not None:
+        resolved = resolve_root_velocity_for_centroidal_momentum(
+            pose, inertia, velocity,
+            coordinates["velocity.com_linear_velocity"],
+            coordinates["inertia.angular_momentum_body_com"],
+            mass_distribution=mass_distribution,
+        )
+        articulated_momentum = {
+            "internal_linear_momentum_world": resolved["internal_linear_momentum"],
+            "internal_angular_momentum_world": resolved["internal_angular_momentum"],
+            "root_to_com_world": tuple(
+                com - root for com, root in zip(pose.com_world, pose.root_position)
+            ),
+        }
+
     return ForwardDynamicsState(
         timestamp=pose.time_sec,
         mass=inertia.total_mass_kg,
@@ -489,6 +508,7 @@ def convert_body_motion_to_dynamics_state(
         angular_momentum_about_com_world=coordinates["inertia.angular_momentum_body_com"],
         orientation_quat_world=q,
         inertia_tensor_body=inertia_body,
+        **articulated_momentum,
     )
 
 
@@ -2486,7 +2506,9 @@ class KinematicBridgeExecutor:
                 if (hand is not None and (hand.is_locked or hand.contact_intent)
                         and hand.surface_id in (None, "", "none", "default_ground")):
                     raise ValueError(f"{limb} dynamics contact requires a surface ID")
-            feedback_state = convert_body_motion_to_dynamics_state(kin_result, inertia_state)
+            feedback_state = convert_body_motion_to_dynamics_state(
+                kin_result, inertia_state, mass_distribution=self.controller.mass_distribution,
+            )
             constraints = convert_effective_contacts_to_force_constraints(multi_contact)
 
         if motion_target is not None:

@@ -1313,19 +1313,21 @@ def compute_body_centroidal_momentum_matrix(
 def resolve_root_velocity_for_centroidal_momentum(
     snapshot: BodyPoseSnapshot,
     inertia: WholeBodyInertiaState,
-    internal_rates: Sequence[float],
+    internal_rates: Union[Sequence[float], BodyVelocityState],
     target_com_velocity_world: Sequence[float],
     target_angular_momentum_world: Sequence[float],
     mass_distribution: Optional[BodyMassDistribution] = None,
 ):
     """Resolve a geometric candidate, not an executed pose.
 
-    internal_rates follows CMM columns[6:] exactly:
-    pelvis translation followed by all internal tangent rates.
+    A sequence follows CMM columns[6:] exactly. A BodyVelocityState supplies
+    the pelvis-local translation and joint tangent rates by column identity.
+    Its interval measurements remain unchanged by the current-pose estimate.
 
     The returned generalized velocity has 63 components.
     No ROM, IK, contact or actuator feasibility is asserted.
     """
+    measured_rates = isinstance(internal_rates, BodyVelocityState)
     for name, values, length in (
         ("internal_rates", internal_rates, 57),
         ("target_com_velocity_world",
@@ -1333,6 +1335,8 @@ def resolve_root_velocity_for_centroidal_momentum(
         ("target_angular_momentum_world",
          target_angular_momentum_world, 3),
     ):
+        if name == "internal_rates" and measured_rates:
+            continue
         if (
             not isinstance(values, Sequence)
             or isinstance(values, (str, bytes, bytearray))
@@ -1354,7 +1358,30 @@ def resolve_root_velocity_for_centroidal_momentum(
         )
     )
 
-    rates = tuple(float(v) for v in internal_rates)
+    if measured_rates:
+        axis_index = {"X": 0, "Y": 1, "Z": 2}
+        selected_rates = []
+        for kind, bone, axis in columns[6:]:
+            if kind == "PELVIS_TRANSLATION" and bone == "pelvis":
+                source_rate = internal_rates.pelvis_local_linear_velocity
+            elif kind == "JOINT_ROTATION":
+                source_rate = internal_rates.joint_angular_velocities.get(bone)
+            else:
+                raise ValueError(f"Unsupported internal CMM column {(kind, bone, axis)!r}")
+            if (
+                axis not in axis_index
+                or not isinstance(source_rate, Sequence)
+                or isinstance(source_rate, (str, bytes, bytearray))
+                or len(source_rate) != 3
+            ):
+                raise ValueError(f"Missing or invalid internal rates for CMM column {(kind, bone, axis)!r}")
+            rate = source_rate[axis_index[axis]]
+            if isinstance(rate, bool) or not isinstance(rate, Real) or not math.isfinite(rate):
+                raise ValueError(f"Invalid internal rate for CMM column {(kind, bone, axis)!r}")
+            selected_rates.append(float(rate))
+        rates = tuple(selected_rates)
+    else:
+        rates = tuple(float(v) for v in internal_rates)
 
     mass = inertia.total_mass_kg
 

@@ -444,6 +444,17 @@ class ForwardDynamicsState:
     inertia_tensor_body: InertiaTensor3x3 = field(
         default_factory=lambda: InertiaTensor3x3.from_diagonal(10.0, 10.0, 10.0)
     )
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # internal_linear_momentum_world records the internal contribution to total linear momentum
+    # at the current pose for the Root linear velocity estimate.
+    internal_linear_momentum_world: Optional[Vec3] = None
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # internal_angular_momentum_world records the internal contribution about CoM
+    # at the current pose for the Root angular velocity estimate.
+    internal_angular_momentum_world: Optional[Vec3] = None
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # root_to_com_world is the current CoM minus Root position, needed to shift the linear estimate.
+    root_to_com_world: Optional[Vec3] = None
 
     def __post_init__(self):
         # Validate mass
@@ -462,6 +473,10 @@ class ForwardDynamicsState:
         object.__setattr__(self, "com_position_world", pos)
         object.__setattr__(self, "com_velocity_world", vel)
         object.__setattr__(self, "angular_momentum_about_com_world", ang_mom)
+        for name in ("internal_linear_momentum_world", "internal_angular_momentum_world", "root_to_com_world"):
+            value = getattr(self, name)
+            if value is not None:
+                object.__setattr__(self, name, _validate_vec3(value, name))
 
         # Validate & standardize quaternion to normalized float tuple
         q_norm = _validate_quat(self.orientation_quat_world, "orientation_quat_world")
@@ -483,8 +498,41 @@ class ForwardDynamicsState:
 
     @property
     def angular_velocity_world(self) -> Vec3:
-        """Current instantaneous angular velocity in World coordinates: omega = I_world^-1 * L_world."""
+        """Legacy name for the equivalent rigid-body angular velocity in world coordinates."""
+        return self.equivalent_angular_velocity_world
+
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # equivalent_angular_velocity_world exposes the existing rigid-body feedback quantity explicitly.
+    @property
+    def equivalent_angular_velocity_world(self) -> Vec3:
+        """Equivalent angular velocity: I_world^-1 * total angular momentum."""
         return self.inertia_tensor_world.solve_angular_velocity(self.angular_momentum_about_com_world)
+
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # estimated_root_angular_velocity_world subtracts internal momentum to estimate Root rotation.
+    @property
+    def estimated_root_angular_velocity_world(self) -> Optional[Vec3]:
+        """Estimate Root angular velocity from current-pose momentum decomposition."""
+        if self.internal_angular_momentum_world is None:
+            return None
+        return self.inertia_tensor_world.solve_angular_velocity(
+            vec3_sub(self.angular_momentum_about_com_world, self.internal_angular_momentum_world)
+        )
+
+    # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
+    # estimated_root_linear_velocity_world removes internal and rotational contributions from total linear momentum.
+    @property
+    def estimated_root_linear_velocity_world(self) -> Optional[Vec3]:
+        """Estimate the world linear velocity at Root from the current-pose decomposition."""
+        if self.internal_linear_momentum_world is None or self.root_to_com_world is None:
+            return None
+        omega = self.estimated_root_angular_velocity_world
+        if omega is None:
+            return None
+        base_com_velocity = vec3_scale(
+            vec3_sub(self.linear_momentum_world, self.internal_linear_momentum_world), 1.0 / self.mass
+        )
+        return vec3_sub(base_com_velocity, vec3_cross(omega, self.root_to_com_world))
 
     @property
     def linear_momentum_world(self) -> Vec3:
@@ -493,7 +541,7 @@ class ForwardDynamicsState:
 
     @property
     def rotational_kinetic_energy(self) -> float:
-        """Rotational kinetic energy: T_rot = 0.5 * omega . L."""
+        """Equivalent rigid-body rotational energy: T_rot = 0.5 * omega . L."""
         omega = self.angular_velocity_world
         return 0.5 * vec3_dot(omega, self.angular_momentum_about_com_world)
 
