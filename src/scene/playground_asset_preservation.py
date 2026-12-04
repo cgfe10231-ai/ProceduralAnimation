@@ -23,7 +23,7 @@ Architectural Contracts (Section 五):
 
 from __future__ import annotations
 
-from src.animation.frame_output import get_action_fcurves
+from src.animation.frame.binding import get_action_fcurves
 
 import os
 from typing import Any, Dict, List, Optional, Sequence, Tuple

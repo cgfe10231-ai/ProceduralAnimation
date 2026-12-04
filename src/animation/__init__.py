@@ -27,18 +27,20 @@ from .sequence import (
     set_playback_fps,
     set_playback_start,
 )
+from .frame.binding import (
+    _resolve_frame_animation_targets,
+    get_action_fcurves,
+    has_incompatible_root_rotation_keys,
+)
 from .frame_output import (
     _apply_constraint_keyframe_interpolation,
     _capture_animation_curve_state,
     _capture_frame_animation_state,
     _record_frame_animation_changes,
-    _resolve_frame_animation_targets,
     _restore_animation_curve_state,
     _restore_frame_animation_state,
     _verify_frame_animation_state,
     _write_frame_keyframes,
-    get_action_fcurves,
-    has_incompatible_root_rotation_keys,
 )
 from .presentation import (
     StationCameraPreset,
