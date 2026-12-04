@@ -32,11 +32,13 @@ from .frame.binding import (
     get_action_fcurves,
     has_incompatible_root_rotation_keys,
 )
-from .frame_output import (
-    _apply_constraint_keyframe_interpolation,
+from .frame.snapshot import (
     _capture_animation_curve_state,
     _capture_frame_animation_state,
     _record_frame_animation_changes,
+)
+from .frame_output import (
+    _apply_constraint_keyframe_interpolation,
     _restore_animation_curve_state,
     _restore_frame_animation_state,
     _verify_frame_animation_state,

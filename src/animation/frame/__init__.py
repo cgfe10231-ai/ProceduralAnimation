@@ -19,7 +19,7 @@
 # 本规则属于永久架构禁令，不存在例外或备用模式。
 # ============================================================
 
-"""Animation frame binding exports."""
+"""Animation frame binding and snapshot exports."""
 
 from .binding import (
     _resolve_frame_animation_targets,
@@ -27,8 +27,17 @@ from .binding import (
     has_incompatible_root_rotation_keys,
 )
 
+from .snapshot import (
+    _capture_animation_curve_state,
+    _capture_frame_animation_state,
+    _record_frame_animation_changes,
+)
+
 __all__ = [
     "_resolve_frame_animation_targets",
     "get_action_fcurves",
     "has_incompatible_root_rotation_keys",
+    "_capture_animation_curve_state",
+    "_capture_frame_animation_state",
+    "_record_frame_animation_changes",
 ]

@@ -48,8 +48,8 @@ from src.animation.frame.binding import (
     _resolve_frame_animation_targets,
     has_incompatible_root_rotation_keys,
 )
+from src.animation.frame.snapshot import _capture_frame_animation_state
 from src.animation.frame_output import (
-    _capture_frame_animation_state,
     _restore_frame_animation_state,
     _verify_frame_animation_state,
     _write_frame_keyframes,
