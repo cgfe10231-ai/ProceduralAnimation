@@ -1042,8 +1042,14 @@ def coordinate_articulated_planned_pose(
             trial_distance = np.linalg.norm(np.concatenate((
                 weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
             )))
-            if ((feasible and trial_feasible and trial_distance < distance)
-                    or (not feasible and np.linalg.norm(candidate[0]/scales) < error)):
+            # [UPDATED 2026-12-04T19:41:03+08:00] TASK: FIX-2-1
+            # FUNCTION: coordinate_articulated_planned_pose
+            # PURPOSE: Accept line-search trials according to hard-constraint feasibility.
+            # REASON: Moving from infeasible to feasible takes priority over reducing
+            # the scaled residual or improving the soft-reference distance.
+            if ((not feasible and trial_feasible)
+                    or (not feasible and not trial_feasible and np.linalg.norm(candidate[0]/scales) < error)
+                    or (feasible and trial_feasible and trial_distance < distance)):
                 u, evaluated = trial, candidate
                 break
         else:
