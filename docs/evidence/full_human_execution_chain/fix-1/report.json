@@ -1,0 +1,1233 @@
+{
+  "task": "人体完整执行链通用一致性验证",
+  "frozen_source_sha": "d0bd2a25a17d2dc2ad448fd53d6adcd8d639d731",
+  "actual_source_sha": "d0bd2a25a17d2dc2ad448fd53d6adcd8d639d731",
+  "blender_version": "5.1.1",
+  "blender_build": "b70da489d7f4",
+  "cases": [
+    {
+      "id": "parameter_set_1",
+      "planned_frames": 8,
+      "committed_frames": [
+        1,
+        2,
+        3
+      ],
+      "playback": [],
+      "checks": {
+        "production_stage_order": {
+          "PASS": 3
+        },
+        "rig_owner": {
+          "PASS": 3
+        },
+        "no_presentation_control_observed": {
+          "PASS": 3
+        },
+        "logical_commit": {
+          "PASS": 3
+        },
+        "committed_identity": {
+          "PASS": 3
+        },
+        "frame_identity": {
+          "PASS": 3
+        },
+        "pose_bone_model": {
+          "PASS": 3
+        },
+        "actual_rom": {
+          "PASS": 3
+        },
+        "actual_contact_flags": {
+          "PASS": 3
+        },
+        "effective_contact_geometry": {
+          "PASS": 3
+        },
+        "animation_binding_and_keys": {
+          "PASS": 3
+        },
+        "initial_feedback": {
+          "PASS": 1
+        },
+        "persistent_resource_identity": {
+          "PASS": 3
+        },
+        "sustained_anchor/foot_L": {
+          "PASS": 2
+        },
+        "sustained_anchor/foot_R": {
+          "PASS": 2
+        },
+        "measurement_interval": {
+          "PASS": 2
+        },
+        "actual_dynamic_predecessor": {
+          "PASS": 2
+        },
+        "contact_force_eligibility": {
+          "PASS": 2
+        },
+        "actual_contact_predecessor": {
+          "PASS": 2
+        }
+      },
+      "residual_max": {
+        "key/CharacterRoot/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/rotation_quaternion[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/rotation_quaternion[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/rotation_quaternion[3]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterRoot/rotation_quaternion[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"root\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"pelvis\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"spine\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"neck\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"head\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shoulder.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"upper_arm.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.L\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"thigh.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"shin.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"foot.R\"].rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.L\"].constraints[\"ArmIK.L\"].influence[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.L\"].constraints[\"HandRotation.L\"].influence[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"forearm.R\"].constraints[\"ArmIK.R\"].influence[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/CharacterArmature/pose.bones[\"hand.R\"].constraints[\"HandRotation.R\"].influence[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.L/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/FootIK.R/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.L/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/KneePole.R/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.L/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/HandIK.R/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.L/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/location[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/location[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/location[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/rotation_euler[0]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/rotation_euler[1]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "key/ElbowPole.R/rotation_euler[2]": {
+          "norm": 0.0,
+          "unit": "RNA native units",
+          "status": "NO_THRESHOLD"
+        },
+        "length/root": {
+          "norm": 1.6606178571132446e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/pelvis": {
+          "norm": 1.035702022200713e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/spine": {
+          "norm": 8.055531025563667e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/neck": {
+          "norm": 3.797656544096695e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/head": {
+          "norm": 9.044066298646847e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/shoulder.L": {
+          "norm": 1.5200793734848617e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/upper_arm.L": {
+          "norm": 1.487161562230277e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/forearm.L": {
+          "norm": 4.9946573821291196e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/hand.L": {
+          "norm": 2.554373554342071e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/shoulder.R": {
+          "norm": 2.263051709916475e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/upper_arm.R": {
+          "norm": 9.008372792163044e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/forearm.R": {
+          "norm": 7.194991846759535e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/hand.R": {
+          "norm": 5.463659172311175e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/thigh.L": {
+          "norm": 1.1698402085924542e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/shin.L": {
+          "norm": 1.716019252806511e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/foot.L": {
+          "norm": 5.293458016919494e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/thigh.R": {
+          "norm": 1.1063814780998271e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/shin.R": {
+          "norm": 5.4431270601895676e-08,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "length/foot.R": {
+          "norm": 3.0248896926154956e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/head": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/torso": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/pelvis": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/upper_arm_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/upper_arm_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/forearm_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/forearm_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/hand_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/hand_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/thigh_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/thigh_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/shin_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/shin_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/foot_L": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "segment_mass/foot_R": {
+          "norm": 0.0,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "mass": {
+          "norm": 1.4210854715202004e-14,
+          "unit": "kg",
+          "status": "NO_THRESHOLD"
+        },
+        "mass_weighted_com": {
+          "norm": 7.325285585722434e-07,
+          "unit": "m",
+          "status": "NO_THRESHOLD"
+        },
+        "parallel_axis_inertia": {
+          "norm": 6.924878246887365e-07,
+          "unit": "kg*m^2",
+          "status": "NO_THRESHOLD"
+        },
+        "endpoint_linear_momentum_vs_interval_measurement": {
+          "norm": 0.0580413251563007,
+          "unit": "kg*m/s",
+          "status": "NO_THRESHOLD"
+        },
+        "root_linear_velocity": {
+          "norm": 0.0,
+          "unit": "m/s",
+          "status": "NO_THRESHOLD"
+        },
+        "root_angular_velocity": {
+          "norm": 0.0,
+          "unit": "rad/s",
+          "status": "NO_THRESHOLD"
+        },
+        "prediction_linear_Newton": {
+          "norm": 2.7755575615628914e-17,
+          "unit": "kg*m/s",
+          "status": "NO_THRESHOLD"
+        },
+        "prediction_angular_Euler": {
+          "norm": 1.387789368652897e-17,
+          "unit": "kg*m^2/s",
+          "status": "NO_THRESHOLD"
+        },
+        "prediction_vs_committed_angular_momentum": {
+          "norm": 0.0057321357839288925,
+          "unit": "kg*m^2/s",
+          "status": "NO_THRESHOLD"
+        },
+        "root_linear_acceleration": {
+          "norm": 5.087681048627601e-16,
+          "unit": "m/s^2",
+          "status": "NO_THRESHOLD"
+        }
+      },
+      "failure": {
+        "frame": 4,
+        "phase": "execute_frame",
+        "error": "ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=22; finite residuals={'com_displacement': 6.31445320786489e-06, 'angular_momentum_integral': 3.6730881256785975e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 1.599513947139926e-05, 'foot_R_endpoint': 1.6598475625107868e-05, 'foot_R_rotation': 4.1634951570540155e-07}"
+      },
+      "coverage": {
+        "A": "OBSERVED",
+        "B": "OBSERVED",
+        "C": "OBSERVED",
+        "D": "OBSERVED",
+        "E": "OBSERVED",
+        "F": "OBSERVED",
+        "G": "NOT_COVERED",
+        "H": "NOT_COVERED",
+        "I": "NOT_COVERED",
+        "J": "NOT_COVERED",
+        "K": "OBSERVED",
+        "L": "NOT_COVERED",
+        "M": "OBSERVED"
+      },
+      "observed_foot_support_counts": [
+        2
+      ],
+      "observed_support_normals": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          -0.007999744794548203,
+          0.0,
+          0.99996800152966
+        ]
+      ],
+      "observed_contact_transitions": [
+        "sustained"
+      ],
+      "remaining_frames_not_executed": 4,
+      "playback_status": "NOT_EXECUTED"
+    }
+  ],
+  "status": "FAIL",
+  "error": {
+    "type": "ValueError",
+    "message": "ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=22; finite residuals={'com_displacement': 6.31445320786489e-06, 'angular_momentum_integral': 3.6730881256785975e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 1.599513947139926e-05, 'foot_R_endpoint': 1.6598475625107868e-05, 'foot_R_rotation': 4.1634951570540155e-07}",
+    "traceback": "Traceback (most recent call last):\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\tests\\verify_full_human_execution_chain.py\", line 655, in main\n    run_case(config, case, report, stream)\n    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\tests\\verify_full_human_execution_chain.py\", line 595, in run_case\n    result = planner.execute(case[\"initial\"])\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\src\\motion\\framework.py\", line 2019, in execute\n    result = action.execute(action_entry_state, context)\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\tests\\verify_full_human_execution_chain.py\", line 399, in execute\n    result = self.collect(context, initial_state, intent)\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\tests\\verify_full_human_execution_chain.py\", line 454, in collect\n    result = executor.execute_frame(plan, keyframe=True)\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\src\\motion\\kinematic_bridge.py\", line 1532, in execute_frame\n    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(\n                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        effective_planned, source_body, source_inertia, source_contact,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<6 lines>...\n        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"C:\\Users\\64701\\OneDrive\\Desktop\\ProceduralAnimation\\src\\motion\\whole_body_coordinator.py\", line 1064, in coordinate_articulated_planned_pose\n    raise ValueError(f\"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}\")\nValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=22; finite residuals={'com_displacement': 6.31445320786489e-06, 'angular_momentum_integral': 3.6730881256785975e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 1.599513947139926e-05, 'foot_R_endpoint': 1.6598475625107868e-05, 'foot_R_rotation': 4.1634951570540155e-07}\n"
+  },
+  "input_cases": [
+    "parameter_set_1",
+    "parameter_set_2"
+  ],
+  "cases_not_started": [
+    "parameter_set_2"
+  ],
+  "coverage": {
+    "A": "OBSERVED",
+    "B": "OBSERVED",
+    "C": "OBSERVED",
+    "D": "OBSERVED",
+    "E": "OBSERVED",
+    "F": "OBSERVED",
+    "G": "NOT_COVERED",
+    "H": "NOT_COVERED",
+    "I": "NOT_COVERED",
+    "J": "NOT_COVERED",
+    "K": "OBSERVED",
+    "L": "NOT_COVERED",
+    "M": "OBSERVED"
+  }
+}

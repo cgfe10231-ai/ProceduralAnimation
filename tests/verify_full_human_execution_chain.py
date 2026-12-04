@@ -43,7 +43,7 @@ from src.scene.blender_mesh_query_adapter import BlenderMeshEnvironmentAdapter
 from src.scene.environment_query import DynamicsEnvironmentQuery
 
 
-FROZEN_SHA = "bd8f1f709c1f8a76f4f669e163165b9e5ce8b4ac"
+FROZEN_SHA = "d0bd2a25a17d2dc2ad448fd53d6adcd8d639d731"
 TASK = "人体完整执行链通用一致性验证"
 
 
