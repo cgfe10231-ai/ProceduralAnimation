@@ -565,7 +565,11 @@ def coordinate_articulated_planned_pose(
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.evaluate_candidate
     # Reconstruct and measure one finite candidate without touching the scene.
-    def evaluate_candidate(values, *, initial=False):
+    # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+    # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+    # PURPOSE: Separate compound ROM derivative probes from joint projection of finite trials.
+    # REASON: Retain coupled search directions and enforce all ROM limits on actual candidates.
+    def evaluate_candidate(values, *, initial=False, compound_probe=False, project_compound=False):
         rotation_vector = Vector(values[3:6])
         delta_rotation = (Quaternion(rotation_vector.normalized(), rotation_vector.length)
                           if rotation_vector.length else Quaternion())
@@ -615,17 +619,35 @@ def coordinate_articulated_planned_pose(
                 if initial:
                     euler = list(spec.clamp_euler_rad(*euler)[0])
                     euler[0] = min(upper, max(lower, euler[0]))
-                if (
-                    not lower - ROM_CANDIDATE_TOLERANCE_RAD <= euler[0] <= upper + ROM_CANDIDATE_TOLERANCE_RAD
-                    or any(
-                        value < low - ROM_CANDIDATE_TOLERANCE_RAD or value > high + ROM_CANDIDATE_TOLERANCE_RAD
-                        for value, low, high in zip(euler[1:], spec.min_rad[1:], spec.max_rad[1:])
-                    )
-                    or spec.validate_euler_rad(
+                can_project = project_compound
+                while True:
+                    if (
+                        not lower - ROM_CANDIDATE_TOLERANCE_RAD <= euler[0] <= upper + ROM_CANDIDATE_TOLERANCE_RAD
+                        or any(
+                            value < low - ROM_CANDIDATE_TOLERANCE_RAD or value > high + ROM_CANDIDATE_TOLERANCE_RAD
+                            for value, low, high in zip(euler[1:], spec.min_rad[1:], spec.max_rad[1:])
+                        )
+                    ):
+                        return None
+                    violation = spec.validate_euler_rad(
                         *euler, tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD)
-                    ) is not None
-                ):
-                    return None
+                    )
+                    if violation is None:
+                        break
+                    if (
+                        violation.axis_violations
+                        or violation.disallowed_dof_violations
+                        or violation.compound_violation_deg is None
+                    ):
+                        return None
+                    if compound_probe:
+                        break
+                    if not can_project:
+                        return None
+                    euler = list(spec.clamp_euler_rad(*euler)[0])
+                    if any(value != 0.0 for axis, value in enumerate(euler) if axis not in allowed):
+                        return None
+                    can_project = False
             eulers[bone] = tuple(euler)
             local_matrix = rest_matrices[bone]
             if bone == "pelvis":
@@ -884,7 +906,12 @@ def coordinate_articulated_planned_pose(
         for index in range(len(u)):
             shift = np.zeros(len(u))
             shift[index] = 1e-4
-            minus, plus = evaluate_candidate(u - shift), evaluate_candidate(u + shift)
+            # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+            # FUNCTION: coordinate_articulated_planned_pose
+            # PURPOSE: Sample derivatives across compound ROM boundaries.
+            # REASON: Keep coupled directions available without treating probe poses as finite trials.
+            minus = evaluate_candidate(u - shift, compound_probe=True)
+            plus = evaluate_candidate(u + shift, compound_probe=True)
             if minus is not None and plus is not None:
                 jacobian[:, index] = (plus[0] - minus[0]) / (2e-4)
             elif plus is not None:
@@ -1045,9 +1072,25 @@ def coordinate_articulated_planned_pose(
             distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         for halving in range(16):
             trial = u + step * (0.5 ** halving)
-            candidate = evaluate_candidate(trial)
+            # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+            # FUNCTION: coordinate_articulated_planned_pose
+            # PURPOSE: Project compound joints together and strictly evaluate the encoded finite trial.
+            # REASON: Residuals, soft distance and accepted coordinates must describe the same legal pose.
+            candidate = evaluate_candidate(trial, project_compound=True)
             if candidate is None:
                 continue
+            projected = False
+            for bone, local_euler in candidate[5].items():
+                if any(
+                    local_euler[axis] != angles[bone][axis] + float(trial[index])
+                    for axis, index in variable_axes[bone]
+                ):
+                    chart_coordinates(trial, bone, local_euler)
+                    projected = True
+            if projected:
+                candidate = evaluate_candidate(trial)
+                if candidate is None:
+                    continue
             trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
             if feasible and trial_feasible:
                 trial_head = candidate[4]["head"].to_quaternion()
