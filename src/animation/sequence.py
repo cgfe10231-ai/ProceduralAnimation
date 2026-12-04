@@ -19,9 +19,7 @@
 # 本规则属于永久架构禁令，不存在例外或备用模式。
 # ============================================================
 
-"""Animation data cleanup and playback settings."""
-
-from typing import Optional
+"""Playback sequence settings."""
 
 import bpy
 
@@ -51,58 +49,3 @@ def set_playback_start(scene: bpy.types.Scene, frame_start: int) -> None:
 # REASON: Move the approved animation responsibility to the unified animation package.
 def set_playback_end(scene: bpy.types.Scene, frame_end: int) -> None:
     scene.frame_end = frame_end
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: _clear_existing_animation_data
-# SOURCE: src/motion/walk_cycle.py:79-124
-# PURPOSE: Clear prior AnimationData from the resolved and admitted sequence resources.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def _clear_existing_animation_data(
-    arm_obj: bpy.types.Object,
-    *,
-    root_obj: Optional[bpy.types.Object] = None,
-) -> None:
-    """Clear old animation from the rig and its bound IK and pole controls."""
-    # [UPDATED 2026-12-02T23:30:55+08:00]
-    # TASK: 全身统一架构收敛 / 4-5
-    # FUNCTION: _clear_existing_animation_data
-    # PURPOSE: Resolve bound controllers and clear each rig object once.
-    # REASON: Use current constraint bindings and preserve upper-limb ownership admission.
-    from src.rig.arm_ik import _resolve_arm_controls
-    from src.rig.ik import _resolve_leg_controls
-    from src.rig.pose import _resolve_rig_root
-    from src.scene_transaction_integrity import _require_existing_arm_ik_controller_ownership
-
-    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
-    # _clear_existing_animation_data selects only the assembly Root and verified controls.
-    if root_obj is not None or arm_obj.parent is not None:
-        root_obj = _resolve_rig_root(arm_obj, root_obj)
-    targets = [arm_obj]
-    if root_obj is not None:
-        targets.append(root_obj)
-
-    _require_existing_arm_ik_controller_ownership(
-        arm_obj,
-        scope="sequence_animation_cleanup",
-    )
-
-    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
-    # _clear_existing_animation_data verifies lower-limb bindings before clearing any animation.
-    targets.extend(
-        _resolve_leg_controls(
-            arm_obj, allow_missing=True
-        ).values()
-    )
-
-    targets.extend(_resolve_arm_controls(arm_obj, allow_missing=True).values())
-
-    seen_controller_ptrs = set()
-    for obj in targets:
-        obj_ptr = int(obj.as_pointer())
-        if obj_ptr in seen_controller_ptrs:
-            continue
-        seen_controller_ptrs.add(obj_ptr)
-
-        if obj.animation_data is not None:
-            obj.animation_data_clear()

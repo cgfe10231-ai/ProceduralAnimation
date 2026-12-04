@@ -21,8 +21,8 @@
 
 """Unified animation business exports."""
 
+from .initialization import _clear_existing_animation_data
 from .sequence import (
-    _clear_existing_animation_data,
     set_playback_end,
     set_playback_fps,
     set_playback_start,

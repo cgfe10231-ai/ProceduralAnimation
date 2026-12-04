@@ -386,9 +386,44 @@ class WholeBodyController:
             # PURPOSE: Clear the sequence's old animation before initializing the pose.
             # REASON: Keep cleanup and initialization under the existing resource admission.
             from src.motion.framework import _set_runtime_scene_time
-            from src.animation.sequence import _clear_existing_animation_data
+            from src.animation.initialization import _clear_existing_animation_data
 
-            _clear_existing_animation_data(self.armature_obj, root_obj=self.root_obj)
+            # [UPDATED 2026-12-04T14:58:56+08:00] TASK: 动画专项 / 3-1
+            # FUNCTION: WholeBodyController.__init__
+            # SOURCE: src/animation/sequence.py:_clear_existing_animation_data
+            # PURPOSE: Confirm the existing rig and bound controller resources before animation cleanup.
+            # REASON: Keep human resource ownership and selection in WBC.
+            # [UPDATED 2026-12-02T23:30:55+08:00]
+            # TASK: 全身统一架构收敛 / 4-5
+            # FUNCTION: _clear_existing_animation_data
+            # PURPOSE: Resolve bound controllers and clear each rig object once.
+            # REASON: Use current constraint bindings and preserve upper-limb ownership admission.
+
+            arm_obj = self.armature_obj
+            root_obj = self.root_obj
+            # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _clear_existing_animation_data selects only the assembly Root and verified controls.
+            if root_obj is not None or arm_obj.parent is not None:
+                root_obj = _resolve_rig_root(arm_obj, root_obj)
+            targets = [arm_obj]
+            if root_obj is not None:
+                targets.append(root_obj)
+
+            _require_existing_arm_ik_controller_ownership(
+                arm_obj,
+                scope="sequence_animation_cleanup",
+            )
+
+            # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
+            # _clear_existing_animation_data verifies lower-limb bindings before clearing any animation.
+            targets.extend(
+                _resolve_leg_controls(
+                    arm_obj, allow_missing=True
+                ).values()
+            )
+
+            targets.extend(_resolve_arm_controls(arm_obj, allow_missing=True).values())
+            _clear_existing_animation_data(targets)
             # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
             # WholeBodyController.__init__ establishes the initial scene time after admission and cleanup.
             _set_runtime_scene_time(bpy.context.scene, sequence_initial_state.frame, 0.0)
