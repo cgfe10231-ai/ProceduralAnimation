@@ -863,19 +863,24 @@ def coordinate_articulated_planned_pose(
     # REASON: Exact contact and dynamic residuals keep their priority and convergence standards.
     for iteration in range(64):
         f = evaluated[0]
-        anchored_error = evaluated[7]
         feasible = bool(np.all(residual_norms(f) <= tolerances))
+        anchored_error = evaluated[7]
         if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
             termination = "finite_constraints_satisfied"
             break
         jacobian = np.zeros((len(f), len(u)))
         directions = np.zeros(len(u), dtype=int)
-        head_jacobian = np.zeros((3, len(u)))
-        anchored_jacobian = np.zeros((len(anchored_error), len(u)))
-        current_head = evaluated[4]["head"].to_quaternion()
-        head_error = np.asarray(tuple(relative_angular_velocity(
-            current_head, authored_head, 1.0, frame="world",
-        )))
+        # [UPDATED 2026-12-04T19:46:25+08:00] TASK: FIX-2-2
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Limit infeasible search directions to hard-constraint recovery.
+        # REASON: Soft motion intent may guide optimization only after all hard constraints are satisfied.
+        if feasible:
+            head_jacobian = np.zeros((3, len(u)))
+            anchored_jacobian = np.zeros((len(anchored_error), len(u)))
+            current_head = evaluated[4]["head"].to_quaternion()
+            head_error = np.asarray(tuple(relative_angular_velocity(
+                current_head, authored_head, 1.0, frame="world",
+            )))
         for index in range(len(u)):
             shift = np.zeros(len(u))
             shift[index] = 1e-4
@@ -890,7 +895,7 @@ def coordinate_articulated_planned_pose(
                 jacobian[:, index] = (f - minus[0]) / 1e-4
             else:
                 directions[index] = 2
-            if plus is not None or minus is not None:
+            if feasible and (plus is not None or minus is not None):
                 # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
                 # coordinate_articulated_planned_pose differences the head error itself
                 # with the sign required by the existing reference step.
@@ -1012,36 +1017,44 @@ def coordinate_articulated_planned_pose(
             if not np.any(free):
                 break
             matrix = jacobian[:, free] / scales[:, None]
-            d_ref = reference[free] - u[free]
-            # Consider the world head intent in the same angular scale as the joint reference.
-            # Equality correction still has priority over this soft reference.
-            preference_map = np.vstack((
-                np.diag(weights[free]), inertia_scale * head_jacobian[:, free], anchored_jacobian[:, free],
-            ))
-            preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error, anchored_error))
-            reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
-            correction, _, rank, _ = np.linalg.lstsq(
-                matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
-            )
-            step[free] = reference_step + correction / weights[free]
+            if feasible:
+                d_ref = reference[free] - u[free]
+                # Consider the world head intent in the same angular scale as the joint reference.
+                # Equality correction still has priority over this soft reference.
+                preference_map = np.vstack((
+                    np.diag(weights[free]), inertia_scale * head_jacobian[:, free], anchored_jacobian[:, free],
+                ))
+                preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error, anchored_error))
+                reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
+                correction, _, rank, _ = np.linalg.lstsq(
+                    matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
+                )
+                step[free] = reference_step + correction / weights[free]
+            else:
+                correction, _, rank, _ = np.linalg.lstsq(
+                    matrix / weights[free], -f / scales, rcond=1e-10,
+                )
+                step[free] = correction / weights[free]
             outward = free & (directions != 0) & (directions * step < 0)
             if not np.any(outward):
                 break
             step[outward] = 0.0
             free[outward] = False
         error = np.linalg.norm(f/scales)
-        distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
+        if feasible:
+            distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         for halving in range(16):
             trial = u + step * (0.5 ** halving)
             candidate = evaluate_candidate(trial)
             if candidate is None:
                 continue
             trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
-            trial_head = candidate[4]["head"].to_quaternion()
-            trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
-            trial_distance = np.linalg.norm(np.concatenate((
-                weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
-            )))
+            if feasible and trial_feasible:
+                trial_head = candidate[4]["head"].to_quaternion()
+                trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
+                trial_distance = np.linalg.norm(np.concatenate((
+                    weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
+                )))
             # [UPDATED 2026-12-04T19:41:03+08:00] TASK: FIX-2-1
             # FUNCTION: coordinate_articulated_planned_pose
             # PURPOSE: Accept line-search trials according to hard-constraint feasibility.
