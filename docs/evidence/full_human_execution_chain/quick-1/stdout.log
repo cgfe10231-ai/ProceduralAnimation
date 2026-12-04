@@ -1,0 +1,69 @@
+BEGIN Q01
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 1 action(s) (['execution_chain_intent']): frames 1..2 (@ 24 FPS), root Y -8.0000m -> -8.0002m (disp=-0.0002m, peak_speed=0.0050m/s, unreachable=0)
+END Q01 PASS
+BEGIN Q02
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 1 action(s) (['execution_chain_intent']): frames 1..3 (@ 24 FPS), root Y -8.0000m -> -8.0042m (disp=-0.0042m, peak_speed=0.1012m/s, unreachable=0)
+END Q02 PASS
+BEGIN Q03
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q03 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=22; finite residuals={'com_displacement': 6.31445320786489e-06, 'angular_momentum_integral': 3.6730881256785975e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 1.599513947139926e-05, 'foot_R_endpoint': 1.6598475625107868e-05, 'foot_R_rotation': 4.1634951570540155e-07}
+BEGIN Q04
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q04 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=28; finite residuals={'com_displacement': 3.819482879016718e-05, 'angular_momentum_integral': 1.3437218679849076e-05, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 2.062210078059383e-05, 'foot_R_endpoint': 2.9841149079685917e-05, 'foot_R_rotation': 1.8840645749394298e-06}
+BEGIN Q05
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q05 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=11; finite residuals={'com_displacement': 1.2674597390604795e-06, 'angular_momentum_integral': 4.221491690137053e-07, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 2.899271645636748e-06, 'foot_L_rotation': 3.0748542908611024e-08, 'foot_R_endpoint': 3.869377098711915e-06, 'foot_R_rotation': 5.980705408027658e-08}
+BEGIN Q06
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q06 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=17; finite residuals={'com_displacement': 3.4839220162141545e-06, 'angular_momentum_integral': 7.717311408351408e-07, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 4.913481732975311e-06, 'foot_R_anchor': 4.852136723878782e-06}
+BEGIN Q07
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q07 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=28; finite residuals={'com_displacement': 2.296724933321408e-05, 'angular_momentum_integral': 4.522877726601531e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'forearm.R_native_axis': 1.6699905959850917e-18, 'foot_L_anchor': 2.3453364799660214e-05, 'foot_R_anchor': 2.3624420853959876e-05, 'hand_R_endpoint': 2.791057501524309e-05}
+BEGIN Q08
+Extensions: writing cache failed ([WinError 5] 拒绝访问。: 'C:\\Users\\64701\\AppData\\Roaming\\Blender Foundation\\Blender').
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+END Q08 FAIL ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=7; finite residuals={'com_displacement': 3.577843789414349e-05, 'angular_momentum_integral': 4.2304618327959315e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 7.255953740080858e-05, 'foot_R_anchor': 5.765773577375136e-05}
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

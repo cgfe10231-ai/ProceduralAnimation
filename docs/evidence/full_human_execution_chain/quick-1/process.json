@@ -1,0 +1,23 @@
+{
+    "source_sha":  "2ba2aecfc65e7e6716b43aa2bc08d6de274ac9d9",
+    "blender_binary":  "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "arguments":  [
+                      "--background",
+                      "--factory-startup",
+                      "--python-exit-code",
+                      "1",
+                      "--python",
+                      "tests/verify_full_human_execution_chain.py",
+                      "--",
+                      "--mode",
+                      "quick",
+                      "--output",
+                      "docs/evidence/full_human_execution_chain/quick-1"
+                  ],
+    "script_sha256":  "06f9ee2445daa9146b0e96fc74b4ba1e57c38ff4c41da476f4552867a6cab8fd",
+    "started_at":  "2026-12-04T18:06:26.7170604+08:00",
+    "finished_at":  "2026-12-04T18:36:26.9319894+08:00",
+    "exit_code":  1,
+    "stdout_sha256":  "75366db6e43d478a554786303203b5c192fcb0cfccdf575ff4c110fd27a3c251",
+    "stderr_sha256":  "3ccf63c37404b38770e11ec0d9328a03afa6baa2de517084775cc9aa56f78338"
+}

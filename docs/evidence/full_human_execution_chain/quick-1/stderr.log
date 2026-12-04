@@ -1,0 +1,161 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=22; finite residuals={'com_displacement': 6.31445320786489e-06, 'angular_momentum_integral': 3.6730881256785975e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 1.599513947139926e-05, 'foot_R_endpoint': 1.6598475625107868e-05, 'foot_R_rotation': 4.1634951570540155e-07}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=28; finite residuals={'com_displacement': 3.819482879016718e-05, 'angular_momentum_integral': 1.3437218679849076e-05, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 2.062210078059383e-05, 'foot_R_endpoint': 2.9841149079685917e-05, 'foot_R_rotation': 1.8840645749394298e-06}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=11; finite residuals={'com_displacement': 1.2674597390604795e-06, 'angular_momentum_integral': 4.221491690137053e-07, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 2.899271645636748e-06, 'foot_L_rotation': 3.0748542908611024e-08, 'foot_R_endpoint': 3.869377098711915e-06, 'foot_R_rotation': 5.980705408027658e-08}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=17; finite residuals={'com_displacement': 3.4839220162141545e-06, 'angular_momentum_integral': 7.717311408351408e-07, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 4.913481732975311e-06, 'foot_R_anchor': 4.852136723878782e-06}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=28; finite residuals={'com_displacement': 2.296724933321408e-05, 'angular_momentum_integral': 4.522877726601531e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'forearm.R_native_axis': 1.6699905959850917e-18, 'foot_L_anchor': 2.3453364799660214e-05, 'foot_R_anchor': 2.3624420853959876e-05, 'hand_R_endpoint': 2.791057501524309e-05}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1060, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 958, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 627, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 716, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 1064, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=7; finite residuals={'com_displacement': 3.577843789414349e-05, 'angular_momentum_integral': 4.2304618327959315e-06, 'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 7.255953740080858e-05, 'foot_R_anchor': 5.765773577375136e-05}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1158, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 1071, in main
+    raise RuntimeError(
+        f"Quick verification completed with {len(failed_cases)}/{len(cases)} failed cases: {summary}"
+    )
+RuntimeError: Quick verification completed with 6/8 failed cases: Q03(frame=4, ValueError), Q04(frame=2, ValueError), Q05(frame=4, ValueError), Q06(frame=2, ValueError), Q07(frame=2, ValueError), Q08(frame=2, ValueError)
+
+Error: script failed, file: 'tests/verify_full_human_execution_chain.py', exiting.

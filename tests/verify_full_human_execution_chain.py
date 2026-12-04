@@ -1,11 +1,12 @@
 """Run the production human chain in a fresh background Blender process.
 
 blender --background --factory-startup --python-exit-code 1 --python
-tests/verify_full_human_execution_chain.py -- --output <new-evidence-directory>
+tests/verify_full_human_execution_chain.py -- --mode <quick|full> --output <new-evidence-directory>
 """
 from __future__ import annotations
 
 import argparse
+import ast
 from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import fields, is_dataclass
@@ -35,6 +36,11 @@ from src.motion.framework import (
     ActionExecutionResult, MotionAction, MotionMode, MotionPlanner, MotionRuntimeContext,
     MotionState, create_initial_motion_state,
 )
+from src.motion.joint_limits import (
+    ROM_CANDIDATE_TOLERANCE_RAD,
+    ROM_MEASUREMENT_TOLERANCE_DEG,
+    ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG,
+)
 from src.motion.kinematic_bridge import BridgeExecutionResult, KinematicPlannedPose, PlannedFootTarget, PlannedHandTarget
 from src.motion.whole_body_controller import WholeBodyController
 from src.rig.builder import bind_character_to_rig, build_rig
@@ -43,8 +49,26 @@ from src.scene.blender_mesh_query_adapter import BlenderMeshEnvironmentAdapter
 from src.scene.environment_query import DynamicsEnvironmentQuery
 
 
-FROZEN_SHA = "d0bd2a25a17d2dc2ad448fd53d6adcd8d639d731"
+FROZEN_SHA = "2ba2aecfc65e7e6716b43aa2bc08d6de274ac9d9"
 TASK = "人体完整执行链通用一致性验证"
+PRODUCTION_TOLERANCES = {
+    "coordinator_com_displacement_m": 1e-6,
+    "coordinator_angular_momentum_integral_kg_m2": 1e-5,
+    "coordinator_native_hinge_axis_rad": 1e-7,
+    "coordinator_limb_anchor_or_endpoint_m": 1e-5,
+    "coordinator_limb_rotation_rad": 1e-5,
+    "coordinator_limb_pole_plane_m": 1e-5,
+    "rom_candidate_tolerance_rad": ROM_CANDIDATE_TOLERANCE_RAD,
+    "rom_measurement_tolerance_deg": ROM_MEASUREMENT_TOLERANCE_DEG,
+    "rom_nonindependent_slack_deg": ROM_NONINDEPENDENT_MEASUREMENT_SLACK_DEG,
+    "wbc_end_effector_position_m": 0.005,
+    "wbc_end_effector_rotation_deg": 1.0,
+    "candidate_vs_measured_pose_position_m": 0.005,
+    "candidate_vs_measured_pose_rotation_deg": 1.0,
+    "sustained_contact_anchor_m": 1e-5,
+    "dynamics_com_displacement_m": 0.005,
+    "dynamics_interval_angular_momentum_min_kg_m2_s": 0.1,
+}
 
 
 # [INTRODUCED 2026-12-04T16:48:59+08:00] TASK: 人体完整执行链通用一致性验证 / serialize: detach telemetry to preserve the actual evidence.
@@ -77,7 +101,7 @@ def emit(stream, value):
 
 
 # [INTRODUCED 2026-12-04T16:48:59+08:00] TASK: 人体完整执行链通用一致性验证 / prepare_cases: keep numerical inputs separate from generic execution and checks.
-def prepare_cases(config):
+def prepare_cases(config, mode="full"):
     x, y, z = character_start_location(config)
     fps = config.fps
     # Each row declares Root forward/vertical offsets, three Euler angles, an axial
@@ -146,7 +170,211 @@ def prepare_cases(config):
             "id": name, "initial": initial, "surface": surface, "segments": (plans[:split], plans[split:]),
             "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
         })
-    return cases
+    if mode == "full":
+        return cases
+    if mode != "quick":
+        raise ValueError(f"Unsupported verification mode: {mode!r}")
+
+    param1, param2 = cases
+    flat_vertices = [(x + dx, y + dy, z) for dx, dy in ((-2, -2), (0, -2), (2, -2), (-2, 2), (0, 2), (2, 2))]
+    flat_faces = [(0, 1, 4, 3), (1, 2, 5, 4)]
+    identity_quat = tuple(Euler((0.0, 0.0, 0.0)).to_quaternion())
+
+    q01_surface = {"name": "Q01_surface", "vertices": list(flat_vertices), "faces": list(flat_faces)}
+    q01_initial = create_initial_motion_state(config, position=(x, y, z))
+    q01_plans = [
+        KinematicPlannedPose(
+            q01_initial.frame + i, q01_initial.time_sec + i / fps, (x, y, z),
+            motion_mode=MotionMode.IDLE, dt=1 / fps,
+            root_orientation_quat_world=identity_quat,
+            pelvis_location=(0.0, 0.0, 0.0),
+            pelvis_rotation_deg=(0.0, 0.0, 0.0), spine_rotation_deg=(0.0, 0.0, 0.0),
+            neck_rotation_deg=(0.0, 0.0, 0.0), head_rotation_deg=(0.0, 0.0, 0.0),
+            foot_L=PlannedFootTarget(
+                (x - 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q01_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x - 0.11, y, z),
+            ),
+            foot_R=PlannedFootTarget(
+                (x + 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q01_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x + 0.11, y, z),
+            ),
+            hand_L=PlannedHandTarget(None), hand_R=PlannedHandTarget(None),
+            fk_joint_rotations_deg={"upper_arm.L": (0.0, 0.0, 0.0), "upper_arm.R": (0.0, 0.0, 0.0)},
+            is_flight=False,
+        )
+        for i in range(2)
+    ]
+
+    q04_surface = {"name": "Q04_surface", "vertices": list(flat_vertices), "faces": list(flat_faces)}
+    q04_initial = create_initial_motion_state(config, position=(x, y, z))
+    q04_plans = [
+        KinematicPlannedPose(
+            q04_initial.frame + i, q04_initial.time_sec + i / fps,
+            (x - 0.02, y, z - 0.015 - 0.001 * i),
+            motion_mode=MotionMode.IDLE, dt=1 / fps,
+            root_orientation_quat_world=tuple(Euler((0.0, math.radians(-0.2 * (i + 1)), 0.0)).to_quaternion()),
+            pelvis_location=(0.0, 0.0, -0.001 * (i + 1)),
+            pelvis_rotation_deg=(0.2 * (i + 1), 0.0, 0.0), spine_rotation_deg=(0.2 * (i + 1), 0.0, 0.0),
+            neck_rotation_deg=(0.0, 0.2 * (i + 1), 0.0), head_rotation_deg=(0.0, 0.0, 0.2 * (i + 1)),
+            foot_L=PlannedFootTarget(
+                (x - 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q04_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x - 0.11, y, z),
+            ),
+            foot_R=PlannedFootTarget(
+                (x + 0.11, y + 0.01 * (i + 1), z + ANKLE_REST_Z + 0.02 + 0.01 * i),
+                contact_intent=False, is_locked=False,
+                surface_id=q04_surface["name"], contact_type=ContactType.FREE,
+                contact_anchor_reference_world_xyz=None,
+            ),
+            hand_L=PlannedHandTarget(None), hand_R=PlannedHandTarget(None),
+            fk_joint_rotations_deg={
+                "upper_arm.L": (3.0 * (i + 1), 0.0, 2.0),
+                "upper_arm.R": (-3.0 * (i + 1), 0.0, -2.0),
+            },
+            is_flight=False,
+        )
+        for i in range(3)
+    ]
+
+    q06_surface = {"name": "Q06_surface", "vertices": list(flat_vertices), "faces": list(flat_faces)}
+    q06_initial = create_initial_motion_state(config, position=(x, y, z))
+    q06_plans = [
+        KinematicPlannedPose(
+            q06_initial.frame + i, q06_initial.time_sec + i / fps,
+            (x, y, z - 0.005 * (i + 1)),
+            motion_mode=MotionMode.IDLE, dt=1 / fps,
+            root_orientation_quat_world=identity_quat,
+            pelvis_location=(0.0, 0.0, 0.0),
+            pelvis_rotation_deg=(0.0, 0.0, 0.0), spine_rotation_deg=(0.0, 0.0, 0.0),
+            neck_rotation_deg=(0.0, 0.0, 0.0), head_rotation_deg=(0.0, 0.0, 0.0),
+            foot_L=PlannedFootTarget(
+                (x - 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q06_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x - 0.11, y, z),
+            ),
+            foot_R=PlannedFootTarget(
+                (x + 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q06_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x + 0.11, y, z),
+            ),
+            hand_L=PlannedHandTarget(None), hand_R=PlannedHandTarget(None),
+            fk_joint_rotations_deg={
+                "shoulder.L": (2.0 * (i + 1), 0.0, -2.0 * (i + 1)),
+                "upper_arm.L": (8.0 * (i + 1), 4.0 * (i + 1), 5.0 * (i + 1)),
+                "forearm.L": (10.0 * (i + 1), 5.0 * (i + 1), 0.0),
+                "hand.L": (4.0 * (i + 1), 2.0 * (i + 1), 3.0 * (i + 1)),
+                "shoulder.R": (2.0 * (i + 1), 0.0, 2.0 * (i + 1)),
+                "upper_arm.R": (-6.0 * (i + 1), -4.0 * (i + 1), -5.0 * (i + 1)),
+                "forearm.R": (8.0 * (i + 1), -5.0 * (i + 1), 0.0),
+                "hand.R": (-4.0 * (i + 1), -2.0 * (i + 1), -3.0 * (i + 1)),
+            },
+            is_flight=False,
+        )
+        for i in range(3)
+    ]
+
+    q07_surface = {"name": "Q07_surface", "vertices": list(flat_vertices), "faces": list(flat_faces)}
+    q07_initial = create_initial_motion_state(config, position=(x, y, z))
+    q07_plans = [
+        KinematicPlannedPose(
+            q07_initial.frame + i, q07_initial.time_sec + i / fps,
+            (x, y, z - 0.005 * (i + 1)),
+            motion_mode=MotionMode.IDLE, dt=1 / fps,
+            root_orientation_quat_world=identity_quat,
+            pelvis_location=(0.0, 0.0, 0.0),
+            pelvis_rotation_deg=(0.0, 0.0, 0.0), spine_rotation_deg=(0.0, 0.0, 0.0),
+            neck_rotation_deg=(0.0, 0.0, 0.0), head_rotation_deg=(0.0, 0.0, 0.0),
+            foot_L=PlannedFootTarget(
+                (x - 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q07_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x - 0.11, y, z),
+            ),
+            foot_R=PlannedFootTarget(
+                (x + 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q07_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x + 0.11, y, z),
+            ),
+            hand_L=PlannedHandTarget(None),
+            hand_R=PlannedHandTarget((x + 0.24, y + 0.05 + 0.03 * i, z + 1.00 + 0.02 * i), enabled=True),
+            fk_joint_rotations_deg={
+                "upper_arm.L": (5.0 * (i + 1), 0.0, 2.0 * (i + 1)),
+                "forearm.L": (6.0 * (i + 1), 0.0, 0.0),
+            },
+            is_flight=False,
+        )
+        for i in range(3)
+    ]
+
+    q08_surface = {"name": "Q08_surface", "vertices": list(flat_vertices), "faces": list(flat_faces)}
+    q08_initial = create_initial_motion_state(config, position=(x, y, z))
+    q08_plans = [
+        KinematicPlannedPose(
+            q08_initial.frame + i, q08_initial.time_sec + i / fps,
+            (x, y + 0.001 * i, z - 0.004 * i),
+            motion_mode=MotionMode.IDLE, dt=1 / fps,
+            root_orientation_quat_world=tuple(
+                Euler((math.radians(0.06 * i), math.radians(0.03 * i), math.radians(0.06 * i))).to_quaternion()
+            ),
+            pelvis_location=(0.0, 0.0, -0.0002 * i),
+            pelvis_rotation_deg=(0.20 * i, 0.0, 0.0), spine_rotation_deg=(0.20 * i, 0.0, 0.0),
+            neck_rotation_deg=(0.0, 0.20 * i, 0.0), head_rotation_deg=(0.0, 0.0, 0.20 * i),
+            foot_L=PlannedFootTarget(
+                (x - 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q08_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x - 0.11, y, z),
+            ),
+            foot_R=PlannedFootTarget(
+                (x + 0.11, y, z + ANKLE_REST_Z), contact_intent=True, is_locked=True,
+                surface_id=q08_surface["name"], contact_type=ContactType.UNILATERAL,
+                contact_anchor_reference_world_xyz=(x + 0.11, y, z),
+            ),
+            hand_L=PlannedHandTarget(None), hand_R=PlannedHandTarget(None),
+            fk_joint_rotations_deg={
+                "upper_arm.L": (4.0 * (i + 1), 0.0, 0.0),
+                "upper_arm.R": (-4.0 * (i + 1), 0.0, 0.0),
+            },
+            is_flight=False,
+        )
+        for i in range(3)
+    ]
+
+    return [
+        {
+            "id": "Q01", "description": "基础连续反馈", "initial": q01_initial, "surface": q01_surface,
+            "segments": (q01_plans,), "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
+        },
+        {
+            "id": "Q02", "description": "全身构型变化", "initial": param1["initial"], "surface": param1["surface"],
+            "segments": (param1["segments"][0][:3],), "dynamics": param1["dynamics"],
+        },
+        {
+            "id": "Q03", "description": "接触释放复现", "initial": param1["initial"], "surface": param1["surface"],
+            "segments": (param1["segments"][0][:4],), "dynamics": param1["dynamics"],
+        },
+        {
+            "id": "Q04", "description": "单足支撑", "initial": q04_initial, "surface": q04_surface,
+            "segments": (q04_plans,), "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
+        },
+        {
+            "id": "Q05", "description": "无接触状态", "initial": param2["initial"], "surface": param2["surface"],
+            "segments": param2["segments"], "dynamics": param2["dynamics"],
+        },
+        {
+            "id": "Q06", "description": "上肢FK", "initial": q06_initial, "surface": q06_surface,
+            "segments": (q06_plans,), "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
+        },
+        {
+            "id": "Q07", "description": "上肢IK", "initial": q07_initial, "surface": q07_surface,
+            "segments": (q07_plans,), "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
+        },
+        {
+            "id": "Q08", "description": "输入片段衔接", "initial": q08_initial, "surface": q08_surface,
+            "segments": (q08_plans[:2], q08_plans[2:]), "dynamics": ClosedLoopControllerConfig(dt=1 / fps),
+        },
+    ]
 
 
 # [INTRODUCED 2026-12-04T16:48:59+08:00] TASK: 人体完整执行链通用一致性验证 / observe: sample execution without replaceable production functions or callback changes.
@@ -405,254 +633,448 @@ class IntentAction(MotionAction):
 
 # [INTRODUCED 2026-12-04T16:48:59+08:00] TASK: 人体完整执行链通用一致性验证 / run_case: observe complete production execution and terminate on the first failure.
 def run_case(config, case, report, stream):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    profile = case["surface"]
-    mesh = bpy.data.meshes.new(profile["name"])
-    mesh.from_pydata(profile["vertices"], [], profile["faces"])
-    mesh.update()
-    surface = bpy.data.objects.new(profile["name"], mesh)
-    scene.collection.objects.link(surface)
-
-    character = build_character(config)
-    root = character["root"]
-    arm = build_rig(config, root)
-    bind_character_to_rig(arm, character["parts"])
-    environment = DynamicsEnvironmentQuery(
-        mesh_adapter=BlenderMeshEnvironmentAdapter(scene, collection_names=None, object_names=[surface.name]),
-        prefer_mesh=True,
-    )
-    planner = MotionPlanner(
-        config, armature_obj=arm, environment=environment, dynamics_config=case["dynamics"],
-        enable_articulated_coordination=True,
-    )
     case_report = {
-        "id": case["id"], "planned_frames": sum(map(len, case["segments"])),
-        "committed_frames": [], "playback": [], "checks": {}, "residual_max": {},
-        "failure": None, "coverage": {dim: "NOT_COVERED" for dim in "ABCDEFGHIJKLM"},
+        "id": case["id"],
+        "description": case.get("description"),
+        "status": "NOT_EXECUTED",
+        "planned_frames": sum(map(len, case["segments"])),
+        "attempted_frames": [],
+        "attempted_frame_count": 0,
+        "committed_frames": [],
+        "committed_frame_count": 0,
+        "failed_frame": None,
+        "failed_phase": None,
+        "exception_type": None,
+        "exception_message": None,
+        "exception_origin": None,
+        "unmet_constraints": {
+            "wbc_unmet_constraints": [],
+            "exceeded_coordinator_constraints": {},
+            "failed_frame_checks": [],
+        },
+        "tolerances_and_errors": {
+            "production_tolerances": dict(PRODUCTION_TOLERANCES),
+            "committed_tracking_error_max_m": {},
+            "committed_rom_max_excess_deg": None,
+            "committed_dynamics_error_max": {},
+            "committed_residual_max": {},
+            "failure_errors": {},
+        },
+        "playback": [],
+        "checks": {},
+        "residual_max": {},
+        "failure": None,
+        "coverage": {dim: "NOT_COVERED" for dim in "ABCDEFGHIJKLM"},
     }
     report["cases"].append(case_report)
     committed = []
     identities = None
     context_pointer = None
+    failure_emitted = False
+    outer_phase = "setup"
 
-    def collect(context, scheduled_entry, intent):
-        nonlocal identities, context_pointer
-        executor = context.bridge_executor
-        source = executor._last_dynamics_source
-        prior_contacts = executor.last_multi_contact
-        previous = committed[-1][0] if committed else None
-        before = scene_sample(arm, root)
-        observed = {}
-        stage = "compose"
-        plan = None
-        result = None
-        try:
-            plan, composition = context.compose_planned_pose(intent)
-            stage = "execute_frame"
-            with observe(observed):
-                result = executor.execute_frame(plan, keyframe=True)
-            if not isinstance(result, BridgeExecutionResult) or not result.success:
-                raise RuntimeError("Bridge did not return a successful committed frame")
-            stage = "postcommit_checks"
-            actual = scene_sample(arm, root)
-            channels = animation_channels(observed.get("animation"), result.frame)
-            checks, residuals, rom = checks_for_frame(result, executor, source, previous, observed, actual, channels)
-            bindings = observed.get("bindings", {})
-            controller = executor.controller
-            stable = (
-                root.as_pointer(), arm.as_pointer(), arm.data.as_pointer(), id(controller.joint_model),
-                id(controller.mass_distribution), id(executor.kinematics_tracker.mass_distribution),
-                id(executor.inertia_model.mass_distribution),
-                tuple(sorted((k, v.as_pointer()) for k, v in bindings.get("bones", {}).items())),
-                tuple(sorted((k, v.as_pointer()) for group in ("leg_controls", "arm_controls")
-                             for k, v in bindings.get(group, {}).items())),
-                tuple(sorted((str(k), v.as_pointer()) for k, v in bindings.get("constraints", {}).items())),
-            )
-            if identities is None:
-                identities = stable
-                context_pointer = id(context)
-            checks["persistent_resource_identity"] = "PASS" if identities == stable and id(context) == context_pointer else "FAIL"
-            if previous is not None:
-                checks["actual_contact_predecessor"] = "PASS" if prior_contacts is previous.multi_contact else "FAIL"
-                if scheduled_entry.frame == intent.frame:
-                    inherited = (
-                        scheduled_entry.position == previous.motion_state.position
-                        and scheduled_entry.velocity == previous.motion_state.velocity
-                        and scheduled_entry.root_orientation_quat_world == previous.motion_state.root_orientation_quat_world
-                    )
-                    checks["segment_entry_inherits_actual"] = "PASS" if inherited else "FAIL"
-                    if inherited:
-                        case_report["coverage"]["L"] = "OBSERVED"
-            if observed.get("transaction", {}).get("state") == "COMMITTED":
-                committed.append((result, actual))
-                case_report["committed_frames"].append(result.frame)
-            for name, outcome in checks.items():
-                counts = case_report["checks"].setdefault(name, {})
-                counts[outcome] = counts.get(outcome, 0) + 1
-            for name, row in residuals.items():
-                if math.isfinite(row["norm"]):
-                    previous_max = case_report["residual_max"].get(name, {}).get("norm", -math.inf)
-                    if row["norm"] > previous_max:
-                        case_report["residual_max"][name] = row
-            coverage = case_report["coverage"]
-            if result.dynamics_bootstrap:
-                coverage["A"] = "OBSERVED"
-            active = result.multi_contact.effective_contacts
-            supports = sum(limb.startswith("foot_") for limb in active)
-            counts = case_report.setdefault("observed_foot_support_counts", [])
-            if supports not in counts:
-                counts.append(supports)
-            if 1 in counts and 2 in counts:
-                coverage["H"] = "OBSERVED"
-            if not active:
-                coverage["J"] = "OBSERVED"
-            normals = case_report.setdefault("observed_support_normals", [])
-            for c in active.values():
-                if list(c.world_normal) not in normals:
-                    normals.append(list(c.world_normal))
-            if len(normals) > 1:
-                coverage["K"] = "OBSERVED"
-            if previous:
-                old = previous.body_motion_state.pose
-                new = result.body_motion_state.pose
-                changed = {
-                    name for name, rotation in new.joint_quats.items()
-                    if old.joint_quats.get(name) != rotation
-                }
-                if changed:
-                    coverage["B"] = "OBSERVED"
-                if old.root_position != new.root_position and old.root_orientation_quat != new.root_orientation_quat:
-                    coverage["C"] = "OBSERVED"
-                if all(any(name.startswith(zone) for name in changed) for zone in ("pelvis", "spine", "neck", "head")):
-                    coverage["D"] = "OBSERVED"
-                for dim, prefixes in (("E", ("thigh", "shin", "foot")), ("F", ("upper_arm", "forearm", "hand"))):
-                    if all(any(name.startswith(prefixes) and name.endswith(suffix) for name in changed)
-                           for suffix in (".L", ".R")):
-                        coverage[dim] = "OBSERVED"
-                if old.limb_constraint_influences != new.limb_constraint_influences:
-                    coverage["G"] = "OBSERVED"
-                old_contacts = previous.multi_contact.effective_contacts
-                transitions = case_report.setdefault("observed_contact_transitions", [])
-                for label, limbs in (
-                    ("established", active.keys() - old_contacts.keys()),
-                    ("released", old_contacts.keys() - active.keys()),
-                    ("sustained", {limb for limb in active.keys() & old_contacts.keys()
-                                   if active[limb].contact_id == old_contacts[limb].contact_id}),
-                ):
-                    if limbs and label not in transitions:
-                        transitions.append(label)
-                if len(transitions) == 3:
-                    coverage["I"] = "OBSERVED"
-                if result.dynamics_telemetry is not None:
-                    coverage["M"] = "OBSERVED"
-            emit(stream, {
-                "case": case["id"], "frame": intent.frame, "input": intent, "composed": plan,
-                "composition": composition, "scheduled_segment_entry": scheduled_entry,
-                "previous_actual": source, "candidate": observed.get("candidate"),
-                "result": result, "blender_actual": actual, "rom": rom,
-                "checks": checks, "residuals": residuals, "animation_channels": channels,
-                "force_input": observed.get("force_input"), "transaction": observed.get("transaction"),
-                "events": observed.get("events"), "rig_identities": stable,
-                "presentation_calls": sorted(observed.get("presentation_calls", ())),
-            })
-            failed = [name for name, outcome in checks.items() if outcome == "FAIL"]
-            if failed:
-                raise AssertionError(f"Frame {intent.frame}: " + ", ".join(failed))
-            return result
-        except Exception as exc:
-            stage_evidence = {
-                "frame": intent.frame, "phase": stage, "error": str(exc), "exception": type(exc).__name__,
-                "input": intent, "composed": plan, "candidate": observed.get("candidate"),
-                "previous_actual": source, "events": observed.get("events", []),
-                "transaction": observed.get("transaction") or {"status": "MISSING_EVIDENCE"},
-                "feedback": result, "before_scene": before,
-                "unmet_constraints": None if result is None else result.unmet_constraints,
-                "traceback": traceback.format_exc(),
-            }
-            case_report["failure"] = {"frame": intent.frame, "phase": stage, "error": str(exc)}
-            # Read back independent before/after scene and history evidence.
-            # Any diagnostic failure is retained without replacing the first exception.
+    try:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        profile = case["surface"]
+        mesh = bpy.data.meshes.new(profile["name"])
+        mesh.from_pydata(profile["vertices"], [], profile["faces"])
+        mesh.update()
+        surface = bpy.data.objects.new(profile["name"], mesh)
+        scene.collection.objects.link(surface)
+
+        character = build_character(config)
+        root = character["root"]
+        arm = build_rig(config, root)
+        bind_character_to_rig(arm, character["parts"])
+        environment = DynamicsEnvironmentQuery(
+            mesh_adapter=BlenderMeshEnvironmentAdapter(scene, collection_names=None, object_names=[surface.name]),
+            prefer_mesh=True,
+        )
+        planner = MotionPlanner(
+            config, armature_obj=arm, environment=environment, dynamics_config=case["dynamics"],
+            enable_articulated_coordination=True,
+        )
+
+        def collect(context, scheduled_entry, intent):
+            nonlocal identities, context_pointer, failure_emitted
+            case_report["attempted_frames"].append(intent.frame)
+            case_report["attempted_frame_count"] = len(case_report["attempted_frames"])
+            executor = context.bridge_executor
+            source = executor._last_dynamics_source
+            prior_contacts = executor.last_multi_contact
+            previous = committed[-1][0] if committed else None
+            before = scene_sample(arm, root)
+            observed = {}
+            stage = "compose"
+            plan = None
+            result = None
             try:
-                after = scene_sample(arm, root)
-                stage_evidence["after_scene"] = after
-                stage_evidence["scene_equals_source"] = after == before
-                stage_evidence["history_equals_source"] = (
-                    executor._last_dynamics_source is source and executor.last_multi_contact is prior_contacts
-                    and ((previous is None and executor.kinematics_tracker._prev_snapshot is None)
-                         or (previous is not None
-                             and executor.kinematics_tracker._prev_snapshot is previous.body_motion_state.pose))
+                plan, composition = context.compose_planned_pose(intent)
+                stage = "execute_frame"
+                with observe(observed):
+                    result = executor.execute_frame(plan, keyframe=True)
+                if not isinstance(result, BridgeExecutionResult) or not result.success:
+                    raise RuntimeError("Bridge did not return a successful committed frame")
+                stage = "postcommit_checks"
+                actual = scene_sample(arm, root)
+                channels = animation_channels(observed.get("animation"), result.frame)
+                checks, residuals, rom = checks_for_frame(result, executor, source, previous, observed, actual, channels)
+                bindings = observed.get("bindings", {})
+                controller = executor.controller
+                stable = (
+                    root.as_pointer(), arm.as_pointer(), arm.data.as_pointer(), id(controller.joint_model),
+                    id(controller.mass_distribution), id(executor.kinematics_tracker.mass_distribution),
+                    id(executor.inertia_model.mass_distribution),
+                    tuple(sorted((k, v.as_pointer()) for k, v in bindings.get("bones", {}).items())),
+                    tuple(sorted((k, v.as_pointer()) for group in ("leg_controls", "arm_controls")
+                                 for k, v in bindings.get(group, {}).items())),
+                    tuple(sorted((str(k), v.as_pointer()) for k, v in bindings.get("constraints", {}).items())),
                 )
-            except Exception as diagnostic_error:
-                stage_evidence["readback_error"] = str(diagnostic_error)
-            emit(stream, {"case": case["id"], "failure": stage_evidence})
-            raise
+                if identities is None:
+                    identities = stable
+                    context_pointer = id(context)
+                checks["persistent_resource_identity"] = "PASS" if identities == stable and id(context) == context_pointer else "FAIL"
+                if previous is not None:
+                    checks["actual_contact_predecessor"] = "PASS" if prior_contacts is previous.multi_contact else "FAIL"
+                    if scheduled_entry.frame == intent.frame:
+                        inherited = (
+                            scheduled_entry.position == previous.motion_state.position
+                            and scheduled_entry.velocity == previous.motion_state.velocity
+                            and scheduled_entry.root_orientation_quat_world == previous.motion_state.root_orientation_quat_world
+                        )
+                        checks["segment_entry_inherits_actual"] = "PASS" if inherited else "FAIL"
+                        if inherited:
+                            case_report["coverage"]["L"] = "OBSERVED"
+                if observed.get("transaction", {}).get("state") == "COMMITTED":
+                    committed.append((result, actual))
+                    case_report["committed_frames"].append(result.frame)
+                    case_report["committed_frame_count"] = len(case_report["committed_frames"])
+                    tracking_max = case_report["tolerances_and_errors"]["committed_tracking_error_max_m"]
+                    for eff_id, err_m in (result.tracking_errors or {}).items():
+                        if isinstance(err_m, (int, float)) and not isinstance(err_m, bool) and math.isfinite(err_m):
+                            if err_m > tracking_max.get(eff_id, -math.inf):
+                                tracking_max[eff_id] = float(err_m)
+                    if math.isfinite(rom.max_excess_deg):
+                        prev_rom = case_report["tolerances_and_errors"]["committed_rom_max_excess_deg"]
+                        if prev_rom is None or rom.max_excess_deg > prev_rom:
+                            case_report["tolerances_and_errors"]["committed_rom_max_excess_deg"] = float(rom.max_excess_deg)
+                    coord = result.articulated_coordination or {}
+                    dyn_max = case_report["tolerances_and_errors"]["committed_dynamics_error_max"]
+                    for key in (
+                        "actual_com_displacement_error",
+                        "actual_angular_momentum_interval_error",
+                        "actual_endpoint_velocity_error",
+                        "actual_endpoint_angular_momentum_error",
+                    ):
+                        val = coord.get(key)
+                        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+                            if val > dyn_max.get(key, -math.inf):
+                                dyn_max[key] = float(val)
+                for name, outcome in checks.items():
+                    counts = case_report["checks"].setdefault(name, {})
+                    counts[outcome] = counts.get(outcome, 0) + 1
+                for name, row in residuals.items():
+                    if math.isfinite(row["norm"]):
+                        previous_max = case_report["residual_max"].get(name, {}).get("norm", -math.inf)
+                        if row["norm"] > previous_max:
+                            case_report["residual_max"][name] = row
+                coverage = case_report["coverage"]
+                if result.dynamics_bootstrap:
+                    coverage["A"] = "OBSERVED"
+                active = result.multi_contact.effective_contacts
+                supports = sum(limb.startswith("foot_") for limb in active)
+                counts = case_report.setdefault("observed_foot_support_counts", [])
+                if supports not in counts:
+                    counts.append(supports)
+                if 1 in counts and 2 in counts:
+                    coverage["H"] = "OBSERVED"
+                if not active:
+                    coverage["J"] = "OBSERVED"
+                normals = case_report.setdefault("observed_support_normals", [])
+                for c in active.values():
+                    if list(c.world_normal) not in normals:
+                        normals.append(list(c.world_normal))
+                if len(normals) > 1:
+                    coverage["K"] = "OBSERVED"
+                if previous:
+                    old = previous.body_motion_state.pose
+                    new = result.body_motion_state.pose
+                    changed = {
+                        name for name, rotation in new.joint_quats.items()
+                        if old.joint_quats.get(name) != rotation
+                    }
+                    if changed:
+                        coverage["B"] = "OBSERVED"
+                    if old.root_position != new.root_position and old.root_orientation_quat != new.root_orientation_quat:
+                        coverage["C"] = "OBSERVED"
+                    if all(any(name.startswith(zone) for name in changed) for zone in ("pelvis", "spine", "neck", "head")):
+                        coverage["D"] = "OBSERVED"
+                    for dim, prefixes in (("E", ("thigh", "shin", "foot")), ("F", ("upper_arm", "forearm", "hand"))):
+                        if all(any(name.startswith(prefixes) and name.endswith(suffix) for name in changed)
+                               for suffix in (".L", ".R")):
+                            coverage[dim] = "OBSERVED"
+                    if old.limb_constraint_influences != new.limb_constraint_influences:
+                        coverage["G"] = "OBSERVED"
+                    old_contacts = previous.multi_contact.effective_contacts
+                    transitions = case_report.setdefault("observed_contact_transitions", [])
+                    for label, limbs in (
+                        ("established", active.keys() - old_contacts.keys()),
+                        ("released", old_contacts.keys() - active.keys()),
+                        ("sustained", {limb for limb in active.keys() & old_contacts.keys()
+                                       if active[limb].contact_id == old_contacts[limb].contact_id}),
+                    ):
+                        if limbs and label not in transitions:
+                            transitions.append(label)
+                    if len(transitions) == 3:
+                        coverage["I"] = "OBSERVED"
+                    if result.dynamics_telemetry is not None:
+                        coverage["M"] = "OBSERVED"
+                emit(stream, {
+                    "case": case["id"], "frame": intent.frame, "input": intent, "composed": plan,
+                    "composition": composition, "scheduled_segment_entry": scheduled_entry,
+                    "previous_actual": source, "candidate": observed.get("candidate"),
+                    "result": result, "blender_actual": actual, "rom": rom,
+                    "checks": checks, "residuals": residuals, "animation_channels": channels,
+                    "force_input": observed.get("force_input"), "transaction": observed.get("transaction"),
+                    "events": observed.get("events"), "rig_identities": stable,
+                    "presentation_calls": sorted(observed.get("presentation_calls", ())),
+                })
+                failed = [name for name, outcome in checks.items() if outcome == "FAIL"]
+                if failed:
+                    case_report["unmet_constraints"]["failed_frame_checks"] = list(failed)
+                    raise AssertionError(f"Frame {intent.frame}: " + ", ".join(failed))
+                return result
+            except Exception as exc:
+                tb_text = traceback.format_exc()
+                tb_frames = traceback.extract_tb(exc.__traceback__)
+                origin = None
+                if tb_frames:
+                    last_tb = tb_frames[-1]
+                    resolved_path = Path(last_tb.filename).resolve()
+                    origin = {
+                        "file": str(resolved_path.relative_to(ROOT)).replace("\\", "/")
+                        if resolved_path.is_relative_to(ROOT) else last_tb.filename,
+                        "line": last_tb.lineno,
+                        "function": last_tb.name,
+                    }
+                msg = str(exc)
+                failure_errors = {}
+                if "finite residuals=" in msg:
+                    try:
+                        parsed_res = ast.literal_eval(msg.split("finite residuals=", 1)[1].strip())
+                        if isinstance(parsed_res, dict):
+                            failure_errors["coordinator_finite_residuals"] = parsed_res
+                            exceeded = {}
+                            for r_name, r_val in parsed_res.items():
+                                tol = (
+                                    1e-6 if r_name == "com_displacement"
+                                    else 1e-5 if r_name == "angular_momentum_integral"
+                                    else 1e-7 if r_name.endswith("_native_axis")
+                                    else 1e-5
+                                )
+                                if isinstance(r_val, (int, float)) and not isinstance(r_val, bool) and r_val > tol:
+                                    exceeded[r_name] = {"actual": float(r_val), "tolerance": tol}
+                            case_report["unmet_constraints"]["exceeded_coordinator_constraints"] = exceeded
+                    except Exception:
+                        pass
+                if result is not None:
+                    case_report["unmet_constraints"]["wbc_unmet_constraints"] = result.unmet_constraints
+                    failure_errors["wbc_tracking_errors_m"] = result.tracking_errors
+                    failure_errors["wbc_rom_violations"] = result.rom_violations
+                    failure_errors["contact_geometry_errors"] = result.contact_geometry_errors
+                case_report["tolerances_and_errors"]["failure_errors"] = failure_errors
+                stage_evidence = {
+                    "frame": intent.frame, "phase": stage, "error": msg, "exception": type(exc).__name__,
+                    "origin": origin,
+                    "input": intent, "composed": plan, "candidate": observed.get("candidate"),
+                    "previous_actual": source, "events": observed.get("events", []),
+                    "transaction": observed.get("transaction") or {"status": "MISSING_EVIDENCE"},
+                    "feedback": result, "before_scene": before,
+                    "unmet_constraints": None if result is None else result.unmet_constraints,
+                    "traceback": tb_text,
+                }
+                case_report["failed_frame"] = intent.frame
+                case_report["failed_phase"] = stage
+                case_report["exception_type"] = type(exc).__name__
+                case_report["exception_message"] = msg
+                case_report["exception_origin"] = origin
+                case_report["failure"] = {
+                    "frame": intent.frame,
+                    "phase": stage,
+                    "exception_type": type(exc).__name__,
+                    "error": msg,
+                    "origin": origin,
+                    "input_summary": {
+                        "root_position": intent.root_position,
+                        "is_flight": intent.is_flight,
+                        "foot_L": {
+                            "world_xyz": intent.foot_L.world_xyz,
+                            "contact_intent": intent.foot_L.contact_intent,
+                            "is_locked": intent.foot_L.is_locked,
+                            "surface_id": intent.foot_L.surface_id,
+                        },
+                        "foot_R": {
+                            "world_xyz": intent.foot_R.world_xyz,
+                            "contact_intent": intent.foot_R.contact_intent,
+                            "is_locked": intent.foot_R.is_locked,
+                            "surface_id": intent.foot_R.surface_id,
+                        },
+                        "hand_L": None if intent.hand_L is None else {
+                            "world_xyz": intent.hand_L.world_xyz,
+                            "enabled": intent.hand_L.enabled,
+                        },
+                        "hand_R": None if intent.hand_R is None else {
+                            "world_xyz": intent.hand_R.world_xyz,
+                            "enabled": intent.hand_R.enabled,
+                        },
+                    },
+                    "traceback": tb_text,
+                }
+                # Read back independent before/after scene and history evidence.
+                # Any diagnostic failure is retained without replacing the first exception.
+                try:
+                    after = scene_sample(arm, root)
+                    stage_evidence["after_scene"] = after
+                    stage_evidence["scene_equals_source"] = after == before
+                    stage_evidence["history_equals_source"] = (
+                        executor._last_dynamics_source is source and executor.last_multi_contact is prior_contacts
+                        and ((previous is None and executor.kinematics_tracker._prev_snapshot is None)
+                             or (previous is not None
+                                 and executor.kinematics_tracker._prev_snapshot is previous.body_motion_state.pose))
+                    )
+                except Exception as diagnostic_error:
+                    stage_evidence["readback_error"] = str(diagnostic_error)
+                emit(stream, {"case": case["id"], "failure": stage_evidence})
+                failure_emitted = True
+                raise
 
-    for plans in case["segments"]:
-        planner.add_action(IntentAction(plans, collect))
-    initialization = {}
-    with observe(initialization):
-        result = planner.execute(case["initial"])
-    case_report["initializations"] = initialization.get("events", []).count(("initialize", "call"))
-    if case_report["initializations"] != 1 or len(committed) != result["total_frames"]:
-        raise AssertionError("Sequence initialization or planner frame count disagrees with committed evidence")
+        for plans in case["segments"]:
+            planner.add_action(IntentAction(plans, collect))
+        outer_phase = "sequence_execution"
+        initialization = {}
+        try:
+            with observe(initialization):
+                result = planner.execute(case["initial"])
+        finally:
+            case_report["initializations"] = initialization.get("events", []).count(("initialize", "call"))
+        outer_phase = "sequence_verification"
+        if case_report["initializations"] != 1 or len(committed) != result["total_frames"]:
+            raise AssertionError("Sequence initialization or planner frame count disagrees with committed evidence")
 
-    # Independent readback after the production sequence. Use the current rig
-    # and existing time evaluation, with no additional keyframe writes.
-    for frame_result, original in committed:
-        scene.frame_set(frame_result.frame)
-        replay = scene_sample(arm, root)
-        rows = {
-            name: {
-                "position_residual_m": math.dist(Matrix(record["world"]).translation, Matrix(replay["bones"][name]["world"]).translation),
-                "rotation_residual_rad": relative_angular_velocity(
-                    Matrix(record["world"]).to_quaternion(), Matrix(replay["bones"][name]["world"]).to_quaternion(),
-                    1.0, frame="world",
-                ).length,
-                "actuators_match": record["actuators"] == replay["bones"][name]["actuators"],
+        # Independent readback after the production sequence. Use the current rig
+        # and existing time evaluation, with no additional keyframe writes.
+        outer_phase = "playback"
+        for frame_result, original in committed:
+            scene.frame_set(frame_result.frame)
+            replay = scene_sample(arm, root)
+            rows = {
+                name: {
+                    "position_residual_m": math.dist(Matrix(record["world"]).translation, Matrix(replay["bones"][name]["world"]).translation),
+                    "rotation_residual_rad": relative_angular_velocity(
+                        Matrix(record["world"]).to_quaternion(), Matrix(replay["bones"][name]["world"]).to_quaternion(),
+                        1.0, frame="world",
+                    ).length,
+                    "actuators_match": record["actuators"] == replay["bones"][name]["actuators"],
+                }
+                for name, record in original["bones"].items()
             }
-            for name, record in original["bones"].items()
-        }
-        replay_record = {
-            "frame": frame_result.frame, "bones": rows,
-            "root_position_residual_m": math.dist(Matrix(original["root"]).translation, Matrix(replay["root"]).translation),
-            "root_rotation_residual_rad": relative_angular_velocity(
-                Matrix(original["root"]).to_quaternion(), Matrix(replay["root"]).to_quaternion(), 1.0, frame="world",
-            ).length,
-            "numeric_status": "NO_THRESHOLD",
-            "actuator_status": "PASS" if all(row["actuators_match"] for row in rows.values()) else "FAIL",
-        }
-        case_report["playback"].append(replay_record)
-        emit(stream, {"case": case["id"], "playback": replay_record})
-        if replay_record["actuator_status"] == "FAIL":
-            case_report["failure"] = {"frame": frame_result.frame, "phase": "playback", "error": "Actuator channels differ"}
-            raise AssertionError(f"Frame {frame_result.frame}: playback actuator mismatch")
-    return case_report
+            replay_record = {
+                "frame": frame_result.frame, "bones": rows,
+                "root_position_residual_m": math.dist(Matrix(original["root"]).translation, Matrix(replay["root"]).translation),
+                "root_rotation_residual_rad": relative_angular_velocity(
+                    Matrix(original["root"]).to_quaternion(), Matrix(replay["root"]).to_quaternion(), 1.0, frame="world",
+                ).length,
+                "numeric_status": "NO_THRESHOLD",
+                "actuator_status": "PASS" if all(row["actuators_match"] for row in rows.values()) else "FAIL",
+            }
+            case_report["playback"].append(replay_record)
+            emit(stream, {"case": case["id"], "playback": replay_record})
+            if replay_record["actuator_status"] == "FAIL":
+                case_report["failure"] = {"frame": frame_result.frame, "phase": "playback", "error": "Actuator channels differ"}
+                raise AssertionError(f"Frame {frame_result.frame}: playback actuator mismatch")
+        case_report["status"] = "PASS"
+        return case_report
+    except Exception as exc:
+        case_report["status"] = "FAIL"
+        if case_report["failure"] is None or "traceback" not in case_report["failure"]:
+            tb_text = traceback.format_exc()
+            tb_frames = traceback.extract_tb(exc.__traceback__)
+            origin = None
+            if tb_frames:
+                last_tb = tb_frames[-1]
+                resolved_path = Path(last_tb.filename).resolve()
+                origin = {
+                    "file": str(resolved_path.relative_to(ROOT)).replace("\\", "/")
+                    if resolved_path.is_relative_to(ROOT) else last_tb.filename,
+                    "line": last_tb.lineno,
+                    "function": last_tb.name,
+                }
+            f_frame = case_report["failure"]["frame"] if case_report["failure"] else None
+            f_phase = case_report["failure"]["phase"] if case_report["failure"] else outer_phase
+            case_report["failed_frame"] = f_frame
+            case_report["failed_phase"] = f_phase
+            case_report["exception_type"] = type(exc).__name__
+            case_report["exception_message"] = str(exc)
+            case_report["exception_origin"] = origin
+            case_report["failure"] = {
+                "frame": f_frame,
+                "phase": f_phase,
+                "exception_type": type(exc).__name__,
+                "error": str(exc),
+                "origin": origin,
+                "traceback": tb_text,
+            }
+        if not failure_emitted:
+            emit(stream, {"case": case["id"], "failure": case_report["failure"]})
+        raise
 
 
 # [INTRODUCED 2026-12-04T16:48:59+08:00] TASK: 人体完整执行链通用一致性验证 / main: publish one manifest, streaming frame records, and a fail-fast report.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("quick", "full"), default="full")
     parser.add_argument("--output", required=True, type=Path)
     options = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     actual_sha = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     config = PipelineConfig()
-    cases = prepare_cases(config)
+    cases = prepare_cases(config, options.mode)
     report = {
-        "task": TASK, "frozen_source_sha": FROZEN_SHA, "actual_source_sha": actual_sha,
+        "task": TASK, "mode": options.mode, "frozen_source_sha": FROZEN_SHA, "actual_source_sha": actual_sha,
         "blender_version": bpy.app.version_string, "blender_build": bpy.app.build_hash.decode(),
-        "cases": [], "status": "NOT_EXECUTED", "error": None,
+        "production_tolerances": dict(PRODUCTION_TOLERANCES),
+        "cases": [], "case_summaries": [], "repeated_failures": [],
+        "status": "NOT_EXECUTED", "error": None,
         "input_cases": [case["id"] for case in cases],
     }
     with (options.output / "input.json").open("x", encoding="utf-8") as stream:
-        emit(stream, {"fps": config.fps, "cases": cases, "source": actual_sha})
+        emit(stream, {"mode": options.mode, "fps": config.fps, "cases": cases, "source": actual_sha})
     try:
         if actual_sha != FROZEN_SHA or bpy.app.version[:3] != (5, 1, 1):
             raise RuntimeError("Frozen source SHA or Blender 5.1.1 does not match the admitted run")
         with (options.output / "frames.jsonl").open("x", encoding="utf-8") as stream:
-            for case in cases:
-                print(f"BEGIN {case['id']}", flush=True)
-                run_case(config, case, report, stream)
+            if options.mode == "quick":
+                for case in cases:
+                    print(f"BEGIN {case['id']}", flush=True)
+                    try:
+                        run_case(config, case, report, stream)
+                        print(f"END {case['id']} PASS", flush=True)
+                    except Exception as exc:
+                        print(f"END {case['id']} FAIL {type(exc).__name__}: {exc}", flush=True)
+                        traceback.print_exc()
+                failed_cases = [c for c in report["cases"] if c["status"] != "PASS"]
+                if failed_cases:
+                    summary = ", ".join(
+                        f"{c['id']}(frame={c['failed_frame']}, {c['exception_type']})"
+                        for c in failed_cases
+                    )
+                    raise RuntimeError(
+                        f"Quick verification completed with {len(failed_cases)}/{len(cases)} failed cases: {summary}"
+                    )
+            else:
+                for case in cases:
+                    print(f"BEGIN {case['id']}", flush=True)
+                    run_case(config, case, report, stream)
         report["status"] = "EXECUTED"
     except Exception as exc:
         report["status"] = "FAIL"
@@ -664,7 +1086,14 @@ def main():
             dim: "OBSERVED" if any(c["coverage"][dim] == "OBSERVED" for c in report["cases"]) else "NOT_COVERED"
             for dim in "ABCDEFGHIJKLM"
         }
+        grouped_failures = {}
         for case in report["cases"]:
+            case["attempted_frame_count"] = len(case["attempted_frames"])
+            case["committed_frame_count"] = len(case["committed_frames"])
+            case["tolerances_and_errors"]["committed_residual_max"] = case["residual_max"]
+            case["uncovered_dimensions"] = [
+                dim for dim, state in case["coverage"].items() if state != "OBSERVED"
+            ]
             case["remaining_frames_not_executed"] = (
                 case["planned_frames"] - len(case["committed_frames"])
                 - (1 if case["failure"] and case["failure"]["frame"] not in case["committed_frames"] else 0)
@@ -672,6 +1101,55 @@ def main():
             case["playback_status"] = "NOT_EXECUTED" if not case["playback"] else (
                 "INCOMPLETE" if len(case["playback"]) != len(case["committed_frames"]) else "RECORDED"
             )
+            report["case_summaries"].append({
+                "id": case["id"],
+                "description": case.get("description"),
+                "status": case["status"],
+                "planned_frames": case["planned_frames"],
+                "attempted_frame_count": case["attempted_frame_count"],
+                "attempted_frames": case["attempted_frames"],
+                "committed_frame_count": case["committed_frame_count"],
+                "committed_frames": case["committed_frames"],
+                "failed_frame": case["failed_frame"],
+                "failed_phase": case["failed_phase"],
+                "exception_type": case["exception_type"],
+                "exception_message": case["exception_message"],
+                "exception_origin": case["exception_origin"],
+                "unmet_constraints": case["unmet_constraints"],
+                "tolerances_and_errors": case["tolerances_and_errors"],
+                "coverage": case["coverage"],
+                "uncovered_dimensions": case["uncovered_dimensions"],
+            })
+            if case["status"] == "FAIL":
+                origin = case.get("exception_origin") or {}
+                pattern = (case.get("exception_message") or "").split(";", 1)[0].strip()
+                key = (case.get("exception_type"), origin.get("file"), origin.get("line"), pattern)
+                grouped_failures.setdefault(key, []).append(case)
+        for (exc_type, origin_file, origin_line, pattern), items in grouped_failures.items():
+            if len(items) > 1:
+                report["repeated_failures"].append({
+                    "exception_type": exc_type,
+                    "error_pattern": pattern,
+                    "exception_origin": items[0].get("exception_origin"),
+                    "count": len(items),
+                    "case_ids": [item["id"] for item in items],
+                    "disclaimer": (
+                        "Phenomenon-level summary of exception source and trigger conditions only; "
+                        "identical exception text does not imply identical mathematical root cause."
+                    ),
+                    "occurrences": [
+                        {
+                            "case_id": item["id"],
+                            "failed_frame": item["failed_frame"],
+                            "failed_phase": item["failed_phase"],
+                            "planned_frames": item["planned_frames"],
+                            "committed_frames": item["committed_frames"],
+                            "trigger_condition": (item.get("failure") or {}).get("input_summary"),
+                            "exception_message": item["exception_message"],
+                        }
+                        for item in items
+                    ],
+                })
         with (options.output / "report.json").open("x", encoding="utf-8") as stream:
             stream.write(json.dumps(serialize(report), ensure_ascii=False, indent=2, allow_nan=False) + "\n")
 
