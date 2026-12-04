@@ -1,3 +1,28 @@
+# ============================================================
+# PERMANENT ARCHITECTURAL RULE — ANIMATION AUTHORITY
+#
+# 动画模块只拥有动画数据及表现资源的管理权。
+# 动画模块绝对不拥有人体控制权。
+#
+# 禁止直接或间接修改人体、人体姿态、Root、骨骼、
+# IK/FK 控制状态、关节约束、人体接触及动力学状态。
+#
+# 禁止绕过人体执行链自行计算、修正或决定人体姿态。
+# 禁止通过动画曲线、Driver、回调或其他间接方式
+# 反向操控正在运行的人体系统。
+#
+# 动画业务只能消费人体执行链已经产生的实际结果，
+# 不得反向决定人体运动。
+#
+# 动画数据持久化及独立回放不构成人体控制授权。
+#
+# 本规则属于永久架构禁令，不存在例外或备用模式。
+# ============================================================
+
+# 本文件目前混合承载多种业务。
+# 上述禁令适用于本文件中的全部动画业务。
+# 现有人体执行职责仍受原有统一人体控制合同约束。
+
 """Task 6G-C Visual Prototype: Multi-Limb Contact Geometry, Constraints & Support States.
 
 Fully reworked to address visual acceptance failures:
@@ -294,80 +319,6 @@ def interpolate_targets(t0: WholeBodyControlTargets, t1: WholeBodyControlTargets
 
 
 # =============================================================================
-# Execution & Keyframe Dispatch
-# =============================================================================
-
-def apply_and_keyframe_targets(
-    controller: WholeBodyController,
-    targets: WholeBodyControlTargets,
-    frame: int,
-    multi_contact: Optional[MultiContactState] = None,
-    markers: Optional[Dict[str, Tuple[bpy.types.Object, bpy.types.Object]]] = None,
-) -> None:
-    """Execute whole-body controller dispatch and insert keyframes for scene playback."""
-    # 1. Execute whole-body solver dispatch
-    controller.execute_frame(targets)
-
-    # 2. Keyframe root and pelvis
-    root = controller.root_obj
-    arm = controller.armature_obj
-
-    root.keyframe_insert("location", frame=frame)
-    root.keyframe_insert("rotation_euler", frame=frame)
-
-    p_pelvis = arm.pose.bones.get("pelvis")
-    if p_pelvis:
-        p_pelvis.keyframe_insert("location", frame=frame)
-        p_pelvis.keyframe_insert("rotation_euler", frame=frame)
-
-    for b_name in ("spine", "neck", "head", "shoulder.L", "shoulder.R"):
-        pb = arm.pose.bones.get(b_name)
-        if pb:
-            pb.keyframe_insert("rotation_euler", frame=frame)
-
-    # 3. Keyframe IK target objects
-    for side in ("L", "R"):
-        ik_h = bpy.data.objects.get(ARM_IK_TARGET_NAMES[side])
-        pole_h = bpy.data.objects.get(ARM_POLE_TARGET_NAMES[side])
-        if ik_h:
-            ik_h.keyframe_insert("location", frame=frame)
-            ik_h.keyframe_insert("rotation_euler", frame=frame)
-        if pole_h:
-            pole_h.keyframe_insert("location", frame=frame)
-
-        ik_f = bpy.data.objects.get(IK_TARGET_NAMES[side])
-        pole_f = bpy.data.objects.get(POLE_TARGET_NAMES[side])
-        if ik_f:
-            ik_f.keyframe_insert("location", frame=frame)
-            ik_f.keyframe_insert("rotation_euler", frame=frame)
-        if pole_f:
-            pole_f.keyframe_insert("location", frame=frame)
-
-    # 4. Keyframe visual contact markers
-    if markers and multi_contact:
-        for limb, (sph, arr) in markers.items():
-            crec = multi_contact.contacts.get(limb)
-            if crec and crec.is_active:
-                pos = Vector(crec.world_anchor)
-                norm = Vector(crec.surface_normal).normalized()
-                sph.location = pos
-                arr.location = pos
-                arr.rotation_mode = "QUATERNION"
-                arr.rotation_quaternion = Vector((0.0, 0.0, 1.0)).rotation_difference(norm)
-                sph.scale = Vector((1.0, 1.0, 1.0))
-                arr.scale = Vector((1.0, 1.0, 1.0))
-            else:
-                sph.scale = Vector((0.0001, 0.0001, 0.0001))
-                arr.scale = Vector((0.0001, 0.0001, 0.0001))
-
-            sph.keyframe_insert("location", frame=frame)
-            sph.keyframe_insert("scale", frame=frame)
-            arr.keyframe_insert("location", frame=frame)
-            arr.keyframe_insert("rotation_quaternion", frame=frame)
-            arr.keyframe_insert("scale", frame=frame)
-
-
-# =============================================================================
 # The 6 Canonical Demonstration Target Specifications
 # =============================================================================
 
@@ -491,92 +442,9 @@ def build_segment_specifications() -> List[Tuple[str, WholeBodyControlTargets, W
     ]
 
 
-# =============================================================================
-# Prototype Generation Pipeline
-# =============================================================================
-
-def generate_contact_model_prototype(config: Optional[PipelineConfig] = None) -> str:
-    print("================================================================================")
-    print("Task 6G-C Visual Prototype: Contact Model & Support States")
-    print("================================================================================")
-
-    if config is None:
-        config = PipelineConfig()
-
-    # 1. Clean scene setup
-    setup_scene(config)
-    setup_lighting(config)
-
-    # 2. Setup environment obstacles
-    obstacles = setup_environment()
-    print(f"[SCENE] Created {len(obstacles)} environment obstacles (Ground, VaultBox, Wall, LedgeBar)")
-
-    # 3. Build character and rig
-    char_objs = build_character(config)
-    arm_obj = build_rig(config)
-    bind_character_to_rig(arm_obj, char_objs)
-
-    # 4. Configure IK solvers
-    setup_leg_ik(arm_obj)
-    setup_arm_ik(arm_obj, initial_influence=1.0)
-    print("[RIG] Configured Leg IK and Arm IK with full active influence")
-
-    # 5. Initialize WholeBodyController
-    controller = WholeBodyController(armature_obj=arm_obj)
-    print("[CONTROLLER] WholeBodyController initialized and bound to CharacterArmature")
-
-    # 6. Create visual markers
-    markers = create_contact_markers()
-    print("[MARKERS] Created contact anchor spheres and normal arrows for all 4 limbs")
-
-    # 7. Generate timeline keyframes across 6 distinct segments
-    segments = build_segment_specifications()
-    scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = 180
-
-    for name, t_start, t_hold, mc_state, f_start, f_end in segments:
-        trans_duration = 10  # 10 frames smooth transition, 20 frames stable hold
-        f_hold_start = f_start + trans_duration
-
-        print(f"[TIMELINE] Generating Segment '{name}' (Frames {f_start}..{f_end}):")
-        print(f"  - Transition: Frames {f_start}..{f_hold_start - 1}")
-        print(f"  - Stable Hold: Frames {f_hold_start}..{f_end}")
-
-        for frame in range(f_start, f_end + 1):
-            scene.frame_set(frame)
-            if frame < f_hold_start:
-                alpha = (frame - f_start) / float(trans_duration)
-                targets_f = interpolate_targets(t_start, t_hold, alpha)
-            else:
-                targets_f = t_hold
-
-            apply_and_keyframe_targets(controller, targets_f, frame, mc_state, markers)
-
-    # 8. Frame camera to clearly view the action
-    cam = bpy.data.objects.get("Camera")
-    if cam is not None:
-        cam.location = Vector((3.4, -5.5, 2.0))
-        cam.rotation_euler = Euler((math.radians(74.0), 0.0, math.radians(32.0)), "XYZ")
-
-    # 9. Save output .blend
-    scene.frame_set(1)
-    output_dir = os.path.join(PROJECT_ROOT, "output")
-    os.makedirs(output_dir, exist_ok=True)
-    blend_path = os.path.join(output_dir, "contact_model_debug.blend")
-    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
-
-    print(f"\n[PROTOTYPE] Successfully created: {blend_path}")
-    print("Timeline Navigation Guide:")
-    print("  - Segment 1 (Frames 1..30):   Double Stance (Bilateral ground contacts, Z=0.0m, +Z normal)")
-    print("  - Segment 2 (Frames 31..60):  Single Stance (Left foot locked, right foot raised in air)")
-    print("  - Segment 3 (Frames 61..90):  Vault Touch (Foot on ground + Right hand on VaultBox top Z=1.05m)")
-    print("  - Segment 4 (Frames 91..120): Foot on Wall (Foot on ground + Foot flat against VerticalWall Y=-4.0m)")
-    print("  - Segment 5 (Frames 121..150): Ledge Hang (Bilateral hands grasp LedgeBar Z=1.95m, feet suspended)")
-    print("  - Segment 6 (Frames 151..180): Flight Phase (Mid-air ballistic running stride, 0 contacts)")
-    print("================================================================================")
-    return blend_path
-
-
+# [UPDATED 2026-12-04T14:26:37+08:00] TASK: 动画专项 / 第一阶段 / BUG-02
+# FUNCTION: generate_contact_model_prototype
+# PURPOSE: Retire the standalone human animation runner.
+# REASON: Remove apply_and_keyframe_targets and its direct WBC dispatch and human keyframe writes.
 if __name__ == "__main__":
-    generate_contact_model_prototype()
+    raise SystemExit("The standalone contact model animation generator has been retired.")

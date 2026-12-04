@@ -1,3 +1,28 @@
+# ============================================================
+# PERMANENT ARCHITECTURAL RULE — ANIMATION AUTHORITY
+#
+# 动画模块只拥有动画数据及表现资源的管理权。
+# 动画模块绝对不拥有人体控制权。
+#
+# 禁止直接或间接修改人体、人体姿态、Root、骨骼、
+# IK/FK 控制状态、关节约束、人体接触及动力学状态。
+#
+# 禁止绕过人体执行链自行计算、修正或决定人体姿态。
+# 禁止通过动画曲线、Driver、回调或其他间接方式
+# 反向操控正在运行的人体系统。
+#
+# 动画业务只能消费人体执行链已经产生的实际结果，
+# 不得反向决定人体运动。
+#
+# 动画数据持久化及独立回放不构成人体控制授权。
+#
+# 本规则属于永久架构禁令，不存在例外或备用模式。
+# ============================================================
+
+# 本文件目前混合承载多种业务。
+# 上述禁令适用于本文件中的全部动画业务。
+# 现有人体执行职责仍受原有统一人体控制合同约束。
+
 """Task 6G-C Integrated Prototype B: Multi-Limb Obstacle Contact & Support State Prototype.
 
 Demonstrates multi-limb contact geometry, constraints, and support states without fake sliding:
@@ -380,169 +405,9 @@ def build_clip_target_configurations() -> List[dict]:
     ]
 
 
-# =============================================================================
-# Main Pipeline Runner for Obstacle Integration
-# =============================================================================
-
-def run_contact_obstacle_integration(config: Optional[PipelineConfig] = None) -> dict:
-    if config is None:
-        config = PipelineConfig()
-
-    print("=" * 80)
-    print("TASK 6G-C INTEGRATED PROTOTYPE B: MULTI-LIMB OBSTACLE CONTACT & SUPPORT STATES")
-    print("=" * 80)
-
-    # 1. Clean scene setup
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    setup_scene(config)
-    setup_lighting(config)
-
-    build_character(config)
-    arm_obj = build_rig(config)
-    bind_character_to_rig(arm_obj)
-    reset_pose(arm_obj)
-    setup_leg_ik(arm_obj)
-    setup_arm_ik(arm_obj, initial_influence=1.0)
-    bpy.context.view_layer.update()
-
-    # 2. Obstacles and Markers
-    obs = setup_obstacle_environment()
-    markers = create_obstacle_markers()
-
-    # 3. WholeBodyController initialization
-    controller = WholeBodyController(armature_obj=arm_obj, config=config)
-
-    # 4. Clip configurations
-    clips = build_clip_target_configurations()
-    total_frames = 150
-
-    scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = total_frames
-    scene.render.fps = config.fps
-
-    root = controller.root_obj
-    arm = controller.armature_obj
-
-    # 5. Execute and keyframe clips
-    clip_evaluations: List[dict] = []
-
-    for clip in clips:
-        c_name = clip["name"]
-        f_start = clip["start_f"]
-        f_end = clip["end_f"]
-        targets = clip["targets"]
-        c_records = clip["contacts"]
-
-        # Build MultiContactState with all 4 limbs represented
-        all_contacts: Dict[str, ContactRecord] = {}
-        for limb in ("foot_L", "foot_R", "hand_L", "hand_R"):
-            if limb in c_records:
-                all_contacts[limb] = c_records[limb]
-            else:
-                all_contacts[limb] = ContactRecord(
-                    contact_id=f"free_{limb}",
-                    limb=limb,
-                    surface_id="free",
-                    contact_type=ContactType.FREE,
-                    lifecycle=ContactLifecycle.RELEASED,
-                    world_position=(0.0, 0.0, 0.0),
-                    world_normal=(0.0, 0.0, 1.0),
-                )
-        multi_contact = MultiContactState(contacts=all_contacts)
-
-        # Apply posture using WholeBodyController
-        res = controller.execute_frame(targets)
-        print(f"[ObstacleIntegration] Clip '{c_name}' (F{f_start:03d}..F{f_end:03d}):")
-        print(f"  Support Type: {multi_contact.support_type.value}")
-        print(f"  Active Contacts: {list(multi_contact.active_contacts.keys())}")
-        print(f"  Max End-Effector Error: {res.max_end_effector_error_m*1000:.3f} mm | ROM Valid: {not res.has_rom_violation}")
-
-        clip_evaluations.append({
-            "name": c_name,
-            "support_type": multi_contact.support_type.value,
-            "max_err_mm": round(res.max_end_effector_error_m * 1000.0, 3),
-            "rom_valid": not res.has_rom_violation,
-            "all_reachable": res.is_all_reachable,
-        })
-
-        # Keyframe across the clip duration
-        for f in range(f_start, f_end + 1):
-            scene.frame_set(f)
-            controller.execute_frame(targets)
-
-            # Keyframe root
-            root.keyframe_insert("location", frame=f)
-            root.keyframe_insert("rotation_euler", frame=f)
-
-            # Keyframe bones
-            for pb in arm.pose.bones:
-                pb.keyframe_insert("location", frame=f)
-                pb.keyframe_insert("rotation_euler", frame=f)
-
-            # Keyframe FootIK and HandIK targets
-            for eff_id in ("foot_L", "foot_R", "hand_L", "hand_R"):
-                t_obj_name = IK_TARGET_NAMES["L"] if eff_id == "foot_L" else (
-                    IK_TARGET_NAMES["R"] if eff_id == "foot_R" else (
-                        ARM_IK_TARGET_NAMES["L"] if eff_id == "hand_L" else ARM_IK_TARGET_NAMES["R"]
-                    )
-                )
-                t_obj = bpy.data.objects.get(t_obj_name)
-                if t_obj:
-                    t_obj.keyframe_insert("location", frame=f)
-                    t_obj.keyframe_insert("rotation_euler", frame=f)
-
-            # Keyframe contact markers
-            for limb, (anchor_obj, arrow_obj) in markers.items():
-                if limb in c_records:
-                    rec = c_records[limb]
-                    p = Vector(rec.world_position)
-                    anchor_obj.location = p
-                    anchor_obj.scale = Vector((1.0, 1.0, 1.0))
-
-                    arrow_obj.location = p
-                    arrow_obj.scale = Vector((1.0, 1.0, 1.0))
-                    arrow_obj.rotation_euler = _rotation_from_normal(rec.world_normal)
-                else:
-                    anchor_obj.scale = Vector((0.0, 0.0, 0.0))
-                    arrow_obj.scale = Vector((0.0, 0.0, 0.0))
-
-                anchor_obj.keyframe_insert("location", frame=f)
-                anchor_obj.keyframe_insert("scale", frame=f)
-                arrow_obj.keyframe_insert("location", frame=f)
-                arrow_obj.keyframe_insert("scale", frame=f)
-                arrow_obj.keyframe_insert("rotation_euler", frame=f)
-
-    # 6. Setup Corridor Camera framing all obstacle stations
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        # Side corridor perspective framing Y = -8.0 to -1.0
-        cam_obj.location = Vector((-4.50, -4.00, 2.80))
-        target_obj.location = Vector((0.0, -4.50, 1.00))
-        bpy.context.view_layer.update()
-
-    # 7. Save output blend file
-    output_dir = os.path.join(PROJECT_ROOT, "output")
-    os.makedirs(output_dir, exist_ok=True)
-    blend_path = os.path.join(output_dir, "contact_obstacle_integration.blend")
-
-    scene.frame_set(1)
-    bpy.context.view_layer.update()
-    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
-    print(f"[ObstacleIntegration] Clean delivery saved: {blend_path}")
-    print("=" * 80)
-
-    return {
-        "total_frames": total_frames,
-        "clip_evaluations": clip_evaluations,
-        "blend_path": blend_path,
-    }
-
-
+# [UPDATED 2026-12-04T14:26:37+08:00] TASK: 动画专项 / 第一阶段 / BUG-03
+# FUNCTION: run_contact_obstacle_integration
+# PURPOSE: Retire the standalone human animation runner.
+# REASON: Remove direct WBC dispatch, human frame advancement and human keyframe writes.
 if __name__ == "__main__":
-    run_contact_obstacle_integration()
+    raise SystemExit("The standalone obstacle contact animation generator has been retired.")

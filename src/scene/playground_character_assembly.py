@@ -1,3 +1,28 @@
+# ============================================================
+# PERMANENT ARCHITECTURAL RULE — ANIMATION AUTHORITY
+#
+# 动画模块只拥有动画数据及表现资源的管理权。
+# 动画模块绝对不拥有人体控制权。
+#
+# 禁止直接或间接修改人体、人体姿态、Root、骨骼、
+# IK/FK 控制状态、关节约束、人体接触及动力学状态。
+#
+# 禁止绕过人体执行链自行计算、修正或决定人体姿态。
+# 禁止通过动画曲线、Driver、回调或其他间接方式
+# 反向操控正在运行的人体系统。
+#
+# 动画业务只能消费人体执行链已经产生的实际结果，
+# 不得反向决定人体运动。
+#
+# 动画数据持久化及独立回放不构成人体控制授权。
+#
+# 本规则属于永久架构禁令，不存在例外或备用模式。
+# ============================================================
+
+# 本文件目前混合承载多种业务。
+# 上述禁令适用于本文件中的全部动画业务。
+# 现有人体执行职责仍受原有统一人体控制合同约束。
+
 """Playground Character Assembly & Control Verification Module (Task 7A-1).
 
 Responsible for:
@@ -1368,16 +1393,15 @@ def run_stage_e_continuous_walk_in_playground(
 ) -> Dict[str, Any]:
     """Execute historical `StartStopWalkAction` via `MotionPlanner` inside `DynamicsPlayground`,
     embed canonical contact state metadata into `scene['task7a1_contact_state_records']`,
-    keyframe `is_locked` on FootIK controls across all 204 frames, save the derived playable
+    save the derived playable
     `.blend` artifact (`output/dynamics_playground_task7a1.blend`), and render keyframe PNGs.
     """
     scene = bpy.context.scene
-    unlock_foot_contact(arm_obj, "L", reparent_to_root=False)
-    unlock_foot_contact(arm_obj, "R", reparent_to_root=False)
-    reset_pose(arm_obj)
-    reset_leg_ik(arm_obj)
-    reset_arm_ik(arm_obj)
 
+    # [UPDATED 2026-12-04T14:26:37+08:00] TASK: 动画专项 / 第一阶段 / BUG-04
+    # FUNCTION: run_stage_e_continuous_walk_in_playground
+    # PURPOSE: Execute through MotionPlanner and record committed contact facts.
+    # REASON: Keep initialization in the human execution chain and persist contact metadata without control writes.
     planner = MotionPlanner(config=config, armature_obj=arm_obj, environment=env_query)
     planner.add_action(StartStopWalkAction())
     plan_result = planner.execute()
@@ -1389,9 +1413,6 @@ def run_stage_e_continuous_walk_in_playground(
     contact_records: List[Dict[str, Any]] = []
     transition_events: List[Dict[str, Any]] = []
     prev_support_side: Optional[str] = None
-
-    foot_ik_l = bpy.data.objects.get("FootIK.L")
-    foot_ik_r = bpy.data.objects.get("FootIK.R")
 
     for f_idx in range(1, total_frames + 1):
         rec = plan_result["frame_records"][f_idx - 1]
@@ -1454,15 +1475,6 @@ def run_stage_e_continuous_walk_in_playground(
             "contact_event": event_type,
             "source": "runtime_recorded",
         })
-
-        # Keyframe custom property is_locked on IK Empty controls for Blender UI/Graph Editor
-        scene.frame_set(f_idx)
-        if foot_ik_l is not None:
-            foot_ik_l["is_locked"] = 1.0 if is_l_locked else 0.0
-            foot_ik_l.keyframe_insert(data_path='["is_locked"]', frame=f_idx)
-        if foot_ik_r is not None:
-            foot_ik_r["is_locked"] = 1.0 if is_r_locked else 0.0
-            foot_ik_r.keyframe_insert(data_path='["is_locked"]', frame=f_idx)
 
     contact_metadata_payload = {
         "schema_name": "Task7A1_ContactStatePersistence",

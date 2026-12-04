@@ -320,6 +320,10 @@ def validate_reopened_task7a1_blend(
         com_res = compute_whole_body_com(arm_obj, DEMPSTER_WINTER_15_SEGMENT_MODEL, update_scene=False)
         rom_res = DEFAULT_HUMANOID_ROM_MODEL.validate_armature_pose(arm_obj, use_evaluated_ik=True)
 
+        # [UPDATED 2026-12-04T14:26:37+08:00] TASK: 动画专项 / 第一阶段 / BUG-04
+        # FUNCTION: validate_reopened_task7a1_blend
+        # PURPOSE: Report runtime contact records alongside measured playback geometry.
+        # REASON: Remove animated FootIK lock values from independent replay evidence.
         frames_telemetry.append({
             "frame": frame,
             "tau": tau,
@@ -365,7 +369,6 @@ def validate_reopened_task7a1_blend(
                     "thigh_length_m": round(thigh_l_len, 6),
                     "shin_length_m": round(shin_l_len, 6),
                     "knee_forward_y_m": round(float(leg_l["knee_forward_y"]), 5),
-                    "is_locked_evaluated": bool(ik_l_obj.get("is_locked", 0.0) > 0.5),
                     "controller_error_vs_recorded_ankle_target_m": controller_errors["L"],
                     "sole_world_m": sole_world["L"],
                     "sole_error_vs_recorded_anchor_m": contact_errors["L"],
@@ -381,7 +384,6 @@ def validate_reopened_task7a1_blend(
                     "thigh_length_m": round(thigh_r_len, 6),
                     "shin_length_m": round(shin_r_len, 6),
                     "knee_forward_y_m": round(float(leg_r["knee_forward_y"]), 5),
-                    "is_locked_evaluated": bool(ik_r_obj.get("is_locked", 0.0) > 0.5),
                     "controller_error_vs_recorded_ankle_target_m": controller_errors["R"],
                     "sole_world_m": sole_world["R"],
                     "sole_error_vs_recorded_anchor_m": contact_errors["R"],

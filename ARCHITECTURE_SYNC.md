@@ -471,17 +471,33 @@ STATICALLY REVIEWED — PASSED。
 
 第七项四个节点均已通过独立静态审查，尚未执行统一数学实验、动态测试及Blender运行验收。
 
-READY FOR INDEPENDENT FULL REPOSITORY ANIMATION AUDIT — NOT IMPLEMENTED。
+动画专项按照三个阶段执行。
 
-第七项源码实施及静态审查已经完成，动画表现层专项具备开展全仓库独立审计的条件。
+第一阶段：
+清除独立人体动画生成路径及动画越权控制。
 
-由ChatGPT独立审计全部动画业务、资源所有权、实际调用关系及生命周期接口。
+第二阶段：
+建立统一动画模块骨架，
+确定初始化、生命周期及上下游接口。
 
-审计完成前，不预设最终动画模块结构，不执行物理迁移，不自行新增业务节点。
+第三阶段：
+按照动画业务生命周期，
+迁移现有散落的动画业务。
 
-Bridge现有ANIMATION_PRESENTATION标记继续保留。
+动画模块只拥有动画数据及表现资源的管理权，
+绝对不拥有人体控制权。
+该禁令适用于全部现有及未来动画业务，
+不得设置例外、开关或备用路径。
 
-动画专项不属于人体一致性第一项至第七项。
+动画专项独立于人体一致性第一项至第七项，
+不重新开启已经完成的节点，
+不新增第八项。
+
+当前仅完成第一阶段源码实施，
+等待 ChatGPT 独立静态审查及负责人验收。
+
+第二阶段及第三阶段尚未实施。
+统一测试尚未执行。
 
 > **核验日期**：2026-11-30
 > **核验源码及证据收归基线**：**Task 12 / PKG-5** 冻结生产源码基线 `eee276b39d204ccd46f4c17f37a09ec483bfcbae`、冻结测试基线 `90f4628a0c4212f4bb0468941cdde362cd68bef2`、最终验收证据提交 `e15d342b805ef45e7d54db2edf1c2804973e81a7`（BUG-01 过程保全 `c9c9a2d7949aee916fa44273399aa6aff937cd54`），经 `task/12` 合并收归 `master`；**Task 7B-1** 专项验收提交 `fcb35bd58eeb4e5300d5f3b28e3615be8cb7c946`、**Task 7B-2** 专项验收提交 `a92280bbcb2243f0b43edd10b61bbadb39c72869`（保留于 `task/7b-1` → `task/7b-2` → `task/7b-3` → `task/7b-4` 连续子分支，已合入 `master`）；Task 11 历史基线 `added88a7e27eaaa6d1644473d560c5dcf45bc80` / `07aec5d8d35e5d77ff956f160840d1c2491b770e`（收归 `task/11`）；Task 10-D 历史基线 `824c52ec73f86aa3d08245a58297118cb4a9f110` / `7f14ff722caecadec555194cc7d08f454c94c6c8`（收归 `task/10-d`）；10-B 历史合入 `c45a40cbd8bfffb0447ee73bd18bccff85d6f37e`（回归基线 `2f248bf4b98776222e37bc3228506a4fb85f7c32`、证据提交 `dcf305738aa9191daeab0f002f97cf4975c12498`）；10-C 历史合入 `f2501ddc7d610d554d1e813b13564ea56ce2b51a`（集成复验基线 `2e65a9463ab88714cfb864b4d63f1547135c29ae`）。 Task 7B-3 专项最终证据：`d9862ada5c392080a03efb38ea7f2e90201580d2`。 冻结执行基线 `a3720711bfdae1e759485c13f4fc3379be951534`；证据提交 `4a2f4a0743803e1cb747f0927b236dd357694c39`、`1cc2a4b18a309723dc5a0cae2a4e981e2e263f82`，证据目录 `docs/evidence/7b-4/final_acceptance/`、`docs/evidence/7b-4/final_acceptance_round2/`。
