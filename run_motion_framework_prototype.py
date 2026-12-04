@@ -39,6 +39,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import frame_pipeline_corridor_camera
 from src.config import PipelineConfig
 from src.motion.forward_walk_prototype import _ensure_scene_with_ik_rig
 from src.motion.framework import run_task5c_via_motion_framework
@@ -91,16 +92,7 @@ def run_motion_framework_prototype(config: PipelineConfig = None) -> dict:
     configure_render(config)
     scene = bpy.context.scene
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        cam_obj.location = Vector((start_x - 3.30, start_y + 4.75, 1.50))
-        target_obj.location = Vector((start_x, start_y + 0.65, 0.88))
-        bpy.context.view_layer.update()
+    frame_pipeline_corridor_camera((start_x - 3.30, start_y + 4.75, 1.50), (start_x, start_y + 0.65, 0.88))
 
     # Render representative steady-walk mid-frame preview (frame 103)
     scene.frame_set(103)

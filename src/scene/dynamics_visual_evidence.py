@@ -18,6 +18,12 @@ Key Capabilities:
 
 from __future__ import annotations
 
+from src.animation.presentation import (
+    StationCameraPreset,
+    build_and_register_station_cameras,
+    get_station_camera_presets,
+)
+
 import json
 import math
 import os
@@ -259,78 +265,10 @@ def encode_animated_gif(
 # 3. Camera Setup for 5 Dynamics Verification Stations
 # =============================================================================
 
-@dataclass
-class StationCameraPreset:
-    station_id: str
-    station_index: int
-    view_type: str  # "front", "side", "top"
-    camera_name: str
-    location: Tuple[float, float, float]
-    look_at: Tuple[float, float, float]
-    focal_length_mm: float = 35.0
 
 
-def get_station_camera_presets() -> List[StationCameraPreset]:
-    """Define calibrated camera vantage points for all 5 stations and angles."""
-    presets: List[StationCameraPreset] = [
-        # Station 1: Static Support (X=-3.0, Y=-4.0)
-        StationCameraPreset("scenario_1_static_support", 1, "front", "Cam_S1_Front", (0.0, -4.0, 1.2), (-3.0, -4.0, 0.8), 40.0),
-        StationCameraPreset("scenario_1_static_support", 1, "side", "Cam_S1_Side", (-3.0, -6.8, 1.2), (-3.0, -4.0, 0.8), 40.0),
-        StationCameraPreset("scenario_1_static_support", 1, "top", "Cam_S1_Top", (-3.0, -4.0, 4.5), (-3.0, -4.0, 0.8), 35.0),
-
-        # Station 2: Gravity Free-Fall (X=-3.0, Y=-2.0, drops from Z=3.5 to 0.1)
-        StationCameraPreset("scenario_2_free_fall", 2, "front", "Cam_S2_Front", (0.0, -2.0, 2.2), (-3.0, -2.0, 1.8), 35.0),
-        StationCameraPreset("scenario_2_free_fall", 2, "side", "Cam_S2_Side", (-3.0, -5.2, 2.2), (-3.0, -2.0, 1.8), 35.0),
-        StationCameraPreset("scenario_2_free_fall", 2, "top", "Cam_S2_Top", (-3.0, -2.0, 6.5), (-3.0, -2.0, 1.8), 30.0),
-
-        # Station 3: Horizontal Acceleration (moves from X=-6.0 to +3.0 at Y=0.0)
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "front", "Cam_S3_Front", (5.0, 0.0, 1.4), (-1.5, 0.0, 1.0), 30.0),
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "side", "Cam_S3_Side", (-1.5, -6.8, 1.8), (-1.5, 0.0, 1.0), 24.0),
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "top", "Cam_S3_Top", (-1.5, 0.0, 8.5), (-1.5, 0.0, 1.0), 24.0),
-
-        # Station 4: Friction Slip & Lag (moves from X=-6.0 to +3.0 at Y=2.0)
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "front", "Cam_S4_Front", (5.0, 2.0, 1.4), (-1.5, 2.0, 1.0), 30.0),
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "side", "Cam_S4_Side", (-1.5, -4.5, 1.8), (-1.5, 2.0, 1.0), 24.0),
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "top", "Cam_S4_Top", (-1.5, 2.0, 8.5), (-1.5, 2.0, 1.0), 24.0),
-
-        # Station 5: Eccentric Roll Rotation (X=-3.0, Y=4.0)
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "front", "Cam_S5_Front", (0.0, 4.0, 1.2), (-3.0, 4.0, 0.8), 38.0),
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "side", "Cam_S5_Side", (-3.0, 1.2, 1.2), (-3.0, 4.0, 0.8), 38.0),
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "top", "Cam_S5_Top", (-3.0, 4.0, 4.5), (-3.0, 4.0, 0.8), 35.0),
-    ]
-    return presets
 
 
-def build_and_register_station_cameras(scene: Any) -> Dict[str, Any]:
-    """Create and register dedicated station cameras inside Playground_Dynamics_Visualization."""
-    import bpy
-    import mathutils
-
-    viz_col = bpy.data.collections.get("Playground_Dynamics_Visualization")
-    if not viz_col:
-        viz_col = bpy.data.collections.new("Playground_Dynamics_Visualization")
-        scene.collection.children.link(viz_col)
-
-    created_cams: Dict[str, Any] = {}
-    for preset in get_station_camera_presets():
-        cam_obj = bpy.data.objects.get(preset.camera_name)
-        if not cam_obj:
-            cam_data = bpy.data.cameras.new(preset.camera_name)
-            cam_data.lens = preset.focal_length_mm
-            cam_data.clip_start = 0.1
-            cam_data.clip_end = 100.0
-            cam_obj = bpy.data.objects.new(preset.camera_name, cam_data)
-            viz_col.objects.link(cam_obj)
-
-        cam_obj.location = preset.location
-        cpos = mathutils.Vector(preset.location)
-        tgt = mathutils.Vector(preset.look_at)
-        direction = tgt - cpos
-        cam_obj.rotation_mode = "QUATERNION"
-        cam_obj.rotation_quaternion = direction.to_track_quat("-Z", "Y")
-        created_cams[preset.camera_name] = cam_obj
-
-    return created_cams
 
 
 # =============================================================================

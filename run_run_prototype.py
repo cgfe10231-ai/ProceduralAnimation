@@ -39,6 +39,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import frame_pipeline_corridor_camera
 from src.config import PipelineConfig
 from src.motion.forward_walk_prototype import _ensure_scene_with_ik_rig
 from src.motion.run_cycle import run_task6b_via_motion_framework
@@ -115,17 +116,8 @@ def run_run_prototype(config: PipelineConfig = None) -> dict:
     configure_render(config)
     scene = bpy.context.scene
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        # Frame the -8.0m -> -4.4375m running corridor from a 3/4 side-front angle
-        cam_obj.location = Vector((start_x - 3.60, start_y + 5.60, 1.55))
-        target_obj.location = Vector((start_x, start_y + 1.65, 0.88))
-        bpy.context.view_layer.update()
+    # Frame the -8.0m -> -4.4375m running corridor from a 3/4 side-front angle
+    frame_pipeline_corridor_camera((start_x - 3.60, start_y + 5.60, 1.55), (start_x, start_y + 1.65, 0.88))
 
     preview_paths = []
     for pf in config.run_preview_frames:

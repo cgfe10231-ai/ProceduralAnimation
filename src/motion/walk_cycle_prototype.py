@@ -29,6 +29,8 @@ forward knee flexion, contra-lateral arm swing, stationary root, and loop closur
 and save isolated `output/character_walk_cycle.blend` and preview images.
 """
 
+from src.animation.presentation import frame_pipeline_corridor_camera
+
 import json
 import os
 import sys
@@ -130,16 +132,7 @@ def run_walk_cycle_prototype(config: PipelineConfig = None) -> dict:
     configure_render(config)
     scene = bpy.context.scene
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        cam_obj.location = Vector((start_x - 2.05, start_y + 4.35, 1.25))
-        target_obj.location = Vector((start_x, start_y + 0.08, 0.88))
-        bpy.context.view_layer.update()
+    frame_pipeline_corridor_camera((start_x - 2.05, start_y + 4.35, 1.25), (start_x, start_y + 0.08, 0.88))
 
     # Render key representative frames (1, 13, 25, 37) and primary preview at frame 37 (mid-left swing)
     for kf in (1, 13, 25, 37):

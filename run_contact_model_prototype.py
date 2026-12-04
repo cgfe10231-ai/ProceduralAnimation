@@ -58,6 +58,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import create_contact_markers
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting
@@ -191,45 +192,6 @@ def setup_environment() -> Dict[str, bpy.types.Object]:
     }
 
 
-def create_contact_markers() -> Dict[str, Tuple[bpy.types.Object, bpy.types.Object]]:
-    """Create anchor sphere and normal arrow for all 4 limbs."""
-    markers_col = bpy.data.collections.get("ContactMarkers")
-    if markers_col is None:
-        markers_col = bpy.data.collections.new("ContactMarkers")
-        bpy.context.scene.collection.children.link(markers_col)
-
-    palette = {
-        "foot_L": (0.15, 0.85, 0.25, 1.0),  # Green: ground unilateral
-        "foot_R": (0.15, 0.85, 0.25, 1.0),  # Green: ground / Yellow for wall
-        "hand_L": (0.15, 0.55, 0.95, 1.0),  # Blue: grasp ledge
-        "hand_R": (0.95, 0.45, 0.15, 1.0),  # Orange/Coral: vault touch
-    }
-
-    markers: Dict[str, Tuple[bpy.types.Object, bpy.types.Object]] = {}
-    for limb, col in palette.items():
-        # Octahedron anchor sphere
-        mesh = bpy.data.meshes.new(f"Marker_Anchor_{limb}_Mesh")
-        obj_sphere = bpy.data.objects.new(f"Marker_Anchor_{limb}", mesh)
-        markers_col.objects.link(obj_sphere)
-
-        s = 0.035
-        verts = [(0, 0, s), (0, 0, -s), (s, 0, 0), (-s, 0, 0), (0, s, 0), (0, -s, 0)]
-        faces = [
-            (0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2),
-            (1, 4, 2), (1, 3, 4), (1, 5, 3), (1, 2, 5),
-        ]
-        mesh.from_pydata(verts, [], faces)
-        mesh.update()
-        mat = _get_or_create_material(f"Mat_Anchor_{limb}", col)
-        obj_sphere.data.materials.append(mat)
-
-        # Normal arrow
-        obj_arrow = _create_arrow_marker(f"Marker_Normal_{limb}", col, length=0.16)
-        markers_col.objects.link(obj_arrow)
-
-        markers[limb] = (obj_sphere, obj_arrow)
-
-    return markers
 
 
 # =============================================================================

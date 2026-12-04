@@ -30,6 +30,8 @@ and 100% IK reachability, and save isolated `output/character_forward_walk.blend
 and 4 multi-frame preview stills.
 """
 
+from src.animation.presentation import frame_pipeline_corridor_camera
+
 import json
 import os
 import sys
@@ -135,16 +137,7 @@ def run_forward_walk_prototype(config: PipelineConfig = None) -> dict:
     configure_render(config)
     scene = bpy.context.scene
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        cam_obj.location = Vector((start_x - 3.35, start_y + 4.85, 1.50))
-        target_obj.location = Vector((start_x, start_y + 0.72, 0.88))
-        bpy.context.view_layer.update()
+    frame_pipeline_corridor_camera((start_x - 3.35, start_y + 4.85, 1.50), (start_x, start_y + 0.72, 0.88))
 
     preview_paths = []
     for pf in config.forward_walk_preview_frames:

@@ -30,6 +30,8 @@ penetration, forward knee flexion, and 100% IK reachability, and save isolated
 `output/character_start_stop_walk.blend` and 5 representative preview stills.
 """
 
+from src.animation.presentation import frame_pipeline_corridor_camera
+
 import json
 import os
 import sys
@@ -98,16 +100,7 @@ def run_start_stop_walk_prototype(config: PipelineConfig = None) -> dict:
     configure_render(config)
     scene = bpy.context.scene
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        cam_obj.location = Vector((start_x - 3.30, start_y + 4.75, 1.50))
-        target_obj.location = Vector((start_x, start_y + 0.65, 0.88))
-        bpy.context.view_layer.update()
+    frame_pipeline_corridor_camera((start_x - 3.30, start_y + 4.75, 1.50), (start_x, start_y + 0.65, 0.88))
 
     preview_paths = []
     for pf in config.start_stop_preview_frames:

@@ -32,6 +32,8 @@ Does not overwrite Task 3, Task 4A, or Task 4B artifacts.
 Does not implement walk cycles, motion transitions, or root motion animation.
 """
 
+from src.animation.presentation import keyframe_pipeline_preview_camera
+
 import os
 import sys
 
@@ -263,14 +265,7 @@ def run_ik_prototype(config: PipelineConfig = None) -> dict:
     scene = bpy.context.scene
     scene.frame_set(config.frame_start)
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        cam_obj.location = (start_x - 1.95, start_y + 4.35, 1.28)
-        target_obj.location = (start_x, start_y + 0.05, 0.90)
-        cam_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        target_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        bpy.context.view_layer.update()
+    keyframe_pipeline_preview_camera((start_x - 1.95, start_y + 4.35, 1.28), (start_x, start_y + 0.05, 0.90), config.frame_start)
 
     preview_path = config.character_ik_preview_path
     scene.render.filepath = preview_path

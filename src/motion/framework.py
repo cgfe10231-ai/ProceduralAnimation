@@ -46,6 +46,12 @@ Establishes the minimal, modular architecture required to chain and compose proc
    - `StartStopWalkAction`: Thin adapter wrapping the verified Task 5C start-accelerate-walk-decelerate-stop generator (`src/motion/start_stop_walk.py`).
 """
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -1941,7 +1947,7 @@ class MotionPlanner:
         # FUNCTION: MotionPlanner.execute
         # PURPOSE: Pass the initial state to Bridge.
         # REASON: Preserve the initial rotation encoding while moving pose initialization to WBC.
-        scene.render.fps = self.config.fps
+        set_playback_fps(scene, self.config.fps)
         sequence_initial_state = current_state.clone_with(
             root_orientation_quat_world=initial_quat,
         )
@@ -2132,8 +2138,8 @@ class MotionPlanner:
                 resolved_R, "R", max_time_sec=actual_max_seq_time_sec, parameter_name="upper_limb_R"
             )
 
-        scene.frame_start = sequence_start_frame
-        scene.frame_end = actual_end_frame
+        set_playback_start(scene, sequence_start_frame)
+        set_playback_end(scene, actual_end_frame)
 
         total_disp = all_frame_records[-1]["root_y"] - all_frame_records[0]["root_y"]
         peak_speed = max(r["speed_mps"] for r in all_frame_records)

@@ -36,6 +36,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import position_sprint_preview_camera, prepare_sprint_preview_camera
 from src.config import PipelineConfig
 from src.motion.forward_walk_prototype import _ensure_scene_with_ik_rig
 from src.motion.sprint_brake import run_task6d_via_motion_framework
@@ -68,19 +69,13 @@ def run_sprint_brake_prototype(config: PipelineConfig = None) -> dict:
     start_x, start_y, _ = config.character_path_points[0]
     configure_render(config)
     scene = bpy.context.scene
-    cam = bpy.data.objects.get("PipelineCamera")
-    tgt = bpy.data.objects.get("CameraLookAtTarget")
-    for obj in (cam, tgt):
-        if obj and obj.animation_data:
-            obj.animation_data_clear()
+    cam, tgt = prepare_sprint_preview_camera()
 
     previews = []
     for pf in config.sprint_brake_preview_frames:
         scene.frame_set(pf)
         ry = records[pf - 1]["root_y"]
-        if cam and tgt:
-            cam.location = Vector((start_x - 3.6, ry + 3.9, 1.5))
-            tgt.location = Vector((start_x, ry + 0.3, 0.88))
+        position_sprint_preview_camera(cam, tgt, start_x, ry)
         bpy.context.view_layer.update()
         path = config.get_sprint_brake_preview_path(pf)
         scene.render.filepath = path

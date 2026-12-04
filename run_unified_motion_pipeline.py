@@ -47,6 +47,15 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+from src.animation.presentation import (
+    keyframe_pipeline_follow_camera,
+    setup_pipeline_tracking_camera,
+)
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.framework import (
@@ -68,25 +77,7 @@ def setup_camera_and_lighting(config: PipelineConfig):
     """Cleanly create PipelineCamera with Track-To target and sun illumination."""
     scene = bpy.context.scene
 
-    # 1. Look-at Target
-    target_obj = bpy.data.objects.new("CameraLookAtTarget", None)
-    target_obj.empty_display_type = "PLAIN_AXES"
-    target_obj.location = Vector((0.0, -8.0, 0.90))
-    scene.collection.objects.link(target_obj)
-
-    # 2. Camera
-    cam_data = bpy.data.cameras.new("PipelineCameraData")
-    cam_data.lens = config.camera_focal_length
-    cam_obj = bpy.data.objects.new("PipelineCamera", cam_data)
-    cam_obj.location = Vector((-3.60, -11.20, 1.85))
-    scene.collection.objects.link(cam_obj)
-    scene.camera = cam_obj
-
-    # 3. Track-To constraint pointing at target_obj
-    track = cam_obj.constraints.new(type="TRACK_TO")
-    track.target = target_obj
-    track.track_axis = "TRACK_NEGATIVE_Z"
-    track.up_axis = "UP_Y"
+    cam_obj, target_obj = setup_pipeline_tracking_camera(scene, config)
 
     # 4. Sun light for viewport clarity
     light_data = bpy.data.lights.new(name="PipelineSunLight", type="SUN")
@@ -153,32 +144,13 @@ def run_unified_motion_pipeline(config: PipelineConfig = None) -> Dict[str, Any]
     print(f"\n[PLANNER] Completed: {total_frames} frames, {unreachable} unreachable events.")
 
     scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = total_frames
-    scene.render.fps = config.fps
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
+    set_playback_fps(scene, config.fps)
 
     # Configure camera and smooth tracking target across 452 frames
     configure_render(config)
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-
-        # Keyframe camera tracking smoothly following character
-        all_records = plan_result["frame_records"]
-        for r in all_records:
-            f = r["frame"]
-            if f == 1 or f == total_frames or f % 12 == 0:
-                scene.frame_set(f)
-                ry = r["root_y"]
-                target_obj.location = Vector((0.0, ry, 0.90))
-                cam_obj.location = Vector((-3.60, ry - 3.20, 1.85))
-                target_obj.keyframe_insert("location", frame=f)
-                cam_obj.keyframe_insert("location", frame=f)
+    keyframe_pipeline_follow_camera(scene, plan_result["frame_records"], total_frames)
 
     scene.frame_set(1)
     bpy.context.view_layer.update()

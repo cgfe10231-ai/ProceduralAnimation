@@ -52,6 +52,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import _create_visual_markers, _setup_visual_camera
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting
@@ -84,111 +85,8 @@ def _get_or_create_material(name: str, diffuse_color: Tuple[float, float, float,
     return mat
 
 
-def _create_visual_markers(controls: Dict[str, bpy.types.Object]) -> Dict[str, bpy.types.Object]:
-    """Create clean, colored visual markers parented to IK and Pole targets."""
-    scene = bpy.context.scene
-    markers_col = bpy.data.collections.get("Markers")
-    if markers_col is None:
-        markers_col = bpy.data.collections.new("Markers")
-        scene.collection.children.link(markers_col)
-
-    # Material color palette
-    mat_hand_l = _get_or_create_material("Mat_Marker_Hand_L", (0.1, 0.5, 0.9, 1.0))   # Blue
-    mat_hand_r = _get_or_create_material("Mat_Marker_Hand_R", (0.9, 0.3, 0.1, 1.0))   # Coral Red
-    mat_pole_l = _get_or_create_material("Mat_Marker_Pole_L", (0.1, 0.8, 0.8, 1.0))   # Cyan
-    mat_pole_r = _get_or_create_material("Mat_Marker_Pole_R", (0.9, 0.8, 0.1, 1.0))   # Yellow
-
-    marker_specs = (
-        ("HandIK.L", "Marker_HandIK_L", "CUBE", 0.032, mat_hand_l),
-        ("HandIK.R", "Marker_HandIK_R", "CUBE", 0.032, mat_hand_r),
-        ("ElbowPole.L", "Marker_ElbowPole_L", "SPHERE", 0.024, mat_pole_l),
-        ("ElbowPole.R", "Marker_ElbowPole_R", "SPHERE", 0.024, mat_pole_r),
-    )
-
-    markers: Dict[str, bpy.types.Object] = {}
-    for parent_name, marker_name, shape, size, mat in marker_specs:
-        parent_obj = controls.get(parent_name)
-        existing = bpy.data.objects.get(marker_name)
-        if existing is not None:
-            bpy.data.objects.remove(existing, do_unlink=True)
-
-        mesh = bpy.data.meshes.new(f"{marker_name}_Mesh")
-        marker_obj = bpy.data.objects.new(marker_name, mesh)
-        markers_col.objects.link(marker_obj)
-
-        if shape == "CUBE":
-            # Simple cube geometry centered at origin
-            hs = size * 0.5
-            verts = [
-                (-hs, -hs, -hs), (hs, -hs, -hs), (hs, hs, -hs), (-hs, hs, -hs),
-                (-hs, -hs, hs), (hs, -hs, hs), (hs, hs, hs), (-hs, hs, hs),
-            ]
-            faces = [
-                (0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4),
-                (2, 3, 7, 6), (0, 3, 7, 4), (1, 2, 6, 5),
-            ]
-            mesh.from_pydata(verts, [], faces)
-        else:
-            # Simple octahedron / diamond for sphere marker
-            r = size
-            verts = [(0, 0, r), (0, 0, -r), (r, 0, 0), (-r, 0, 0), (0, r, 0), (0, -r, 0)]
-            faces = [
-                (0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2),
-                (1, 2, 4), (1, 4, 3), (1, 3, 5), (1, 5, 2),
-            ]
-            mesh.from_pydata(verts, [], faces)
-
-        mesh.update()
-        marker_obj.data.materials.append(mat)
-
-        if parent_obj is not None:
-            marker_obj.parent = parent_obj
-            marker_obj.matrix_parent_inverse = Matrix.Identity(4)
-            marker_obj.location = Vector((0.0, 0.0, 0.0))
-            marker_obj.rotation_euler = Euler((0.0, 0.0, 0.0), "XYZ")
-
-        markers[marker_name] = marker_obj
-
-    return markers
 
 
-def _setup_visual_camera(config: PipelineConfig) -> bpy.types.Object:
-    """Create dedicated camera framing character upper body and arms."""
-    scene = bpy.context.scene
-    cam_col = bpy.data.collections.get("Camera")
-    if cam_col is None:
-        cam_col = bpy.data.collections.new("Camera")
-        scene.collection.children.link(cam_col)
-
-    cam_obj = bpy.data.objects.get("ArmIKCamera")
-    if cam_obj is None:
-        cam_data = bpy.data.cameras.new("ArmIKCameraData")
-        cam_obj = bpy.data.objects.new("ArmIKCamera", cam_data)
-        cam_col.objects.link(cam_obj)
-
-    cam_obj.data.lens = 45.0  # 45mm lens for clear perspective without barrel distortion
-    scene.camera = cam_obj
-
-    # Position camera front-right at chest height
-    cam_obj.location = Vector((1.75, -5.50, 1.55))
-
-    target_obj = bpy.data.objects.get("ArmIKCameraTarget")
-    if target_obj is None:
-        target_obj = bpy.data.objects.new("ArmIKCameraTarget", None)
-        target_obj.empty_display_type = "PLAIN_AXES"
-        target_obj.empty_display_size = 0.05
-        cam_col.objects.link(target_obj)
-
-    target_obj.location = Vector((0.0, -7.85, 1.25))
-
-    for con in list(cam_obj.constraints):
-        cam_obj.constraints.remove(con)
-    track = cam_obj.constraints.new(type="TRACK_TO")
-    track.target = target_obj
-    track.track_axis = "TRACK_NEGATIVE_Z"
-    track.up_axis = "UP_Y"
-
-    return cam_obj
 
 
 # Historical Task 6F-A pose references (in CharacterRoot local space).

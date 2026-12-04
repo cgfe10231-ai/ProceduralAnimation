@@ -57,6 +57,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.presentation import create_obstacle_markers
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting
@@ -218,29 +219,6 @@ def setup_obstacle_environment() -> Dict[str, bpy.types.Object]:
     }
 
 
-def create_obstacle_markers() -> Dict[str, Tuple[bpy.types.Object, bpy.types.Object]]:
-    """Create anchor octahedron and normal arrow for all 4 limbs."""
-    markers_col = bpy.data.collections.get("ContactMarkers")
-    if markers_col is None:
-        markers_col = bpy.data.collections.new("ContactMarkers")
-        bpy.context.scene.collection.children.link(markers_col)
-
-    palette = {
-        "foot_L": (0.15, 0.88, 0.28, 1.0),  # Green
-        "foot_R": (0.15, 0.88, 0.28, 1.0),  # Green
-        "hand_L": (0.15, 0.65, 0.95, 1.0),  # Blue (ledge grasp)
-        "hand_R": (0.95, 0.45, 0.15, 1.0),  # Orange (vault touch)
-    }
-
-    markers: Dict[str, Tuple[bpy.types.Object, bpy.types.Object]] = {}
-    for limb, col in palette.items():
-        anchor = _create_octahedron(f"Marker_Anchor_{limb}", col, size=0.035)
-        arrow = _create_arrow_marker(f"Marker_Normal_{limb}", col, length=0.16)
-        markers_col.objects.link(anchor)
-        markers_col.objects.link(arrow)
-        markers[limb] = (anchor, arrow)
-
-    return markers
 
 
 # =============================================================================

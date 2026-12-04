@@ -30,6 +30,8 @@ output/procedural_scene.blend or Task 3 preview_frame_*.png files.
 Does not create armatures or animation.
 """
 
+from src.animation.presentation import keyframe_pipeline_preview_camera
+
 import os
 import sys
 
@@ -109,14 +111,7 @@ def run_character_prototype(config: PipelineConfig = None) -> dict:
     scene.frame_set(config.frame_start)
 
     # Frame the character from inside the obstacle-free corridor (clearance >= 2.4m)
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        cam_obj.location = (start[0] + 1.5, start[1] + 4.5, 1.35)
-        target_obj.location = (start[0], start[1], 0.85)
-        cam_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        target_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        bpy.context.view_layer.update()
+    keyframe_pipeline_preview_camera((start[0] + 1.5, start[1] + 4.5, 1.35), (start[0], start[1], 0.85), config.frame_start)
 
     preview_path = config.character_preview_path
     scene.render.filepath = preview_path

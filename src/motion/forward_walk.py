@@ -41,6 +41,12 @@ Key Properties:
   `Y_stance(k + 1) = Y_stance(k - 1) + 2 * step_length`.
 """
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+
 import math
 from typing import List, Optional, Tuple
 
@@ -140,9 +146,9 @@ def generate_forward_walk(
     step_len = config.forward_walk_step_length
     step_height = config.forward_walk_step_height
 
-    scene.render.fps = config.fps
-    scene.frame_start = 1
-    scene.frame_end = total_frames
+    set_playback_fps(scene, config.fps)
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
 
     start_x, start_y, start_z = character_start_location(config)
 

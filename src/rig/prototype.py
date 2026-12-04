@@ -31,6 +31,8 @@ Does not overwrite Task 3 (`procedural_scene.blend`) or Task 4A (`character_prot
 Does not implement IK, walk cycles, or keyframed root motion.
 """
 
+from src.animation.presentation import keyframe_pipeline_preview_camera
+
 import os
 import sys
 from typing import Dict, Tuple
@@ -152,14 +154,7 @@ def run_rig_prototype(config: PipelineConfig = None) -> dict:
     scene = bpy.context.scene
     scene.frame_set(config.frame_start)
 
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        cam_obj.location = (start_x + 1.6, start_y + 4.4, 1.35)
-        target_obj.location = (start_x, start_y, 0.88)
-        cam_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        target_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-        bpy.context.view_layer.update()
+    keyframe_pipeline_preview_camera((start_x + 1.6, start_y + 4.4, 1.35), (start_x, start_y, 0.88), config.frame_start)
 
     preview_path = config.character_rig_preview_path
     scene.render.filepath = preview_path

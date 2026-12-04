@@ -32,6 +32,13 @@ Provides:
 - `build_dynamics_playground`: Full 6-zone procedural dynamics training ground (Task 6G-D-PRE-P2).
 """
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+from src.animation.presentation import setup_playground_static_cameras
+
 import math
 import os
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -212,9 +219,9 @@ def setup_scene(config: PipelineConfig, layout: SceneLayoutData = None) -> Tuple
     scene = bpy.context.scene
     scene.name = "ProceduralAnimScene"
 
-    scene.render.fps = config.fps
-    scene.frame_start = config.frame_start
-    scene.frame_end = config.frame_end
+    set_playback_fps(scene, config.fps)
+    set_playback_start(scene, config.frame_start)
+    set_playback_end(scene, config.frame_end)
     scene.frame_current = config.frame_start
 
     scene.render.resolution_x = config.resolution_x
@@ -302,9 +309,9 @@ def build_dynamics_playground(
     scene = bpy.context.scene
     scene.name = "DynamicsPlaygroundScene"
 
-    scene.render.fps = 24
-    scene.frame_start = 1
-    scene.frame_end = 100
+    set_playback_fps(scene, 24)
+    set_playback_start(scene, 1)
+    set_playback_end(scene, 100)
     scene.frame_current = 1
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080
@@ -503,23 +510,7 @@ def build_dynamics_playground(
         )
 
     # 6. Cameras & Lighting Setup
-    # Main Overview Camera (Sweeping corridor view from elevated front angle)
-    cam_over_data = bpy.data.cameras.new("PlaygroundOverviewCam")
-    cam_over_data.lens = 28
-    cam_over_obj = bpy.data.objects.new("PlaygroundOverviewCam", cam_over_data)
-    cam_over_obj.location = (16.0, -8.0, 14.0)
-    # Look down corridor
-    cam_over_obj.rotation_euler = (math.radians(60.0), 0.0, math.radians(65.0))
-    col_lighting.objects.link(cam_over_obj)
-    scene.camera = cam_over_obj
-
-    # Closeup Camera for Ramp and Wall Interaction
-    cam_close_data = bpy.data.cameras.new("PlaygroundCloseUpCam")
-    cam_close_data.lens = 35
-    cam_close_obj = bpy.data.objects.new("PlaygroundCloseUpCam", cam_close_data)
-    cam_close_obj.location = (6.5, 20.0, 3.5)
-    cam_close_obj.rotation_euler = (math.radians(75.0), 0.0, math.radians(70.0))
-    col_lighting.objects.link(cam_close_obj)
+    setup_playground_static_cameras(scene, col_lighting)
 
     # Sunlight
     sun_data = bpy.data.lights.new("PlaygroundSun", type="SUN")

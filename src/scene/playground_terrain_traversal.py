@@ -48,6 +48,16 @@ Architectural Guardrails:
 
 from __future__ import annotations
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+from src.animation.presentation import (
+    setup_control_chain_debug_presentation,
+    setup_task7a2_cameras_and_markers,
+)
+
 import json
 import math
 import os
@@ -97,64 +107,6 @@ from src.scene.playground_terrain_validation import (
 )
 
 
-def setup_task7a2_cameras_and_markers(
-    scene: bpy.types.Scene,
-    char_col: bpy.types.Collection,
-) -> Dict[str, bpy.types.Object]:
-    """Create dedicated inspection cameras and timeline markers for Course B (Ramp)."""
-    cam_specs = {
-        "Task7A2_RampCam": {
-            "location": (5.20, 15.00, 2.50),
-            "look_at": (0.0, 16.50, 1.10),
-            "lens": 32.0,
-        },
-        "Task7A2_OverviewCam": {
-            "location": (7.50, 11.00, 4.20),
-            "look_at": (0.0, 14.00, 0.80),
-            "lens": 28.0,
-        },
-    }
-
-    cameras: Dict[str, bpy.types.Object] = {}
-    for cam_name, spec in cam_specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
-        if cam_obj is None:
-            cam_data = bpy.data.cameras.new(cam_name)
-            cam_obj = bpy.data.objects.new(cam_name, cam_data)
-            char_col.objects.link(cam_obj)
-        else:
-            cam_data = cam_obj.data
-
-        cam_data.lens = spec["lens"]
-        cam_data.clip_start = 0.05
-        cam_data.clip_end = 200.0
-        loc = Vector(spec["location"])
-        target = Vector(spec["look_at"])
-        direction = (target - loc).normalized()
-        rot_quat = direction.to_track_quat("-Z", "Y")
-        cam_obj.location = loc
-        cam_obj.rotation_mode = "XYZ"
-        cam_obj.rotation_euler = rot_quat.to_euler("XYZ")
-        cameras[cam_name] = cam_obj
-
-    # Configure timeline markers
-    scene.timeline_markers.clear()
-    markers = [
-        ("Ramp_Start", 1, "Task7A2_RampCam"),
-        ("Ramp_UphillAscent", 49, "Task7A2_RampCam"),
-        ("Ramp_BridgePlatform", 305, "Task7A2_RampCam"),
-        ("Ramp_DownhillDescent", 401, "Task7A2_RampCam"),
-        ("Ramp_FlatLanding", 609, "Task7A2_RampCam"),
-        ("Ramp_Stop", 685, "Task7A2_RampCam"),
-    ]
-    for name, frame, cam_key in markers:
-        m = scene.timeline_markers.new(name, frame=frame)
-        if cam_key in cameras:
-            m.camera = cameras[cam_key]
-
-    scene.camera = cameras["Task7A2_RampCam"]
-    bpy.context.view_layer.update()
-    return cameras
 
 
 def setup_control_chain_debug_scene(
@@ -168,9 +120,9 @@ def setup_control_chain_debug_scene(
     if debug_scene is None:
         debug_scene = bpy.data.scenes.new(debug_scene_name)
 
-    debug_scene.frame_start = scene_main.frame_start
-    debug_scene.frame_end = scene_main.frame_end
-    debug_scene.render.fps = scene_main.render.fps
+    set_playback_start(debug_scene, scene_main.frame_start)
+    set_playback_end(debug_scene, scene_main.frame_end)
+    set_playback_fps(debug_scene, scene_main.render.fps)
 
     # Link surfaces collection and character collection into debug scene
     surfaces_col = bpy.data.collections.get("Playground_Surfaces")
@@ -179,160 +131,7 @@ def setup_control_chain_debug_scene(
     if char_col and char_col.name not in debug_scene.collection.children:
         debug_scene.collection.children.link(char_col)
 
-    # Create dedicated Debug Visualization collection
-    debug_col = bpy.data.collections.get("Task7A2_Debug_Visualization")
-    if debug_col is None:
-        debug_col = bpy.data.collections.new("Task7A2_Debug_Visualization")
-    if debug_col.name not in debug_scene.collection.children:
-        debug_scene.collection.children.link(debug_col)
-
-    # 1. Dedicated Debug Camera
-    cam_name = "Task7A2_DebugCam"
-    debug_cam_obj = bpy.data.objects.get(cam_name)
-    if debug_cam_obj is None:
-        cam_data = bpy.data.cameras.new(cam_name)
-        debug_cam_obj = bpy.data.objects.new(cam_name, cam_data)
-        debug_col.objects.link(debug_cam_obj)
-    debug_cam_obj.data.lens = 28.0
-    debug_cam_obj.location = Vector((4.50, 15.00, 2.80))
-    direction = (Vector((0.0, 16.50, 1.00)) - debug_cam_obj.location).normalized()
-    debug_cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler("XYZ")
-    debug_scene.camera = debug_cam_obj
-
-    # 2. 3D Keyframed Visual Indicators
-    def _get_or_create_empty(name: str, display_type: str = "SPHERE", size: float = 0.10) -> bpy.types.Object:
-        obj = bpy.data.objects.get(name)
-        if obj is None:
-            obj = bpy.data.objects.new(name, None)
-            obj.empty_display_type = display_type
-            obj.empty_display_size = size
-            debug_col.objects.link(obj)
-        return obj
-
-    empty_tgt_l = _get_or_create_empty("Debug_TargetFoot_L", "SPHERE", 0.08)
-    empty_tgt_r = _get_or_create_empty("Debug_TargetFoot_R", "SPHERE", 0.08)
-    empty_com = _get_or_create_empty("Debug_CoM_Tracker", "CIRCLE", 0.12)
-    empty_lock_l = _get_or_create_empty("Debug_LockIndicator_L", "SINGLE_ARROW", 0.15)
-    empty_lock_r = _get_or_create_empty("Debug_LockIndicator_R", "SINGLE_ARROW", 0.15)
-
-    # Keyframe indicators across all frames
-    for rec in frame_records:
-        f = rec["frame"]
-        mp = rec.get("motion_planning", {})
-        act = rec.get("actual_armature", {})
-        val = rec.get("validation", {})
-        wbc = rec.get("whole_body_controller", {})
-
-        # Planned foot targets
-        fl_xyz = mp.get("planned_foot_L", [0, 0, 0])
-        fr_xyz = mp.get("planned_foot_R", [0, 0, 0])
-        empty_tgt_l.location = Vector(fl_xyz)
-        empty_tgt_l.keyframe_insert("location", frame=f)
-        empty_tgt_r.location = Vector(fr_xyz)
-        empty_tgt_r.keyframe_insert("location", frame=f)
-
-        # CoM Tracker
-        com_xyz = act.get("com_world", [0, 0, 0])
-        empty_com.location = Vector(com_xyz)
-        empty_com.keyframe_insert("location", frame=f)
-
-        # Lock Indicators: point upward when locked, shrink when unlocked
-        l_locked = wbc.get("foot_L_locked", False)
-        r_locked = wbc.get("foot_R_locked", False)
-        empty_lock_l.location = Vector(fl_xyz)
-        empty_lock_l.scale = Vector((1.0, 1.0, 1.0)) if l_locked else Vector((0.001, 0.001, 0.001))
-        empty_lock_l.keyframe_insert("location", frame=f)
-        empty_lock_l.keyframe_insert("scale", frame=f)
-
-        empty_lock_r.location = Vector(fr_xyz)
-        empty_lock_r.scale = Vector((1.0, 1.0, 1.0)) if r_locked else Vector((0.001, 0.001, 0.001))
-        empty_lock_r.keyframe_insert("location", frame=f)
-        empty_lock_r.keyframe_insert("scale", frame=f)
-
-    # 3. 6 Structured HUD Diagnostic Text Boards
-    hud_stages = [
-        ("HUD_Stage_01_Environment", (2.8, 13.8, 3.2), "[ENVIRONMENT] Surface: ramp_up | Height: 0.0m | Pitch: 15.0 deg"),
-        ("HUD_Stage_02_MotionPlanning", (2.8, 14.1, 3.0), "[MOTION PLANNING] Action: TerrainWalk | Step: steady | Phase: L=stance R=swing"),
-        ("HUD_Stage_03_KinematicBridge", (2.8, 14.4, 2.8), "[KINEMATIC BRIDGE] Root Target: (0, 12, 0.3) | Pelvis Offset: (0, 0, -0.063)"),
-        ("HUD_Stage_04_WholeBodyController", (2.8, 14.7, 2.6), "[WHOLE BODY CONTROLLER] Reachable: True | Foot Lock: L=True R=False | Unmet: 0"),
-        ("HUD_Stage_05_ActualArmature", (2.8, 15.0, 2.4), "[ACTUAL ARMATURE] CoM: (0, 12, 1.1) | Mass: 70.0kg | ROM: 0 violations"),
-        ("HUD_Stage_06_Validation", (2.8, 15.3, 2.2), "[VALIDATION METRICS] Stance Drift: 0.000000m | Stretch: 0.000001m | STATUS: PASS"),
-    ]
-
-    for txt_name, loc, initial_body in hud_stages:
-        txt_obj = bpy.data.objects.get(txt_name)
-        if txt_obj is None:
-            curve_data = bpy.data.curves.new(txt_name, "FONT")
-            txt_obj = bpy.data.objects.new(txt_name, curve_data)
-            debug_col.objects.link(txt_obj)
-        txt_obj.data.body = initial_body
-        txt_obj.data.size = 0.08
-        txt_obj.location = Vector(loc)
-        # Face the debug camera
-        dir_to_cam = (debug_cam_obj.location - txt_obj.location).normalized()
-        txt_obj.rotation_euler = dir_to_cam.to_track_quat("Z", "Y").to_euler("XYZ")
-
-    # 4. Embed Interactive Frame-Change Driver Script
-    driver_script_name = "task7a2_debug_hud_driver.py"
-    driver_text = bpy.data.texts.get(driver_script_name)
-    if driver_text is None:
-        driver_text = bpy.data.texts.new(driver_script_name)
-    driver_text.from_string('''
-import bpy
-import json
-
-def update_debug_hud(scene):
-    if scene.name != "Task7A2_ControlChain_Debug":
-        return
-    records_str = scene.get("task7a2_control_chain_diagnostics", "")
-    if not records_str:
-        return
-    try:
-        records = json.loads(records_str)
-    except Exception:
-        return
-    frame = scene.frame_current
-    rec = next((r for r in records if r["frame"] == frame), None)
-    if rec is None:
-        return
-
-    # Update HUD text objects
-    env_txt = bpy.data.objects.get("HUD_Stage_01_Environment")
-    if env_txt:
-        e = rec.get("environment", {})
-        env_txt.data.body = f"[1. ENVIRONMENT]\\nQuery: {e.get('query_pos')}\\nTerrain Z: {e.get('terrain_height')}m | Pitch: {e.get('slope_pitch_deg')} deg"
-
-    mp_txt = bpy.data.objects.get("HUD_Stage_02_MotionPlanning")
-    if mp_txt:
-        m = rec.get("motion_planning", {})
-        mp_txt.data.body = f"[2. MOTION PLANNING]\\nAction: {m.get('action_name')} | Step: {m.get('active_step_k')}\\nPhase: L={m.get('phase_L')} R={m.get('phase_R')}"
-
-    kb_txt = bpy.data.objects.get("HUD_Stage_03_KinematicBridge")
-    if kb_txt:
-        k = rec.get("kinematic_bridge", {})
-        kb_txt.data.body = f"[3. KINEMATIC BRIDGE]\\nRoot: {k.get('root_target')}\\nPelvis dz: {k.get('pelvis_offset')}"
-
-    wbc_txt = bpy.data.objects.get("HUD_Stage_04_WholeBodyController")
-    if wbc_txt:
-        w = rec.get("whole_body_controller", {})
-        wbc_txt.data.body = f"[4. WHOLE BODY CONTROLLER]\\nReachable: {w.get('is_all_reachable')} | Lock L/R: {w.get('foot_L_locked')}/{w.get('foot_R_locked')}"
-
-    arm_txt = bpy.data.objects.get("HUD_Stage_05_ActualArmature")
-    if arm_txt:
-        a = rec.get("actual_armature", {})
-        arm_txt.data.body = f"[5. ACTUAL ARMATURE]\\nCoM: {a.get('com_world')} | Mass: {a.get('mass_kg')} kg"
-
-    val_txt = bpy.data.objects.get("HUD_Stage_06_Validation")
-    if val_txt:
-        v = rec.get("validation", {})
-        tracking_l = v.get("ik_tracking_error_L_m")
-        tracking_text = f"{tracking_l:.6f}m" if tracking_l is not None else "unmeasured"
-        val_txt.data.body = f"[6. VALIDATION METRICS]\\nIK error L: {tracking_text} | Reach: L={v.get('reach_L')} R={v.get('reach_R')}\\nSTATUS: {'PASS' if v.get('pass') else 'FAIL'}"
-
-if update_debug_hud not in bpy.app.handlers.frame_change_post:
-    bpy.app.handlers.frame_change_post.append(update_debug_hud)
-''')
-    driver_text.use_module = True
+    setup_control_chain_debug_presentation(debug_scene, frame_records)
 
     return debug_scene
 
@@ -459,8 +258,8 @@ def generate_dynamics_playground_task7a2_corrected_blend(
     all_frame_records: List[dict] = planner_result["frame_records"]
     total_frames = len(all_states)
 
-    scene.frame_start = 1
-    scene.frame_end = total_frames
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
     scene.frame_set(1)
 
     # 7. Setup Dedicated Internal Blender Diagnostic Scene
@@ -753,8 +552,8 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
     all_frame_records: List[dict] = planner_result["frame_records"]
     total_frames = len(all_states)
 
-    scene.frame_start = 1
-    scene.frame_end = total_frames
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
     scene.frame_set(1)
 
     # 9. Setup Dedicated Internal Blender Diagnostic Scene

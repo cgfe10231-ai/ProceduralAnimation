@@ -41,6 +41,12 @@ Key Properties:
   with zero frame jumps or IK reach violations.
 """
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+
 import math
 from typing import List, Optional, Tuple
 
@@ -336,9 +342,9 @@ def generate_start_stop_walk(
 
     scene = bpy.context.scene
     total_frames = config.start_stop_total_frames
-    scene.render.fps = config.fps
-    scene.frame_start = 1
-    scene.frame_end = total_frames
+    set_playback_fps(scene, config.fps)
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
 
     start_x, start_y, start_z = character_start_location(config)
 

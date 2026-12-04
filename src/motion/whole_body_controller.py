@@ -386,7 +386,7 @@ class WholeBodyController:
             # PURPOSE: Clear the sequence's old animation before initializing the pose.
             # REASON: Keep cleanup and initialization under the existing resource admission.
             from src.motion.framework import _set_runtime_scene_time
-            from src.motion.walk_cycle import _clear_existing_animation_data
+            from src.animation.sequence import _clear_existing_animation_data
 
             _clear_existing_animation_data(self.armature_obj, root_obj=self.root_obj)
             # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2

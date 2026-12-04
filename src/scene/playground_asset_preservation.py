@@ -23,6 +23,8 @@ Architectural Contracts (Section 五):
 
 from __future__ import annotations
 
+from src.animation.frame_output import get_action_fcurves
+
 import os
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -66,22 +68,6 @@ EXPECTED_CHARACTER_OBJECTS: Tuple[str, ...] = (
 )
 
 
-def get_action_fcurves(action: bpy.types.Action) -> List[bpy.types.FCurve]:
-    """Retrieve all F-Curves from a Blender Action, supporting both legacy and layered Action models."""
-    if hasattr(action, "fcurves") and action.fcurves:
-        return list(action.fcurves)
-    fcs: List[bpy.types.FCurve] = []
-    if hasattr(action, "layers"):
-        for layer in action.layers:
-            for strip in layer.strips:
-                if hasattr(strip, "channelbags"):
-                    for cb in strip.channelbags:
-                        fcs.extend(list(cb.fcurves))
-                elif hasattr(strip, "channelbag"):
-                    cb = strip.channelbag
-                    if cb and hasattr(cb, "fcurves"):
-                        fcs.extend(list(cb.fcurves))
-    return fcs
 
 
 def capture_deep_playground_snapshot(scene: Optional[bpy.types.Scene] = None) -> Dict[str, Any]:

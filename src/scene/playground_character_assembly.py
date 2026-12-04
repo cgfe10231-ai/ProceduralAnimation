@@ -37,6 +37,8 @@ Responsible for:
 
 from __future__ import annotations
 
+from src.animation.presentation import _setup_character_inspection_cameras
+
 import json
 import math
 import os
@@ -133,52 +135,6 @@ from src.scene.environment_query import DynamicsEnvironmentQuery
 from src.scene.playground_evidence_exporter import _render_camera_to_png
 
 
-def _setup_character_inspection_cameras(char_col: bpy.types.Collection) -> Dict[str, bpy.types.Object]:
-    """Create dedicated front, side, and isometric cameras inside the 'Character' collection
-    aimed at the character corridor on Surface_FlatGround (Y in [-8.0, -6.74], Z in [0.0, 1.82]).
-    """
-    specs = {
-        "Task7A1_CharFrontCam": {
-            "location": (0.0, -4.60, 1.15),
-            "look_at": (0.0, -7.40, 0.92),
-            "lens": 38.0,
-        },
-        "Task7A1_CharSideCam": {
-            "location": (3.10, -7.40, 1.05),
-            "look_at": (0.0, -7.40, 0.90),
-            "lens": 38.0,
-        },
-        "Task7A1_CharIsoCam": {
-            "location": (2.55, -5.15, 1.65),
-            "look_at": (0.0, -7.40, 0.90),
-            "lens": 35.0,
-        },
-    }
-
-    cameras: Dict[str, bpy.types.Object] = {}
-    for cam_name, spec in specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
-        if cam_obj is None:
-            cam_data = bpy.data.cameras.new(cam_name)
-            cam_obj = bpy.data.objects.new(cam_name, cam_data)
-            char_col.objects.link(cam_obj)
-        else:
-            cam_data = cam_obj.data
-
-        cam_data.lens = spec["lens"]
-        cam_data.clip_start = 0.05
-        cam_data.clip_end = 100.0
-        loc = Vector(spec["location"])
-        target = Vector(spec["look_at"])
-        direction = (target - loc).normalized()
-        rot_quat = direction.to_track_quat("-Z", "Y")
-        cam_obj.location = loc
-        cam_obj.rotation_mode = "XYZ"
-        cam_obj.rotation_euler = rot_quat.to_euler("XYZ")
-        cameras[cam_name] = cam_obj
-
-    bpy.context.view_layer.update()
-    return cameras
 
 
 def snapshot_playground_baseline(scene: bpy.types.Scene) -> Dict[str, Any]:

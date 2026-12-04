@@ -41,6 +41,12 @@ Coordinate & Gait Conventions:
   active stance leg, and subtle axial twist counter-balanced by the spine and stabilized head.
 """
 
+from src.animation.sequence import (
+    set_playback_end,
+    set_playback_fps,
+    set_playback_start,
+)
+
 import math
 from typing import List, Optional, Tuple
 
@@ -53,7 +59,6 @@ from src.rig.ik import (
     ANKLE_REST_Z,
     HIP_X_OFFSET,
     _resolve_armature,
-    _resolve_leg_controls,
 )
 from src.rig.pose import _resolve_rig_root
 
@@ -76,52 +81,6 @@ def compute_swing_trajectory(
     return y_offset, z_lift
 
 
-def _clear_existing_animation_data(
-    arm_obj: bpy.types.Object,
-    *,
-    root_obj: Optional[bpy.types.Object] = None,
-) -> None:
-    """Clear old animation from the rig and its bound IK and pole controls."""
-    # [UPDATED 2026-12-02T23:30:55+08:00]
-    # TASK: 全身统一架构收敛 / 4-5
-    # FUNCTION: _clear_existing_animation_data
-    # PURPOSE: Resolve bound controllers and clear each rig object once.
-    # REASON: Use current constraint bindings and preserve upper-limb ownership admission.
-    from src.rig.arm_ik import _resolve_arm_controls
-    from src.scene_transaction_integrity import _require_existing_arm_ik_controller_ownership
-
-    # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
-    # _clear_existing_animation_data selects only the assembly Root and verified controls.
-    if root_obj is not None or arm_obj.parent is not None:
-        root_obj = _resolve_rig_root(arm_obj, root_obj)
-    targets = [arm_obj]
-    if root_obj is not None:
-        targets.append(root_obj)
-
-    _require_existing_arm_ik_controller_ownership(
-        arm_obj,
-        scope="sequence_animation_cleanup",
-    )
-
-    # [UPDATED 2026-12-03T14:56:51+08:00] TASK: 全身统一架构收敛 / 6-1
-    # _clear_existing_animation_data verifies lower-limb bindings before clearing any animation.
-    targets.extend(
-        _resolve_leg_controls(
-            arm_obj, allow_missing=True
-        ).values()
-    )
-
-    targets.extend(_resolve_arm_controls(arm_obj, allow_missing=True).values())
-
-    seen_controller_ptrs = set()
-    for obj in targets:
-        obj_ptr = int(obj.as_pointer())
-        if obj_ptr in seen_controller_ptrs:
-            continue
-        seen_controller_ptrs.add(obj_ptr)
-
-        if obj.animation_data is not None:
-            obj.animation_data_clear()
 
 
 def generate_walk_cycle(
@@ -139,9 +98,9 @@ def generate_walk_cycle(
 
     scene = bpy.context.scene
     cycle_frames = config.walk_cycle_frames
-    scene.render.fps = config.fps
-    scene.frame_start = 1
-    scene.frame_end = cycle_frames
+    set_playback_fps(scene, config.fps)
+    set_playback_start(scene, 1)
+    set_playback_end(scene, cycle_frames)
 
     start_x, start_y, start_z = character_start_location(config)
 

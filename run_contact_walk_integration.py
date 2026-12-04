@@ -58,6 +58,12 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.animation.sequence import set_playback_end, set_playback_start
+from src.animation.presentation import (
+    create_contact_walk_markers,
+    frame_pipeline_corridor_camera,
+    keyframe_contact_walk_markers,
+)
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
 from src.motion.contact_model import (
@@ -169,20 +175,7 @@ def run_contact_walk_integration(config: Optional[PipelineConfig] = None) -> dic
     ground_obj.location = Vector((0.0, -7.0, 0.0))
     ground_obj.data.materials.append(ground_mat)
 
-    # 3. Create visual contact markers
-    markers_col = bpy.data.collections.get("ContactMarkers")
-    if markers_col is None:
-        markers_col = bpy.data.collections.new("ContactMarkers")
-        bpy.context.scene.collection.children.link(markers_col)
-
-    green_color = (0.15, 0.88, 0.28, 1.0)
-    anchor_L = _create_octahedron("Marker_Anchor_foot_L", green_color, size=0.030)
-    arrow_L = _create_arrow_marker("Marker_Normal_foot_L", green_color, length=0.15)
-    anchor_R = _create_octahedron("Marker_Anchor_foot_R", green_color, size=0.030)
-    arrow_R = _create_arrow_marker("Marker_Normal_foot_R", green_color, length=0.15)
-
-    for m_obj in (anchor_L, arrow_L, anchor_R, arrow_R):
-        markers_col.objects.link(m_obj)
+    anchor_L, arrow_L, anchor_R, arrow_R = create_contact_walk_markers()
 
     # 4. Generate the true 204-frame locomotion sequence using validated generator
     walk_data = generate_start_stop_walk(config, arm_obj)
@@ -198,8 +191,8 @@ def run_contact_walk_integration(config: Optional[PipelineConfig] = None) -> dic
     support_type_counts: Dict[str, int] = {}
 
     scene = bpy.context.scene
-    scene.frame_start = 1
-    scene.frame_end = total_frames
+    set_playback_start(scene, 1)
+    set_playback_end(scene, total_frames)
 
     for frame in range(1, total_frames + 1):
         scene.frame_set(frame)
@@ -240,40 +233,9 @@ def run_contact_walk_integration(config: Optional[PipelineConfig] = None) -> dic
         st_name = multi_contact.support_type.value
         support_type_counts[st_name] = support_type_counts.get(st_name, 0) + 1
 
-        # Keyframe visual markers:
-        # Left foot marker
-        if is_l_stance:
-            anchor_L.location = Vector((pos_l[0], pos_l[1], 0.0))
-            anchor_L.scale = Vector((1.0, 1.0, 1.0))
-            arrow_L.location = Vector((pos_l[0], pos_l[1], 0.0))
-            arrow_L.scale = Vector((1.0, 1.0, 1.0))
-            arrow_L.rotation_euler = Euler((0.0, 0.0, 0.0))
-        else:
-            anchor_L.scale = Vector((0.0, 0.0, 0.0))
-            arrow_L.scale = Vector((0.0, 0.0, 0.0))
-
-        anchor_L.keyframe_insert("location", frame=frame)
-        anchor_L.keyframe_insert("scale", frame=frame)
-        arrow_L.keyframe_insert("location", frame=frame)
-        arrow_L.keyframe_insert("scale", frame=frame)
-        arrow_L.keyframe_insert("rotation_euler", frame=frame)
-
-        # Right foot marker
-        if is_r_stance:
-            anchor_R.location = Vector((pos_r[0], pos_r[1], 0.0))
-            anchor_R.scale = Vector((1.0, 1.0, 1.0))
-            arrow_R.location = Vector((pos_r[0], pos_r[1], 0.0))
-            arrow_R.scale = Vector((1.0, 1.0, 1.0))
-            arrow_R.rotation_euler = Euler((0.0, 0.0, 0.0))
-        else:
-            anchor_R.scale = Vector((0.0, 0.0, 0.0))
-            arrow_R.scale = Vector((0.0, 0.0, 0.0))
-
-        anchor_R.keyframe_insert("location", frame=frame)
-        anchor_R.keyframe_insert("scale", frame=frame)
-        arrow_R.keyframe_insert("location", frame=frame)
-        arrow_R.keyframe_insert("scale", frame=frame)
-        arrow_R.keyframe_insert("rotation_euler", frame=frame)
+        keyframe_contact_walk_markers(
+            frame, is_l_stance, pos_l, is_r_stance, pos_r, anchor_L, arrow_L, anchor_R, arrow_R,
+        )
 
     print(f"[WalkIntegration] Support states across {total_frames} frames:")
     for st_name, count in sorted(support_type_counts.items()):
@@ -282,17 +244,8 @@ def run_contact_walk_integration(config: Optional[PipelineConfig] = None) -> dic
     # 6. Set Camera to frame the walking corridor cleanly
     start_x, start_y, _ = character_start_location(config)
     configure_render(config)
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        # Diagonal side view framing the Y=-8.0 to -6.5 path
-        cam_obj.location = Vector((start_x - 3.20, start_y + 4.50, 1.60))
-        target_obj.location = Vector((start_x, start_y + 0.65, 0.88))
-        bpy.context.view_layer.update()
+    # Diagonal side view framing the Y=-8.0 to -6.5 path
+    frame_pipeline_corridor_camera((start_x - 3.20, start_y + 4.50, 1.60), (start_x, start_y + 0.65, 0.88))
 
     # 7. Save output blend file
     output_dir = os.path.join(PROJECT_ROOT, "output")
