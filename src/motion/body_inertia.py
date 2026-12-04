@@ -22,7 +22,7 @@ Key Capabilities:
 - Seamless integration with BodyPoseSnapshot, BodyVelocityState, and MotionState.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 from numbers import Real
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -603,6 +603,7 @@ class WholeBodyInertiaState:
     com_world: Tuple[float, float, float]
     com_linear_velocity: Tuple[float, float, float]
     inertia_tensor_body_com: InertiaTensor          # Relative to whole-body CoM in world frame
+    # With interval velocities, these original estimates combine endpoint geometry with those rates.
     angular_momentum_body_com: Tuple[float, float, float] # Total H = H_spin + H_orbital (kg*m^2/s)
     spin_angular_momentum_total: Tuple[float, float, float]
     orbital_angular_momentum_total: Tuple[float, float, float]
@@ -617,6 +618,11 @@ class WholeBodyInertiaState:
         "inertia": "kg*m^2",
         "angular_momentum": "kg*m^2/s",
     })
+
+    # [INTRODUCED 2026-12-04T13:42:01+08:00] TASK 7-4
+    # Keep the interval estimate and its sampled bounds separate from endpoint-geometry momentum.
+    interval_angular_momentum_world: Optional[Tuple[float, float, float]] = None
+    measurement_interval_sec: Optional[Tuple[float, float]] = None
 
     @property
     def principal_moments(self) -> Tuple[float, float, float]:
@@ -810,6 +816,10 @@ def compute_whole_body_inertia_from_snapshots(
     pose_snapshot: BodyPoseSnapshot,
     velocity_state: Optional[BodyVelocityState] = None,
     inertia_model: Optional[BodyInertiaModel] = None,
+    *,
+    source_pose: Optional[BodyPoseSnapshot] = None,
+    source_inertia: Optional[WholeBodyInertiaState] = None,
+    source_momentum_matrix=None,
 ) -> WholeBodyInertiaState:
     """Compute whole-body inertia tensor and angular momentum directly from snapshot data.
 
@@ -940,7 +950,7 @@ def compute_whole_body_inertia_from_snapshots(
 
     total_h = total_spin_h + total_orbital_h
 
-    return WholeBodyInertiaState(
+    target_inertia = WholeBodyInertiaState(
         time_sec=t_sec,
         frame=pose_snapshot.frame,
         total_mass_kg=mass_dist.total_mass_kg,
@@ -952,6 +962,24 @@ def compute_whole_body_inertia_from_snapshots(
         orbital_angular_momentum_total=(total_orbital_h.x, total_orbital_h.y, total_orbital_h.z),
         segments=seg_states,
     )
+
+    # [UPDATED 2026-12-04T13:42:01+08:00] TASK 7-4
+    # compute_whole_body_inertia_from_snapshots attaches the interval estimate to the target inertia
+    # while retaining the original segment and whole-body momentum estimates.
+    if (
+        source_pose is not None and source_inertia is not None
+        and velocity_state is not None and velocity_state.measurement_interval_sec is not None
+    ):
+        interval_momentum = compute_interval_angular_momentum(
+            source_pose, pose_snapshot, velocity_state, source_inertia, target_inertia,
+            mass_dist, source_momentum_matrix=source_momentum_matrix,
+        )
+        target_inertia = replace(
+            target_inertia,
+            interval_angular_momentum_world=interval_momentum,
+            measurement_interval_sec=velocity_state.measurement_interval_sec,
+        )
+    return target_inertia
 
 
 def enrich_motion_state_with_inertia(
@@ -965,6 +993,8 @@ def enrich_motion_state_with_inertia(
     motion_state.params["inertia_tensor_com"] = inertia_state.inertia_tensor_body_com.to_tuple()
     motion_state.params["inertia_principal_moments"] = inertia_state.principal_moments
     motion_state.params["angular_momentum_com"] = inertia_state.angular_momentum_body_com
+    motion_state.params["interval_angular_momentum_world"] = inertia_state.interval_angular_momentum_world
+    motion_state.params["measurement_interval_sec"] = inertia_state.measurement_interval_sec
     motion_state.params["angular_momentum_magnitude"] = inertia_state.angular_momentum_magnitude
     motion_state.params["spin_angular_momentum"] = inertia_state.spin_angular_momentum_total
     motion_state.params["orbital_angular_momentum"] = inertia_state.orbital_angular_momentum_total
@@ -1303,6 +1333,78 @@ def compute_body_centroidal_momentum_matrix(
     return columns, linear_columns, angular_columns
 
 
+# [INTRODUCED 2026-12-04T13:42:01+08:00] TASK 7-4
+# FUNCTION: map_velocity_to_columns
+# PURPOSE: Map measured tangent rates to the identified CMM axes.
+# REASON: Share the existing 7-1 component contract with interval momentum.
+def map_velocity_to_columns(
+    columns: Sequence[Tuple[str, str, str]],
+    velocity: BodyVelocityState,
+) -> Tuple[float, ...]:
+    """Read rates in the order and coordinate spaces of the supplied CMM columns."""
+    axis_index = {"X": 0, "Y": 1, "Z": 2}
+    selected_rates = []
+    for kind, bone, axis in columns:
+        if kind == "ROOT_TRANSLATION" and bone == "CharacterRoot":
+            source_rate = velocity.root_linear_velocity
+        elif kind == "ROOT_ROTATION" and bone == "CharacterRoot":
+            source_rate = velocity.root_angular_velocity
+        elif kind == "PELVIS_TRANSLATION" and bone == "pelvis":
+            source_rate = velocity.pelvis_local_linear_velocity
+        elif kind == "JOINT_ROTATION":
+            source_rate = velocity.joint_angular_velocities.get(bone)
+        else:
+            raise ValueError(f"Unsupported internal CMM column {(kind, bone, axis)!r}")
+        if (
+            axis not in axis_index
+            or not isinstance(source_rate, Sequence)
+            or isinstance(source_rate, (str, bytes, bytearray))
+            or len(source_rate) != 3
+        ):
+            raise ValueError(f"Missing or invalid internal rates for CMM column {(kind, bone, axis)!r}")
+        rate = source_rate[axis_index[axis]]
+        if isinstance(rate, bool) or not isinstance(rate, Real) or not math.isfinite(rate):
+            raise ValueError(f"Invalid internal rate for CMM column {(kind, bone, axis)!r}")
+        selected_rates.append(float(rate))
+    return tuple(selected_rates)
+
+
+# [INTRODUCED 2026-12-04T13:42:01+08:00] TASK 7-4
+# FUNCTION: compute_interval_angular_momentum
+# PURPOSE: Estimate WORLD_Z_UP interval angular momentum about the whole-body CoM.
+# REASON: Use the same two-geometry quadrature for reference, candidate and actual intervals.
+def compute_interval_angular_momentum(
+    source_pose: BodyPoseSnapshot,
+    target_pose: BodyPoseSnapshot,
+    interval_velocity: BodyVelocityState,
+    source_inertia: WholeBodyInertiaState,
+    target_inertia: WholeBodyInertiaState,
+    mass_distribution: BodyMassDistribution,
+    *,
+    source_momentum_matrix=None,
+) -> Tuple[float, float, float]:
+    """Trapezoidal interval estimate using one finite-interval rate at both geometries.
+
+    Each endpoint product is a geometry-and-interval-rate approximation.
+    """
+    if source_momentum_matrix is None:
+        source_momentum_matrix = compute_body_centroidal_momentum_matrix(
+            source_pose, source_inertia, mass_distribution,
+        )
+    target_momentum_matrix = compute_body_centroidal_momentum_matrix(
+        target_pose, target_inertia, mass_distribution,
+    )
+    endpoint_momenta = []
+    for columns, _, angular_columns in (source_momentum_matrix, target_momentum_matrix):
+        rates = map_velocity_to_columns(columns, interval_velocity)
+        endpoint_momenta.append(tuple(
+            math.fsum(column[axis] * rate for column, rate in zip(angular_columns, rates))
+            for axis in range(3)
+        ))
+    source_momentum, target_momentum = endpoint_momenta
+    return tuple(0.5 * (source + target) for source, target in zip(source_momentum, target_momentum))
+
+
 # [INTRODUCED 2026-11-29T16:05:33+08:00]
 # TASK: 7D-3
 # FUNCTION: resolve_root_velocity_for_centroidal_momentum
@@ -1359,27 +1461,7 @@ def resolve_root_velocity_for_centroidal_momentum(
     )
 
     if measured_rates:
-        axis_index = {"X": 0, "Y": 1, "Z": 2}
-        selected_rates = []
-        for kind, bone, axis in columns[6:]:
-            if kind == "PELVIS_TRANSLATION" and bone == "pelvis":
-                source_rate = internal_rates.pelvis_local_linear_velocity
-            elif kind == "JOINT_ROTATION":
-                source_rate = internal_rates.joint_angular_velocities.get(bone)
-            else:
-                raise ValueError(f"Unsupported internal CMM column {(kind, bone, axis)!r}")
-            if (
-                axis not in axis_index
-                or not isinstance(source_rate, Sequence)
-                or isinstance(source_rate, (str, bytes, bytearray))
-                or len(source_rate) != 3
-            ):
-                raise ValueError(f"Missing or invalid internal rates for CMM column {(kind, bone, axis)!r}")
-            rate = source_rate[axis_index[axis]]
-            if isinstance(rate, bool) or not isinstance(rate, Real) or not math.isfinite(rate):
-                raise ValueError(f"Invalid internal rate for CMM column {(kind, bone, axis)!r}")
-            selected_rates.append(float(rate))
-        rates = tuple(selected_rates)
+        rates = map_velocity_to_columns(columns[6:], internal_rates)
     else:
         rates = tuple(float(v) for v in internal_rates)
 

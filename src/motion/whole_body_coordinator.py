@@ -166,10 +166,15 @@ def coordinate_articulated_planned_pose(
             raise ValueError("ARTICULATED_INFEASIBLE: inconsistent source endpoint timestamp or mass")
 
     columns, _, _, com_columns = compute_body_geometric_jacobians(pose, mass_distribution)
-    if constrained_interval:
-        momentum_columns, _, angular_columns = compute_body_centroidal_momentum_matrix(
+    # [UPDATED 2026-12-04T13:42:01+08:00] TASK 7-4
+    # coordinate_articulated_planned_pose shares the fixed source CMM with all trial poses.
+    source_momentum_matrix = None
+    if not initializing:
+        source_momentum_matrix = compute_body_centroidal_momentum_matrix(
             pose, source_inertia, mass_distribution,
         )
+    if constrained_interval:
+        momentum_columns, _, angular_columns = source_momentum_matrix
         if columns != momentum_columns:
             raise ValueError("ARTICULATED_INFEASIBLE: geometric and momentum columns differ")
 
@@ -660,10 +665,13 @@ def coordinate_articulated_planned_pose(
         anchored_preference = []
         if not initializing:
             velocity = compute_differential_velocity(candidate, pose, dt)
-            inertia = compute_whole_body_inertia_from_snapshots(candidate, velocity, inertia_model)
+            inertia = compute_whole_body_inertia_from_snapshots(
+                candidate, velocity, inertia_model, source_pose=pose, source_inertia=source_inertia,
+                source_momentum_matrix=source_momentum_matrix,
+            )
             if constrained_interval:
                 displacement_com = np.asarray(candidate.com_world) - np.asarray(pose.com_world)
-                momentum = np.asarray(inertia.angular_momentum_body_com)
+                momentum = np.asarray(inertia.interval_angular_momentum_world)
                 residual.extend((displacement_com - delta_c, (momentum - h_mid) * dt))
         # [INTRODUCED 2026-12-02T14:45:12+08:00]
         # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
@@ -1189,7 +1197,7 @@ def coordinate_articulated_planned_pose(
             source_frame=pose.frame,
             linear_com_displacement=tuple(jc @ linear_geometric),
             candidate_com_displacement=tuple(float(x) for x in candidate_displacement),
-            candidate_average_angular_momentum=tuple(candidate_inertia.angular_momentum_body_com),
+            candidate_average_angular_momentum=candidate_inertia.interval_angular_momentum_world,
             finite_candidate_com_world=candidate_pose.com_world,
             finite_candidate_com_velocity_world=candidate_velocity.com_linear_velocity,
             finite_candidate_segment_positions=candidate_pose.segment_positions,

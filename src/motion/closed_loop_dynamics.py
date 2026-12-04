@@ -410,6 +410,7 @@ class ClosedLoopFrameTelemetry:
             "state_current": {
                 "timestamp": self.state_current.timestamp,
                 "configuration_time_sec": self.state_current.configuration_time_sec,
+                "momentum_time_semantics": self.state_current.momentum_time_semantics,
                 "com_position": list(self.state_current.com_position_world),
                 "com_velocity": list(self.state_current.com_velocity_world),
                 "angular_momentum": list(self.state_current.angular_momentum_about_com_world),
@@ -422,6 +423,7 @@ class ClosedLoopFrameTelemetry:
             "state_next": {
                 "timestamp": self.state_next.timestamp,
                 "configuration_time_sec": self.state_next.configuration_time_sec,
+                "momentum_time_semantics": self.state_next.momentum_time_semantics,
                 "com_position": list(self.state_next.com_position_world),
                 "com_velocity": list(self.state_next.com_velocity_world),
                 "angular_momentum": list(self.state_next.angular_momentum_about_com_world),
@@ -540,7 +542,12 @@ def prepare_dynamics_reference(
 
     reference_pose, reference_interval, reference_inertia = reference_history[-1]
     reference_speed = Vector(reference_interval.com_linear_velocity)
-    reference_momentum = Vector(reference_inertia.angular_momentum_body_com)
+    # Momentum and velocity are extrapolated to the source time; next_reference supplies target position.
+    reference_momentum = Vector(
+        reference_inertia.angular_momentum_body_com
+        if reference_interval.measurement_interval_sec is None
+        else reference_inertia.interval_angular_momentum_world
+    )
     if len(reference_history) == 2:
         # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
         # KinematicBridgeExecutor.execute_frame uses measured interval midpoints
@@ -574,12 +581,70 @@ def prepare_dynamics_reference(
             reference_speed - Vector(older_interval.com_linear_velocity)
         )
         reference_momentum += factor * (
-            reference_momentum - Vector(older_inertia.angular_momentum_body_com)
+            reference_momentum - Vector(
+                older_inertia.angular_momentum_body_com
+                if older_interval.measurement_interval_sec is None
+                else older_inertia.interval_angular_momentum_world
+            )
         )
     return DesiredMotionReference(
         target_com_position_world=next_reference[0].com_world,
         target_com_velocity_world=tuple(reference_speed),
         target_angular_momentum_about_com_world=tuple(reference_momentum),
+    )
+
+
+# [INTRODUCED 2026-11-29T21:44:58+08:00]
+# TASK: 7D-5 FIX-1
+# FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
+# PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
+# REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
+# [INTRODUCED 2026-12-04T13:42:01+08:00] TASK 7-4
+# FUNCTION: estimate_dynamics_endpoint
+# PURPOSE: Correct measured interval values using the admitted integration step.
+# REASON: Share the correction between feedback and committed predecessor verification.
+def estimate_dynamics_endpoint(
+    actual_velocity: Vec3,
+    actual_momentum: Vec3,
+    telemetry: ClosedLoopFrameTelemetry,
+    dt: float,
+) -> Tuple[Vec3, Vec3, Vec3, Vec3, Vec3]:
+    """Return predicted interval velocity, both corrections and both endpoint estimates."""
+    predicted_interval_velocity = tuple(
+        (b - a) / dt
+        for a, b in zip(
+            telemetry.state_current.com_position_world,
+            telemetry.state_next.com_position_world,
+        )
+    )
+    velocity_correction = tuple(
+        endpoint - average
+        for endpoint, average in zip(
+            telemetry.state_next.com_velocity_world,
+            predicted_interval_velocity,
+        )
+    )
+    momentum_correction = tuple(
+        0.5 * (b - a)
+        for a, b in zip(
+            telemetry.state_current.angular_momentum_about_com_world,
+            telemetry.state_next.angular_momentum_about_com_world,
+        )
+    )
+    estimated_endpoint_velocity = tuple(
+        measured + correction
+        for measured, correction in zip(actual_velocity, velocity_correction)
+    )
+    estimated_endpoint_momentum = tuple(
+        measured + correction
+        for measured, correction in zip(actual_momentum, momentum_correction)
+    )
+    return (
+        predicted_interval_velocity,
+        velocity_correction,
+        momentum_correction,
+        estimated_endpoint_velocity,
+        estimated_endpoint_momentum,
     )
 
 
@@ -608,13 +673,12 @@ def prepare_dynamics_feedback(
     motion_target: DynamicsMotionTarget,
     effective_dt: float,
     coordination_evidence: Dict[str, Any],
-    last_multi_contact: MultiContactState,
     multi_contact: MultiContactState,
     frame: int,
 ) -> ForwardDynamicsState:
     actual_displacement = tuple(a - b for a, b in zip(pose.com_world, source_pose.com_world))
     actual_velocity = tuple(velocity.com_linear_velocity)
-    actual_momentum = tuple(inertia_state.angular_momentum_body_com)
+    actual_momentum = tuple(inertia_state.interval_angular_momentum_world)
     actual_omega = tuple(velocity.root_angular_velocity)
     actual_local_rates = {bone: tuple(rate) for bone, rate in velocity.joint_angular_velocities.items()}
     target_displacement = coordination_evidence["target_com_displacement"]
@@ -623,40 +687,13 @@ def prepare_dynamics_feedback(
     displacement_error = math.dist(actual_displacement, target_displacement)
     average_velocity_error = math.dist(actual_velocity, target_average_velocity)
     interval_momentum_error = math.dist(actual_momentum, target_average_momentum)
-    # [INTRODUCED 2026-11-29T21:44:58+08:00]
-    # TASK: 7D-5 FIX-1
-    # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.endpoint_estimation
-    # PURPOSE: Correct the measured interval velocity and momentum to the admitted endpoint estimate.
-    # REASON: Keep the raw Tracker and inertia measurements available for interval tracking.
-    predicted_interval_velocity = tuple(
-        (b - a) / effective_dt
-        for a, b in zip(
-            telemetry.state_current.com_position_world,
-            telemetry.state_next.com_position_world,
-        )
-    )
-    velocity_correction = tuple(
-        endpoint - average
-        for endpoint, average in zip(
-            telemetry.state_next.com_velocity_world,
-            predicted_interval_velocity,
-        )
-    )
-    momentum_correction = tuple(
-        0.5 * (b - a)
-        for a, b in zip(
-            telemetry.state_current.angular_momentum_about_com_world,
-            telemetry.state_next.angular_momentum_about_com_world,
-        )
-    )
-    estimated_endpoint_velocity = tuple(
-        measured + correction
-        for measured, correction in zip(actual_velocity, velocity_correction)
-    )
-    estimated_endpoint_momentum = tuple(
-        measured + correction
-        for measured, correction in zip(actual_momentum, momentum_correction)
-    )
+    (
+        predicted_interval_velocity,
+        velocity_correction,
+        momentum_correction,
+        estimated_endpoint_velocity,
+        estimated_endpoint_momentum,
+    ) = estimate_dynamics_endpoint(actual_velocity, actual_momentum, telemetry, effective_dt)
     endpoint_velocity_error = math.dist(
         estimated_endpoint_velocity, motion_target.predicted_com_velocity_world,
     )
@@ -683,15 +720,14 @@ def prepare_dynamics_feedback(
         feedback_state,
         com_velocity_world=estimated_endpoint_velocity,
         angular_momentum_about_com_world=estimated_endpoint_momentum,
+        momentum_time_semantics="MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE",
     )
     # [INTRODUCED 2026-11-29T21:44:58+08:00]
     # TASK: 7D-5 FIX-1
     # FUNCTION: KinematicBridgeExecutor._prepare_frame_result.contact_transition
     # PURPOSE: Record contact identity changes at the committed frame boundary.
     # REASON: Keep source-interval forces and unmodeled onset impulses distinct.
-    source_contact_ids = {
-        record.contact_id for record in last_multi_contact.effective_contacts.values()
-    }
+    source_contact_ids = set(coordination_evidence["source_interval_contact_ids"])
     target_contact_ids = {
         record.contact_id for record in multi_contact.effective_contacts.values()
     }

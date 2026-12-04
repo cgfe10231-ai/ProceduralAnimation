@@ -430,7 +430,7 @@ class ContactForcePoint:
 
 @dataclass(frozen=True)
 class ForwardDynamicsState:
-    """Rigorous 6-DOF rigid body dynamical state at a single instant in time.
+    """Rigid-body dynamics state or articulated centroidal state with time provenance.
     
     Immutable (frozen) to guarantee failure atomicity and prevent partial mutations.
     All sequence fields are defensively standardized to immutable float tuples.
@@ -461,6 +461,9 @@ class ForwardDynamicsState:
     # PURPOSE: Record the actual configuration timestamp when a centroidal prediction retains source pose and inertia background.
     # REASON: Prevent unsolved target configurations from masquerading as solved states at timestamp while preserving standalone rigid-body defaults.
     configuration_time_sec: Optional[float] = None
+    # [INTRODUCED 2026-12-04T13:42:01+08:00] TASK 7-4
+    # Identity of the momentum estimate carried by an articulated production state.
+    momentum_time_semantics: Optional[str] = None
 
     def __post_init__(self):
         # Validate mass
@@ -515,23 +518,27 @@ class ForwardDynamicsState:
         return self.inertia_tensor_body.rotate(self.rotation_matrix_world)
 
     @property
-    def angular_velocity_world(self) -> Vec3:
+    def angular_velocity_world(self) -> Optional[Vec3]:
         """Legacy name for the equivalent rigid-body angular velocity in world coordinates."""
         return self.equivalent_angular_velocity_world
 
     # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
     # equivalent_angular_velocity_world exposes the existing rigid-body feedback quantity explicitly.
     @property
-    def equivalent_angular_velocity_world(self) -> Vec3:
-        """Equivalent angular velocity: I_world^-1 * total angular momentum."""
+    def equivalent_angular_velocity_world(self) -> Optional[Vec3]:
+        """Equivalent angular velocity at the available same-time configuration."""
+        if self.configuration_time_sec is not None and self.configuration_time_sec < self.timestamp:
+            return None
         return self.inertia_tensor_world.solve_angular_velocity(self.angular_momentum_about_com_world)
 
     # [INTRODUCED 2026-12-03T23:57:20+08:00] TASK 7-1
     # estimated_root_angular_velocity_world subtracts internal momentum to estimate Root rotation.
     @property
     def estimated_root_angular_velocity_world(self) -> Optional[Vec3]:
-        """Estimate Root angular velocity from current-pose momentum decomposition."""
+        """Estimate Root angular velocity using the available configuration and internal rates."""
         if self.internal_angular_momentum_world is None:
+            return None
+        if self.configuration_time_sec is not None and self.configuration_time_sec < self.timestamp:
             return None
         return self.inertia_tensor_world.solve_angular_velocity(
             vec3_sub(self.angular_momentum_about_com_world, self.internal_angular_momentum_world)
@@ -558,9 +565,11 @@ class ForwardDynamicsState:
         return vec3_scale(self.com_velocity_world, self.mass)
 
     @property
-    def rotational_kinetic_energy(self) -> float:
-        """Equivalent rigid-body rotational energy: T_rot = 0.5 * omega . L."""
+    def rotational_kinetic_energy(self) -> Optional[float]:
+        """Equivalent rigid-body rotational energy at the available configuration."""
         omega = self.angular_velocity_world
+        if omega is None:
+            return None
         return 0.5 * vec3_dot(omega, self.angular_momentum_about_com_world)
 
     @property
@@ -569,9 +578,12 @@ class ForwardDynamicsState:
         return 0.5 * self.mass * vec3_length_sq(self.com_velocity_world)
 
     @property
-    def total_kinetic_energy(self) -> float:
-        """Total kinetic energy: T_tot = T_trans + T_rot."""
-        return self.translational_kinetic_energy + self.rotational_kinetic_energy
+    def total_kinetic_energy(self) -> Optional[float]:
+        """Translational plus equivalent rigid-body rotational kinetic energy."""
+        rotational_energy = self.rotational_kinetic_energy
+        if rotational_energy is None:
+            return None
+        return self.translational_kinetic_energy + rotational_energy
 
 
 @dataclass(frozen=True)
@@ -926,6 +938,7 @@ def integrate_forward_dynamics_single_step(
             orientation_quat_world=state.orientation_quat_world,
             inertia_tensor_body=state.inertia_tensor_body,
             configuration_time_sec=source_config_time,
+            momentum_time_semantics="PREDICTED_CENTROIDAL_ENDPOINT",
         )
         omega_next: Optional[Vec3] = None
     else:

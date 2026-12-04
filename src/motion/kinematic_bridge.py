@@ -52,6 +52,7 @@ from src.motion.closed_loop_dynamics import (
     ClosedLoopFrameTelemetry,
     ClosedLoopStepStatus,
     compute_dynamics_feedback_error,
+    estimate_dynamics_endpoint,
     prepare_dynamics_feedback,
     prepare_dynamics_reference,
     step_closed_loop_dynamics,
@@ -485,12 +486,20 @@ def convert_body_motion_to_dynamics_state(
     if not inertia_body.is_positive_definite():
         raise ValueError("Body inertia tensor must be positive definite")
 
+    # [UPDATED 2026-12-04T13:42:01+08:00] TASK 7-4
+    # convert_body_motion_to_dynamics_state decomposes the shared interval estimate when available.
+    angular_momentum = coordinates["inertia.angular_momentum_body_com"]
+    momentum_time_semantics = None
+    if inertia.interval_angular_momentum_world is not None and inertia.measurement_interval_sec is not None:
+        angular_momentum = inertia.interval_angular_momentum_world
+        momentum_time_semantics = "INTERVAL_MOMENTUM_ESTIMATE"
+
     articulated_momentum = {}
     if mass_distribution is not None:
         resolved = resolve_root_velocity_for_centroidal_momentum(
             pose, inertia, velocity,
             coordinates["velocity.com_linear_velocity"],
-            coordinates["inertia.angular_momentum_body_com"],
+            angular_momentum,
             mass_distribution=mass_distribution,
         )
         articulated_momentum = {
@@ -506,7 +515,8 @@ def convert_body_motion_to_dynamics_state(
         mass=inertia.total_mass_kg,
         com_position_world=coordinates["inertia.com_world"],
         com_velocity_world=coordinates["velocity.com_linear_velocity"],
-        angular_momentum_about_com_world=coordinates["inertia.angular_momentum_body_com"],
+        angular_momentum_about_com_world=angular_momentum,
+        momentum_time_semantics=momentum_time_semantics,
         orientation_quat_world=q,
         inertia_tensor_body=inertia_body,
         **articulated_momentum,
@@ -858,8 +868,15 @@ def convert_dynamics_result_to_motion_target(
             raise ValueError("Source interval inertia must belong to the measured source frame and time")
 
         expected_source_endpoint_velocity = vectors["pose_velocity"]
-        expected_source_endpoint_momentum = source_interval_inertia.angular_momentum_body_com
-        if len(expected_source_endpoint_momentum) != 3 or not all(
+        expected_source_endpoint_momentum = (
+            source_interval_inertia.interval_angular_momentum_world
+            if (
+                source_interval_inertia.interval_angular_momentum_world is not None
+                or source_state.momentum_time_semantics == "MEASURED_INTERVAL_CORRECTED_ENDPOINT_ESTIMATE"
+            )
+            else source_interval_inertia.angular_momentum_body_com
+        )
+        if expected_source_endpoint_momentum is None or len(expected_source_endpoint_momentum) != 3 or not all(
             isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
             for value in expected_source_endpoint_momentum
         ):
@@ -889,32 +906,14 @@ def convert_dynamics_result_to_motion_target(
             ):
                 raise ValueError("Source interval telemetry must end at the measured time and span the Tracker interval")
 
-            predicted_interval_velocity = tuple(
-                (b - a) / velocity.dt
-                for a, b in zip(
-                    interval.state_current.com_position_world, interval.state_next.com_position_world,
-                )
-            )
-            velocity_correction = tuple(
-                endpoint - average for endpoint, average in zip(
-                    interval.state_next.com_velocity_world, predicted_interval_velocity,
-                )
-            )
-            momentum_correction = tuple(
-                0.5 * (b - a) for a, b in zip(
-                    interval.state_current.angular_momentum_about_com_world,
-                    interval.state_next.angular_momentum_about_com_world,
-                )
-            )
-            expected_source_endpoint_velocity = tuple(
-                measured + correction for measured, correction in zip(
-                    expected_source_endpoint_velocity, velocity_correction,
-                )
-            )
-            expected_source_endpoint_momentum = tuple(
-                measured + correction for measured, correction in zip(
-                    expected_source_endpoint_momentum, momentum_correction,
-                )
+            (
+                predicted_interval_velocity,
+                velocity_correction,
+                momentum_correction,
+                expected_source_endpoint_velocity,
+                expected_source_endpoint_momentum,
+            ) = estimate_dynamics_endpoint(
+                expected_source_endpoint_velocity, expected_source_endpoint_momentum, interval, velocity.dt,
             )
             if not all(math.isfinite(value) for values in (
                 predicted_interval_velocity, velocity_correction, momentum_correction,
@@ -2516,10 +2515,17 @@ class KinematicBridgeExecutor:
         # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
         # KinematicBridgeExecutor._prepare_frame_result reuses the actual pose and velocity
         # so actual and candidate inertia use the same snapshot calculation.
+        source_pose = None
+        source_inertia = None
+        if not initializing:
+            source_body, _, _, source_inertia, _ = self._last_dynamics_source
+            source_pose = source_body.pose
         inertia_state = compute_whole_body_inertia_from_snapshots(
             kin_result.pose,
             kin_result.velocity,
             self.inertia_model,
+            source_pose=source_pose,
+            source_inertia=source_inertia,
         )
 
         # ---------------------------------------------------------------------
@@ -2556,13 +2562,14 @@ class KinematicBridgeExecutor:
             feedback_state = convert_body_motion_to_dynamics_state(
                 kin_result, inertia_state, mass_distribution=self.controller.mass_distribution,
             )
+            if initializing:
+                feedback_state = replace(feedback_state, momentum_time_semantics="INITIAL_CONDITION")
             constraints = convert_effective_contacts_to_force_constraints(multi_contact)
 
         if motion_target is not None:
-            source_pose = self._last_dynamics_source[0].pose
             feedback_state = prepare_dynamics_feedback(
                 source_pose, pose, velocity, inertia_state, feedback_state, telemetry, motion_target,
-                effective_dt, coordination_evidence, self.last_multi_contact, multi_contact, frame,
+                effective_dt, coordination_evidence, multi_contact, frame,
             )
         self.controller._verify_coordinated_pose(pose, coordination_evidence, frame_resources)
         # [INTRODUCED 2026-12-01T23:44:47+08:00]
