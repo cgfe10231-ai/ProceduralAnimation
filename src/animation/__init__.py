@@ -37,12 +37,14 @@ from .frame.snapshot import (
     _capture_frame_animation_state,
     _record_frame_animation_changes,
 )
-from .frame_output import (
+from .frame.writer import (
     _apply_constraint_keyframe_interpolation,
+    _write_frame_keyframes,
+)
+from .frame_output import (
     _restore_animation_curve_state,
     _restore_frame_animation_state,
     _verify_frame_animation_state,
-    _write_frame_keyframes,
 )
 from .presentation import (
     StationCameraPreset,

@@ -19,7 +19,7 @@
 # 本规则属于永久架构禁令，不存在例外或备用模式。
 # ============================================================
 
-"""Animation frame binding and snapshot exports."""
+"""Animation frame binding, snapshot and writer exports."""
 
 from .binding import (
     _resolve_frame_animation_targets,
@@ -33,6 +33,11 @@ from .snapshot import (
     _record_frame_animation_changes,
 )
 
+from .writer import (
+    _apply_constraint_keyframe_interpolation,
+    _write_frame_keyframes,
+)
+
 __all__ = [
     "_resolve_frame_animation_targets",
     "get_action_fcurves",
@@ -40,4 +45,6 @@ __all__ = [
     "_capture_animation_curve_state",
     "_capture_frame_animation_state",
     "_record_frame_animation_changes",
+    "_apply_constraint_keyframe_interpolation",
+    "_write_frame_keyframes",
 ]
