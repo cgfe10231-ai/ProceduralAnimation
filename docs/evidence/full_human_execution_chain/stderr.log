@@ -1,0 +1,36 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 680, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 655, in main
+    run_case(config, case, report, stream)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 595, in run_case
+    result = planner.execute(case["initial"])
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 399, in execute
+    result = self.collect(context, initial_state, intent)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py", line 454, in collect
+    result = executor.execute_frame(plan, keyframe=True)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+        native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\whole_body_coordinator.py", line 370, in coordinate_articulated_planned_pose
+    reference_internal_velocity = compute_differential_velocity(
+        planned_reference_pose, pose, dt,
+    )
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\src\motion\body_kinematics.py", line 921, in compute_differential_velocity
+    raise ValueError(
+        "Differential end-effector identities must match across both snapshots"
+    )
+ValueError: Differential end-effector identities must match across both snapshots
+
+Error: script failed, file: 'C:\Users\64701\OneDrive\Desktop\ProceduralAnimation\tests\verify_full_human_execution_chain.py', exiting.
