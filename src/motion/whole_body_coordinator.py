@@ -646,7 +646,14 @@ def coordinate_articulated_planned_pose(
             segment_positions=positions, segment_orientations=rotations, com_world=com,
             joint_rotations_rad=eulers,
             joint_quats={name: tuple(Euler(v, "XYZ").to_quaternion()) for name, v in eulers.items()},
-            end_effectors={limb: tuple(matrices[bone].translation) for limb, bone in LIMB_TO_BONE_NAME.items()},
+            # [UPDATED 2026-12-04T17:01:44+08:00] TASK: 人体完整执行链通用一致性验证 / FIX-1 / BUG-01
+            # FUNCTION: coordinate_articulated_planned_pose.evaluate_candidate
+            # PURPOSE: Record the four kinematic endpoints from the existing world matrices.
+            # REASON: Match measured snapshot identities while preserving the broader contact-site mapping.
+            end_effectors={
+                limb: tuple(matrices[LIMB_TO_BONE_NAME[limb]].translation)
+                for limb in ("foot_L", "foot_R", "hand_L", "hand_R")
+            },
             source="coordinated_candidate", contacts={},
             limb_constraint_influences=None, joint_control_modes=None,
         )
