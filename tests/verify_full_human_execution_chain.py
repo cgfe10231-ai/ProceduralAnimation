@@ -49,7 +49,7 @@ from src.scene.blender_mesh_query_adapter import BlenderMeshEnvironmentAdapter
 from src.scene.environment_query import DynamicsEnvironmentQuery
 
 
-FROZEN_SHA = "2ba2aecfc65e7e6716b43aa2bc08d6de274ac9d9"
+FROZEN_SHA = "3aeeaa79cb9d5b674ac2805dad4f11887c506abd"
 TASK = "人体完整执行链通用一致性验证"
 PRODUCTION_TOLERANCES = {
     "coordinator_com_displacement_m": 1e-6,
