@@ -52,7 +52,8 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.animation.presentation import _create_visual_markers, _setup_visual_camera
+from src.camera.controller import _setup_visual_camera
+from src.animation.presentation import _create_visual_markers
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting

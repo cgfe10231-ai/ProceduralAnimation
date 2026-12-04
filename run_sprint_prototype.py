@@ -36,7 +36,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.animation.presentation import position_sprint_preview_camera, prepare_sprint_preview_camera
+from src.camera.motion import position_sprint_preview_camera, prepare_sprint_preview_camera
 from src.config import PipelineConfig
 from src.motion.forward_walk_prototype import _ensure_scene_with_ik_rig
 from src.motion.sprint_start import run_task6c_via_motion_framework

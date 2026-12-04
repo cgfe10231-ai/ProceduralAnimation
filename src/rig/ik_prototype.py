@@ -32,7 +32,7 @@ Does not overwrite Task 3, Task 4A, or Task 4B artifacts.
 Does not implement walk cycles, motion transitions, or root motion animation.
 """
 
-from src.animation.presentation import keyframe_pipeline_preview_camera
+from src.camera.motion import keyframe_pipeline_preview_camera
 
 import os
 import sys

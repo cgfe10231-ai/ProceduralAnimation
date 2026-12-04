@@ -31,7 +31,7 @@ Does not overwrite Task 3 (`procedural_scene.blend`) or Task 4A (`character_prot
 Does not implement IK, walk cycles, or keyframed root motion.
 """
 
-from src.animation.presentation import keyframe_pipeline_preview_camera
+from src.camera.motion import keyframe_pipeline_preview_camera
 
 import os
 import sys

@@ -53,10 +53,8 @@ from src.animation.sequence import (
     set_playback_fps,
     set_playback_start,
 )
-from src.animation.presentation import (
-    setup_control_chain_debug_presentation,
-    setup_task7a2_cameras_and_markers,
-)
+from src.camera.presets import setup_task7a2_cameras_and_markers
+from src.animation.presentation import setup_control_chain_debug_presentation
 
 import json
 import math

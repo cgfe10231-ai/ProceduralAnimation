@@ -29,7 +29,7 @@ forward knee flexion, contra-lateral arm swing, stationary root, and loop closur
 and save isolated `output/character_walk_cycle.blend` and preview images.
 """
 
-from src.animation.presentation import frame_pipeline_corridor_camera
+from src.camera.motion import frame_pipeline_corridor_camera
 
 import json
 import os

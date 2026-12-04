@@ -59,11 +59,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from src.animation.sequence import set_playback_end, set_playback_start
-from src.animation.presentation import (
-    create_contact_walk_markers,
-    frame_pipeline_corridor_camera,
-    keyframe_contact_walk_markers,
-)
+from src.camera.motion import frame_pipeline_corridor_camera
+from src.animation.presentation import create_contact_walk_markers, keyframe_contact_walk_markers
 from src.character.builder import character_start_location
 from src.config import PipelineConfig
 from src.motion.contact_model import (

@@ -52,10 +52,8 @@ from src.animation.sequence import (
     set_playback_fps,
     set_playback_start,
 )
-from src.animation.presentation import (
-    keyframe_pipeline_follow_camera,
-    setup_pipeline_tracking_camera,
-)
+from src.camera.motion import keyframe_pipeline_follow_camera
+from src.camera.controller import setup_pipeline_tracking_camera
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.motion.framework import (

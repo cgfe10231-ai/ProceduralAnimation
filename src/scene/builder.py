@@ -37,7 +37,7 @@ from src.animation.sequence import (
     set_playback_fps,
     set_playback_start,
 )
-from src.animation.presentation import setup_playground_static_cameras
+from src.camera.controller import setup_playground_static_cameras
 
 import math
 import os

@@ -30,7 +30,7 @@ penetration, forward knee flexion, and 100% IK reachability, and save isolated
 `output/character_start_stop_walk.blend` and 5 representative preview stills.
 """
 
-from src.animation.presentation import frame_pipeline_corridor_camera
+from src.camera.motion import frame_pipeline_corridor_camera
 
 import json
 import os

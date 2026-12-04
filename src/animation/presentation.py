@@ -19,94 +19,22 @@
 # 本规则属于永久架构禁令，不存在例外或备用模式。
 # ============================================================
 
-"""Camera animation, derived visual resources and independent playback."""
+"""Derived animation presentation and debug visual resources."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 from typing import Any, Dict, List, Sequence, Tuple
 
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-from src.config import PipelineConfig
+from src.camera.controller import (
+    _setup_control_chain_debug_camera,
+    _setup_dynamics_inspection_camera,
+)
 
 from .sequence import set_playback_end, set_playback_start
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: setup_camera
-# SOURCE: src/camera/controller.py:28-78
-# PURPOSE: Build or evaluate the existing baseline camera animation.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def setup_camera(config: PipelineConfig, scene: bpy.types.Scene = None) -> Dict[str, bpy.types.Object]:
-    """Create reusable camera with Track-To target and baseline keyframe trajectory."""
-    if scene is None:
-        scene = bpy.context.scene
-
-    # Camera collection
-    cam_collection = bpy.data.collections.new("Camera")
-    scene.collection.children.link(cam_collection)
-
-    # 1. Create Look-At Target (Empty object)
-    bpy.ops.object.empty_add(type='PLAIN_AXES', location=(0.0, -8.0, 1.0))
-    target_obj = bpy.context.active_object
-    target_obj.name = "CameraLookAtTarget"
-    scene.collection.objects.unlink(target_obj)
-    cam_collection.objects.link(target_obj)
-
-    # 2. Create Camera
-    bpy.ops.object.camera_add(location=(10.0, -14.0, 7.0))
-    cam = bpy.context.active_object
-    cam.name = "PipelineCamera"
-    cam.data.lens = config.camera_focal_length
-    scene.camera = cam
-    scene.collection.objects.unlink(cam)
-    cam_collection.objects.link(cam)
-
-    # 3. Add Track-To constraint pointing at target_obj
-    track_constraint = cam.constraints.new(type='TRACK_TO')
-    track_constraint.target = target_obj
-    track_constraint.track_axis = 'TRACK_NEGATIVE_Z'
-    track_constraint.up_axis = 'UP_Y'
-
-    # 4. Keyframe motion: Wide overview at Frame 1 -> Tracking mid-path at Frame 180 -> Tracking exit at Frame 360
-    # Frame 1: Establishing view of character start/stand area
-    cam.location = (10.0, -14.0, 7.0)
-    target_obj.location = (0.0, -8.0, 1.0)
-    cam.keyframe_insert(data_path="location", frame=config.frame_start)
-    target_obj.keyframe_insert(data_path="location", frame=config.frame_start)
-
-    # Frame 180: Closer medium framing observing walking & turn area
-    cam.location = (8.0, -3.0, 5.0)
-    target_obj.location = (0.0, 0.0, 1.0)
-    cam.keyframe_insert(data_path="location", frame=180)
-    target_obj.keyframe_insert(data_path="location", frame=180)
-
-    # Frame 360: Low tracking shot framing exit trajectory
-    cam.location = (6.0, 5.0, 4.5)
-    target_obj.location = (3.5, 7.0, 1.0)
-    cam.keyframe_insert(data_path="location", frame=config.frame_end)
-    target_obj.keyframe_insert(data_path="location", frame=config.frame_end)
-
-    return {"camera": cam, "target": target_obj}
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: get_camera_state_at_frame
-# SOURCE: src/camera/controller.py:80-88
-# PURPOSE: Build or evaluate the existing baseline camera animation.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def get_camera_state_at_frame(cam_obj: bpy.types.Object, scene: bpy.types.Scene, frame: int) -> Tuple[tuple, tuple]:
-    """Evaluate camera position and rotation at specified frame."""
-    scene.frame_set(frame)
-    # Force dependency graph evaluation
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    eval_cam = cam_obj.evaluated_get(depsgraph)
-    loc = tuple(round(coord, 4) for coord in eval_cam.location)
-    rot_euler = tuple(round(math_deg, 4) for math_deg in eval_cam.rotation_euler)
-    return loc, rot_euler
 
 
 # [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
@@ -385,237 +313,9 @@ def inject_dynamics_visualization(
                 arrow.keyframe_insert("rotation_quaternion", frame=f_idx)
                 arrow.keyframe_insert("scale", frame=f_idx)
 
-    # 4. Create Dedicated Inspection Camera
-    cam_name = "DynamicsInspectionCam"
-    insp_cam = bpy.data.objects.get(cam_name)
-    if not insp_cam:
-        cam_data = bpy.data.cameras.new(cam_name)
-        cam_data.lens = 32.0  # Wide angle to frame all 5 stations
-        cam_data.clip_start = 0.1
-        cam_data.clip_end = 100.0
-        insp_cam = bpy.data.objects.new(cam_name, cam_data)
-        viz_col.objects.link(insp_cam)
-
-    # Positioned at elevated isometric vantage point looking toward the flat stations
-    insp_cam.location = (4.5, 0.0, 6.2)
-    # Rotation pointing toward (-4.0, 0.0, 1.0): tilt ~ 55 deg
-    insp_cam.rotation_euler = (math.radians(58.0), 0.0, math.radians(90.0))
-
-    # Keep PlaygroundOverviewCam as primary scene camera for regression compatibility
-    cam_over = bpy.data.objects.get("PlaygroundOverviewCam")
-    if cam_over:
-        scene.camera = cam_over
-    else:
-        scene.camera = insp_cam
+    _setup_dynamics_inspection_camera(scene, viz_col)
 
     return viz_col
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: setup_task7a2_cameras_and_markers
-# SOURCE: src/scene/playground_terrain_traversal.py:100-157
-# PURPOSE: Configure terrain inspection cameras and timeline marker bindings.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def setup_task7a2_cameras_and_markers(
-    scene: bpy.types.Scene,
-    char_col: bpy.types.Collection,
-) -> Dict[str, bpy.types.Object]:
-    """Create dedicated inspection cameras and timeline markers for Course B (Ramp)."""
-    cam_specs = {
-        "Task7A2_RampCam": {
-            "location": (5.20, 15.00, 2.50),
-            "look_at": (0.0, 16.50, 1.10),
-            "lens": 32.0,
-        },
-        "Task7A2_OverviewCam": {
-            "location": (7.50, 11.00, 4.20),
-            "look_at": (0.0, 14.00, 0.80),
-            "lens": 28.0,
-        },
-    }
-
-    cameras: Dict[str, bpy.types.Object] = {}
-    for cam_name, spec in cam_specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
-        if cam_obj is None:
-            cam_data = bpy.data.cameras.new(cam_name)
-            cam_obj = bpy.data.objects.new(cam_name, cam_data)
-            char_col.objects.link(cam_obj)
-        else:
-            cam_data = cam_obj.data
-
-        cam_data.lens = spec["lens"]
-        cam_data.clip_start = 0.05
-        cam_data.clip_end = 200.0
-        loc = Vector(spec["location"])
-        target = Vector(spec["look_at"])
-        direction = (target - loc).normalized()
-        rot_quat = direction.to_track_quat("-Z", "Y")
-        cam_obj.location = loc
-        cam_obj.rotation_mode = "XYZ"
-        cam_obj.rotation_euler = rot_quat.to_euler("XYZ")
-        cameras[cam_name] = cam_obj
-
-    # Configure timeline markers
-    scene.timeline_markers.clear()
-    markers = [
-        ("Ramp_Start", 1, "Task7A2_RampCam"),
-        ("Ramp_UphillAscent", 49, "Task7A2_RampCam"),
-        ("Ramp_BridgePlatform", 305, "Task7A2_RampCam"),
-        ("Ramp_DownhillDescent", 401, "Task7A2_RampCam"),
-        ("Ramp_FlatLanding", 609, "Task7A2_RampCam"),
-        ("Ramp_Stop", 685, "Task7A2_RampCam"),
-    ]
-    for name, frame, cam_key in markers:
-        m = scene.timeline_markers.new(name, frame=frame)
-        if cam_key in cameras:
-            m.camera = cameras[cam_key]
-
-    scene.camera = cameras["Task7A2_RampCam"]
-    bpy.context.view_layer.update()
-    return cameras
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: _setup_character_inspection_cameras
-# SOURCE: src/scene/playground_character_assembly.py:136-181
-# PURPOSE: Create the existing character inspection cameras.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def _setup_character_inspection_cameras(char_col: bpy.types.Collection) -> Dict[str, bpy.types.Object]:
-    """Create dedicated front, side, and isometric cameras inside the 'Character' collection
-    aimed at the character corridor on Surface_FlatGround (Y in [-8.0, -6.74], Z in [0.0, 1.82]).
-    """
-    specs = {
-        "Task7A1_CharFrontCam": {
-            "location": (0.0, -4.60, 1.15),
-            "look_at": (0.0, -7.40, 0.92),
-            "lens": 38.0,
-        },
-        "Task7A1_CharSideCam": {
-            "location": (3.10, -7.40, 1.05),
-            "look_at": (0.0, -7.40, 0.90),
-            "lens": 38.0,
-        },
-        "Task7A1_CharIsoCam": {
-            "location": (2.55, -5.15, 1.65),
-            "look_at": (0.0, -7.40, 0.90),
-            "lens": 35.0,
-        },
-    }
-
-    cameras: Dict[str, bpy.types.Object] = {}
-    for cam_name, spec in specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
-        if cam_obj is None:
-            cam_data = bpy.data.cameras.new(cam_name)
-            cam_obj = bpy.data.objects.new(cam_name, cam_data)
-            char_col.objects.link(cam_obj)
-        else:
-            cam_data = cam_obj.data
-
-        cam_data.lens = spec["lens"]
-        cam_data.clip_start = 0.05
-        cam_data.clip_end = 100.0
-        loc = Vector(spec["location"])
-        target = Vector(spec["look_at"])
-        direction = (target - loc).normalized()
-        rot_quat = direction.to_track_quat("-Z", "Y")
-        cam_obj.location = loc
-        cam_obj.rotation_mode = "XYZ"
-        cam_obj.rotation_euler = rot_quat.to_euler("XYZ")
-        cameras[cam_name] = cam_obj
-
-    bpy.context.view_layer.update()
-    return cameras
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: StationCameraPreset
-# SOURCE: src/scene/dynamics_visual_evidence.py:262-270
-# PURPOSE: Keep the existing station camera presets and registration together.
-# REASON: Move the approved animation responsibility to the unified animation package.
-@dataclass
-class StationCameraPreset:
-    station_id: str
-    station_index: int
-    view_type: str  # "front", "side", "top"
-    camera_name: str
-    location: Tuple[float, float, float]
-    look_at: Tuple[float, float, float]
-    focal_length_mm: float = 35.0
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: get_station_camera_presets
-# SOURCE: src/scene/dynamics_visual_evidence.py:273-301
-# PURPOSE: Keep the existing station camera presets and registration together.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def get_station_camera_presets() -> List[StationCameraPreset]:
-    """Define calibrated camera vantage points for all 5 stations and angles."""
-    presets: List[StationCameraPreset] = [
-        # Station 1: Static Support (X=-3.0, Y=-4.0)
-        StationCameraPreset("scenario_1_static_support", 1, "front", "Cam_S1_Front", (0.0, -4.0, 1.2), (-3.0, -4.0, 0.8), 40.0),
-        StationCameraPreset("scenario_1_static_support", 1, "side", "Cam_S1_Side", (-3.0, -6.8, 1.2), (-3.0, -4.0, 0.8), 40.0),
-        StationCameraPreset("scenario_1_static_support", 1, "top", "Cam_S1_Top", (-3.0, -4.0, 4.5), (-3.0, -4.0, 0.8), 35.0),
-
-        # Station 2: Gravity Free-Fall (X=-3.0, Y=-2.0, drops from Z=3.5 to 0.1)
-        StationCameraPreset("scenario_2_free_fall", 2, "front", "Cam_S2_Front", (0.0, -2.0, 2.2), (-3.0, -2.0, 1.8), 35.0),
-        StationCameraPreset("scenario_2_free_fall", 2, "side", "Cam_S2_Side", (-3.0, -5.2, 2.2), (-3.0, -2.0, 1.8), 35.0),
-        StationCameraPreset("scenario_2_free_fall", 2, "top", "Cam_S2_Top", (-3.0, -2.0, 6.5), (-3.0, -2.0, 1.8), 30.0),
-
-        # Station 3: Horizontal Acceleration (moves from X=-6.0 to +3.0 at Y=0.0)
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "front", "Cam_S3_Front", (5.0, 0.0, 1.4), (-1.5, 0.0, 1.0), 30.0),
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "side", "Cam_S3_Side", (-1.5, -6.8, 1.8), (-1.5, 0.0, 1.0), 24.0),
-        StationCameraPreset("scenario_3_horizontal_acceleration", 3, "top", "Cam_S3_Top", (-1.5, 0.0, 8.5), (-1.5, 0.0, 1.0), 24.0),
-
-        # Station 4: Friction Slip & Lag (moves from X=-6.0 to +3.0 at Y=2.0)
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "front", "Cam_S4_Front", (5.0, 2.0, 1.4), (-1.5, 2.0, 1.0), 30.0),
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "side", "Cam_S4_Side", (-1.5, -4.5, 1.8), (-1.5, 2.0, 1.0), 24.0),
-        StationCameraPreset("scenario_4_insufficient_friction", 4, "top", "Cam_S4_Top", (-1.5, 2.0, 8.5), (-1.5, 2.0, 1.0), 24.0),
-
-        # Station 5: Eccentric Roll Rotation (X=-3.0, Y=4.0)
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "front", "Cam_S5_Front", (0.0, 4.0, 1.2), (-3.0, 4.0, 0.8), 38.0),
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "side", "Cam_S5_Side", (-3.0, 1.2, 1.2), (-3.0, 4.0, 0.8), 38.0),
-        StationCameraPreset("scenario_5_eccentric_rotation", 5, "top", "Cam_S5_Top", (-3.0, 4.0, 4.5), (-3.0, 4.0, 0.8), 35.0),
-    ]
-    return presets
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: build_and_register_station_cameras
-# SOURCE: src/scene/dynamics_visual_evidence.py:304-333
-# PURPOSE: Keep the existing station camera presets and registration together.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def build_and_register_station_cameras(scene: Any) -> Dict[str, Any]:
-    """Create and register dedicated station cameras inside Playground_Dynamics_Visualization."""
-    import bpy
-    import mathutils
-
-    viz_col = bpy.data.collections.get("Playground_Dynamics_Visualization")
-    if not viz_col:
-        viz_col = bpy.data.collections.new("Playground_Dynamics_Visualization")
-        scene.collection.children.link(viz_col)
-
-    created_cams: Dict[str, Any] = {}
-    for preset in get_station_camera_presets():
-        cam_obj = bpy.data.objects.get(preset.camera_name)
-        if not cam_obj:
-            cam_data = bpy.data.cameras.new(preset.camera_name)
-            cam_data.lens = preset.focal_length_mm
-            cam_data.clip_start = 0.1
-            cam_data.clip_end = 100.0
-            cam_obj = bpy.data.objects.new(preset.camera_name, cam_data)
-            viz_col.objects.link(cam_obj)
-
-        cam_obj.location = preset.location
-        cpos = mathutils.Vector(preset.location)
-        tgt = mathutils.Vector(preset.look_at)
-        direction = tgt - cpos
-        cam_obj.rotation_mode = "QUATERNION"
-        cam_obj.rotation_quaternion = direction.to_track_quat("-Z", "Y")
-        created_cams[preset.camera_name] = cam_obj
-
-    return created_cams
 
 
 # [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
@@ -691,50 +391,6 @@ def _create_visual_markers(controls: Dict[str, bpy.types.Object]) -> Dict[str, b
         markers[marker_name] = marker_obj
 
     return markers
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: _setup_visual_camera
-# SOURCE: run_arm_ik_prototype.py:155-191
-# PURPOSE: Retain the retired prototype's independent visual resources.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def _setup_visual_camera(config: PipelineConfig) -> bpy.types.Object:
-    """Create dedicated camera framing character upper body and arms."""
-    scene = bpy.context.scene
-    cam_col = bpy.data.collections.get("Camera")
-    if cam_col is None:
-        cam_col = bpy.data.collections.new("Camera")
-        scene.collection.children.link(cam_col)
-
-    cam_obj = bpy.data.objects.get("ArmIKCamera")
-    if cam_obj is None:
-        cam_data = bpy.data.cameras.new("ArmIKCameraData")
-        cam_obj = bpy.data.objects.new("ArmIKCamera", cam_data)
-        cam_col.objects.link(cam_obj)
-
-    cam_obj.data.lens = 45.0  # 45mm lens for clear perspective without barrel distortion
-    scene.camera = cam_obj
-
-    # Position camera front-right at chest height
-    cam_obj.location = Vector((1.75, -5.50, 1.55))
-
-    target_obj = bpy.data.objects.get("ArmIKCameraTarget")
-    if target_obj is None:
-        target_obj = bpy.data.objects.new("ArmIKCameraTarget", None)
-        target_obj.empty_display_type = "PLAIN_AXES"
-        target_obj.empty_display_size = 0.05
-        cam_col.objects.link(target_obj)
-
-    target_obj.location = Vector((0.0, -7.85, 1.25))
-
-    for con in list(cam_obj.constraints):
-        cam_obj.constraints.remove(con)
-    track = cam_obj.constraints.new(type="TRACK_TO")
-    track.target = target_obj
-    track.track_axis = "TRACK_NEGATIVE_Z"
-    track.up_axis = "UP_Y"
-
-    return cam_obj
 
 
 # [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
@@ -830,18 +486,7 @@ def setup_control_chain_debug_presentation(debug_scene: bpy.types.Scene, frame_r
     if debug_col.name not in debug_scene.collection.children:
         debug_scene.collection.children.link(debug_col)
 
-    # 1. Dedicated Debug Camera
-    cam_name = "Task7A2_DebugCam"
-    debug_cam_obj = bpy.data.objects.get(cam_name)
-    if debug_cam_obj is None:
-        cam_data = bpy.data.cameras.new(cam_name)
-        debug_cam_obj = bpy.data.objects.new(cam_name, cam_data)
-        debug_col.objects.link(debug_cam_obj)
-    debug_cam_obj.data.lens = 28.0
-    debug_cam_obj.location = Vector((4.50, 15.00, 2.80))
-    direction = (Vector((0.0, 16.50, 1.00)) - debug_cam_obj.location).normalized()
-    debug_cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler("XYZ")
-    debug_scene.camera = debug_cam_obj
+    debug_cam_obj = _setup_control_chain_debug_camera(debug_scene, debug_col)
 
     # 2. 3D Keyframed Visual Indicators
     def _get_or_create_empty(name: str, display_type: str = "SPHERE", size: float = 0.10) -> bpy.types.Object:
@@ -1000,87 +645,6 @@ if update_debug_hud not in bpy.app.handlers.frame_change_post:
 
 
 # [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: setup_playground_static_cameras
-# SOURCE: src/scene/builder.py:506-522
-# PURPOSE: Configure the same overview and close-up cameras independently of the lighting setup.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def setup_playground_static_cameras(scene: bpy.types.Scene, col_lighting: bpy.types.Collection):
-    # Main Overview Camera (Sweeping corridor view from elevated front angle)
-    cam_over_data = bpy.data.cameras.new("PlaygroundOverviewCam")
-    cam_over_data.lens = 28
-    cam_over_obj = bpy.data.objects.new("PlaygroundOverviewCam", cam_over_data)
-    cam_over_obj.location = (16.0, -8.0, 14.0)
-    # Look down corridor
-    cam_over_obj.rotation_euler = (math.radians(60.0), 0.0, math.radians(65.0))
-    col_lighting.objects.link(cam_over_obj)
-    scene.camera = cam_over_obj
-
-    # Closeup Camera for Ramp and Wall Interaction
-    cam_close_data = bpy.data.cameras.new("PlaygroundCloseUpCam")
-    cam_close_data.lens = 35
-    cam_close_obj = bpy.data.objects.new("PlaygroundCloseUpCam", cam_close_data)
-    cam_close_obj.location = (6.5, 20.0, 3.5)
-    cam_close_obj.rotation_euler = (math.radians(75.0), 0.0, math.radians(70.0))
-    col_lighting.objects.link(cam_close_obj)
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: setup_pipeline_tracking_camera
-# SOURCE: run_unified_motion_pipeline.py:71-89
-# PURPOSE: Configure PipelineCamera and its Track-To target.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def setup_pipeline_tracking_camera(scene: bpy.types.Scene, config: PipelineConfig):
-    # 1. Look-at Target
-    target_obj = bpy.data.objects.new("CameraLookAtTarget", None)
-    target_obj.empty_display_type = "PLAIN_AXES"
-    target_obj.location = Vector((0.0, -8.0, 0.90))
-    scene.collection.objects.link(target_obj)
-
-    # 2. Camera
-    cam_data = bpy.data.cameras.new("PipelineCameraData")
-    cam_data.lens = config.camera_focal_length
-    cam_obj = bpy.data.objects.new("PipelineCamera", cam_data)
-    cam_obj.location = Vector((-3.60, -11.20, 1.85))
-    scene.collection.objects.link(cam_obj)
-    scene.camera = cam_obj
-
-    # 3. Track-To constraint pointing at target_obj
-    track = cam_obj.constraints.new(type="TRACK_TO")
-    track.target = target_obj
-    track.track_axis = "TRACK_NEGATIVE_Z"
-    track.up_axis = "UP_Y"
-
-    return cam_obj, target_obj
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: keyframe_pipeline_follow_camera
-# SOURCE: run_unified_motion_pipeline.py:162-181
-# PURPOSE: Animate the independent camera against completed frame records using existing playback samples.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def keyframe_pipeline_follow_camera(scene: bpy.types.Scene, frame_records, total_frames: int):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-
-        # Keyframe camera tracking smoothly following character
-        for r in frame_records:
-            f = r["frame"]
-            if f == 1 or f == total_frames or f % 12 == 0:
-                scene.frame_set(f)
-                ry = r["root_y"]
-                target_obj.location = Vector((0.0, ry, 0.90))
-                cam_obj.location = Vector((-3.60, ry - 3.20, 1.85))
-                target_obj.keyframe_insert("location", frame=f)
-                cam_obj.keyframe_insert("location", frame=f)
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
 # FUNCTION: create_contact_walk_markers
 # SOURCE: run_contact_walk_integration.py:172-185
 # PURPOSE: Create ContactMarkers and the original left and right anchor and normal objects.
@@ -1148,62 +712,3 @@ def keyframe_contact_walk_markers(
     arrow_R.keyframe_insert("location", frame=frame)
     arrow_R.keyframe_insert("scale", frame=frame)
     arrow_R.keyframe_insert("rotation_euler", frame=frame)
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: frame_pipeline_corridor_camera
-# SOURCE: src/motion/walk_cycle_prototype.py:133-142, src/motion/forward_walk_prototype.py:138-147, src/motion/start_stop_walk_prototype.py:101-110, run_motion_framework_prototype.py:94-103, run_run_prototype.py:118-128, run_contact_walk_integration.py:285-295
-# PURPOSE: Set the existing pipeline camera and target to each caller's established framing.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def frame_pipeline_corridor_camera(camera_location, target_location):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        if cam_obj.animation_data:
-            cam_obj.animation_data_clear()
-        if target_obj.animation_data:
-            target_obj.animation_data_clear()
-        cam_obj.location = Vector(camera_location)
-        target_obj.location = Vector(target_location)
-        bpy.context.view_layer.update()
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: keyframe_pipeline_preview_camera
-# SOURCE: src/character/prototype.py:112-119, src/rig/prototype.py:155-162, src/rig/ik_prototype.py:266-273, src/rig/foot_contact_prototype.py:375-382
-# PURPOSE: Set the existing pipeline camera and target to each caller's established framing.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def keyframe_pipeline_preview_camera(camera_location, target_location, frame: int):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
-    if cam_obj and target_obj:
-        cam_obj.location = camera_location
-        target_obj.location = target_location
-        cam_obj.keyframe_insert(data_path="location", frame=frame)
-        target_obj.keyframe_insert(data_path="location", frame=frame)
-        bpy.context.view_layer.update()
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: prepare_sprint_preview_camera
-# SOURCE: run_sprint_prototype.py:71-75, run_sprint_brake_prototype.py:71-75
-# PURPOSE: Resolve the existing preview camera and target and clear their old animation.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def prepare_sprint_preview_camera():
-    cam = bpy.data.objects.get("PipelineCamera")
-    tgt = bpy.data.objects.get("CameraLookAtTarget")
-    for obj in (cam, tgt):
-        if obj and obj.animation_data:
-            obj.animation_data_clear()
-    return cam, tgt
-
-
-# [UPDATED 2026-12-04T14:46:31+08:00] TASK: 动画专项 / 第二阶段
-# FUNCTION: position_sprint_preview_camera
-# SOURCE: run_sprint_prototype.py:80-82, run_sprint_brake_prototype.py:81-83
-# PURPOSE: Position the existing preview camera from the rendered frame's recorded Root position.
-# REASON: Move the approved animation responsibility to the unified animation package.
-def position_sprint_preview_camera(cam, tgt, start_x, ry):
-    if cam and tgt:
-        cam.location = Vector((start_x - 3.6, ry + 3.9, 1.5))
-        tgt.location = Vector((start_x, ry + 0.3, 0.88))

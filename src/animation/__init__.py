@@ -46,30 +46,36 @@ from .frame.recovery import (
     _restore_frame_animation_state,
 )
 from .frame.verification import _verify_frame_animation_state
-from .presentation import (
+from src.camera.presets import (
     StationCameraPreset,
-    _create_visual_markers,
     _setup_character_inspection_cameras,
-    _setup_visual_camera,
     build_and_register_station_cameras,
-    create_contact_markers,
-    create_contact_walk_markers,
-    create_obstacle_markers,
-    frame_pipeline_corridor_camera,
-    get_camera_state_at_frame,
     get_station_camera_presets,
-    inject_dynamics_visualization,
-    keyframe_contact_walk_markers,
+    setup_task7a2_cameras_and_markers,
+)
+from src.camera.controller import (
+    _setup_visual_camera,
+    setup_camera,
+    setup_pipeline_tracking_camera,
+    setup_playground_static_cameras,
+)
+from src.camera.motion import (
+    frame_pipeline_corridor_camera,
     keyframe_pipeline_follow_camera,
     keyframe_pipeline_preview_camera,
     position_sprint_preview_camera,
     prepare_sprint_preview_camera,
+)
+from src.camera.playback import get_camera_state_at_frame
+from .presentation import (
+    _create_visual_markers,
+    create_contact_markers,
+    create_contact_walk_markers,
+    create_obstacle_markers,
+    inject_dynamics_visualization,
+    keyframe_contact_walk_markers,
     quat_from_z_to_vector,
-    setup_camera,
     setup_control_chain_debug_presentation,
-    setup_pipeline_tracking_camera,
-    setup_playground_static_cameras,
-    setup_task7a2_cameras_and_markers,
 )
 
 __all__ = [

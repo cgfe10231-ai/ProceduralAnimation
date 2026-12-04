@@ -18,7 +18,7 @@ Key Capabilities:
 
 from __future__ import annotations
 
-from src.animation.presentation import (
+from src.camera.presets import (
     StationCameraPreset,
     build_and_register_station_cameras,
     get_station_camera_presets,

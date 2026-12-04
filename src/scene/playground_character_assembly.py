@@ -37,7 +37,7 @@ Responsible for:
 
 from __future__ import annotations
 
-from src.animation.presentation import _setup_character_inspection_cameras
+from src.camera.presets import _setup_character_inspection_cameras
 
 import json
 import math

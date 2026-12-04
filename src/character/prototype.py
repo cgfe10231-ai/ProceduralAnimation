@@ -30,7 +30,7 @@ output/procedural_scene.blend or Task 3 preview_frame_*.png files.
 Does not create armatures or animation.
 """
 
-from src.animation.presentation import keyframe_pipeline_preview_camera
+from src.camera.motion import keyframe_pipeline_preview_camera
 
 import os
 import sys
