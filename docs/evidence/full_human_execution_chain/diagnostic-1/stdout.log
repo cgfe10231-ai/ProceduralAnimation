@@ -1,0 +1,37 @@
+BEGIN DIAGNOSTIC Q01
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 1 action(s) (['execution_chain_intent']): frames 1..6 (@ 24 FPS), root Y -8.0000m -> -8.0025m (disp=-0.0025m, peak_speed=0.0508m/s, unreachable=0)
+END DIAGNOSTIC Q01 PASS
+BEGIN DIAGNOSTIC Q04
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 1 action(s) (['execution_chain_intent']): frames 1..6 (@ 24 FPS), root Y -7.9979m -> -8.2625m (disp=-0.2646m, peak_speed=45.0000m/s, unreachable=0)
+END DIAGNOSTIC Q04 PASS
+BEGIN DIAGNOSTIC Q07
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 1 action(s) (['execution_chain_intent']): frames 1..3 (@ 24 FPS), root Y -7.9907m -> -7.9899m (disp=0.0007m, peak_speed=0.4902m/s, unreachable=0)
+END DIAGNOSTIC Q07 PASS
+BEGIN DIAGNOSTIC Q08
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[MOTION_PLANNER] Executed 2 action(s) (['execution_chain_intent', 'execution_chain_intent']): frames 1..3 (@ 24 FPS), root Y -8.0000m -> -8.0374m (disp=-0.0374m, peak_speed=0.7480m/s, unreachable=0)
+END DIAGNOSTIC Q08 PASS
+DIAGNOSTIC STATUS: RECORDED
+EXECUTION STATUS: PASS
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

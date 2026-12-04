@@ -1,0 +1,18 @@
+{
+    "source_sha":  "587ae8bc360412644f547861cc31d6b78b21b073",
+    "blender_binary":  "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+    "arguments":  [
+                      "--background",
+                      "--factory-startup",
+                      "--python-exit-code",
+                      "1",
+                      "--python",
+                      "docs/evidence/full_human_execution_chain/diagnostic-1/diagnose_solver.py"
+                  ],
+    "started_at":  "2026-12-04T22:10:36.3583991+08:00",
+    "finished_at":  "2026-12-04T22:59:40.2788603+08:00",
+    "exit_code":  0,
+    "script_sha256":  "73709A391532A10BF6A3479B55050E63606856C3E053D5B62B6524561AFFD7A7",
+    "stdout_sha256":  "BD1EB2F79210A0E4FF9B5DC8D380A6D267CF5FC042E458FFD64DE9B96A4A015F",
+    "stderr_sha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+}
