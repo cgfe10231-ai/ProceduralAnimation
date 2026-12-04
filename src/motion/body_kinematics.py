@@ -717,7 +717,14 @@ def sample_body_pose_snapshot(
         ):
             raise ValueError("Inconsistent whole-body CoM geometry")
 
-    com_world = (com_res.com_world.x, com_res.com_world.y, com_res.com_world.z)
+    # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+    # FUNCTION: sample_body_pose_snapshot
+    # PURPOSE: Aggregate the measured segment positions with the candidate's weighted sum.
+    # REASON: Keep snapshot CoM in a float tuple without resampling or aggregate Vector rounding.
+    com_world = tuple(
+        math.fsum(seg.mass_ratio * com_res.segments[seg.segment_id].world_com[axis] for seg in dist.segments)
+        for axis in range(3)
+    )
 
     seg_positions: Dict[str, Tuple[float, float, float]] = {}
     seg_orientations: Dict[str, Tuple[float, float, float, float]] = {}

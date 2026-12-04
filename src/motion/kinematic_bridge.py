@@ -1759,7 +1759,6 @@ class KinematicBridgeExecutor:
         if not wbc_res.success or unmet:
             raise RuntimeError(f"WBC frame {frame} failed before Bridge source preparation: {unmet!r}")
         com_res = wbc_res.com_result
-        com_world = com_res.com_world
 
         multi_contact, contact_geom_errors, effective_contacts, contacts_override = confirm_frame_contacts(
             armature_obj=arm,
@@ -1840,6 +1839,11 @@ class KinematicBridgeExecutor:
         # PURPOSE: Build the next source from measured posture, differential velocity and effective contacts, and report error against the predicted target.
         # REASON: Keep planning, dynamics prediction, and achieved whole-body feedback independently observable.
         pose = kin_result.pose
+        # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # PURPOSE: Publish the measured pose snapshot's CoM tuple in the existing frame outputs.
+        # REASON: Keep both outputs aligned with the committed snapshot without using the rounded Vector result.
+        com_world = pose.com_world
         velocity = kin_result.velocity
         # [INTRODUCED 2026-12-02T13:39:21+08:00]
         # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛

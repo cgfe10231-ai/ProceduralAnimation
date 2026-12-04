@@ -352,8 +352,6 @@ def compute_whole_body_com(
     arm_mat_world = armature_obj.matrix_world
     segment_results: Dict[str, SegmentCoMResult] = {}
 
-    com_world_accum = Vector((0.0, 0.0, 0.0))
-    com_arm_accum = Vector((0.0, 0.0, 0.0))
     mass_sum = 0.0
 
     for seg in dist.segments:
@@ -378,13 +376,14 @@ def compute_whole_body_com(
 
         # 3. Transform into World space:
         # arm_mat_world encompasses Armature location/rotation and parent (CharacterRoot) transforms.
-        world_com = arm_mat_world @ armature_com
+        # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+        # FUNCTION: compute_whole_body_com
+        # PURPOSE: Transform the measured segment CoM through its bone world matrix.
+        # REASON: Match the candidate's matrix composition order while reading the evaluated bone.
+        world_com = (arm_mat_world @ pb.matrix) @ local_com
 
         mass_kg = seg.mass_ratio * dist.total_mass_kg
         mass_sum += mass_kg
-
-        com_world_accum += seg.mass_ratio * world_com
-        com_arm_accum += seg.mass_ratio * armature_com
 
         segment_results[seg.segment_id] = SegmentCoMResult(
             segment_id=seg.segment_id,
@@ -396,9 +395,21 @@ def compute_whole_body_com(
             world_com=world_com,
         )
 
+    # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+    # FUNCTION: compute_whole_body_com
+    # PURPOSE: Accumulate each CoM component with the existing segment mass ratios.
+    # REASON: Share the candidate's weighted sum and convert to Vector only for the result interface.
+    com_world = tuple(
+        math.fsum(seg.mass_ratio * segment_results[seg.segment_id].world_com[axis] for seg in dist.segments)
+        for axis in range(3)
+    )
+    com_armature = tuple(
+        math.fsum(seg.mass_ratio * segment_results[seg.segment_id].armature_com[axis] for seg in dist.segments)
+        for axis in range(3)
+    )
     return WholeBodyCoMResult(
-        com_world=com_world_accum,
-        com_armature=com_arm_accum,
+        com_world=Vector(com_world),
+        com_armature=Vector(com_armature),
         total_mass_kg=dist.total_mass_kg,
         model_name=dist.model_name,
         segments=segment_results,

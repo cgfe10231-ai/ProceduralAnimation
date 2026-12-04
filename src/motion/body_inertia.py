@@ -704,7 +704,14 @@ def compute_whole_body_inertia(
             mass_distribution=mass_dist,
             update_scene=update_scene,
         )
-    com_world = com_res.com_world
+    # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+    # FUNCTION: compute_whole_body_inertia
+    # PURPOSE: Aggregate the existing measured positions with the candidate's weighted sum.
+    # REASON: Keep the full CoM float tuple without converting it to Vector.
+    com_world = tuple(
+        math.fsum(seg.mass_ratio * com_res.segments[seg.segment_id].world_com[axis] for seg in mass_dist.segments)
+        for axis in range(3)
+    )
 
     # Linear velocity of body CoM
     if velocity_state is not None:
@@ -751,7 +758,11 @@ def compute_whole_body_inertia(
 
         # D. Parallel Axis Theorem to whole-body CoM
         # Displacement vector r_i = segment_com - whole_body_com
-        r_i = s_res.world_com - com_world
+        # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+        # FUNCTION: compute_whole_body_inertia
+        # PURPOSE: Subtract the CoM from each measured segment component before Vector conversion.
+        # REASON: Preserve the float displacement for entry into the existing inertia and cross-product interfaces.
+        r_i = Vector(tuple(s_res.world_com[axis] - com_world[axis] for axis in range(3)))
         world_tensor_body_com = world_tensor_com_i.parallel_axis(
             mass_kg=s_res.mass_kg,
             offset=r_i,
@@ -802,7 +813,7 @@ def compute_whole_body_inertia(
         time_sec=t_sec,
         frame=frame if frame is not None else (velocity_state.time_sec if velocity_state else None),
         total_mass_kg=mass_dist.total_mass_kg,
-        com_world=(com_world.x, com_world.y, com_world.z),
+        com_world=com_world,
         com_linear_velocity=(com_vel.x, com_vel.y, com_vel.z),
         inertia_tensor_body_com=accum_inertia,
         angular_momentum_body_com=(total_h.x, total_h.y, total_h.z),
@@ -864,7 +875,11 @@ def compute_whole_body_inertia_from_snapshots(
                 "Snapshot inertia pose and velocity timestamps must agree"
             )
 
-    com_world = Vector(pose_snapshot.com_world)
+    # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+    # FUNCTION: compute_whole_body_inertia_from_snapshots
+    # PURPOSE: Use the snapshot's whole-body CoM tuple directly.
+    # REASON: Keep the actual or candidate CoM without an intermediate Vector conversion.
+    com_world = pose_snapshot.com_world
     if velocity_state is not None:
         com_vel = Vector(velocity_state.com_linear_velocity)
         t_sec = velocity_state.time_sec
@@ -909,8 +924,13 @@ def compute_whole_body_inertia_from_snapshots(
 
         world_tensor_com_i = local_tensor.rotate(r_world)
 
-        seg_pos = Vector(pose_snapshot.segment_positions[seg_id])
-        r_i = seg_pos - com_world
+        # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
+        # FUNCTION: compute_whole_body_inertia_from_snapshots
+        # PURPOSE: Subtract the snapshot CoM from the original segment coordinates in float precision.
+        # REASON: Convert the resulting displacement to Vector for the existing inertia and cross-product interfaces.
+        segment_position = pose_snapshot.segment_positions[seg_id]
+        seg_pos = Vector(segment_position)
+        r_i = Vector(tuple(segment_position[axis] - com_world[axis] for axis in range(3)))
         world_tensor_body_com = world_tensor_com_i.parallel_axis(mass_kg=mass_kg, offset=r_i)
 
         accum_inertia = accum_inertia + world_tensor_body_com
@@ -954,7 +974,7 @@ def compute_whole_body_inertia_from_snapshots(
         time_sec=t_sec,
         frame=pose_snapshot.frame,
         total_mass_kg=mass_dist.total_mass_kg,
-        com_world=(com_world.x, com_world.y, com_world.z),
+        com_world=com_world,
         com_linear_velocity=(com_vel.x, com_vel.y, com_vel.z),
         inertia_tensor_body_com=accum_inertia,
         angular_momentum_body_com=(total_h.x, total_h.y, total_h.z),
