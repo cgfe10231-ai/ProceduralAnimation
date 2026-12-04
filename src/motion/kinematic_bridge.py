@@ -50,10 +50,8 @@ from src.animation.frame.binding import (
 )
 from src.animation.frame.snapshot import _capture_frame_animation_state
 from src.animation.frame.writer import _write_frame_keyframes
-from src.animation.frame_output import (
-    _restore_frame_animation_state,
-    _verify_frame_animation_state,
-)
+from src.animation.frame.recovery import _restore_frame_animation_state
+from src.animation.frame.verification import _verify_frame_animation_state
 
 from dataclasses import dataclass, field, replace
 import math

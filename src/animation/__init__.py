@@ -41,11 +41,11 @@ from .frame.writer import (
     _apply_constraint_keyframe_interpolation,
     _write_frame_keyframes,
 )
-from .frame_output import (
+from .frame.recovery import (
     _restore_animation_curve_state,
     _restore_frame_animation_state,
-    _verify_frame_animation_state,
 )
+from .frame.verification import _verify_frame_animation_state
 from .presentation import (
     StationCameraPreset,
     _create_visual_markers,

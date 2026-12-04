@@ -26,7 +26,7 @@ from typing import Any, Dict
 
 import bpy
 
-from ..frame_output import _verify_frame_animation_state
+from .verification import _verify_frame_animation_state
 from .snapshot import _capture_observed_animation_state
 
 

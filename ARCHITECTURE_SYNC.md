@@ -573,18 +573,45 @@ writer.py承载逐帧动画数据持久化、
 writer.py复用snapshot.py的
 写入后动画状态捕获接口。
 
-动画恢复及核验业务
-继续保留于frame_output.py。
-
 现有动画写入顺序、插值算法、
 异常传播、状态捕获、发布核验及
 完整逻辑帧生命周期保持不变。
 
 动画模块不拥有人体控制权。
 
-3-4源码实施完成，等待独立静态审查。
+3-4已通过ChatGPT独立静态审查。
 
-3-5至3-9尚未实施。
+3-5新增：
+
+src/animation/frame/recovery.py
+src/animation/frame/verification.py
+
+recovery.py承载单条FCurve恢复及
+整帧动画数据恢复业务。
+
+verification.py承载原始动画状态核验、
+动画发布结果核验及恢复权限核验。
+
+三种核验模式继续共用现有完整核验函数，
+不进行进一步拆分。
+
+原frame_output.py的剩余业务
+已完整迁移至上述两个脚本，
+原脚本删除。
+
+writer.py直接调用verification.py，
+recovery.py复用verification.py，
+verification.py复用snapshot.py。
+
+现有动画恢复顺序、动画资源归属、
+核验算法、人体控制权及完整逻辑帧
+事务生命周期保持不变。
+
+逐帧动画业务的内部职责细分已经实施。
+
+3-5源码实施完成，等待独立静态审查。
+
+3-6至3-9尚未实施。
 统一测试尚未执行。
 
 > **核验日期**：2026-11-30
