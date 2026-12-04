@@ -67,15 +67,17 @@ from src.camera.motion import (
     prepare_sprint_preview_camera,
 )
 from src.camera.playback import get_camera_state_at_frame
-from .presentation import (
+from .presentation import setup_control_chain_debug_presentation
+from .visual.dynamics import (
+    quat_from_z_to_vector,
+    inject_dynamics_visualization,
+)
+from .visual.markers import (
     _create_visual_markers,
     create_contact_markers,
-    create_contact_walk_markers,
     create_obstacle_markers,
-    inject_dynamics_visualization,
+    create_contact_walk_markers,
     keyframe_contact_walk_markers,
-    quat_from_z_to_vector,
-    setup_control_chain_debug_presentation,
 )
 
 __all__ = [

@@ -57,7 +57,11 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from src.animation.presentation import create_obstacle_markers
+from src.animation.visual.markers import (
+    create_obstacle_markers,
+    _create_arrow_marker,
+    _create_octahedron,
+)
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting
@@ -128,50 +132,6 @@ def _create_box_mesh(
     mesh.update()
 
     obj.location = Vector(location)
-    obj.data.materials.append(mat)
-    return obj
-
-
-def _create_arrow_marker(name: str, color: Tuple[float, float, float, float], length: float = 0.16) -> bpy.types.Object:
-    """Create a directional arrow mesh pointing along +Z."""
-    mesh = bpy.data.meshes.new(f"{name}_Mesh")
-    obj = bpy.data.objects.new(name, mesh)
-
-    r = 0.012
-    tip_r = 0.032
-    tip_start = length * 0.65
-    verts = [
-        (-r, -r, 0.0), (r, -r, 0.0), (r, r, 0.0), (-r, r, 0.0),
-        (-r, -r, tip_start), (r, -r, tip_start), (r, r, tip_start), (-r, r, tip_start),
-        (-tip_r, -tip_r, tip_start), (tip_r, -tip_r, tip_start), (tip_r, tip_r, tip_start), (-tip_r, tip_r, tip_start),
-        (0.0, 0.0, length),
-    ]
-    faces = [
-        (0, 1, 2, 3), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
-        (8, 9, 10, 11),
-        (8, 9, 12), (9, 10, 12), (10, 11, 12), (11, 8, 12),
-    ]
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-
-    mat = _get_or_create_material(f"{name}_Mat", color)
-    obj.data.materials.append(mat)
-    return obj
-
-
-def _create_octahedron(name: str, color: Tuple[float, float, float, float], size: float = 0.035) -> bpy.types.Object:
-    """Create an octahedron marker object."""
-    mesh = bpy.data.meshes.new(f"{name}_Mesh")
-    obj = bpy.data.objects.new(name, mesh)
-    s = size
-    verts = [(0, 0, s), (0, 0, -s), (s, 0, 0), (-s, 0, 0), (0, s, 0), (0, -s, 0)]
-    faces = [
-        (0, 2, 4), (0, 4, 3), (0, 3, 5), (0, 5, 2),
-        (1, 4, 2), (1, 3, 4), (1, 5, 3), (1, 2, 5),
-    ]
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    mat = _get_or_create_material(f"{name}_Mat", color)
     obj.data.materials.append(mat)
     return obj
 

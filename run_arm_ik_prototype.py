@@ -53,7 +53,10 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from src.camera.controller import _setup_visual_camera
-from src.animation.presentation import _create_visual_markers
+from src.animation.visual.markers import (
+    _create_visual_markers,
+    _get_or_create_material,
+)
 from src.character.builder import build_character
 from src.config import PipelineConfig
 from src.lighting import setup_lighting
@@ -74,16 +77,6 @@ from src.rig.builder import bind_character_to_rig, build_rig
 from src.rig.ik import reset_leg_ik, setup_leg_ik
 from src.rig.pose import reset_pose
 from src.scene import setup_scene
-
-
-def _get_or_create_material(name: str, diffuse_color: Tuple[float, float, float, float]) -> bpy.types.Material:
-    """Create or retrieve a simple colored viewport material."""
-    mat = bpy.data.materials.get(name)
-    if mat is None:
-        mat = bpy.data.materials.new(name)
-        mat.diffuse_color = diffuse_color
-        mat.roughness = 0.4
-    return mat
 
 
 

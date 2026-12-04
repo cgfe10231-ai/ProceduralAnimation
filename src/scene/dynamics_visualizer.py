@@ -47,7 +47,12 @@ Features:
 
 from __future__ import annotations
 
-from src.animation.presentation import inject_dynamics_visualization, quat_from_z_to_vector
+from src.animation.visual.dynamics import (
+    quat_from_z_to_vector,
+    inject_dynamics_visualization,
+    get_or_create_material,
+    create_arrow_mesh_data,
+)
 
 import math
 import os
@@ -328,66 +333,6 @@ def run_dynamics_scenarios(
 # =============================================================================
 # 2. Blender 3D Scene Injection & Keyframing (Requires bpy)
 # =============================================================================
-
-def get_or_create_material(name: str, color_rgba: Tuple[float, float, float, float], roughness: float = 0.5, alpha: float = 1.0):
-    """Retrieve or create Blender material with Principled BSDF shader."""
-    import bpy
-    mat = bpy.data.materials.get(name)
-    if not mat:
-        mat = bpy.data.materials.new(name=name)
-        mat.use_nodes = True
-        bsdf = mat.node_tree.nodes.get("Principled BSDF")
-        if bsdf:
-            bsdf.inputs["Base Color"].default_value = color_rgba
-            if "Roughness" in bsdf.inputs:
-                bsdf.inputs["Roughness"].default_value = roughness
-            if alpha < 0.999 and "Alpha" in bsdf.inputs:
-                bsdf.inputs["Alpha"].default_value = alpha
-                mat.blend_method = "BLEND"
-    return mat
-
-
-def create_arrow_mesh_data(name: str, length: float = 1.0, stem_radius: float = 0.025, head_length: float = 0.15, head_radius: float = 0.065):
-    """Generate reusable unit arrow mesh pointing along local +Z axis with base at (0, 0, 0)."""
-    import bpy
-    existing = bpy.data.meshes.get(name)
-    if existing:
-        return existing
-
-    num_sides = 8
-    stem_len = max(0.05, length - head_length)
-    verts = []
-    # Base ring 0
-    for i in range(num_sides):
-        ang = 2.0 * math.pi * i / num_sides
-        verts.append((stem_radius * math.cos(ang), stem_radius * math.sin(ang), 0.0))
-    # Stem top ring 1
-    for i in range(num_sides):
-        ang = 2.0 * math.pi * i / num_sides
-        verts.append((stem_radius * math.cos(ang), stem_radius * math.sin(ang), stem_len))
-    # Head base ring 2
-    for i in range(num_sides):
-        ang = 2.0 * math.pi * i / num_sides
-        verts.append((head_radius * math.cos(ang), head_radius * math.sin(ang), stem_len))
-    # Tip vertex
-    tip_idx = len(verts)
-    verts.append((0.0, 0.0, length))
-
-    faces = []
-    for i in range(num_sides):
-        i_next = (i + 1) % num_sides
-        # Stem quad
-        faces.append((i, i_next, num_sides + i_next, num_sides + i))
-        # Head cone triangle
-        faces.append((2 * num_sides + i, 2 * num_sides + i_next, tip_idx))
-        # Head collar
-        faces.append((num_sides + i, num_sides + i_next, 2 * num_sides + i_next, 2 * num_sides + i))
-
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    return mesh
-
 
 
 
