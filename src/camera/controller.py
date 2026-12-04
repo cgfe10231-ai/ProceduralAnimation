@@ -60,7 +60,6 @@ from mathutils import Vector
 from src.config import PipelineConfig
 
 from .motion import _keyframe_baseline_camera_trajectory
-from .playback import get_camera_state_at_frame as get_camera_state_at_frame
 
 
 # [UPDATED 2026-12-04T15:37:04+08:00] TASK: 动画专项 / 3-6
@@ -119,15 +118,24 @@ def setup_camera(config: PipelineConfig, scene: bpy.types.Scene = None) -> Dict[
 # SOURCE: run_arm_ik_prototype.py:155-191
 # PURPOSE: Retain the retired prototype's independent visual resources.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: _setup_visual_camera
+# PURPOSE: Reuse the Arm IK inspection camera and target within this scene's Camera collection.
+# REASON: Restrict camera and constraint writes to the corresponding typed camera resources.
 def _setup_visual_camera(config: PipelineConfig) -> bpy.types.Object:
     """Create dedicated camera framing character upper body and arms."""
     scene = bpy.context.scene
-    cam_col = bpy.data.collections.get("Camera")
+    cam_col = scene.collection.children.get("Camera")
     if cam_col is None:
         cam_col = bpy.data.collections.new("Camera")
         scene.collection.children.link(cam_col)
 
-    cam_obj = bpy.data.objects.get("ArmIKCamera")
+    cam_obj = cam_col.objects.get("ArmIKCamera")
+    target_obj = cam_col.objects.get("ArmIKCameraTarget")
+    if cam_obj is not None and cam_obj.type != "CAMERA":
+        raise ValueError("ArmIKCamera in the Camera collection must be a camera")
+    if target_obj is not None and target_obj.type != "EMPTY":
+        raise ValueError("ArmIKCameraTarget in the Camera collection must be an empty")
     if cam_obj is None:
         cam_data = bpy.data.cameras.new("ArmIKCameraData")
         cam_obj = bpy.data.objects.new("ArmIKCamera", cam_data)
@@ -139,7 +147,6 @@ def _setup_visual_camera(config: PipelineConfig) -> bpy.types.Object:
     # Position camera front-right at chest height
     cam_obj.location = Vector((1.75, -5.50, 1.55))
 
-    target_obj = bpy.data.objects.get("ArmIKCameraTarget")
     if target_obj is None:
         target_obj = bpy.data.objects.new("ArmIKCameraTarget", None)
         target_obj.empty_display_type = "PLAIN_AXES"
@@ -227,11 +234,17 @@ def setup_pipeline_tracking_camera(scene: bpy.types.Scene, config: PipelineConfi
 # SOURCE: src/animation/presentation.py:388-409
 # PURPOSE: Configure the existing dynamics inspection camera.
 # REASON: Keep camera behavior in its independent observation and presentation module.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: _setup_dynamics_inspection_camera
+# PURPOSE: Reuse the inspection and overview cameras from their scene collections.
+# REASON: Keep camera configuration and selection scoped to the matching resources.
 def _setup_dynamics_inspection_camera(scene, viz_col):
     # 4. Create Dedicated Inspection Camera
     cam_name = "DynamicsInspectionCam"
-    insp_cam = bpy.data.objects.get(cam_name)
-    if not insp_cam:
+    insp_cam = viz_col.objects.get(cam_name)
+    if insp_cam is not None and insp_cam.type != "CAMERA":
+        raise ValueError(f"{cam_name} in {viz_col.name!r} must be a camera")
+    if insp_cam is None:
         cam_data = bpy.data.cameras.new(cam_name)
         cam_data.lens = 32.0  # Wide angle to frame all 5 stations
         cam_data.clip_start = 0.1
@@ -245,8 +258,9 @@ def _setup_dynamics_inspection_camera(scene, viz_col):
     insp_cam.rotation_euler = (math.radians(58.0), 0.0, math.radians(90.0))
 
     # Keep PlaygroundOverviewCam as primary scene camera for regression compatibility
-    cam_over = bpy.data.objects.get("PlaygroundOverviewCam")
-    if cam_over:
+    lighting_col = scene.collection.children.get("Playground_Lighting_Cameras")
+    cam_over = lighting_col.objects.get("PlaygroundOverviewCam") if lighting_col is not None else None
+    if cam_over is not None and cam_over.type == "CAMERA":
         scene.camera = cam_over
     else:
         scene.camera = insp_cam
@@ -257,10 +271,16 @@ def _setup_dynamics_inspection_camera(scene, viz_col):
 # SOURCE: src/animation/presentation.py:833-844
 # PURPOSE: Configure and return the existing debug camera.
 # REASON: Keep camera behavior in its independent observation and presentation module.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: _setup_control_chain_debug_camera
+# PURPOSE: Reuse only the camera in the designated debug collection.
+# REASON: Avoid camera property writes to unrelated same-name objects.
 def _setup_control_chain_debug_camera(debug_scene, debug_col):
     # 1. Dedicated Debug Camera
     cam_name = "Task7A2_DebugCam"
-    debug_cam_obj = bpy.data.objects.get(cam_name)
+    debug_cam_obj = debug_col.objects.get(cam_name)
+    if debug_cam_obj is not None and debug_cam_obj.type != "CAMERA":
+        raise ValueError(f"{cam_name} in {debug_col.name!r} must be a camera")
     if debug_cam_obj is None:
         cam_data = bpy.data.cameras.new(cam_name)
         debug_cam_obj = bpy.data.objects.new(cam_name, cam_data)

@@ -66,11 +66,21 @@ import bpy
 # SOURCE: src/camera/controller.py:80-88
 # PURPOSE: Build or evaluate the existing baseline camera animation.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 01
+# FUNCTION: get_camera_state_at_frame
+# PURPOSE: Read camera state at the requested evaluated scene frame.
+# REASON: Leave scene time selection to the existing offline caller.
 def get_camera_state_at_frame(cam_obj: bpy.types.Object, scene: bpy.types.Scene, frame: int) -> Tuple[tuple, tuple]:
-    """Evaluate camera position and rotation at specified frame."""
-    scene.frame_set(frame)
+    """Read camera position and rotation at the caller's evaluated frame."""
+    if scene.frame_current != frame or scene.frame_subframe != 0.0:
+        raise ValueError(
+            f"Requested camera frame {frame} does not match scene {scene.name!r} "
+            f"at frame {scene.frame_current} with subframe {scene.frame_subframe}"
+        )
     # Force dependency graph evaluation
     depsgraph = bpy.context.evaluated_depsgraph_get()
+    if depsgraph.scene != scene:
+        raise ValueError(f"The evaluated dependency graph does not belong to scene {scene.name!r}")
     eval_cam = cam_obj.evaluated_get(depsgraph)
     loc = tuple(round(coord, 4) for coord in eval_cam.location)
     rot_euler = tuple(round(math_deg, 4) for math_deg in eval_cam.rotation_euler)

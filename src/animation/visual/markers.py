@@ -111,7 +111,7 @@ def _create_octahedron(name: str, color: Tuple[float, float, float, float], size
 def _create_visual_markers(controls: Dict[str, bpy.types.Object]) -> Dict[str, bpy.types.Object]:
     """Create clean, colored visual markers parented to IK and Pole targets."""
     scene = bpy.context.scene
-    markers_col = bpy.data.collections.get("Markers")
+    markers_col = scene.collection.children.get("Markers")
     if markers_col is None:
         markers_col = bpy.data.collections.new("Markers")
         scene.collection.children.link(markers_col)
@@ -132,8 +132,19 @@ def _create_visual_markers(controls: Dict[str, bpy.types.Object]) -> Dict[str, b
     markers: Dict[str, bpy.types.Object] = {}
     for parent_name, marker_name, shape, size, mat in marker_specs:
         parent_obj = controls.get(parent_name)
-        existing = bpy.data.objects.get(marker_name)
-        if existing is not None:
+        # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+        # FUNCTION: _create_visual_markers
+        # PURPOSE: Limit cleanup to the matching visual mesh parented to the supplied controller.
+        # REASON: Keep unrelated and shared same-name objects out of marker deletion.
+        existing = markers_col.objects.get(marker_name)
+        if (
+            existing is not None
+            and existing.type == "MESH"
+            and parent_obj is not None
+            and existing.parent == parent_obj
+            and len(existing.users_collection) == 1
+            and existing.users_scene == (scene,)
+        ):
             bpy.data.objects.remove(existing, do_unlink=True)
 
         mesh = bpy.data.meshes.new(f"{marker_name}_Mesh")

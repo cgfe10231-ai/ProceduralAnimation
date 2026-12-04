@@ -152,16 +152,39 @@ def inject_dynamics_visualization(
     import bpy
 
     # 1. Ensure dedicated collection
-    viz_col = bpy.data.collections.get(collection_name)
+    viz_col = scene.collection.children.get(collection_name)
     if not viz_col:
         viz_col = bpy.data.collections.new(collection_name)
         scene.collection.children.link(viz_col)
     else:
         # Clean previous dynamics visual objects from collection
+        # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+        # FUNCTION: inject_dynamics_visualization
+        # PURPOSE: Restrict collection cleanup to this injector's named resources and expected object types.
+        # REASON: Preserve cameras, unrelated objects and objects shared across collections or scenes.
+        generated_types = {}
+        for station_index, scenario in enumerate(scenarios_data.values(), 1):
+            generated_types.update({
+                f"Station_{station_index}_Label": "FONT",
+                f"Dynamics_CoM_S{station_index}": "MESH",
+                f"Dynamics_BodyProxy_S{station_index}": "MESH",
+                f"Dynamics_TargetGhost_S{station_index}": "MESH",
+                f"Dynamics_Trajectory_S{station_index}": "CURVE",
+            })
+            if scenario.get("has_angular_momentum", False):
+                generated_types[f"Dynamics_AngMomArrow_S{station_index}"] = "MESH"
+            for frame_telem in scenario["trajectory"].frames:
+                for contact_id in frame_telem.actual_contact_forces:
+                    generated_types[f"Dynamics_ContactDisc_S{station_index}_{contact_id}"] = "MESH"
+                    generated_types[f"Dynamics_ForceArrow_S{station_index}_{contact_id}"] = "MESH"
+
         for obj in list(viz_col.objects):
-            if obj.type == "CAMERA":
-                continue
-            bpy.data.objects.remove(obj, do_unlink=True)
+            if (
+                generated_types.get(obj.name) == obj.type
+                and len(obj.users_collection) == 1
+                and obj.users_scene == (scene,)
+            ):
+                bpy.data.objects.remove(obj, do_unlink=True)
 
     # 2. Reusable Materials
     mat_com = get_or_create_material("Mat_Dynamics_CoM", (0.0, 0.75, 1.0, 1.0), roughness=0.3)
@@ -181,7 +204,6 @@ def inject_dynamics_visualization(
     # 3. Setup timeline
     set_playback_start(scene, 1)
     set_playback_end(scene, 73)
-    scene.frame_current = 1
 
     scenario_keys = list(scenarios_data.keys())
 
@@ -264,13 +286,14 @@ def inject_dynamics_visualization(
         timeline_samples = []
         dt = 1.0 / 24.0
 
+        # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 03
+        # FUNCTION: inject_dynamics_visualization
+        # PURPOSE: Use the prepared frame contact positions and terminal reference.
+        # REASON: Derived visuals consume scenario data without calling the numerical schedulers.
+        visual_contact_positions = s_data["visual_contact_positions"]
         for k, frame_telem in enumerate(frames):
             curr_state = frame_telem.state_current
-            if "contacts_sched" in s_data:
-                c_list = s_data["contacts_sched"](k, frame_telem.timestamp, curr_state)
-            else:
-                c_list = s_data.get("contacts", [])
-            c_map = {c.contact_id: c.contact_point_world for c in c_list}
+            c_map = visual_contact_positions[k]
 
             timeline_samples.append({
                 "frame": k + 1,
@@ -285,17 +308,9 @@ def inject_dynamics_visualization(
         final_state = traj.final_state
         final_t = 72 * dt
         last_step = frames[-1]
-        if "ref_sched" in s_data:
-            term_ref = s_data["ref_sched"](72, final_t, final_state)
-            term_tgt = term_ref.target_com_position_world or final_state.com_position_world
-        else:
-            term_tgt = last_step.motion_reference.target_com_position_world or final_state.com_position_world
-
-        if "contacts_sched" in s_data:
-            final_c_list = s_data["contacts_sched"](72, final_t, final_state)
-        else:
-            final_c_list = s_data.get("contacts", [])
-        final_c_map = {c.contact_id: c.contact_point_world for c in final_c_list}
+        term_ref = s_data["terminal_reference"]
+        term_tgt = term_ref.target_com_position_world or final_state.com_position_world
+        final_c_map = visual_contact_positions[-1]
 
         timeline_samples.append({
             "frame": 73,

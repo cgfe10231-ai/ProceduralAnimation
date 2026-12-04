@@ -45,18 +45,21 @@ from .hud import _setup_debug_hud
 # REASON: Move the approved animation responsibility to the unified animation package.
 def setup_control_chain_debug_presentation(debug_scene: bpy.types.Scene, frame_records: List[dict]):
     # Create dedicated Debug Visualization collection
-    debug_col = bpy.data.collections.get("Task7A2_Debug_Visualization")
+    debug_col = debug_scene.collection.children.get("Task7A2_Debug_Visualization")
     if debug_col is None:
         debug_col = bpy.data.collections.new("Task7A2_Debug_Visualization")
-    if debug_col.name not in debug_scene.collection.children:
         debug_scene.collection.children.link(debug_col)
 
     debug_cam_obj = _setup_control_chain_debug_camera(debug_scene, debug_col)
 
     # 2. 3D Keyframed Visual Indicators
     def _get_or_create_empty(name: str, display_type: str = "SPHERE", size: float = 0.10) -> bpy.types.Object:
-        obj = bpy.data.objects.get(name)
-        if obj is None:
+        # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+        # FUNCTION: _get_or_create_empty
+        # PURPOSE: Resolve existing EMPTY indicators from the debug collection.
+        # REASON: Keep marker animation away from same-name objects in other collections.
+        obj = debug_col.objects.get(name)
+        if obj is None or obj.type != "EMPTY" or obj.users_scene != (debug_scene,):
             obj = bpy.data.objects.new(name, None)
             obj.empty_display_type = display_type
             obj.empty_display_size = size

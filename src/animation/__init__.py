@@ -46,27 +46,6 @@ from .frame.recovery import (
     _restore_frame_animation_state,
 )
 from .frame.verification import _verify_frame_animation_state
-from src.camera.presets import (
-    StationCameraPreset,
-    _setup_character_inspection_cameras,
-    build_and_register_station_cameras,
-    get_station_camera_presets,
-    setup_task7a2_cameras_and_markers,
-)
-from src.camera.controller import (
-    _setup_visual_camera,
-    setup_camera,
-    setup_pipeline_tracking_camera,
-    setup_playground_static_cameras,
-)
-from src.camera.motion import (
-    frame_pipeline_corridor_camera,
-    keyframe_pipeline_follow_camera,
-    keyframe_pipeline_preview_camera,
-    position_sprint_preview_camera,
-    prepare_sprint_preview_camera,
-)
-from src.camera.playback import get_camera_state_at_frame
 from .visual.debug import setup_control_chain_debug_presentation
 from .visual.dynamics import (
     quat_from_z_to_vector,
@@ -80,8 +59,11 @@ from .visual.markers import (
     keyframe_contact_walk_markers,
 )
 
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 04
+# FUNCTION: animation package exports
+# PURPOSE: Keep camera exports in the camera package.
+# REASON: Preserve the animation-owned exports and their existing sources.
 __all__ = [
-    "StationCameraPreset",
     "_apply_constraint_keyframe_interpolation",
     "_capture_animation_curve_state",
     "_capture_frame_animation_state",
@@ -91,32 +73,18 @@ __all__ = [
     "_resolve_frame_animation_targets",
     "_restore_animation_curve_state",
     "_restore_frame_animation_state",
-    "_setup_character_inspection_cameras",
-    "_setup_visual_camera",
     "_verify_frame_animation_state",
     "_write_frame_keyframes",
-    "build_and_register_station_cameras",
     "create_contact_markers",
     "create_contact_walk_markers",
     "create_obstacle_markers",
-    "frame_pipeline_corridor_camera",
     "get_action_fcurves",
-    "get_camera_state_at_frame",
-    "get_station_camera_presets",
     "has_incompatible_root_rotation_keys",
     "inject_dynamics_visualization",
     "keyframe_contact_walk_markers",
-    "keyframe_pipeline_follow_camera",
-    "keyframe_pipeline_preview_camera",
-    "position_sprint_preview_camera",
-    "prepare_sprint_preview_camera",
     "quat_from_z_to_vector",
     "set_playback_end",
     "set_playback_fps",
     "set_playback_start",
-    "setup_camera",
     "setup_control_chain_debug_presentation",
-    "setup_pipeline_tracking_camera",
-    "setup_playground_static_cameras",
-    "setup_task7a2_cameras_and_markers",
 ]

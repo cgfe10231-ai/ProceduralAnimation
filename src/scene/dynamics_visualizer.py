@@ -327,6 +327,37 @@ def run_dynamics_scenarios(
         "has_angular_momentum": True,
     }
 
+    # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 03
+    # FUNCTION: run_dynamics_scenarios
+    # PURPOSE: Prepare visual contact positions and the terminal reference after simulation.
+    # REASON: Keep the existing offline scenario schedulers at their data source.
+    terminal_step = 72
+    terminal_time = terminal_step * (1.0 / 24.0)
+    for scenario in scenarios_data.values():
+        trajectory = scenario["trajectory"]
+        contacts_sched = scenario.get("contacts_sched")
+        static_contacts = scenario.get("contacts", [])
+        visual_contact_positions = []
+        for k, frame_telem in enumerate(trajectory.frames):
+            contacts = (
+                contacts_sched(k, frame_telem.timestamp, frame_telem.state_current)
+                if contacts_sched is not None else static_contacts
+            )
+            visual_contact_positions.append({c.contact_id: c.contact_point_world for c in contacts})
+
+        final_state = trajectory.final_state
+        ref_sched = scenario.get("ref_sched")
+        scenario["terminal_reference"] = (
+            ref_sched(terminal_step, terminal_time, final_state)
+            if ref_sched is not None else trajectory.frames[-1].motion_reference
+        )
+        final_contacts = (
+            contacts_sched(terminal_step, terminal_time, final_state)
+            if contacts_sched is not None else static_contacts
+        )
+        visual_contact_positions.append({c.contact_id: c.contact_point_world for c in final_contacts})
+        scenario["visual_contact_positions"] = visual_contact_positions
+
     return scenarios_data
 
 
@@ -354,6 +385,11 @@ def build_and_save_playground_with_dynamics(blend_path: str) -> Dict[str, Any]:
     scenarios_data = run_dynamics_scenarios(num_steps=72, dt=1.0 / 24.0)
 
     # 3. Inject visual keyframes into dedicated collection
+    # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 03
+    # FUNCTION: build_and_save_playground_with_dynamics
+    # PURPOSE: Initialize frame 1 at the offline injection entry point.
+    # REASON: Scene time belongs to the caller that loads and saves the offline scene.
+    scene.frame_current = 1
     inject_dynamics_visualization(scene, scenarios_data)
 
     # 4. Save file back to disk

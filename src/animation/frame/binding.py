@@ -124,6 +124,10 @@ def _resolve_animation_operations(targets: Tuple) -> Iterator[Tuple]:
 # SOURCE: src/motion/kinematic_bridge.py:1574-1585
 # PURPOSE: Read existing Root rotation keys before the Bridge admits the sequence encoding.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 06
+# FUNCTION: has_incompatible_root_rotation_keys
+# PURPOSE: Compare keys with last_frame in Scene time.
+# REASON: Action key times must be mapped through the existing NLA tweak mapping before comparison.
 def has_incompatible_root_rotation_keys(root: bpy.types.Object, quaternion_mode: bool, last_frame: int) -> bool:
     animation = root.animation_data
     if animation is not None and animation.action is not None and animation.action_slot is not None:
@@ -133,7 +137,10 @@ def has_incompatible_root_rotation_keys(root: bpy.types.Object, quaternion_mode:
                 channelbag = strip.channelbag(animation.action_slot)
                 if channelbag is not None and any(
                     curve.data_path == incompatible_path
-                    and any(point.co.x <= last_frame for point in curve.keyframe_points)
+                            and any(
+                        animation.nla_tweak_strip_time_to_scene(point.co.x, invert=False) <= last_frame
+                        for point in curve.keyframe_points
+                    )
                     for curve in channelbag.fcurves
                 ):
                     return True

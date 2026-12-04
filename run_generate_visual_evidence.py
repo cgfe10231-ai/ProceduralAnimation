@@ -78,6 +78,11 @@ def main() -> int:
 
     # 2. Inject visual keyframes & cameras
     print("\n[STEP 2/8] Injecting/refreshing visual keyframes & station cameras...")
+    # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 03
+    # FUNCTION: main
+    # PURPOSE: Initialize frame 1 for the existing offline visual evidence workflow.
+    # REASON: Keep scene-time selection outside the derived visual module.
+    scene.frame_current = 1
     inject_dynamics_visualization(scene, scenarios_data)
     cams = build_and_register_station_cameras(scene)
     print(f"  Registered {len(cams)} station inspection cameras.")

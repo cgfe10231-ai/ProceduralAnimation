@@ -7,7 +7,7 @@ import hashlib
 import bpy
 from src.config import PipelineConfig
 from src.scene.layout import SceneLayoutData, verify_layout_corridor_clearance
-from src.camera.controller import get_camera_state_at_frame
+from src.camera.playback import get_camera_state_at_frame
 
 def get_png_dimensions(filepath: str):
     """Extract width and height from PNG binary header (IHDR chunk)."""
@@ -97,7 +97,13 @@ def verify_pipeline_outputs(config: PipelineConfig, layout: SceneLayoutData = No
         raise ValueError("Camera Track-To constraint missing.")
 
     # Evaluate camera position at Frame 1 and Frame 180
+    # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 01
+    # FUNCTION: verify_pipeline_outputs
+    # PURPOSE: Evaluate the same two offline camera verification frames.
+    # REASON: Keep frame selection next to its validation caller.
+    scene.frame_set(config.preview_frames[0])
     loc_f1, rot_f1 = get_camera_state_at_frame(cam_obj, scene, config.preview_frames[0])
+    scene.frame_set(config.preview_frames[1])
     loc_f180, rot_f180 = get_camera_state_at_frame(cam_obj, scene, config.preview_frames[1])
     cam_disp = math.hypot(loc_f180[0] - loc_f1[0], loc_f180[1] - loc_f1[1], loc_f180[2] - loc_f1[2])
     if cam_disp < 1.0:

@@ -55,6 +55,23 @@ import bpy
 from mathutils import Vector
 
 
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: _resolve_pipeline_camera_resources
+# PURPOSE: Resolve the named camera and its bound Look-at Target in the caller's scene.
+# REASON: Restrict camera animation writes to the typed pair confirmed by the Track-To relationship.
+def _resolve_pipeline_camera_resources(scene: bpy.types.Scene):
+    camera = scene.objects.get("PipelineCamera")
+    target = scene.objects.get("CameraLookAtTarget")
+    if camera is None or camera.type != "CAMERA" or target is None or target.type != "EMPTY":
+        return None, None
+    if not any(
+        constraint.type == "TRACK_TO" and constraint.target == target
+        for constraint in camera.constraints
+    ):
+        return None, None
+    return camera, target
+
+
 # [UPDATED 2026-12-04T15:37:04+08:00] TASK: 动画专项 / 3-6
 # FUNCTION: keyframe_pipeline_follow_camera
 # SOURCE: src/animation/presentation.py:1056-1080
@@ -66,8 +83,7 @@ from mathutils import Vector
 # PURPOSE: Animate the independent camera against completed frame records using existing playback samples.
 # REASON: Move the approved animation responsibility to the unified animation package.
 def keyframe_pipeline_follow_camera(scene: bpy.types.Scene, frame_records, total_frames: int):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
+    cam_obj, target_obj = _resolve_pipeline_camera_resources(scene)
 
     if cam_obj and target_obj:
         if cam_obj.animation_data:
@@ -79,7 +95,10 @@ def keyframe_pipeline_follow_camera(scene: bpy.types.Scene, frame_records, total
         for r in frame_records:
             f = r["frame"]
             if f == 1 or f == total_frames or f % 12 == 0:
-                scene.frame_set(f)
+                # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 02
+                # FUNCTION: keyframe_pipeline_follow_camera
+                # PURPOSE: Use the already recorded Root position and explicit keyframe index.
+                # REASON: Camera follow keys do not require evaluating the human scene.
                 ry = r["root_y"]
                 target_obj.location = Vector((0.0, ry, 0.90))
                 cam_obj.location = Vector((-3.60, ry - 3.20, 1.85))
@@ -98,8 +117,7 @@ def keyframe_pipeline_follow_camera(scene: bpy.types.Scene, frame_records, total
 # PURPOSE: Set the existing pipeline camera and target to each caller's established framing.
 # REASON: Move the approved animation responsibility to the unified animation package.
 def frame_pipeline_corridor_camera(camera_location, target_location):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
+    cam_obj, target_obj = _resolve_pipeline_camera_resources(bpy.context.scene)
     if cam_obj and target_obj:
         if cam_obj.animation_data:
             cam_obj.animation_data_clear()
@@ -121,8 +139,7 @@ def frame_pipeline_corridor_camera(camera_location, target_location):
 # PURPOSE: Set the existing pipeline camera and target to each caller's established framing.
 # REASON: Move the approved animation responsibility to the unified animation package.
 def keyframe_pipeline_preview_camera(camera_location, target_location, frame: int):
-    cam_obj = bpy.data.objects.get("PipelineCamera")
-    target_obj = bpy.data.objects.get("CameraLookAtTarget")
+    cam_obj, target_obj = _resolve_pipeline_camera_resources(bpy.context.scene)
     if cam_obj and target_obj:
         cam_obj.location = camera_location
         target_obj.location = target_location
@@ -142,8 +159,7 @@ def keyframe_pipeline_preview_camera(camera_location, target_location, frame: in
 # PURPOSE: Resolve the existing preview camera and target and clear their old animation.
 # REASON: Move the approved animation responsibility to the unified animation package.
 def prepare_sprint_preview_camera():
-    cam = bpy.data.objects.get("PipelineCamera")
-    tgt = bpy.data.objects.get("CameraLookAtTarget")
+    cam, tgt = _resolve_pipeline_camera_resources(bpy.context.scene)
     for obj in (cam, tgt):
         if obj and obj.animation_data:
             obj.animation_data_clear()

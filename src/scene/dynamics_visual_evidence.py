@@ -310,6 +310,14 @@ def collect_frame_telemetry(scene: Any, scenarios_data: Dict[str, Any]) -> Dict[
     max_rot_err_overall = 0.0
     max_force_align_err_overall = 0.0
 
+    # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 07
+    # FUNCTION: collect_frame_telemetry
+    # PURPOSE: Read required visualization objects from the scene's own dynamics collection.
+    # REASON: Report missing measurements instead of substituting integrated or target values.
+    viz_col = scene.collection.children.get("Playground_Dynamics_Visualization")
+    if viz_col is None:
+        raise ValueError(f"Cannot collect dynamics evidence for {scene.name!r}: missing visualization collection")
+
     station_order = [
         "scenario_1_static_support",
         "scenario_2_free_fall",
@@ -366,15 +374,14 @@ def collect_frame_telemetry(scene: Any, scenarios_data: Dict[str, Any]) -> Dict[
         # Terminal state S72 at frame 73 (t=3.0s)
         last_f = frames[-1]
         final_t = 72 * dt
-        if "ref_sched" in s_data:
-            term_ref = s_data["ref_sched"](72, final_t, traj.final_state)
-            term_tgt_p = term_ref.target_com_position_world or traj.final_state.com_position_world
-            term_tgt_v = term_ref.target_com_velocity_world or (0.0, 0.0, 0.0)
-            term_tgt_q = term_ref.target_orientation_quat_world or (1.0, 0.0, 0.0, 0.0)
-        else:
-            term_tgt_p = last_f.motion_reference.target_com_position_world or traj.final_state.com_position_world
-            term_tgt_v = last_f.motion_reference.target_com_velocity_world or (0.0, 0.0, 0.0)
-            term_tgt_q = last_f.motion_reference.target_orientation_quat_world or (1.0, 0.0, 0.0, 0.0)
+        # [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 03
+        # FUNCTION: collect_frame_telemetry
+        # PURPOSE: Consume the terminal reference prepared alongside the numerical trajectory.
+        # REASON: Use the same reference data as derived visual keyframing.
+        term_ref = s_data["terminal_reference"]
+        term_tgt_p = term_ref.target_com_position_world or traj.final_state.com_position_world
+        term_tgt_v = term_ref.target_com_velocity_world or (0.0, 0.0, 0.0)
+        term_tgt_q = term_ref.target_orientation_quat_world or (1.0, 0.0, 0.0, 0.0)
 
         last_forces = {cid: list(f_vec) for cid, f_vec in last_f.actual_contact_forces.items()}
         station_samples.append({
@@ -389,11 +396,17 @@ def collect_frame_telemetry(scene: Any, scenarios_data: Dict[str, Any]) -> Dict[
         })
 
         # Reference Blender objects
-        import bpy
-        com_obj = bpy.data.objects.get(f"Dynamics_CoMSphere_S{s_idx}")
-        body_obj = bpy.data.objects.get(f"Dynamics_BodyProxy_S{s_idx}")
-        ghost_obj = bpy.data.objects.get(f"Dynamics_TargetGhost_S{s_idx}")
-        ang_mom_obj = bpy.data.objects.get(f"Dynamics_AngMomArrow_S{s_idx}")
+        required_names = (
+            f"Dynamics_CoM_S{s_idx}",
+            f"Dynamics_BodyProxy_S{s_idx}",
+            f"Dynamics_TargetGhost_S{s_idx}",
+        )
+        required_objects = tuple(viz_col.objects.get(name) for name in required_names)
+        for name, obj in zip(required_names, required_objects):
+            if obj is None or obj.type != "MESH":
+                raise ValueError(f"Cannot collect dynamics evidence in {scene.name!r}: missing mesh {name!r}")
+        com_obj, body_obj, ghost_obj = required_objects
+        ang_mom_obj = viz_col.objects.get(f"Dynamics_AngMomArrow_S{s_idx}")
 
         max_pos_err = 0.0
         max_rot_err = 0.0
@@ -415,10 +428,10 @@ def collect_frame_telemetry(scene: Any, scenarios_data: Dict[str, Any]) -> Dict[
             q_target = sample["target_q"]
 
             # Evaluate Blender objects
-            p_blender_com = tuple(com_obj.matrix_world.translation) if com_obj else p_actual
-            p_blender_body = tuple(body_obj.matrix_world.translation) if body_obj else p_actual
-            q_blender_body = tuple(body_obj.matrix_world.to_quaternion()) if body_obj else q_actual
-            p_blender_ghost = tuple(ghost_obj.matrix_world.translation) if ghost_obj else p_target
+            p_blender_com = tuple(com_obj.matrix_world.translation)
+            p_blender_body = tuple(body_obj.matrix_world.translation)
+            q_blender_body = tuple(body_obj.matrix_world.to_quaternion())
+            p_blender_ghost = tuple(ghost_obj.matrix_world.translation)
 
             # Errors
             pos_err = math.sqrt(sum((p_blender_com[i] - p_actual[i]) ** 2 for i in range(3)))

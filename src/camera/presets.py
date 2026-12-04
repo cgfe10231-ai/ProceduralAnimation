@@ -68,6 +68,10 @@ from mathutils import Vector
 # SOURCE: src/scene/playground_terrain_traversal.py:100-157
 # PURPOSE: Configure terrain inspection cameras and timeline marker bindings.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: setup_task7a2_cameras_and_markers
+# PURPOSE: Reuse preset cameras only in the supplied character collection.
+# REASON: Keep preset camera writes scoped to existing camera resources.
 def setup_task7a2_cameras_and_markers(
     scene: bpy.types.Scene,
     char_col: bpy.types.Collection,
@@ -88,7 +92,9 @@ def setup_task7a2_cameras_and_markers(
 
     cameras: Dict[str, bpy.types.Object] = {}
     for cam_name, spec in cam_specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
+        cam_obj = char_col.objects.get(cam_name)
+        if cam_obj is not None and cam_obj.type != "CAMERA":
+            raise ValueError(f"{cam_name} in {char_col.name!r} must be a camera")
         if cam_obj is None:
             cam_data = bpy.data.cameras.new(cam_name)
             cam_obj = bpy.data.objects.new(cam_name, cam_data)
@@ -138,6 +144,10 @@ def setup_task7a2_cameras_and_markers(
 # SOURCE: src/scene/playground_character_assembly.py:136-181
 # PURPOSE: Create the existing character inspection cameras.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: _setup_character_inspection_cameras
+# PURPOSE: Reuse preset cameras only in the supplied character collection.
+# REASON: Keep preset camera writes scoped to existing camera resources.
 def _setup_character_inspection_cameras(char_col: bpy.types.Collection) -> Dict[str, bpy.types.Object]:
     """Create dedicated front, side, and isometric cameras inside the 'Character' collection
     aimed at the character corridor on Surface_FlatGround (Y in [-8.0, -6.74], Z in [0.0, 1.82]).
@@ -162,7 +172,9 @@ def _setup_character_inspection_cameras(char_col: bpy.types.Collection) -> Dict[
 
     cameras: Dict[str, bpy.types.Object] = {}
     for cam_name, spec in specs.items():
-        cam_obj = bpy.data.objects.get(cam_name)
+        cam_obj = char_col.objects.get(cam_name)
+        if cam_obj is not None and cam_obj.type != "CAMERA":
+            raise ValueError(f"{cam_name} in {char_col.name!r} must be a camera")
         if cam_obj is None:
             cam_data = bpy.data.cameras.new(cam_name)
             cam_obj = bpy.data.objects.new(cam_name, cam_data)
@@ -258,20 +270,26 @@ def get_station_camera_presets() -> List[StationCameraPreset]:
 # SOURCE: src/scene/dynamics_visual_evidence.py:304-333
 # PURPOSE: Keep the existing station camera presets and registration together.
 # REASON: Move the approved animation responsibility to the unified animation package.
+# [UPDATED 2026-12-04T16:20:35+08:00] TASK: 动画专项 / 3-9 / 05
+# FUNCTION: build_and_register_station_cameras
+# PURPOSE: Reuse station cameras from the scene's dynamics visualization collection.
+# REASON: Keep station preset writes on the intended camera resources.
 def build_and_register_station_cameras(scene: Any) -> Dict[str, Any]:
     """Create and register dedicated station cameras inside Playground_Dynamics_Visualization."""
     import bpy
     import mathutils
 
-    viz_col = bpy.data.collections.get("Playground_Dynamics_Visualization")
+    viz_col = scene.collection.children.get("Playground_Dynamics_Visualization")
     if not viz_col:
         viz_col = bpy.data.collections.new("Playground_Dynamics_Visualization")
         scene.collection.children.link(viz_col)
 
     created_cams: Dict[str, Any] = {}
     for preset in get_station_camera_presets():
-        cam_obj = bpy.data.objects.get(preset.camera_name)
-        if not cam_obj:
+        cam_obj = viz_col.objects.get(preset.camera_name)
+        if cam_obj is not None and cam_obj.type != "CAMERA":
+            raise ValueError(f"{preset.camera_name} in {viz_col.name!r} must be a camera")
+        if cam_obj is None:
             cam_data = bpy.data.cameras.new(preset.camera_name)
             cam_data.lens = preset.focal_length_mm
             cam_data.clip_start = 0.1
