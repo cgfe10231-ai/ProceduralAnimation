@@ -19,8 +19,9 @@
 # 本规则属于永久架构禁令，不存在例外或备用模式。
 # ============================================================
 
-"""Public exports for derived animation visuals."""
+"""Public exports for derived animation visuals and debug presentation."""
 
+from .debug import setup_control_chain_debug_presentation
 from .dynamics import (
     quat_from_z_to_vector,
     inject_dynamics_visualization,
@@ -41,4 +42,5 @@ __all__ = [
     "inject_dynamics_visualization",
     "keyframe_contact_walk_markers",
     "quat_from_z_to_vector",
+    "setup_control_chain_debug_presentation",
 ]

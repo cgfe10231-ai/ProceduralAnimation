@@ -67,7 +67,7 @@ from src.camera.motion import (
     prepare_sprint_preview_camera,
 )
 from src.camera.playback import get_camera_state_at_frame
-from .presentation import setup_control_chain_debug_presentation
+from .visual.debug import setup_control_chain_debug_presentation
 from .visual.dynamics import (
     quat_from_z_to_vector,
     inject_dynamics_visualization,
