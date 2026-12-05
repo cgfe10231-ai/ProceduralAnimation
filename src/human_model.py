@@ -173,6 +173,14 @@ class HumanModel:
     configuration_coordinates: tuple[tuple[str, str, str], ...]
     fixed_internal_root_bone: str
 
+    # [INTRODUCED 2026-12-05T20:24:58+08:00] TASK 1-5
+    # TYPE: HumanModel
+    # SOURCE: Geometric Jacobian segment ancestry and finite Pelvis transform composition.
+    # PURPOSE: Store coordinate-to-segment influence and the Pelvis-to-Root translation basis.
+    # REASON: Expose fixed geometric relationships at the human instance lifetime.
+    configuration_coordinate_segment_ids: Mapping[tuple[str, str, str], frozenset[str]]
+    pelvis_translation_to_root_local: tuple[tuple[float, float, float], ...]
+
 
 # [INTRODUCED 2026-12-05T19:40:44+08:00] TASK 1-2
 # FUNCTION: initialize_human_model
@@ -325,6 +333,31 @@ def initialize_human_model(
         allowed = axis_names if bone == "pelvis" else dofs[bone]
         configuration_coordinates.extend(("JOINT_ROTATION", bone, axis) for axis in allowed)
 
+    # [INTRODUCED 2026-12-05T20:24:58+08:00] TASK 1-5
+    # FUNCTION: initialize_human_model
+    # SOURCE: compute_body_geometric_jacobians and coordinate_articulated_planned_pose.
+    # PURPOSE: Derive segment influence from ancestry and express Pelvis translation axes in Root local space.
+    # REASON: Provide fixed inputs for later analysis of whole-body and internal motion.
+    all_segment_ids = frozenset(segment_bone_ancestors)
+    configuration_coordinate_segment_ids = {}
+    for coordinate in configuration_coordinates:
+        kind, owner, _ = coordinate
+        if kind in ("ROOT_TRANSLATION", "ROOT_ROTATION"):
+            configuration_coordinate_segment_ids[coordinate] = all_segment_ids
+        else:
+            configuration_coordinate_segment_ids[coordinate] = frozenset(
+                segment_id
+                for segment_id, ancestors in segment_bone_ancestors.items()
+                if owner in ancestors
+            )
+
+    pelvis_translation_basis = (
+        Matrix(root_to_armature_matrix) @ Matrix(bone_rest_absolute_matrices["pelvis"])
+    ).to_3x3()
+    pelvis_translation_to_root_local = tuple(
+        tuple(float(element) for element in row) for row in pelvis_translation_basis
+    )
+
     return HumanModel(
         armature_obj=armature_obj,
         root_obj=root_obj,
@@ -348,4 +381,6 @@ def initialize_human_model(
         segment_bone_ancestors=MappingProxyType(segment_bone_ancestors),
         configuration_coordinates=tuple(configuration_coordinates),
         fixed_internal_root_bone=fixed_internal_root_bone,
+        configuration_coordinate_segment_ids=MappingProxyType(configuration_coordinate_segment_ids),
+        pelvis_translation_to_root_local=pelvis_translation_to_root_local,
     )
