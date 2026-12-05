@@ -31,6 +31,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from src.human_model import (
+    FOOT_NOMINAL_LENGTH,
     FOREARM_LENGTH,
     HAND_LENGTH,
     HEAD_LENGTH,
@@ -534,7 +535,7 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             dim_x=0.080,      # Foot breadth 8 cm
             dim_y=0.154,      # Foot length 15.4 cm
             dim_z=0.050,      # Foot height 5 cm
-            nominal_length=0.154,
+            nominal_length=FOOT_NOMINAL_LENGTH,
             description="Left Foot modeled as rectangular box",
         ),
         "foot_R": SegmentGeometrySpec(
@@ -543,7 +544,7 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             dim_x=0.080,
             dim_y=0.154,
             dim_z=0.050,
-            nominal_length=0.154,
+            nominal_length=FOOT_NOMINAL_LENGTH,
             description="Right Foot modeled as rectangular box",
         ),
     },

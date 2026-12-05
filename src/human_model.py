@@ -45,6 +45,12 @@ TORSO_LENGTH = 0.48
 NECK_LENGTH = 0.05
 HEAD_LENGTH = 0.22
 
+# [INTRODUCED 2026-12-05T19:29:56+08:00] TASK 1-1-fix-1
+# SOURCE: src/motion/rigid_link.py and src/motion/body_inertia.py
+# PURPOSE: Define the default nominal length of the foot segments in meters.
+# REASON: Share the same reference length across mass and inertia models.
+FOOT_NOMINAL_LENGTH = 0.154
+
 # [INTRODUCED 2026-12-05T19:18:08+08:00] TASK 1-1
 # SOURCE: src/character/builder.py (Task 4A)
 # PURPOSE: Define the placeholder mesh proportions and assembly offsets.

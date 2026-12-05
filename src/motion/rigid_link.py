@@ -18,6 +18,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from src.human_model import (
+    FOOT_NOMINAL_LENGTH,
     FOREARM_LENGTH,
     HAND_LENGTH,
     HEAD_LENGTH,
@@ -292,8 +293,8 @@ DEMPSTER_WINTER_15_SEGMENT_MODEL = BodyMassDistribution(
         RigidSegmentSpec("thigh_R", "thigh.R", 0.1000, THIGH_LENGTH, 0.433, (0.0, 0.0, 0.0), "Right Thigh"),
         RigidSegmentSpec("shin_L", "shin.L", 0.0465, SHIN_LENGTH, 0.433, (0.0, 0.0, 0.0), "Left Lower Leg"),
         RigidSegmentSpec("shin_R", "shin.R", 0.0465, SHIN_LENGTH, 0.433, (0.0, 0.0, 0.0), "Right Lower Leg"),
-        RigidSegmentSpec("foot_L", "foot.L", 0.0145, 0.154, 0.500, (0.0, 0.0, -0.010), "Left Foot"),
-        RigidSegmentSpec("foot_R", "foot.R", 0.0145, 0.154, 0.500, (0.0, 0.0, -0.010), "Right Foot"),
+        RigidSegmentSpec("foot_L", "foot.L", 0.0145, FOOT_NOMINAL_LENGTH, 0.500, (0.0, 0.0, -0.010), "Left Foot"),
+        RigidSegmentSpec("foot_R", "foot.R", 0.0145, FOOT_NOMINAL_LENGTH, 0.500, (0.0, 0.0, -0.010), "Right Foot"),
     ),
 )
 
@@ -315,8 +316,8 @@ DEMPSTER_13_SEGMENT_MODEL = BodyMassDistribution(
         RigidSegmentSpec("UpperLeg_R", "thigh.R", 0.1000, THIGH_LENGTH, 0.433, (0.0, 0.0, 0.0), "UpperLeg_R mesh"),
         RigidSegmentSpec("LowerLeg_L", "shin.L", 0.0465, SHIN_LENGTH, 0.433, (0.0, 0.0, 0.0), "LowerLeg_L mesh"),
         RigidSegmentSpec("LowerLeg_R", "shin.R", 0.0465, SHIN_LENGTH, 0.433, (0.0, 0.0, 0.0), "LowerLeg_R mesh"),
-        RigidSegmentSpec("Foot_L", "foot.L", 0.0145, 0.154, 0.500, (0.0, 0.0, -0.010), "Foot_L mesh"),
-        RigidSegmentSpec("Foot_R", "foot.R", 0.0145, 0.154, 0.500, (0.0, 0.0, -0.010), "Foot_R mesh"),
+        RigidSegmentSpec("Foot_L", "foot.L", 0.0145, FOOT_NOMINAL_LENGTH, 0.500, (0.0, 0.0, -0.010), "Foot_L mesh"),
+        RigidSegmentSpec("Foot_R", "foot.R", 0.0145, FOOT_NOMINAL_LENGTH, 0.500, (0.0, 0.0, -0.010), "Foot_R mesh"),
     ),
 )
 
