@@ -124,7 +124,11 @@ from src.motion.framework import (
     resolve_frame_timing,
 )
 from src.motion.joint_limits import JointModel
-from src.motion.rigid_link import BodyMassDistribution, validate_mass_distribution_consistency
+from src.motion.rigid_link import (
+    DEMPSTER_WINTER_15_SEGMENT_MODEL,
+    BodyMassDistribution,
+    validate_mass_distribution_consistency,
+)
 from src.motion.whole_body_controller import (
     EndEffectorTarget,
     UnmetConstraint,
@@ -1143,13 +1147,19 @@ class KinematicBridgeExecutor:
                     raise ValueError("Bridge consumers reference different initialized human models")
                 human_model = consumer.human_model
 
+        # [UPDATED 2026-12-05T19:48:04+08:00] TASK 1-2-fix-1
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # SOURCE: Legacy Controller and Tracker initialization before TASK 1-2.
+        # PURPOSE: Use the injected Controller or its original defaults when no model is bound.
+        # REASON: A standalone Tracker or inertia model must not choose the Controller's defaults.
         if human_model is None:
-            model_owner = controller if controller is not None else kinematics_tracker
             human_model = initialize_human_model(
                 self.armature_obj,
                 self.root_obj,
-                joint_model=model_owner.joint_model if model_owner is not None else None,
-                mass_distribution=model_owner.mass_distribution if model_owner is not None else None,
+                joint_model=controller.joint_model if controller is not None else None,
+                mass_distribution=(
+                    controller.mass_distribution if controller is not None else DEMPSTER_WINTER_15_SEGMENT_MODEL
+                ),
                 inertia_model=inertia_model,
             )
         if (
