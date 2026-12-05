@@ -690,14 +690,24 @@ def sample_body_pose_snapshot(
     # PURPOSE: Validate supplied CoM against sampled joint geometry.
     # REASON: Reject stale or inconsistent segment measurements.
     if include_joint_space and com_result is not None:
+        # [UPDATED 2026-12-05T20:01:07+08:00] TASK 1-3
+        # FUNCTION: sample_body_pose_snapshot
+        # SOURCE: Existing per-segment CoM validation and initialized HumanModel.
+        # PURPOSE: Use fixed local CoM and segment mass for the matching instance.
+        # REASON: Preserve independent sampling with a different mass definition.
+        use_fixed_segments = human_model is not None and dist is human_model.mass_distribution
         weighted_positions = []
         for seg_spec in dist.segments:
             s_res = com_res.segments[seg_spec.segment_id]
-            local = seg_spec.get_local_com(
-                actual_length=bone_rest_lengths[seg_spec.bone_name],
-            )
+            if use_fixed_segments:
+                local = Vector(human_model.segment_local_coms[seg_spec.segment_id])
+                mass = human_model.segment_masses_kg[seg_spec.segment_id]
+            else:
+                local = seg_spec.get_local_com(
+                    actual_length=bone_rest_lengths[seg_spec.bone_name],
+                )
+                mass = seg_spec.mass_ratio * dist.total_mass_kg
             world = Matrix(world_matrices[seg_spec.bone_name]) @ local
-            mass = seg_spec.mass_ratio * dist.total_mass_kg
 
             if (
                 not all(math.isfinite(v) for vec in (

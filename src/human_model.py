@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Dict, Mapping, Tuple
 
 if TYPE_CHECKING:
     from bpy.types import Armature, Object
-    from src.motion.body_inertia import BodyInertiaModel
+    from src.motion.body_inertia import BodyInertiaModel, InertiaTensor
     from src.motion.body_kinematics import Matrix4x4
     from src.motion.joint_limits import JointLimitSpec, JointModel
     from src.motion.rigid_link import BodyMassDistribution
@@ -153,6 +153,18 @@ class HumanModel:
     joint_allowed_dofs: Mapping[str, tuple[str, ...]]
     joint_specs: Mapping[str, JointLimitSpec]
 
+    # [UPDATED 2026-12-05T20:01:07+08:00] TASK 1-3
+    # TYPE: HumanModel
+    # SOURCE: Existing segment CoM, inertia, rest reconstruction and geometric Jacobian calculations.
+    # PURPOSE: Hold fixed mathematical quantities for this initialized human.
+    # REASON: Separate model-lifetime geometry and mass properties from pose-dependent calculations.
+    segment_masses_kg: Mapping[str, float]
+    segment_local_coms: Mapping[str, tuple[float, float, float]]
+    segment_local_inertias: Mapping[str, InertiaTensor]
+    bone_rest_absolute_matrices: Mapping[str, Matrix4x4]
+    root_to_armature_rotation: tuple[float, float, float, float]
+    segment_bone_ancestors: Mapping[str, frozenset[str]]
+
 
 # [INTRODUCED 2026-12-05T19:40:44+08:00] TASK 1-2
 # FUNCTION: initialize_human_model
@@ -168,6 +180,8 @@ def initialize_human_model(
     inertia_model: BodyInertiaModel | None = None,
 ) -> HumanModel:
     """Read fixed geometry from the actual armature and bind the existing models."""
+    from mathutils import Matrix
+
     from src.motion.body_inertia import DEFAULT_15_SEGMENT_INERTIA_MODEL
     from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, JointLimitSpec
     from src.motion.rigid_link import validate_mass_distribution_consistency
@@ -240,6 +254,46 @@ def initialize_human_model(
         else:
             rest_matrices[name] = rows
 
+    # [UPDATED 2026-12-05T20:01:07+08:00] TASK 1-3
+    # FUNCTION: initialize_human_model
+    # SOURCE: RigidSegmentSpec.get_local_com, SegmentGeometrySpec.compute_local_tensor,
+    # coordinate_articulated_planned_pose and compute_body_geometric_jacobians.
+    # PURPOSE: Precompute the segment and rest geometry data after fixed rig validation.
+    # REASON: Reuse the original math once per initialized definition without sampling the current pose.
+    segment_masses_kg = {}
+    segment_local_coms = {}
+    segment_bone_ancestors = {}
+    for segment in mass_distribution.segments:
+        segment_id = segment.segment_id
+        segment_masses_kg[segment_id] = segment.mass_ratio * mass_distribution.total_mass_kg
+        segment_local_coms[segment_id] = tuple(segment.get_local_com(actual_length=lengths[segment.bone_name]))
+        ancestors = set()
+        bone = segment.bone_name
+        while bone is not None:
+            ancestors.add(bone)
+            bone = parents[bone]
+        segment_bone_ancestors[segment_id] = frozenset(ancestors)
+
+    # Match the inertia entry points' own mass distribution and geometry fallback.
+    inertia_mass_distribution = inertia_model.mass_distribution
+    segment_local_inertias = {
+        segment.segment_id: inertia_model.get_geometry(segment.segment_id).compute_local_tensor(
+            mass_kg=segment.mass_ratio * inertia_mass_distribution.total_mass_kg,
+            actual_length=lengths[segment.bone_name],
+        )
+        for segment in inertia_mass_distribution.segments
+    }
+
+    accumulated_rest = {"root": Matrix(rest_matrices["root"])}
+    for bone, parent in parents.items():
+        if parent is not None:
+            accumulated_rest[bone] = accumulated_rest[parent] @ Matrix(rest_matrices[bone])
+    bone_rest_absolute_matrices = {
+        bone: tuple(tuple(float(element) for element in row) for row in matrix)
+        for bone, matrix in accumulated_rest.items()
+    }
+    root_to_armature_rotation = tuple(Matrix(root_to_armature_matrix).to_quaternion())
+
     return HumanModel(
         armature_obj=armature_obj,
         root_obj=root_obj,
@@ -255,4 +309,10 @@ def initialize_human_model(
         inertia_model=inertia_model,
         joint_allowed_dofs=MappingProxyType(dofs),
         joint_specs=MappingProxyType(dict(joint_model.joints)),
+        segment_masses_kg=MappingProxyType(segment_masses_kg),
+        segment_local_coms=MappingProxyType(segment_local_coms),
+        segment_local_inertias=MappingProxyType(segment_local_inertias),
+        bone_rest_absolute_matrices=MappingProxyType(bone_rest_absolute_matrices),
+        root_to_armature_rotation=root_to_armature_rotation,
+        segment_bone_ancestors=MappingProxyType(segment_bone_ancestors),
     )
