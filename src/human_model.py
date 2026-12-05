@@ -165,6 +165,14 @@ class HumanModel:
     root_to_armature_rotation: tuple[float, float, float, float]
     segment_bone_ancestors: Mapping[str, frozenset[str]]
 
+    # [INTRODUCED 2026-12-05T20:17:55+08:00] TASK 1-4
+    # TYPE: HumanModel
+    # SOURCE: coordinate_articulated_planned_pose and the initialized bone topology and JointModel.
+    # PURPOSE: Store ordered (kind, owner, axis) coordinates and the fixed internal root bone.
+    # REASON: Make the intrinsic chart available for reuse with the existing joint_specs ROM definitions.
+    configuration_coordinates: tuple[tuple[str, str, str], ...]
+    fixed_internal_root_bone: str
+
 
 # [INTRODUCED 2026-12-05T19:40:44+08:00] TASK 1-2
 # FUNCTION: initialize_human_model
@@ -294,6 +302,29 @@ def initialize_human_model(
     }
     root_to_armature_rotation = tuple(Matrix(root_to_armature_matrix).to_quaternion())
 
+    # [INTRODUCED 2026-12-05T20:17:55+08:00] TASK 1-4
+    # FUNCTION: initialize_human_model
+    # SOURCE: coordinate_articulated_planned_pose chart order and initialized parents and allowed DOFs.
+    # PURPOSE: Define world Root coordinates, local Pelvis coordinates and anatomical joint coordinates.
+    # REASON: Assemble the intrinsic chart once per human while keeping ROM in the existing joint specs.
+    axis_names = ("X", "Y", "Z")
+    fixed_internal_root_bone = next(bone for bone, parent in parents.items() if parent is None)
+    configuration_coordinates = [
+        (kind, owner, axis)
+        for kind, owner in (
+            ("ROOT_TRANSLATION", "CharacterRoot"),
+            ("ROOT_ROTATION", "CharacterRoot"),
+            ("PELVIS_TRANSLATION", "pelvis"),
+        )
+        for axis in axis_names
+    ]
+    for bone, parent in parents.items():
+        if parent is None:
+            continue
+        # Pelvis uses the full local XYZ chart. Anatomical joints use the model's ordered axes.
+        allowed = axis_names if bone == "pelvis" else dofs[bone]
+        configuration_coordinates.extend(("JOINT_ROTATION", bone, axis) for axis in allowed)
+
     return HumanModel(
         armature_obj=armature_obj,
         root_obj=root_obj,
@@ -315,4 +346,6 @@ def initialize_human_model(
         bone_rest_absolute_matrices=MappingProxyType(bone_rest_absolute_matrices),
         root_to_armature_rotation=root_to_armature_rotation,
         segment_bone_ancestors=MappingProxyType(segment_bone_ancestors),
+        configuration_coordinates=tuple(configuration_coordinates),
+        fixed_internal_root_bone=fixed_internal_root_bone,
     )
