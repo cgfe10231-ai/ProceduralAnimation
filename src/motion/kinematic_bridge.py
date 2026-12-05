@@ -138,7 +138,7 @@ from src.rig.foot_contact import (
     lock_foot_contact,
     unlock_foot_contact,
 )
-from src.rig.ik import ANKLE_REST_Z
+from src.human_model import ANKLE_REST_Z
 from src.rig.pose import _resolve_rig_root
 
 

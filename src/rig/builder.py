@@ -13,46 +13,13 @@ Coordinate & Bone Axis Convention:
     local Y rotation is axial twist, and local Z rotation is coronal roll/abduction.
 """
 
-from typing import Dict, Tuple
+from typing import Dict
 import bpy
 from mathutils import Matrix, Vector
 
 from src.config import PipelineConfig
 from src.character.builder import REQUIRED_PARTS, character_start_location
-
-# Ordered bone definitions:
-# (bone_name, parent_name, head_local_xyz, tail_local_xyz, use_connect, roll_up_vec)
-BONE_SPECIFICATIONS: Tuple[Tuple[str, str, tuple, tuple, bool, tuple], ...] = (
-    # Central axial hierarchy
-    ("root", None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.20), False, (0.0, -1.0, 0.0)),
-    ("pelvis", "root", (0.0, 0.0, 0.89), (0.0, 0.0, 1.07), False, (0.0, -1.0, 0.0)),
-    ("spine", "pelvis", (0.0, 0.0, 1.07), (0.0, 0.0, 1.55), True, (0.0, -1.0, 0.0)),
-    ("neck", "spine", (0.0, 0.0, 1.55), (0.0, 0.0, 1.60), True, (0.0, -1.0, 0.0)),
-    ("head", "neck", (0.0, 0.0, 1.60), (0.0, 0.0, 1.82), True, (0.0, -1.0, 0.0)),
-    # Left arm chain (-X)
-    ("shoulder.L", "spine", (-0.06, 0.0, 1.54), (-0.24, 0.0, 1.54), False, (0.0, 0.0, 1.0)),
-    ("upper_arm.L", "shoulder.L", (-0.24, 0.0, 1.54), (-0.24, 0.0, 1.24), True, (0.0, 1.0, 0.0)),
-    ("forearm.L", "upper_arm.L", (-0.24, 0.0, 1.24), (-0.24, 0.0, 0.98), True, (0.0, 1.0, 0.0)),
-    ("hand.L", "forearm.L", (-0.24, 0.0, 0.98), (-0.24, 0.0, 0.88), True, (0.0, 1.0, 0.0)),
-    # Right arm chain (+X)
-    ("shoulder.R", "spine", (0.06, 0.0, 1.54), (0.24, 0.0, 1.54), False, (0.0, 0.0, 1.0)),
-    ("upper_arm.R", "shoulder.R", (0.24, 0.0, 1.54), (0.24, 0.0, 1.24), True, (0.0, 1.0, 0.0)),
-    ("forearm.R", "upper_arm.R", (0.24, 0.0, 1.24), (0.24, 0.0, 0.98), True, (0.0, 1.0, 0.0)),
-    ("hand.R", "forearm.R", (0.24, 0.0, 0.98), (0.24, 0.0, 0.88), True, (0.0, 1.0, 0.0)),
-    # Left leg chain (-X)
-    ("thigh.L", "pelvis", (-0.11, 0.0, 0.89), (-0.11, 0.0, 0.47), False, (0.0, 1.0, 0.0)),
-    ("shin.L", "thigh.L", (-0.11, 0.0, 0.47), (-0.11, 0.0, 0.07), True, (0.0, 1.0, 0.0)),
-    ("foot.L", "shin.L", (-0.11, 0.0, 0.07), (-0.11, 0.15, 0.035), True, (0.0, 0.0, 1.0)),
-    # Right leg chain (+X)
-    ("thigh.R", "pelvis", (0.11, 0.0, 0.89), (0.11, 0.0, 0.47), False, (0.0, 1.0, 0.0)),
-    ("shin.R", "thigh.R", (0.11, 0.0, 0.47), (0.11, 0.0, 0.07), True, (0.0, 1.0, 0.0)),
-    ("foot.R", "shin.R", (0.11, 0.0, 0.07), (0.11, 0.15, 0.035), True, (0.0, 0.0, 1.0)),
-)
-
-# Parent-child lookup dictionary for validation and introspection
-BONE_HIERARCHY: Dict[str, str] = {
-    bone_name: parent_name for bone_name, parent_name, _, _, _, _ in BONE_SPECIFICATIONS
-}
+from src.human_model import BONE_HIERARCHY, BONE_SPECIFICATIONS
 
 # Mapping from the 13 Task 4A body part mesh names to their controlling bone names
 PART_TO_BONE_MAP: Dict[str, str] = {

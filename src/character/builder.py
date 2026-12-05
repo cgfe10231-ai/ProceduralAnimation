@@ -11,6 +11,31 @@ import bpy
 from mathutils import Matrix, Vector
 
 from src.config import PipelineConfig
+from src.human_model import (
+    ANKLE_REST_Z,
+    FOOT_MESH_LENGTH,
+    FOOT_MESH_WIDTH,
+    FOOT_MESH_Y_OFFSET,
+    FOREARM_LENGTH,
+    HEAD_MESH_RADIUS,
+    HIP_X_OFFSET,
+    LOWER_ARM_MESH_SECTION,
+    LOWER_LEG_MESH_SECTION,
+    NECK_LENGTH,
+    PELVIS_LENGTH,
+    PELVIS_MESH_DEPTH,
+    PELVIS_MESH_WIDTH,
+    SHIN_LENGTH,
+    SHOULDER_X_OFFSET,
+    THIGH_LENGTH,
+    TORSO_LENGTH,
+    TORSO_MESH_DEPTH,
+    TORSO_MESH_WIDTH,
+    UPPER_ARM_LENGTH,
+    UPPER_ARM_MESH_SECTION,
+    UPPER_ARM_MESH_Z_OFFSET,
+    UPPER_LEG_MESH_SECTION,
+)
 
 REQUIRED_PARTS = (
     "Head",
@@ -138,13 +163,13 @@ def build_character(config: PipelineConfig) -> Dict[str, bpy.types.Object]:
     _link_to_collection(root, collection)
 
     # Segment heights (meters). Foot bottom at local Z=0 == world Z=start_z.
-    foot_h = 0.07
-    shin_h = 0.40
-    thigh_h = 0.42
-    pelvis_h = 0.18
-    torso_h = 0.48
-    neck_gap = 0.05
-    head_r = 0.11
+    foot_h = ANKLE_REST_Z
+    shin_h = SHIN_LENGTH
+    thigh_h = THIGH_LENGTH
+    pelvis_h = PELVIS_LENGTH
+    torso_h = TORSO_LENGTH
+    neck_gap = NECK_LENGTH
+    head_r = HEAD_MESH_RADIUS
 
     # Local offsets from CharacterRoot (root at the start waypoint on Z=0).
     z_foot = foot_h / 2.0
@@ -154,49 +179,49 @@ def build_character(config: PipelineConfig) -> Dict[str, bpy.types.Object]:
     z_torso = foot_h + shin_h + thigh_h + pelvis_h + torso_h / 2.0
     z_head = foot_h + shin_h + thigh_h + pelvis_h + torso_h + neck_gap + head_r
 
-    hip_x = 0.11
-    shoulder_x = 0.24
-    z_upper_arm = z_torso + 0.08
-    upper_arm_h = 0.30
-    lower_arm_h = 0.26
+    hip_x = HIP_X_OFFSET
+    shoulder_x = SHOULDER_X_OFFSET
+    z_upper_arm = z_torso + UPPER_ARM_MESH_Z_OFFSET
+    upper_arm_h = UPPER_ARM_LENGTH
+    lower_arm_h = FOREARM_LENGTH
     z_lower_arm = z_upper_arm - upper_arm_h / 2.0 - lower_arm_h / 2.0
 
     parts: List[bpy.types.Object] = []
 
     parts.append(_add_sphere("Head", head_r, (0.0, 0.0, z_head), root, collection, material))
-    parts.append(_add_cube("Torso", (0.34, 0.20, torso_h), (0.0, 0.0, z_torso), root, collection, material))
-    parts.append(_add_cube("Pelvis", (0.32, 0.18, pelvis_h), (0.0, 0.0, z_pelvis), root, collection, material))
+    parts.append(_add_cube("Torso", (TORSO_MESH_WIDTH, TORSO_MESH_DEPTH, torso_h), (0.0, 0.0, z_torso), root, collection, material))
+    parts.append(_add_cube("Pelvis", (PELVIS_MESH_WIDTH, PELVIS_MESH_DEPTH, pelvis_h), (0.0, 0.0, z_pelvis), root, collection, material))
 
     for side, sign in (("L", -1.0), ("R", 1.0)):
         parts.append(_add_cube(
             f"UpperArm_{side}",
-            (0.08, 0.08, upper_arm_h),
+            (*UPPER_ARM_MESH_SECTION, upper_arm_h),
             (sign * shoulder_x, 0.0, z_upper_arm),
             root, collection, material,
         ))
         parts.append(_add_cube(
             f"LowerArm_{side}",
-            (0.07, 0.07, lower_arm_h),
+            (*LOWER_ARM_MESH_SECTION, lower_arm_h),
             (sign * shoulder_x, 0.0, z_lower_arm),
             root, collection, material,
         ))
         parts.append(_add_cube(
             f"UpperLeg_{side}",
-            (0.11, 0.11, thigh_h),
+            (*UPPER_LEG_MESH_SECTION, thigh_h),
             (sign * hip_x, 0.0, z_thigh),
             root, collection, material,
         ))
         parts.append(_add_cube(
             f"LowerLeg_{side}",
-            (0.09, 0.09, shin_h),
+            (*LOWER_LEG_MESH_SECTION, shin_h),
             (sign * hip_x, 0.0, z_shin),
             root, collection, material,
         ))
         # Foot slightly forward (+Y, walking direction of the existing path).
         parts.append(_add_cube(
             f"Foot_{side}",
-            (0.10, 0.22, foot_h),
-            (sign * hip_x, 0.04, z_foot),
+            (FOOT_MESH_WIDTH, FOOT_MESH_LENGTH, foot_h),
+            (sign * hip_x, FOOT_MESH_Y_OFFSET, z_foot),
             root, collection, material,
         ))
 

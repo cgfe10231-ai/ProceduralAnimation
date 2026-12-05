@@ -57,7 +57,7 @@ from src.motion.upper_limb_trajectory import (
     _validate_upper_limb_vector,
     validate_upper_limb_segment_sequence,
 )
-from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, MAX_LEG_REACH, MIN_LEG_REACH
+from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET, MAX_LEG_REACH, MIN_LEG_REACH
 from src.scene.environment_query import DynamicsEnvironmentQuery, SurfaceGeometryType, SurfaceQueryResult
 
 

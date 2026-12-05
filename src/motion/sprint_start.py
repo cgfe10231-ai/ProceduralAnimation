@@ -40,7 +40,8 @@ from src.motion.kinematic_bridge import (
     PlannedHandTarget,
 )
 from src.motion.run_cycle import compute_run_swing_point
-from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET, IK_TARGET_NAMES
+from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET
+from src.rig.ik import IK_TARGET_NAMES
 
 
 def _smoothstep01(x: float) -> float:

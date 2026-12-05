@@ -78,11 +78,8 @@ from src.motion.upper_limb_trajectory import (
     validate_upper_limb_segment_sequence,
 )
 from src.rig.foot_contact import get_foot_support_state
-from src.rig.ik import (
-    ANKLE_REST_Z,
-    HIP_X_OFFSET,
-    _resolve_armature,
-)
+from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET
+from src.rig.ik import _resolve_armature
 from src.rig.pose import _resolve_rig_root
 
 # ============================================================================

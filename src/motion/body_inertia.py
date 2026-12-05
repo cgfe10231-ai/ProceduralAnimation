@@ -30,6 +30,16 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+from src.human_model import (
+    FOREARM_LENGTH,
+    HAND_LENGTH,
+    HEAD_LENGTH,
+    PELVIS_LENGTH,
+    SHIN_LENGTH,
+    THIGH_LENGTH,
+    TORSO_LENGTH,
+    UPPER_ARM_LENGTH,
+)
 from src.motion.rigid_link import (
     BodyMassDistribution,
     DEMPSTER_WINTER_15_SEGMENT_MODEL,
@@ -425,7 +435,7 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             radius_x=0.080,   # Half-breadth 8 cm
             radius_y=0.110,   # Half-height 11 cm
             radius_z=0.090,   # Half-depth 9 cm
-            nominal_length=0.22,
+            nominal_length=HEAD_LENGTH,
             description="Head modeled as triaxial ellipsoid",
         ),
         "torso": SegmentGeometrySpec(
@@ -433,7 +443,7 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             shape_type="elliptic_cylinder",
             radius_x=0.150,   # Chest half-width 15 cm
             radius_z=0.110,   # Chest half-depth 11 cm
-            nominal_length=0.48,
+            nominal_length=TORSO_LENGTH,
             description="Thorax & Abdomen modeled as elliptical cylinder",
         ),
         "pelvis": SegmentGeometrySpec(
@@ -441,35 +451,35 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             shape_type="elliptic_cylinder",
             radius_x=0.160,   # Hip half-width 16 cm
             radius_z=0.120,   # Hip half-depth 12 cm
-            nominal_length=0.18,
+            nominal_length=PELVIS_LENGTH,
             description="Pelvis modeled as elliptical cylinder",
         ),
         "upper_arm_L": SegmentGeometrySpec(
             segment_id="upper_arm_L",
             shape_type="cylinder",
             radius_x=0.045,   # Radius 4.5 cm
-            nominal_length=0.30,
+            nominal_length=UPPER_ARM_LENGTH,
             description="Left Upper Arm modeled as circular cylinder",
         ),
         "upper_arm_R": SegmentGeometrySpec(
             segment_id="upper_arm_R",
             shape_type="cylinder",
             radius_x=0.045,   # Radius 4.5 cm
-            nominal_length=0.30,
+            nominal_length=UPPER_ARM_LENGTH,
             description="Right Upper Arm modeled as circular cylinder",
         ),
         "forearm_L": SegmentGeometrySpec(
             segment_id="forearm_L",
             shape_type="cylinder",
             radius_x=0.035,   # Radius 3.5 cm
-            nominal_length=0.26,
+            nominal_length=FOREARM_LENGTH,
             description="Left Forearm modeled as circular cylinder",
         ),
         "forearm_R": SegmentGeometrySpec(
             segment_id="forearm_R",
             shape_type="cylinder",
             radius_x=0.035,   # Radius 3.5 cm
-            nominal_length=0.26,
+            nominal_length=FOREARM_LENGTH,
             description="Right Forearm modeled as circular cylinder",
         ),
         "hand_L": SegmentGeometrySpec(
@@ -478,7 +488,7 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             dim_x=0.080,      # Palm breadth 8 cm
             dim_y=0.100,      # Hand length 10 cm
             dim_z=0.025,      # Hand thickness 2.5 cm
-            nominal_length=0.10,
+            nominal_length=HAND_LENGTH,
             description="Left Hand modeled as rectangular box",
         ),
         "hand_R": SegmentGeometrySpec(
@@ -487,35 +497,35 @@ DEFAULT_15_SEGMENT_INERTIA_MODEL = BodyInertiaModel(
             dim_x=0.080,
             dim_y=0.100,
             dim_z=0.025,
-            nominal_length=0.10,
+            nominal_length=HAND_LENGTH,
             description="Right Hand modeled as rectangular box",
         ),
         "thigh_L": SegmentGeometrySpec(
             segment_id="thigh_L",
             shape_type="cylinder",
             radius_x=0.075,   # Thigh radius 7.5 cm
-            nominal_length=0.42,
+            nominal_length=THIGH_LENGTH,
             description="Left Thigh modeled as circular cylinder",
         ),
         "thigh_R": SegmentGeometrySpec(
             segment_id="thigh_R",
             shape_type="cylinder",
             radius_x=0.075,
-            nominal_length=0.42,
+            nominal_length=THIGH_LENGTH,
             description="Right Thigh modeled as circular cylinder",
         ),
         "shin_L": SegmentGeometrySpec(
             segment_id="shin_L",
             shape_type="cylinder",
             radius_x=0.050,   # Shank radius 5.0 cm
-            nominal_length=0.40,
+            nominal_length=SHIN_LENGTH,
             description="Left Shank modeled as circular cylinder",
         ),
         "shin_R": SegmentGeometrySpec(
             segment_id="shin_R",
             shape_type="cylinder",
             radius_x=0.050,
-            nominal_length=0.40,
+            nominal_length=SHIN_LENGTH,
             description="Right Shank modeled as circular cylinder",
         ),
         "foot_L": SegmentGeometrySpec(

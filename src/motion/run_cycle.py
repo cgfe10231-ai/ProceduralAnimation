@@ -40,7 +40,7 @@ from src.motion.kinematic_bridge import (
     PlannedFootTarget,
     PlannedHandTarget,
 )
-from src.rig.ik import ANKLE_REST_Z, HIP_X_OFFSET
+from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET
 
 
 def compute_run_swing_point(

@@ -25,7 +25,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-from src.rig.builder import BONE_HIERARCHY
+from src.human_model import BONE_HIERARCHY
 
 
 ROM_CANDIDATE_TOLERANCE_RAD = 1e-7

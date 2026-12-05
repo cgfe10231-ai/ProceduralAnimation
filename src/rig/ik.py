@@ -23,6 +23,16 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 from src.character.builder import world_min_z
+from src.human_model import (
+    ANKLE_REST_Z,
+    HIP_REST_Z,
+    HIP_X_OFFSET,
+    KNEE_REST_Z,
+    MAX_LEG_REACH,
+    MIN_LEG_REACH,
+    SHIN_LENGTH,
+    THIGH_LENGTH,
+)
 from src.rig.pose import _resolve_bound_body_part, _resolve_rig_root
 from src.rig.transform_utils import (
     compute_effective_parent_matrix,
@@ -52,16 +62,6 @@ FOOT_LOCK_METADATA_KEYS: Tuple[str, ...] = (
     "locked_foot_min_z",
 )
 
-# Exact segment geometry from Task 4A/4B (meters)
-HIP_X_OFFSET: float = 0.11
-HIP_REST_Z: float = 0.89
-KNEE_REST_Z: float = 0.47
-ANKLE_REST_Z: float = 0.07
-THIGH_LENGTH: float = 0.42
-SHIN_LENGTH: float = 0.40
-# Historical compatibility values. Production reach is derived from the current rig and JointModel.
-MAX_LEG_REACH: float = THIGH_LENGTH + SHIN_LENGTH  # 0.82 m
-MIN_LEG_REACH: float = 0.16  # Safe minimum distance from hip to ankle avoiding self-folding
 POLE_FORWARD_OFFSET: float = 0.65  # Meters forward (+Y) of the leg plane
 
 

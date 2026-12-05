@@ -36,6 +36,19 @@ from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
 import bpy
 
+from src.human_model import (
+    ELBOW_REST_Z,
+    FOREARM_LENGTH,
+    HAND_LENGTH,
+    HAND_TIP_REST_Z,
+    MAX_ARM_REACH,
+    MIN_ARM_REACH,
+    SHOULDER_REST_Z,
+    SHOULDER_X_OFFSET,
+    UPPER_ARM_LENGTH,
+    WRIST_REST_Z,
+)
+
 if TYPE_CHECKING:
     from src.motion.joint_limits import JointModel
 
@@ -43,21 +56,6 @@ ARM_IK_TARGET_NAMES: Dict[str, str] = {"L": "HandIK.L", "R": "HandIK.R"}
 ARM_POLE_TARGET_NAMES: Dict[str, str] = {"L": "ElbowPole.L", "R": "ElbowPole.R"}
 ARM_IK_CONSTRAINT_NAMES: Dict[str, str] = {"L": "ArmIK.L", "R": "ArmIK.R"}
 HAND_ROT_CONSTRAINT_NAMES: Dict[str, str] = {"L": "HandRotation.L", "R": "HandRotation.R"}
-
-# Segment geometry matching Task 4B specifications (meters)
-SHOULDER_X_OFFSET: float = 0.24
-SHOULDER_REST_Z: float = 1.54
-ELBOW_REST_Z: float = 1.24
-WRIST_REST_Z: float = 0.98
-HAND_TIP_REST_Z: float = 0.88
-
-UPPER_ARM_LENGTH: float = 0.30
-FOREARM_LENGTH: float = 0.26
-HAND_LENGTH: float = 0.10
-
-# Historical compatibility values. Production reach is derived from the current rig and JointModel.
-MAX_ARM_REACH: float = UPPER_ARM_LENGTH + FOREARM_LENGTH  # 0.56 m
-MIN_ARM_REACH: float = 0.08  # Minimum distance avoiding degenerate zero-length vectors
 
 DEFAULT_POLE_BACKWARD_OFFSET: float = 0.40  # Meters backward (-Y) from arm plane
 DEFAULT_POLE_OUTWARD_OFFSET: float = 0.08   # Meters outward (X) from arm plane

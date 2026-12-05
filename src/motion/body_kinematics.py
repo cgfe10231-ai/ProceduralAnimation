@@ -58,7 +58,7 @@ from src.rig.arm_ik import (
     HAND_ROT_CONSTRAINT_NAMES,
     _resolve_arm_controls,
 )
-from src.rig.builder import BONE_HIERARCHY
+from src.human_model import BONE_HIERARCHY
 from src.rig.ik import FOOT_ROT_CONSTRAINT_NAMES, IK_CONSTRAINT_NAMES, IK_TARGET_NAMES, _resolve_leg_controls
 from src.rig.pose import _resolve_rig_root
 
