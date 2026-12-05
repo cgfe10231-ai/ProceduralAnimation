@@ -28,6 +28,7 @@ from src.motion.joint_limits import (
 )
 
 if TYPE_CHECKING:
+    from src.human_model import HumanModel
     from src.motion.body_inertia import BodyInertiaModel, WholeBodyInertiaState
     from src.motion.body_kinematics import BodyMotionState, BodyPoseSnapshot
     from src.motion.contact_force_solver import ContactConstraintSpec
@@ -96,6 +97,12 @@ def coordinate_articulated_planned_pose(
     committed_actuator_pose: Optional[BodyPoseSnapshot] = None,
     native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
+    # [UPDATED 2026-12-05T20:39:17+08:00] TASK 1-6
+    # FUNCTION: coordinate_articulated_planned_pose
+    # SOURCE: Initialized HumanModel and the existing finite chart.
+    # PURPOSE: Use one model for fixed geometry and downstream mathematics.
+    # REASON: Keep independent calls and current-pose tangent mappings intact.
+    human_model: Optional[HumanModel] = None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
@@ -165,13 +172,15 @@ def coordinate_articulated_planned_pose(
         ):
             raise ValueError("ARTICULATED_INFEASIBLE: inconsistent source endpoint timestamp or mass")
 
-    columns, _, _, com_columns = compute_body_geometric_jacobians(pose, mass_distribution)
+    columns, _, _, com_columns = compute_body_geometric_jacobians(
+        pose, mass_distribution, human_model=human_model,
+    )
     # [UPDATED 2026-12-04T13:42:01+08:00] TASK 7-4
     # coordinate_articulated_planned_pose shares the fixed source CMM with all trial poses.
     source_momentum_matrix = None
     if not initializing:
         source_momentum_matrix = compute_body_centroidal_momentum_matrix(
-            pose, source_inertia, mass_distribution,
+            pose, source_inertia, mass_distribution, human_model=human_model,
         )
     if constrained_interval:
         momentum_columns, _, angular_columns = source_momentum_matrix
@@ -182,6 +191,29 @@ def coordinate_articulated_planned_pose(
     rest = pose.bone_rest_parent_matrices
     parents = pose.bone_parent_names
     dofs = pose.joint_allowed_dofs
+    # [UPDATED 2026-12-05T20:39:17+08:00] TASK 1-6
+    # FUNCTION: coordinate_articulated_planned_pose
+    # SOURCE: Snapshot fixed geometry, JointModel and the initialized finite chart.
+    # PURPOSE: Reuse fixed inputs when the snapshot and supplied models match.
+    # REASON: Keep validation and the existing reconstruction for independent snapshots.
+    use_fixed_model = (
+        human_model is not None
+        and joint_model is human_model.joint_model
+        and joint_model.joints == human_model.joint_specs
+        and mass_distribution is human_model.mass_distribution
+        and parents == human_model.bone_parent_names
+        and tuple(parents) == tuple(human_model.bone_parent_names)
+        and dofs == human_model.joint_allowed_dofs
+        and rest == human_model.bone_rest_parent_matrices
+        and pose.bone_rest_lengths == human_model.bone_rest_lengths
+        and pose.root_to_armature_matrix == human_model.root_to_armature_matrix
+    )
+    if use_fixed_model:
+        rest = human_model.bone_rest_parent_matrices
+        parents = human_model.bone_parent_names
+        dofs = human_model.joint_allowed_dofs
+    internal_root = human_model.fixed_internal_root_bone if use_fixed_model else "root"
+    bone_rest_lengths = human_model.bone_rest_lengths if use_fixed_model else pose.bone_rest_lengths
     # [INTRODUCED 2026-12-02T14:45:12+08:00]
     # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
     # FUNCTION: coordinate_articulated_planned_pose
@@ -195,11 +227,11 @@ def coordinate_articulated_planned_pose(
             or set(dofs) != set(parents) or set(modes) != set(parents)
             or set(influences) != {"hand_L", "hand_R", "foot_L", "foot_R"}):
         raise ValueError("ARTICULATED_INFEASIBLE: incomplete joint control metadata")
-    if "root" in planned.fk_joint_rotations_deg:
+    if internal_root in planned.fk_joint_rotations_deg:
         raise ValueError("ARTICULATED_INFEASIBLE: internal root cannot receive FK")
     for bone in parents:
-        spec = joint_model.get_spec(bone)
-        if bone in ("root", "pelvis"):
+        spec = human_model.joint_specs.get(bone) if use_fixed_model else joint_model.get_spec(bone)
+        if bone in (internal_root, "pelvis"):
             allowed = () if spec is None else None
         else:
             allowed = None if spec is None else spec.allowed_dofs
@@ -377,6 +409,7 @@ def coordinate_articulated_planned_pose(
             v_com_average,
             h_average,
             mass_distribution=mass_distribution,
+            human_model=human_model,
         )
         nu_resolved = resolved_root["generalized_velocity"]
         root_position_increment = np.asarray(nu_resolved[:3], dtype=float) * dt
@@ -392,7 +425,16 @@ def coordinate_articulated_planned_pose(
         else:
             root_increment = relative_angular_velocity(q_source, q_motion, dt, frame="world") * dt
         ref = [*(np.asarray(predicted_root) - source_root), *root_increment]
-    basis_columns = list(np.eye(len(columns), 9, dtype=float).T)
+    base_coordinate_count = 9
+    if use_fixed_model:
+        base_coordinate_count = 0
+        rotation_axes = {bone: [] for bone in parents if bone != internal_root}
+        for kind, bone, axis in human_model.configuration_coordinates:
+            if kind == "JOINT_ROTATION":
+                rotation_axes[bone].append(axis)
+            else:
+                base_coordinate_count += 1
+    basis_columns = list(np.eye(len(columns), base_coordinate_count, dtype=float).T)
     angles = {}
     variable_axes = {}
     axis_names = ("X", "Y", "Z")
@@ -414,7 +456,10 @@ def coordinate_articulated_planned_pose(
             tuple(rx_t @ Vector((0.0, 1.0, 0.0))),
             tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
         ), dtype=float).T
-        allowed = axis_names if bone == "pelvis" else dofs[bone]
+        if use_fixed_model:
+            allowed = rotation_axes[bone]
+        else:
+            allowed = axis_names if bone == "pelvis" else dofs[bone]
         indices = [axis_names.index(axis) for axis in allowed]
         selected = euler_to_tangent[:, indices]
         row = columns.index(("JOINT_ROTATION", bone, "X"))
@@ -503,25 +548,40 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose
     # PURPOSE: Use sampled fixed assembly and bone geometry for finite reconstruction.
     # REASON: Separate rig geometry from the previous measured pose.
-    root_to_armature = Matrix(pose.root_to_armature_matrix)
+    root_to_armature = Matrix(
+        human_model.root_to_armature_matrix if use_fixed_model else pose.root_to_armature_matrix
+    )
     rest_matrices = {name: Matrix(matrix) for name, matrix in rest.items()}
-    rest_absolute = {"root": rest_matrices["root"]}
-    for bone, parent in parents.items():
-        if parent is not None:
-            rest_absolute[bone] = rest_absolute[parent] @ rest_matrices[bone]
+    if use_fixed_model:
+        rest_absolute = {
+            bone: Matrix(matrix) for bone, matrix in human_model.bone_rest_absolute_matrices.items()
+        }
+    else:
+        rest_absolute = {internal_root: rest_matrices[internal_root]}
+        for bone, parent in parents.items():
+            if parent is not None:
+                rest_absolute[bone] = rest_absolute[parent] @ rest_matrices[bone]
     # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
     # coordinate_articulated_planned_pose uses the fixed assembly rotation for foot references
     # so authored offsets do not accumulate candidate Root rotation.
-    neutral_arm_rotation = root_to_armature.to_quaternion()
+    neutral_arm_rotation = (
+        Quaternion(human_model.root_to_armature_rotation)
+        if use_fixed_model else root_to_armature.to_quaternion()
+    )
     source_rotations = {bone: Euler(value, "XYZ").to_quaternion() for bone, value in angles.items()}
     segments = tuple(mass_distribution.segments)
-    local_centers = {
-        segment.segment_id: segment.get_local_com(
-            actual_length=pose.bone_rest_lengths[segment.bone_name],
-        )
-        for segment in segments
-    }
-    limits = {bone: joint_model.get_spec(bone) for bone in angles if bone != "pelvis"}
+    if use_fixed_model:
+        local_centers = {
+            segment.segment_id: Vector(human_model.segment_local_coms[segment.segment_id])
+            for segment in segments
+        }
+        limits = {bone: human_model.joint_specs.get(bone) for bone in angles if bone != "pelvis"}
+    else:
+        local_centers = {
+            segment.segment_id: segment.get_local_com(actual_length=bone_rest_lengths[segment.bone_name])
+            for segment in segments
+        }
+        limits = {bone: joint_model.get_spec(bone) for bone in angles if bone != "pelvis"}
     # [INTRODUCED 2026-12-02T14:45:12+08:00]
     # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
     # FUNCTION: coordinate_articulated_planned_pose
@@ -583,7 +643,7 @@ def coordinate_articulated_planned_pose(
             @ orientation.to_matrix().to_4x4()
         )
         arm_world = root_world @ root_to_armature
-        matrices = {"root": arm_world @ rest_matrices["root"]}
+        matrices = {internal_root: arm_world @ rest_matrices[internal_root]}
         eulers = {}
         for bone, parent in parents.items():
             if parent is None:
@@ -696,7 +756,7 @@ def coordinate_articulated_planned_pose(
             velocity = compute_differential_velocity(candidate, pose, dt)
             inertia = compute_whole_body_inertia_from_snapshots(
                 candidate, velocity, inertia_model, source_pose=pose, source_inertia=source_inertia,
-                source_momentum_matrix=source_momentum_matrix,
+                source_momentum_matrix=source_momentum_matrix, human_model=human_model,
             )
             if constrained_interval:
                 displacement_com = np.asarray(candidate.com_world) - np.asarray(pose.com_world)
@@ -799,8 +859,8 @@ def coordinate_articulated_planned_pose(
             # FUNCTION: coordinate_articulated_planned_pose.analytic_seed
             # PURPOSE: Read both link lengths from the sampled rest bones.
             # REASON: Use the same static lengths as the segment geometry.
-            l1 = pose.bone_rest_lengths[upper]
-            l2 = pose.bone_rest_lengths[hinge]
+            l1 = bone_rest_lengths[upper]
+            l2 = bone_rest_lengths[hinge]
             # [INTRODUCED 2026-12-02T16:24:41+08:00]
             # TASK: 全身统一架构收敛 / 3-3
             # FUNCTION: coordinate_articulated_planned_pose.analytic_seed
@@ -871,8 +931,8 @@ def coordinate_articulated_planned_pose(
 
     authored_head = (
         q_plan
-        @ root_to_armature.to_quaternion()
-        @ rest_matrices["root"].to_quaternion()
+        @ neutral_arm_rotation
+        @ rest_matrices[internal_root].to_quaternion()
     )
     for bone in ("pelvis", "spine", "neck", "head"):
         local = Euler(tuple(math.radians(value) for value in getattr(planned, fields[bone])), "XYZ")
@@ -965,7 +1025,7 @@ def coordinate_articulated_planned_pose(
         # into the current finite coordinates for the available solve directions.
         if constrained_interval:
             _, _, _, candidate_com_columns = compute_body_geometric_jacobians(
-                evaluated[1], mass_distribution,
+                evaluated[1], mass_distribution, human_model=human_model,
             )
 
             candidate_basis = basis.copy()

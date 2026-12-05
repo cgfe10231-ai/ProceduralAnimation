@@ -22,6 +22,7 @@ from src.human_model import (
     FOREARM_LENGTH,
     HAND_LENGTH,
     HEAD_LENGTH,
+    HumanModel,
     PELVIS_LENGTH,
     SHIN_LENGTH,
     THIGH_LENGTH,
@@ -331,6 +332,13 @@ def compute_whole_body_com(
     mass_distribution: Optional[BodyMassDistribution] = None,
     total_mass_kg: Optional[float] = None,
     update_scene: bool = True,
+    *,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_whole_body_com
+    # SOURCE: Initialized HumanModel segment data.
+    # PURPOSE: Reuse fixed mass and local CoM for the matching rig and distribution.
+    # REASON: Preserve independent evaluation and explicit mass overrides.
+    human_model: Optional[HumanModel] = None,
 ) -> WholeBodyCoMResult:
     """Compute the mass-weighted Whole-Body Center of Mass (CoM) from current armature pose.
 
@@ -365,6 +373,13 @@ def compute_whole_body_com(
     segment_results: Dict[str, SegmentCoMResult] = {}
 
     mass_sum = 0.0
+    use_fixed_segments = (
+        human_model is not None
+        and dist is human_model.mass_distribution
+        and armature_obj == human_model.armature_obj
+        and armature_obj.data == human_model.armature_data
+        and armature_obj.data.session_uid == human_model.armature_data_uid
+    )
 
     for seg in dist.segments:
         pb = armature_obj.pose.bones.get(seg.bone_name)
@@ -380,7 +395,13 @@ def compute_whole_body_com(
         # FUNCTION: compute_whole_body_com
         # PURPOSE: Evaluate the local centre of mass using rest bone length.
         # REASON: Keep segment geometry fixed while measuring world CoM from the evaluated pose.
-        local_com = seg.get_local_com(actual_length=pb.bone.length)
+        actual_length = pb.bone.length
+        if use_fixed_segments and actual_length == human_model.bone_rest_lengths[seg.bone_name]:
+            local_com = Vector(human_model.segment_local_coms[seg.segment_id])
+            mass_kg = human_model.segment_masses_kg[seg.segment_id]
+        else:
+            local_com = seg.get_local_com(actual_length=actual_length)
+            mass_kg = seg.mass_ratio * dist.total_mass_kg
 
         # 2. Transform into Armature object space:
         # In Blender, pose_bone.matrix represents the bone frame relative to Armature object origin.
@@ -394,7 +415,6 @@ def compute_whole_body_com(
         # REASON: Match the candidate's matrix composition order while reading the evaluated bone.
         world_com = (arm_mat_world @ pb.matrix) @ local_com
 
-        mass_kg = seg.mass_ratio * dist.total_mass_kg
         mass_sum += mass_kg
 
         segment_results[seg.segment_id] = SegmentCoMResult(

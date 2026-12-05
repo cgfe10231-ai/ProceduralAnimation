@@ -1578,7 +1578,14 @@ class WholeBodyController:
         # ---------------------------------------------------------------------
         # 7. Whole-Body Center of Mass (CoM) Evaluation
         # ---------------------------------------------------------------------
-        com_result = compute_whole_body_com(arm, self.mass_distribution, update_scene=False)
+        # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+        # FUNCTION: WholeBodyController._execute_frame_dispatch
+        # SOURCE: WBC's initialized HumanModel and existing measured CoM call.
+        # PURPOSE: Share fixed segment inputs with CoM evaluation.
+        # REASON: Keep evaluation at the current executed pose and at the same point in the frame.
+        com_result = compute_whole_body_com(
+            arm, self.mass_distribution, update_scene=False, human_model=self.human_model,
+        )
 
         # Overall success strictly requires: zero unmet constraints, all reachable, zero ROM violations
         has_rom_viol = not rom_validation.is_valid

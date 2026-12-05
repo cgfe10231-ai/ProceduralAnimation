@@ -683,7 +683,12 @@ def sample_body_pose_snapshot(
                 )
         com_res = com_result
     else:
-        com_res = compute_whole_body_com(armature_obj, dist, update_scene=False)
+        # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+        # FUNCTION: sample_body_pose_snapshot
+        # SOURCE: Existing resolved HumanModel and measured CoM entry point.
+        # PURPOSE: Share initialized segment data with CoM sampling.
+        # REASON: Let CoM keep the supplied distribution for standalone samples.
+        com_res = compute_whole_body_com(armature_obj, dist, update_scene=False, human_model=human_model)
     # [INTRODUCED 2026-11-29T15:36:22+08:00]
     # TASK: 7D-1 FIX-1 BUG-01
     # FUNCTION: sample_body_pose_snapshot
@@ -857,6 +862,12 @@ def sample_body_pose_from_controller_result(
     *,
     include_joint_space: bool = False,
     frame_resources: Optional[Mapping[str, Any]] = None,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: sample_body_pose_from_controller_result
+    # SOURCE: Existing sample_body_pose_snapshot interface.
+    # PURPOSE: Forward the optional initialized human.
+    # REASON: Preserve the historical wrapper's default sampling behavior.
+    human_model: Optional[HumanModel] = None,
 ) -> BodyPoseSnapshot:
     """Sample a BodyPoseSnapshot directly from a WholeBodyControlResult and its armature."""
     # [INTRODUCED 2026-11-29T15:21:32+08:00]
@@ -877,6 +888,7 @@ def sample_body_pose_from_controller_result(
         com_result=com_result,
         include_joint_space=include_joint_space,
         frame_resources=frame_resources,
+        human_model=human_model,
     )
 
 
@@ -1590,6 +1602,13 @@ def enrich_motion_state_with_kinematics(
 def compute_body_geometric_jacobians(
     snapshot: BodyPoseSnapshot,
     mass_distribution: Optional[BodyMassDistribution] = None,
+    *,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_body_geometric_jacobians
+    # SOURCE: Initialized segment ancestry and finite-coordinate influence.
+    # PURPOSE: Share fixed topology where the snapshot and physical segment bindings agree.
+    # REASON: Keep the entire geometric tangent space and evaluate its axes at the current pose.
+    human_model: Optional[HumanModel] = None,
 ):
     """Return columns, segment Jv, segment Jw and whole-body Jc.
 
@@ -1771,6 +1790,15 @@ def compute_body_geometric_jacobians(
             )
             geometry.append((name, axis, origin))
 
+    use_fixed_topology = (
+        human_model is not None
+        and parents == human_model.bone_parent_names
+        and (
+            dist is human_model.mass_distribution
+            or {s.segment_id: s.bone_name for s in dist.segments}
+            == {s.segment_id: s.bone_name for s in human_model.mass_distribution.segments}
+        )
+    )
     segment_jv = {}
     segment_jw = {}
 
@@ -1778,18 +1806,28 @@ def compute_body_geometric_jacobians(
         sid = segment.segment_id
         position = snapshot.segment_positions[sid]
 
-        ancestors = set()
-        name = segment.bone_name
-
-        while name is not None:
-            ancestors.add(name)
-            name = parents[name]
+        if use_fixed_topology:
+            ancestors = human_model.segment_bone_ancestors[sid]
+        else:
+            ancestors = set()
+            name = segment.bone_name
+            while name is not None:
+                ancestors.add(name)
+                name = parents[name]
 
         linear = []
         angular = []
 
-        for bone, axis, origin in geometry:
-            if bone is not None and bone not in ancestors:
+        for column, (bone, axis, origin) in zip(columns, geometry):
+            affected_segments = (
+                human_model.configuration_coordinate_segment_ids.get(column)
+                if use_fixed_topology else None
+            )
+            affected = (
+                sid in affected_segments if affected_segments is not None
+                else bone is None or bone in ancestors
+            )
+            if not affected:
                 linear.append(zero)
                 angular.append(zero)
                 continue

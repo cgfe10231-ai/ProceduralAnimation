@@ -377,6 +377,12 @@ def convert_body_motion_to_dynamics_state(
     inertia: WholeBodyInertiaState,
     *,
     mass_distribution: Optional[BodyMassDistribution] = None,
+    # [UPDATED 2026-12-05T20:39:17+08:00] TASK 1-6
+    # FUNCTION: convert_body_motion_to_dynamics_state
+    # SOURCE: Bridge's initialized human and the existing Root velocity decomposition.
+    # PURPOSE: Forward the model into articulated momentum mapping.
+    # REASON: Keep the conversion and the historical no-distribution path intact.
+    human_model: Optional[HumanModel] = None,
 ) -> ForwardDynamicsState:
     """Convert same-frame whole-body telemetry without updating either pipeline."""
     if not isinstance(body_motion, BodyMotionState):
@@ -529,6 +535,7 @@ def convert_body_motion_to_dynamics_state(
             coordinates["velocity.com_linear_velocity"],
             angular_momentum,
             mass_distribution=mass_distribution,
+            human_model=human_model,
         )
         articulated_momentum = {
             "internal_linear_momentum_world": resolved["internal_linear_momentum"],
@@ -1516,7 +1523,14 @@ class KinematicBridgeExecutor:
                 raise ValueError("Bridge source missing for a previously committed frame")
             initial_pose = observed_pose
             source_body, source_state, source_constraints, source_contact = None, None, (), None
-            source_inertia = compute_whole_body_inertia_from_snapshots(initial_pose, inertia_model=self.inertia_model)
+            # [UPDATED 2026-12-05T20:39:17+08:00] TASK 1-6
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # SOURCE: The initialized human shared by Bridge, WBC and Tracker.
+            # PURPOSE: Use the same fixed data for initial inertia, reference and coordinated candidates.
+            # REASON: Keep frame order and the current source pose and physics inputs.
+            source_inertia = compute_whole_body_inertia_from_snapshots(
+                initial_pose, inertia_model=self.inertia_model, human_model=self.human_model,
+            )
         else:
             source_body, source_state, source_constraints, source_inertia, source_telemetry = source
             source_pose = source_body.pose
@@ -1550,7 +1564,7 @@ class KinematicBridgeExecutor:
                     source_endpoint_state=source_state, inertia_model=self.inertia_model,
                     reference_only=True, actuator_pose=observed_pose,
                     committed_actuator_pose=committed_actuator_pose, native_hinge_limits=native_hinge_limits,
-                    active_limb_targets=active_limb_targets,
+                    active_limb_targets=active_limb_targets, human_model=self.human_model,
                 )
                 next_reference = reference_evidence["reference_state"]
                 reference = prepare_dynamics_reference(self._reference_history, next_reference)
@@ -1586,6 +1600,7 @@ class KinematicBridgeExecutor:
             inertia_model=self.inertia_model, initial_pose=initial_pose,
             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+            human_model=self.human_model,
         )
         if motion_target is not None:
             coordination_evidence.update(
@@ -1596,7 +1611,7 @@ class KinematicBridgeExecutor:
             reference_pose = coordination_evidence["candidate_pose"]
             reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
             reference_inertia = compute_whole_body_inertia_from_snapshots(
-                reference_pose, reference_velocity, self.inertia_model,
+                reference_pose, reference_velocity, self.inertia_model, human_model=self.human_model,
             )
             next_reference = (reference_pose, reference_velocity, reference_inertia)
 
@@ -1870,12 +1885,18 @@ class KinematicBridgeExecutor:
         if not initializing:
             source_body, _, _, source_inertia, _ = self._last_dynamics_source
             source_pose = source_body.pose
+        # [UPDATED 2026-12-05T20:39:17+08:00] TASK 1-6
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result
+        # SOURCE: Actual pose from the existing WBC and Tracker pipeline.
+        # PURPOSE: Share the initialized human with measured inertia and Root momentum decomposition.
+        # REASON: Keep actual frame measurements and feedback ownership unchanged.
         inertia_state = compute_whole_body_inertia_from_snapshots(
             kin_result.pose,
             kin_result.velocity,
             self.inertia_model,
             source_pose=source_pose,
             source_inertia=source_inertia,
+            human_model=self.human_model,
         )
 
         # ---------------------------------------------------------------------
@@ -1916,6 +1937,7 @@ class KinematicBridgeExecutor:
                     raise ValueError(f"{limb} dynamics contact requires a surface ID")
             feedback_state = convert_body_motion_to_dynamics_state(
                 kin_result, inertia_state, mass_distribution=self.controller.mass_distribution,
+                human_model=self.human_model,
             )
             if initializing:
                 feedback_state = replace(feedback_state, momentum_time_semantics="INITIAL_CONDITION")

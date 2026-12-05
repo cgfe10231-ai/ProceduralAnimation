@@ -35,6 +35,7 @@ from src.human_model import (
     FOREARM_LENGTH,
     HAND_LENGTH,
     HEAD_LENGTH,
+    HumanModel,
     PELVIS_LENGTH,
     SHIN_LENGTH,
     THIGH_LENGTH,
@@ -660,6 +661,12 @@ def compute_whole_body_inertia(
     frame: Optional[int] = None,
     *,
     com_result: Optional[WholeBodyCoMResult] = None,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_whole_body_inertia
+    # SOURCE: Initialized HumanModel and the existing inertia pipeline.
+    # PURPOSE: Reuse fixed local tensors for matching live rig and tensor inputs.
+    # REASON: Preserve the exact segment mass from the CoM result.
+    human_model: Optional[HumanModel] = None,
 ) -> WholeBodyInertiaState:
     """Compute whole-body inertia tensor and angular momentum from an evaluated Blender Armature.
 
@@ -714,6 +721,7 @@ def compute_whole_body_inertia(
             armature_obj=armature_obj,
             mass_distribution=mass_dist,
             update_scene=update_scene,
+            human_model=human_model,
         )
     # [UPDATED 2026-12-04T19:56:48+08:00] TASK: FIX-2-4
     # FUNCTION: compute_whole_body_inertia
@@ -739,6 +747,13 @@ def compute_whole_body_inertia(
     total_orbital_h = Vector((0.0, 0.0, 0.0))
 
     arm_mat_world = armature_obj.matrix_world
+    use_fixed_inertias = (
+        human_model is not None
+        and model is human_model.inertia_model
+        and armature_obj == human_model.armature_obj
+        and armature_obj.data == human_model.armature_data
+        and armature_obj.data.session_uid == human_model.armature_data_uid
+    )
 
     for seg_spec in mass_dist.segments:
         seg_id = seg_spec.segment_id
@@ -748,16 +763,23 @@ def compute_whole_body_inertia(
             continue
 
         # A. Local inertia tensor relative to segment CoM in bone local frame
-        geom = model.get_geometry(seg_id)
         # [UPDATED 2026-12-03T00:12:08+08:00]
         # TASK: 全身统一架构收敛 / 5-1
         # FUNCTION: compute_whole_body_inertia
         # PURPOSE: Build the local segment tensor from the static bone length.
         # REASON: Keep inertia geometry independent of evaluated bone deformation.
-        local_tensor = geom.compute_local_tensor(
-            mass_kg=s_res.mass_kg,
-            actual_length=pb.bone.length,
-        )
+        actual_length = pb.bone.length
+        if (
+            use_fixed_inertias
+            and actual_length == human_model.bone_rest_lengths[seg_spec.bone_name]
+            and s_res.mass_kg == seg_spec.mass_ratio * mass_dist.total_mass_kg
+        ):
+            local_tensor = human_model.segment_local_inertias[seg_id]
+        else:
+            local_tensor = model.get_geometry(seg_id).compute_local_tensor(
+                mass_kg=s_res.mass_kg,
+                actual_length=actual_length,
+            )
 
         # B. World orientation matrix of segment: R_world = (arm_world @ pb.matrix).to_3x3()
         seg_mat_3x3 = (arm_mat_world.to_3x3() @ pb.matrix.to_3x3())
@@ -842,6 +864,12 @@ def compute_whole_body_inertia_from_snapshots(
     source_pose: Optional[BodyPoseSnapshot] = None,
     source_inertia: Optional[WholeBodyInertiaState] = None,
     source_momentum_matrix=None,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_whole_body_inertia_from_snapshots
+    # SOURCE: Initialized HumanModel and the existing inertia pipeline.
+    # PURPOSE: Reuse fixed local tensors for matching inertia model and bone lengths.
+    # REASON: Keep the inertia model's own mass and the standalone nominal-length fallback.
+    human_model: Optional[HumanModel] = None,
 ) -> WholeBodyInertiaState:
     """Compute whole-body inertia tensor and angular momentum directly from snapshot data.
 
@@ -907,7 +935,6 @@ def compute_whole_body_inertia_from_snapshots(
         seg_id = seg_spec.segment_id
 
         mass_kg = seg_spec.mass_ratio * mass_dist.total_mass_kg
-        geom = model.get_geometry(seg_id)
         # [UPDATED 2026-12-03T00:12:08+08:00]
         # TASK: 全身统一架构收敛 / 5-1
         # FUNCTION: compute_whole_body_inertia_from_snapshots
@@ -923,10 +950,17 @@ def compute_whole_body_inertia_from_snapshots(
             )
             else None
         )
-        local_tensor = geom.compute_local_tensor(
-            mass_kg=mass_kg,
-            actual_length=actual_length,
-        )
+        if (
+            human_model is not None
+            and model is human_model.inertia_model
+            and actual_length == human_model.bone_rest_lengths[seg_spec.bone_name]
+        ):
+            local_tensor = human_model.segment_local_inertias[seg_id]
+        else:
+            local_tensor = model.get_geometry(seg_id).compute_local_tensor(
+                mass_kg=mass_kg,
+                actual_length=actual_length,
+            )
 
         # Read orientation quaternion from snapshot
         sq = pose_snapshot.segment_orientations[seg_id]
@@ -1003,7 +1037,7 @@ def compute_whole_body_inertia_from_snapshots(
     ):
         interval_momentum = compute_interval_angular_momentum(
             source_pose, pose_snapshot, velocity_state, source_inertia, target_inertia,
-            mass_dist, source_momentum_matrix=source_momentum_matrix,
+            mass_dist, source_momentum_matrix=source_momentum_matrix, human_model=human_model,
         )
         target_inertia = replace(
             target_inertia,
@@ -1042,6 +1076,13 @@ def compute_body_centroidal_momentum_matrix(
     snapshot: BodyPoseSnapshot,
     inertia: WholeBodyInertiaState,
     mass_distribution: Optional[BodyMassDistribution] = None,
+    *,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_body_centroidal_momentum_matrix
+    # SOURCE: Initialized HumanModel and the existing inertia pipeline.
+    # PURPOSE: Forward the initialized human to geometric differentiation.
+    # REASON: Keep the existing momentum columns and supplied inertia.
+    human_model: Optional[HumanModel] = None,
 ):
     """Return (columns, linear_columns, angular_columns).
 
@@ -1097,7 +1138,7 @@ def compute_body_centroidal_momentum_matrix(
         raise ValueError("Invalid inertia reference convention")
 
     columns, jv, jw, jc = compute_body_geometric_jacobians(
-        snapshot, dist
+        snapshot, dist, human_model=human_model,
     )
 
     mass = dist.total_mass_kg
@@ -1413,6 +1454,12 @@ def compute_interval_angular_momentum(
     mass_distribution: BodyMassDistribution,
     *,
     source_momentum_matrix=None,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: compute_interval_angular_momentum
+    # SOURCE: Initialized HumanModel and the existing inertia pipeline.
+    # PURPOSE: Share the same initialized human across both endpoint calculations.
+    # REASON: Preserve the supplied source matrix and the original quadrature.
+    human_model: Optional[HumanModel] = None,
 ) -> Tuple[float, float, float]:
     """Trapezoidal interval estimate using one finite-interval rate at both geometries.
 
@@ -1420,10 +1467,10 @@ def compute_interval_angular_momentum(
     """
     if source_momentum_matrix is None:
         source_momentum_matrix = compute_body_centroidal_momentum_matrix(
-            source_pose, source_inertia, mass_distribution,
+            source_pose, source_inertia, mass_distribution, human_model=human_model,
         )
     target_momentum_matrix = compute_body_centroidal_momentum_matrix(
-        target_pose, target_inertia, mass_distribution,
+        target_pose, target_inertia, mass_distribution, human_model=human_model,
     )
     endpoint_momenta = []
     for columns, _, angular_columns in (source_momentum_matrix, target_momentum_matrix):
@@ -1450,6 +1497,13 @@ def resolve_root_velocity_for_centroidal_momentum(
     target_com_velocity_world: Sequence[float],
     target_angular_momentum_world: Sequence[float],
     mass_distribution: Optional[BodyMassDistribution] = None,
+    *,
+    # [UPDATED 2026-12-05T20:37:44+08:00] TASK 1-6
+    # FUNCTION: resolve_root_velocity_for_centroidal_momentum
+    # SOURCE: Initialized HumanModel and the existing inertia pipeline.
+    # PURPOSE: Forward the initialized human to the momentum mapping.
+    # REASON: Preserve the existing 63-component velocity contract.
+    human_model: Optional[HumanModel] = None,
 ):
     """Resolve a geometric candidate, not an executed pose.
 
@@ -1487,7 +1541,7 @@ def resolve_root_velocity_for_centroidal_momentum(
 
     columns, linear, angular = (
         compute_body_centroidal_momentum_matrix(
-            snapshot, inertia, mass_distribution
+            snapshot, inertia, mass_distribution, human_model=human_model,
         )
     )
 
