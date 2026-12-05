@@ -35,6 +35,7 @@ from src.motion.joint_limits import (
     compute_two_bone_reach_bounds,
     extract_evaluated_bone_rotation_rad,
 )
+from src.human_model import HumanModel
 from src.motion.rigid_link import (
     DEMPSTER_WINTER_15_SEGMENT_MODEL,
     BodyMassDistribution,
@@ -346,8 +347,20 @@ class WholeBodyController:
         config: Optional[PipelineConfig] = None,
         *,
         sequence_initial_state: Optional["MotionState"] = None,
+        human_model: Optional[HumanModel] = None,
     ) -> None:
         self.config = config or PipelineConfig()
+        # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+        # FUNCTION: WholeBodyController.__init__
+        # SOURCE: existing WBC rig and specialist model bindings
+        # PURPOSE: Bind the shared human model before the existing WBC initialization.
+        # REASON: Keep physical setup and resource ownership in their existing execution path.
+        self.human_model = human_model
+        if human_model is not None:
+            if armature_obj is None:
+                armature_obj = human_model.armature_obj
+            if root_obj is None:
+                root_obj = human_model.root_obj
         if armature_obj is None:
             armature_obj = bpy.data.objects.get("CharacterArmature")
         if armature_obj is None or armature_obj.type != "ARMATURE":
@@ -360,6 +373,19 @@ class WholeBodyController:
             self.armature_obj, root_obj,
             allow_unparented=sequence_initial_state is None and root_obj is None,
         )
+
+        if human_model is not None:
+            if (
+                self.armature_obj != human_model.armature_obj
+                or self.root_obj != human_model.root_obj
+                or self.armature_obj.data != human_model.armature_data
+                or self.armature_obj.data.session_uid != human_model.armature_data_uid
+                or (joint_model is not None and joint_model != human_model.joint_model)
+                or (mass_distribution is not None and mass_distribution != human_model.mass_distribution)
+            ):
+                raise ValueError("WBC inputs differ from the initialized human model")
+            joint_model = human_model.joint_model
+            mass_distribution = human_model.mass_distribution
 
         self.joint_model = DEFAULT_HUMANOID_ROM_MODEL if joint_model is None else joint_model
         self.mass_distribution = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL

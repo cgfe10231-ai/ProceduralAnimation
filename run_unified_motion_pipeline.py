@@ -56,6 +56,7 @@ from src.camera.motion import keyframe_pipeline_follow_camera
 from src.camera.controller import setup_pipeline_tracking_camera
 from src.character.builder import build_character
 from src.config import PipelineConfig
+from src.human_model import initialize_human_model
 from src.motion.framework import (
     MotionPlanner,
     StartStopWalkAction,
@@ -88,7 +89,7 @@ def setup_camera_and_lighting(config: PipelineConfig):
     return cam_obj, target_obj
 
 
-def build_unified_scene(config: PipelineConfig):
+def build_unified_scene(config: PipelineConfig, *, include_human_model: bool = False):
     """Set up character, armature, leg IK, arm IK, ground plane, lighting, and camera."""
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -115,6 +116,13 @@ def build_unified_scene(config: PipelineConfig):
     setup_camera_and_lighting(config)
 
     bpy.context.view_layer.update()
+    # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+    # FUNCTION: build_unified_scene
+    # SOURCE: existing unified character and rig assembly
+    # PURPOSE: Return the initialized model to the formal pipeline when requested.
+    # REASON: Retain the historical two-object unpacking contract for other callers.
+    if include_human_model:
+        return arm_obj, root_obj, initialize_human_model(arm_obj, root_obj)
     return arm_obj, root_obj
 
 
@@ -126,9 +134,9 @@ def run_unified_motion_pipeline(config: PipelineConfig = None) -> Dict[str, Any]
     print("PROCEDURAL ANIMATION PIPELINE: TASK 6G-C-R3B-2 UNIFIED MOTION INTEGRATION")
     print("=" * 80)
 
-    arm_obj, root_obj = build_unified_scene(config)
+    arm_obj, root_obj, human_model = build_unified_scene(config, include_human_model=True)
 
-    planner = MotionPlanner(config, armature_obj=arm_obj)
+    planner = MotionPlanner(config, armature_obj=arm_obj, human_model=human_model)
     planner.add_action(StartStopWalkAction())
     planner.add_action(SprintStartAction())
     planner.add_action(SprintBrakeAction())

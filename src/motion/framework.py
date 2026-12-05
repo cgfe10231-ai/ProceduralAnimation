@@ -78,7 +78,7 @@ from src.motion.upper_limb_trajectory import (
     validate_upper_limb_segment_sequence,
 )
 from src.rig.foot_contact import get_foot_support_state
-from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET
+from src.human_model import ANKLE_REST_Z, HIP_X_OFFSET, HumanModel, initialize_human_model
 from src.rig.ik import _resolve_armature
 from src.rig.pose import _resolve_rig_root
 
@@ -669,6 +669,7 @@ class MotionRuntimeContext:
     # PURPOSE: Carry admitted sequence initialization into the existing goal composer.
     # REASON: Keep the initial Root pose available before ROOT_LOCAL trajectory mapping.
     initial_root_orientation_quat_world: Optional[Tuple[float, float, float, float]] = None
+    human_model: Optional[HumanModel] = None
 
     # [INTRODUCED 2026-11-27T13:55:00+08:00]
     # [UPDATED 2026-11-27T14:26:00+08:00] TASK 10-d-5 (BUG-01; revert unsafe validate_segments bypass)
@@ -1661,6 +1662,8 @@ class MotionPlanner:
         sequence_duration_sec: Optional[float] = None,
         dynamics_config: Optional["ClosedLoopControllerConfig"] = None,
         enable_articulated_coordination: bool = False,
+        *,
+        human_model: Optional[HumanModel] = None,
     ) -> None:
         # [INTRODUCED 2026-11-28T21:33:34+08:00]
         # TASK: 7C-4
@@ -1692,7 +1695,10 @@ class MotionPlanner:
         fps = float(config.fps)
 
         self.config = config
+        if armature_obj is None and human_model is not None:
+            armature_obj = human_model.armature_obj
         self.armature_obj = armature_obj
+        self.human_model = human_model
         self.environment = environment or EnvironmentQuery(ground_z=0.0)
         self._actions: List[MotionAction] = []
         if sequence_duration_sec is not None:
@@ -1874,6 +1880,28 @@ class MotionPlanner:
                         f"trajectory conflicts with action '{action.name}'.upper_limb_R"
                     )
 
+        arm = _resolve_armature(self.armature_obj)
+        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
+        # MotionPlanner passes the assembly Root to the production action path.
+        root_obj = _resolve_rig_root(arm)
+
+        # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+        # FUNCTION: MotionPlanner.execute
+        # SOURCE: existing rig resolution before constructing the sequence Bridge
+        # PURPOSE: Retain a single assembly model before requesting action-duration planning.
+        # REASON: Reuse the fixed model whenever this planner executes another sequence.
+        if self.human_model is None:
+            self.human_model = initialize_human_model(arm, root_obj)
+            self.armature_obj = arm
+        human_model = self.human_model
+        if (
+            arm != human_model.armature_obj
+            or root_obj != human_model.root_obj
+            or arm.data != human_model.armature_data
+            or arm.data.session_uid != human_model.armature_data_uid
+        ):
+            raise ValueError("Planner rig differs from the initialized human model")
+
         # Static sequence duration contract check ONLY when central sequence contract is active
         # (never alter legacy estimate_duration_frames call counts or contracts when disabled; never forge terrain durations for idx > 0 TerrainWalkAction)
         if central_contract_active:
@@ -1907,11 +1935,6 @@ class MotionPlanner:
                         f"statically determined sequence time bound {static_max_seq_time_sec:.6f}s "
                         f"(total_frames={static_prefix_frames})"
                     )
-
-        arm = _resolve_armature(self.armature_obj)
-        # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
-        # MotionPlanner passes the assembly Root to the production action path.
-        root_obj = _resolve_rig_root(arm)
 
         current_state = entry_state
         scene = bpy.context.scene
@@ -1960,6 +1983,7 @@ class MotionPlanner:
             dynamics_config=self.dynamics_config,
             enable_articulated_coordination=self.enable_articulated_coordination,
             sequence_initial_state=sequence_initial_state,
+            human_model=human_model,
         )
         context = MotionRuntimeContext(
             config=self.config,
@@ -1975,6 +1999,7 @@ class MotionPlanner:
             sequence_start_frame=sequence_start_frame,
             sequence_duration_sec=resolved_seq_dur,
             initial_root_orientation_quat_world=initial_quat if preserve_initial_quat else None,
+            human_model=human_model,
         )
 
         all_states: List[MotionState] = []

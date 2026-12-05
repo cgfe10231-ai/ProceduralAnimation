@@ -242,6 +242,7 @@ def generate_dynamics_playground_task7a2_corrected_blend(
         config=cfg,
         armature_obj=arm_obj,
         environment=env,
+        human_model=assembly["human_model"],
     )
     planner.add_action(action)
 
@@ -536,6 +537,7 @@ def generate_dynamics_playground_environment_gate01_u3_blend(
         config=cfg,
         armature_obj=arm_obj,
         environment=env,
+        human_model=assembly["human_model"],
     )
     planner.add_action(action)
 

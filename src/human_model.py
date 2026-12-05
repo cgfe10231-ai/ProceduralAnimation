@@ -1,6 +1,18 @@
 """Static geometry and rest topology for the default human (Z up, +Y forward, meters)."""
 
-from typing import Dict, Tuple
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Dict, Mapping, Tuple
+
+if TYPE_CHECKING:
+    from bpy.types import Armature, Object
+    from src.motion.body_inertia import BodyInertiaModel
+    from src.motion.body_kinematics import Matrix4x4
+    from src.motion.joint_limits import JointLimitSpec, JointModel
+    from src.motion.rigid_link import BodyMassDistribution
 
 # [INTRODUCED 2026-12-05T19:18:08+08:00] TASK 1-1
 # SOURCE: src/rig/ik.py (Task 4A/4B)
@@ -115,3 +127,132 @@ BONE_SPECIFICATIONS: Tuple[Tuple[str, str, tuple, tuple, bool, tuple], ...] = (
 BONE_HIERARCHY: Dict[str, str] = {
     bone_name: parent_name for bone_name, parent_name, _, _, _, _ in BONE_SPECIFICATIONS
 }
+
+
+# [INTRODUCED 2026-12-05T19:40:44+08:00] TASK 1-2
+# TYPE: HumanModel
+# SOURCE: sample_body_pose_snapshot and KinematicBridgeExecutor.__init__
+# PURPOSE: Hold one instance's identified rig, read-only rest geometry and existing specialist models.
+# REASON: Keep sequence and frame state out of fixed human data.
+@dataclass(frozen=True, eq=False)
+class HumanModel:
+    """Fixed definition of one assembled Blender human."""
+
+    armature_obj: Object
+    root_obj: Object
+    armature_data: Armature
+    armature_data_uid: int
+    bone_pointers: Mapping[str, int]
+    bone_parent_names: Mapping[str, str | None]
+    bone_rest_lengths: Mapping[str, float]
+    bone_rest_parent_matrices: Mapping[str, Matrix4x4]
+    root_to_armature_matrix: Matrix4x4
+    joint_model: JointModel
+    mass_distribution: BodyMassDistribution
+    inertia_model: BodyInertiaModel
+    joint_allowed_dofs: Mapping[str, tuple[str, ...]]
+    joint_specs: Mapping[str, JointLimitSpec]
+
+
+# [INTRODUCED 2026-12-05T19:40:44+08:00] TASK 1-2
+# FUNCTION: initialize_human_model
+# SOURCE: sample_body_pose_snapshot and existing rig/mass identity checks
+# PURPOSE: Read and validate rest geometry once and bind the existing anatomical and inertial models.
+# REASON: Give all participating consumers the same fixed instance without writing to Blender.
+def initialize_human_model(
+    armature_obj: Object,
+    root_obj: Object | None = None,
+    *,
+    joint_model: JointModel | None = None,
+    mass_distribution: BodyMassDistribution | None = None,
+    inertia_model: BodyInertiaModel | None = None,
+) -> HumanModel:
+    """Read fixed geometry from the actual armature and bind the existing models."""
+    from src.motion.body_inertia import DEFAULT_15_SEGMENT_INERTIA_MODEL
+    from src.motion.joint_limits import DEFAULT_HUMANOID_ROM_MODEL, JointLimitSpec
+    from src.motion.rigid_link import validate_mass_distribution_consistency
+    from src.rig.pose import _resolve_rig_root
+
+    root_obj = _resolve_rig_root(armature_obj, root_obj)
+    if root_obj is None:
+        raise RuntimeError("Valid CharacterRoot object not found in scene")
+
+    joint_model = DEFAULT_HUMANOID_ROM_MODEL if joint_model is None else joint_model
+    inertia_model = DEFAULT_15_SEGMENT_INERTIA_MODEL if inertia_model is None else inertia_model
+    if mass_distribution is None:
+        mass_distribution = inertia_model.mass_distribution
+    validate_mass_distribution_consistency((
+        ("human_model", mass_distribution), ("inertia_model", inertia_model.mass_distribution),
+    ))
+
+    armature_data = armature_obj.data
+    bones = armature_data.bones
+    actual_names = set(bones.keys())
+    if actual_names != set(BONE_HIERARCHY):
+        raise ValueError("Pose bones do not match the canonical BONE_HIERARCHY")
+    if any(segment.bone_name not in actual_names for segment in mass_distribution.segments):
+        raise ValueError("Mass segment refers to a bone absent from the sampled rig")
+
+    bone_pointers = {}
+    parents = {}
+    lengths = {}
+    dofs = {}
+    rest_matrices = {}
+    absolute_rest_matrices = {name: bones[name].matrix_local for name in BONE_HIERARCHY}
+    root_to_armature = armature_obj.matrix_parent_inverse @ armature_obj.matrix_basis
+    transforms = [("Root-to-Armature", root_to_armature, None)]
+    for name, expected_parent in BONE_HIERARCHY.items():
+        bone = bones[name]
+        bone_pointers[name] = int(bone.as_pointer())
+        lengths[name] = float(bone.length)
+        parent = bone.parent
+        parent_name = parent.name if parent is not None else None
+        if parent_name != expected_parent:
+            raise ValueError(f"Unexpected parent for bone {name!r}: {parent_name!r}")
+        parents[name] = parent_name
+        if name in ("root", "pelvis"):
+            dofs[name] = ()
+        else:
+            spec = joint_model.get_spec(name)
+            if not isinstance(spec, JointLimitSpec) or spec.bone_name != name:
+                raise ValueError(f"Missing matching ROM specification for {name!r}")
+            dofs[name] = tuple(spec.allowed_dofs)
+        rest = absolute_rest_matrices[name]
+        if parent is not None:
+            rest = absolute_rest_matrices[parent_name].inverted() @ rest
+        transforms.append((f"{name} rest-parent", rest, name))
+
+    for label, matrix, name in transforms:
+        if len(matrix) != 4 or any(len(row) != 4 for row in matrix):
+            raise ValueError(f"{label} transform must be a 4x4 matrix")
+        rows = tuple(tuple(float(element) for element in row) for row in matrix)
+        if not all(math.isfinite(x) for row in rows for x in row):
+            raise ValueError(f"{label} transform must be finite")
+        if any(abs(a - b) > 1e-6 for a, b in zip(rows[3], (0.0, 0.0, 0.0, 1.0))):
+            raise ValueError(f"{label} transform has an invalid homogeneous row")
+        if any(
+            abs(math.fsum(rows[k][i] * rows[k][j] for k in range(3)) - float(i == j)) > 1e-5
+            for i in range(3) for j in range(3)
+        ) or abs(matrix.to_3x3().determinant() - 1.0) > 1e-5:
+            raise ValueError(f"{label} transform must have a proper orthonormal rotation")
+        if name is None:
+            root_to_armature_matrix = rows
+        else:
+            rest_matrices[name] = rows
+
+    return HumanModel(
+        armature_obj=armature_obj,
+        root_obj=root_obj,
+        armature_data=armature_data,
+        armature_data_uid=armature_data.session_uid,
+        bone_pointers=MappingProxyType(bone_pointers),
+        bone_parent_names=MappingProxyType(parents),
+        bone_rest_lengths=MappingProxyType(lengths),
+        bone_rest_parent_matrices=MappingProxyType(rest_matrices),
+        root_to_armature_matrix=root_to_armature_matrix,
+        joint_model=joint_model,
+        mass_distribution=mass_distribution,
+        inertia_model=inertia_model,
+        joint_allowed_dofs=MappingProxyType(dofs),
+        joint_specs=MappingProxyType(dict(joint_model.joints)),
+    )

@@ -138,7 +138,7 @@ from src.rig.foot_contact import (
     lock_foot_contact,
     unlock_foot_contact,
 )
-from src.human_model import ANKLE_REST_Z
+from src.human_model import ANKLE_REST_Z, HumanModel, initialize_human_model
 from src.rig.pose import _resolve_rig_root
 
 
@@ -1091,6 +1091,7 @@ class KinematicBridgeExecutor:
         enable_environment_friction: bool = False,
         *,
         sequence_initial_state: Optional[MotionState] = None,
+        human_model: Optional[HumanModel] = None,
     ) -> None:
         """Create the executor and wire its controller and tracker.
 
@@ -1127,6 +1128,56 @@ class KinematicBridgeExecutor:
         self._committed_root_rotation_encoding: Optional[str] = None
         self.armature_obj = armature_obj
         self.root_obj = _resolve_rig_root(armature_obj, root_obj)
+        # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # SOURCE: existing controller, tracker and inertia model binding
+        # PURPOSE: Reuse the upstream human instance or initialize one at the direct Bridge entry.
+        # REASON: Keep custom specialist definitions and the existing rig/model consistency requirements.
+        for consumer in (controller, kinematics_tracker):
+            if consumer is None:
+                continue
+            if consumer.armature_obj != self.armature_obj or consumer.root_obj != self.root_obj:
+                raise ValueError("Articulated coordination requires the same controller and Tracker rig and joint model")
+            if consumer.human_model is not None:
+                if human_model is not None and human_model is not consumer.human_model:
+                    raise ValueError("Bridge consumers reference different initialized human models")
+                human_model = consumer.human_model
+
+        if human_model is None:
+            model_owner = controller if controller is not None else kinematics_tracker
+            human_model = initialize_human_model(
+                self.armature_obj,
+                self.root_obj,
+                joint_model=model_owner.joint_model if model_owner is not None else None,
+                mass_distribution=model_owner.mass_distribution if model_owner is not None else None,
+                inertia_model=inertia_model,
+            )
+        if (
+            self.armature_obj != human_model.armature_obj
+            or self.root_obj != human_model.root_obj
+            or self.armature_obj.data != human_model.armature_data
+            or self.armature_obj.data.session_uid != human_model.armature_data_uid
+        ):
+            raise ValueError("Bridge rig differs from the initialized human model")
+        if inertia_model is not None and inertia_model is not human_model.inertia_model:
+            raise ValueError("Bridge inertia model differs from the initialized human model")
+
+        # [INTRODUCED 2026-12-02T13:38:13+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: KinematicBridgeExecutor.__init__
+        # PURPOSE: Bind Controller and Tracker to the same rig and joint model.
+        # REASON: All Bridge frames use the same articulated geometry and mass contract.
+        mass_dists = [("human_model", human_model.mass_distribution)]
+        for owner, consumer in (("controller", controller), ("kinematics_tracker", kinematics_tracker)):
+            if consumer is None:
+                continue
+            if consumer.joint_model != human_model.joint_model:
+                raise ValueError("Articulated coordination requires the same controller and Tracker rig and joint model")
+            mass_dists.append((owner, consumer.mass_distribution))
+        mass_dists.append(("inertia_model", human_model.inertia_model.mass_distribution))
+        validate_mass_distribution_consistency(mass_dists)
+
+        self.human_model = human_model
         # [UPDATED 2026-12-02T21:44:51+08:00]
         # TASK: 全身统一架构收敛 / 4-2
         # FUNCTION: KinematicBridgeExecutor.__init__
@@ -1136,37 +1187,23 @@ class KinematicBridgeExecutor:
             armature_obj=self.armature_obj,
             root_obj=self.root_obj,
             sequence_initial_state=sequence_initial_state,
+            human_model=human_model,
         )
-        # [INTRODUCED 2026-12-02T13:38:13+08:00]
-        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-        # FUNCTION: KinematicBridgeExecutor.__init__
-        # PURPOSE: Bind Controller and Tracker to the same rig and joint model.
-        # REASON: All Bridge frames use the same articulated geometry and mass contract.
-        if (
-            self.controller.armature_obj != self.armature_obj or self.controller.root_obj != self.root_obj
-            or (kinematics_tracker is not None and (
-                kinematics_tracker.armature_obj != self.armature_obj
-                or kinematics_tracker.root_obj != self.root_obj
-                or kinematics_tracker.joint_model != self.controller.joint_model
-            ))
-        ):
-            raise ValueError("Articulated coordination requires the same controller and Tracker rig and joint model")
         # [INTRODUCED 2026-12-02T20:48:47+08:00]
         # TASK: 全身统一架构收敛 / 3-9
         # FUNCTION: KinematicBridgeExecutor.__init__
         # PURPOSE: Bind the accepted tracker to the controller's joint model reference.
         # REASON: Preserve tracker history and share the exact model object after the existing checks.
-        if kinematics_tracker is None:
-            self.kinematics_tracker = BodyKinematicsTracker(
-                armature_obj=self.armature_obj,
-                root_obj=self.root_obj,
-                mass_distribution=self.controller.mass_distribution,
-                joint_model=self.controller.joint_model,
-            )
-        else:
-            kinematics_tracker.joint_model = self.controller.joint_model
-            self.kinematics_tracker = kinematics_tracker
-        self.inertia_model = inertia_model or DEFAULT_15_SEGMENT_INERTIA_MODEL
+        self.kinematics_tracker = kinematics_tracker or BodyKinematicsTracker(
+            armature_obj=self.armature_obj,
+            root_obj=self.root_obj,
+            human_model=human_model,
+        )
+        for consumer in (self.controller, self.kinematics_tracker):
+            consumer.human_model = human_model
+            consumer.joint_model = human_model.joint_model
+            consumer.mass_distribution = human_model.mass_distribution
+        self.inertia_model = human_model.inertia_model
         self.environment = environment or EnvironmentQuery()
         self.surfaces = surfaces
         self.default_fps = float(default_fps)
@@ -1445,6 +1482,7 @@ class KinematicBridgeExecutor:
             mass_distribution=ref_dist, joint_model=self.controller.joint_model,
             source=observation_source,
             include_joint_space=True, frame_resources=frame_resources,
+            human_model=self.human_model,
         )
         native_hinge_limits = self.controller._read_native_hinge_limits(observed_pose, frame_resources)
         committed_actuator_pose = source[0].pose if source is not None else None
@@ -1796,7 +1834,7 @@ class KinematicBridgeExecutor:
                 mass_distribution=self.kinematics_tracker.mass_distribution,
                 joint_model=self.controller.joint_model, com_result=com_res,
                 contacts_override=contacts_override, include_joint_space=True,
-                frame_resources=frame_resources,
+                frame_resources=frame_resources, human_model=self.human_model,
             )
             kin_result = BodyMotionState(
                 pose=initial_pose, velocity=create_zero_velocity_state(initial_pose, effective_dt),

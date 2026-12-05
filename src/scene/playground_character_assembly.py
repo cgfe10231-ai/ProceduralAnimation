@@ -50,6 +50,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 from src.rig.ik import KNEE_REST_Z, POLE_FORWARD_OFFSET
 from src.character.builder import REQUIRED_PARTS, build_character, character_start_location, world_min_z
 from src.config import PipelineConfig
+from src.human_model import HumanModel, initialize_human_model
 from src.motion.body_kinematics import sample_body_pose_snapshot
 from src.motion.contact_model import (
     ContactLifecycle,
@@ -208,7 +209,14 @@ def assemble_character_in_playground(
     cameras = _setup_character_inspection_cameras(char_col)
 
     bpy.context.view_layer.update()
+    # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+    # FUNCTION: assemble_character_in_playground
+    # SOURCE: existing character and rig assembly
+    # PURPOSE: Initialize the fixed human model once and include it in the assembly result.
+    # REASON: Give existing planning entry points the assembled instance reference.
+    human_model = initialize_human_model(arm_obj, root_obj)
     return {
+        "human_model": human_model,
         "config": cfg,
         "root": root_obj,
         "armature": arm_obj,
@@ -1346,6 +1354,8 @@ def run_stage_e_continuous_walk_in_playground(
     output_blend_path: str,
     evidence_dir: str,
     render_visuals: bool = True,
+    *,
+    human_model: Optional[HumanModel] = None,
 ) -> Dict[str, Any]:
     """Execute historical `StartStopWalkAction` via `MotionPlanner` inside `DynamicsPlayground`,
     embed canonical contact state metadata into `scene['task7a1_contact_state_records']`,
@@ -1358,7 +1368,12 @@ def run_stage_e_continuous_walk_in_playground(
     # FUNCTION: run_stage_e_continuous_walk_in_playground
     # PURPOSE: Execute through MotionPlanner and record committed contact facts.
     # REASON: Keep initialization in the human execution chain and persist contact metadata without control writes.
-    planner = MotionPlanner(config=config, armature_obj=arm_obj, environment=env_query)
+    # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+    # FUNCTION: run_stage_e_continuous_walk_in_playground
+    # SOURCE: playground assembly result
+    # PURPOSE: Pass the existing human instance to the sequence planner.
+    # REASON: Keep the legacy stage entry point usable without changing its execution flow.
+    planner = MotionPlanner(config=config, armature_obj=arm_obj, environment=env_query, human_model=human_model)
     planner.add_action(StartStopWalkAction())
     plan_result = planner.execute()
 

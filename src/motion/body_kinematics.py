@@ -58,7 +58,7 @@ from src.rig.arm_ik import (
     HAND_ROT_CONSTRAINT_NAMES,
     _resolve_arm_controls,
 )
-from src.human_model import BONE_HIERARCHY
+from src.human_model import BONE_HIERARCHY, HumanModel, initialize_human_model
 from src.rig.ik import FOOT_ROT_CONSTRAINT_NAMES, IK_CONSTRAINT_NAMES, IK_TARGET_NAMES, _resolve_leg_controls
 from src.rig.pose import _resolve_rig_root
 
@@ -405,6 +405,7 @@ def sample_body_pose_snapshot(
     com_result: Optional[WholeBodyCoMResult] = None,
     include_joint_space: bool = False,
     frame_resources: Optional[Mapping[str, Any]] = None,
+    human_model: Optional[HumanModel] = None,
 ) -> BodyPoseSnapshot:
     """Sample a complete, evaluated BodyPoseSnapshot from the active Blender scene.
 
@@ -418,6 +419,16 @@ def sample_body_pose_snapshot(
     - 4 end effectors (`hand_L`, `hand_R`, `foot_L`, `foot_R`) evaluated world positions.
     - Contact lock state for feet and hands.
     """
+    # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+    # FUNCTION: sample_body_pose_snapshot
+    # SOURCE: existing frame resource and fixed joint-space snapshot contract
+    # PURPOSE: Match supplied model identities before reusing initialized rest data.
+    # REASON: Allow the same fixed geometry to back both candidate seeds and measured snapshots.
+    if human_model is not None:
+        if armature_obj is None:
+            armature_obj = human_model.armature_obj
+        if root_obj is None:
+            root_obj = human_model.root_obj
     # [UPDATED 2026-12-03T15:38:02+08:00] TASK: 全身统一架构收敛 / 6-1
     # sample_body_pose_snapshot uses the frame's original bindings for measured contacts and rig identity.
     if frame_resources is not None:
@@ -436,8 +447,24 @@ def sample_body_pose_snapshot(
     if root_obj is None:
         raise RuntimeError("Valid CharacterRoot object not found in scene")
 
-    dist = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
-    jm = joint_model or DEFAULT_HUMANOID_ROM_MODEL
+    if human_model is not None:
+        if (
+            armature_obj != human_model.armature_obj
+            or root_obj != human_model.root_obj
+            or armature_obj.data != human_model.armature_data
+            or armature_obj.data.session_uid != human_model.armature_data_uid
+        ):
+            raise ValueError("Snapshot rig differs from the initialized human model")
+        if (
+            (mass_distribution is not None and mass_distribution is not human_model.mass_distribution)
+            or (joint_model is not None and joint_model is not human_model.joint_model)
+        ):
+            raise ValueError("Snapshot models differ from the initialized human model")
+        dist = human_model.mass_distribution
+        jm = human_model.joint_model
+    else:
+        dist = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
+        jm = joint_model or DEFAULT_HUMANOID_ROM_MODEL
     bones = armature_obj.pose.bones if frame_resources is None else frame_resources["bones"]
 
     # [INTRODUCED 2026-11-29T15:21:32+08:00]
@@ -461,21 +488,20 @@ def sample_body_pose_snapshot(
         if any(segment.bone_name not in actual_names for segment in dist.segments):
             raise ValueError("Mass segment refers to a bone absent from the sampled rig")
 
-        world_matrices = {}
-        rest_matrices = {}
-        parents = {}
-        dofs = {}
         # [UPDATED 2026-12-03T00:12:08+08:00]
         # TASK: 全身统一架构收敛 / 5-1
         # FUNCTION: sample_body_pose_snapshot
         # PURPOSE: Capture static bone lengths and the Root-to-Armature object transform.
         # REASON: Keep fixed geometry independent of the internal root bone pose.
-        bone_rest_lengths = {}
-        root_to_armature = armature_obj.matrix_parent_inverse @ armature_obj.matrix_basis
-        root_to_armature_matrix = tuple(
-            tuple(float(element) for element in row)
-            for row in root_to_armature
-        )
+        if human_model is None:
+            # A standalone snapshot has no inertia consumer. Retain its independently
+            # validated mass distribution for measured CoM and reuse the rig initializer.
+            human_model = initialize_human_model(armature_obj, root_obj, joint_model=jm)
+        elif jm.joints != human_model.joint_specs:
+            raise ValueError("Snapshot ROM specifications changed after human initialization")
+
+        bone_rest_lengths = human_model.bone_rest_lengths
+        world_matrices = {}
         world_from_armature = armature_obj.matrix_world
         if len(world_from_armature) != 4 or any(len(row) != 4 for row in world_from_armature):
             raise ValueError("Armature world transform must be a 4x4 matrix")
@@ -483,26 +509,15 @@ def sample_body_pose_snapshot(
             ("CharacterRoot world", root_obj.matrix_world, None, None),
             ("Armature world", world_from_armature, None, None),
         ]
-        for name, expected_parent in BONE_HIERARCHY.items():
+        for name, expected_parent in human_model.bone_parent_names.items():
             bone = bones[name]
-            bone_rest_lengths[name] = float(bone.bone.length)
             parent = bone.parent
             parent_name = parent.name if parent is not None else None
             if parent_name != expected_parent:
                 raise ValueError(f"Unexpected parent for bone {name!r}: {parent_name!r}")
-            parents[name] = parent_name
-            if name in ("root", "pelvis"):
-                dofs[name] = ()
-            else:
-                spec = jm.get_spec(name)
-                if not isinstance(spec, JointLimitSpec) or spec.bone_name != name:
-                    raise ValueError(f"Missing matching ROM specification for {name!r}")
-                dofs[name] = tuple(spec.allowed_dofs)
-            rest = bone.bone.matrix_local
-            if parent is not None:
-                rest = parent.bone.matrix_local.inverted() @ rest
+            if int(bone.bone.as_pointer()) != human_model.bone_pointers[name]:
+                raise ValueError(f"Rest bone identity changed for {name!r}")
             transforms.append((f"{name} world", world_from_armature @ bone.matrix, world_matrices, name))
-            transforms.append((f"{name} rest-parent", rest, rest_matrices, name))
 
         for label, matrix, destination, name in transforms:
             if len(matrix) != 4 or any(len(row) != 4 for row in matrix):
@@ -607,13 +622,13 @@ def sample_body_pose_snapshot(
 
         joint_space = {
             "bone_world_matrices": world_matrices,
-            "bone_rest_parent_matrices": rest_matrices,
-            "bone_parent_names": parents,
-            "joint_allowed_dofs": dofs,
+            "bone_rest_parent_matrices": dict(human_model.bone_rest_parent_matrices),
+            "bone_parent_names": dict(human_model.bone_parent_names),
+            "joint_allowed_dofs": dict(human_model.joint_allowed_dofs),
             "limb_constraint_influences": influences,
             "joint_control_modes": modes,
-            "bone_rest_lengths": bone_rest_lengths,
-            "root_to_armature_matrix": root_to_armature_matrix,
+            "bone_rest_lengths": dict(bone_rest_lengths),
+            "root_to_armature_matrix": human_model.root_to_armature_matrix,
         }
 
     # 1. Root World Transform
@@ -1176,8 +1191,21 @@ class BodyKinematicsTracker:
         mass_distribution: Optional[BodyMassDistribution] = None,
         joint_model: Optional[JointModel] = None,
         config: Optional[PipelineConfig] = None,
+        *,
+        human_model: Optional[HumanModel] = None,
     ) -> None:
         self.config = config or PipelineConfig()
+        # [UPDATED 2026-12-05T19:40:44+08:00] TASK 1-2
+        # FUNCTION: BodyKinematicsTracker.__init__
+        # SOURCE: existing tracker model parameters
+        # PURPOSE: Bind an optional shared human instance independently of tracker history.
+        # REASON: Keep standalone construction and custom inputs compatible.
+        self.human_model = human_model
+        if human_model is not None:
+            if armature_obj is None:
+                armature_obj = human_model.armature_obj
+            if root_obj is None:
+                root_obj = human_model.root_obj
         if armature_obj is None:
             armature_obj = bpy.data.objects.get("CharacterArmature")
         self.armature_obj = armature_obj
@@ -1185,6 +1213,19 @@ class BodyKinematicsTracker:
         if self.armature_obj is not None:
             root_obj = _resolve_rig_root(self.armature_obj, root_obj, allow_unparented=True)
         self.root_obj = root_obj
+
+        if human_model is not None:
+            if (
+                self.armature_obj != human_model.armature_obj
+                or self.root_obj != human_model.root_obj
+                or self.armature_obj.data != human_model.armature_data
+                or self.armature_obj.data.session_uid != human_model.armature_data_uid
+                or (mass_distribution is not None and mass_distribution != human_model.mass_distribution)
+                or (joint_model is not None and joint_model != human_model.joint_model)
+            ):
+                raise ValueError("Tracker inputs differ from the initialized human model")
+            mass_distribution = human_model.mass_distribution
+            joint_model = human_model.joint_model
 
         self.mass_distribution = mass_distribution or DEMPSTER_WINTER_15_SEGMENT_MODEL
         self.joint_model = joint_model or DEFAULT_HUMANOID_ROM_MODEL
@@ -1381,6 +1422,7 @@ class BodyKinematicsTracker:
             com_result=com_result,
             include_joint_space=include_joint_space,
             frame_resources=frame_resources,
+            human_model=self.human_model,
         )
         return self.update(snap, dt=dt, commit=commit)
 

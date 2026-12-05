@@ -127,6 +127,7 @@ def execute_task7a1_pipeline(
         output_blend_path=out_blend,
         evidence_dir=ev_dir,
         render_visuals=render_visuals,
+        human_model=asm["human_model"],
     )
 
     # 7. Verify post-execution playground station integrity
