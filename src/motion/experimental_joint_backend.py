@@ -96,6 +96,16 @@ def solve_linearized(problem):
     diagnostics["objective_seed"] = goal_record
     proposals = [(x, info) for x, info in ((zero, zero_record), (goal, goal_record))
                  if info["legal"] and info["objective"] is not None]
+    # [UPDATED 2026-12-07T23:30:56+08:00] TASK third-joint B-3
+    # FUNCTION: solve_linearized
+    # SOURCE: F2 NumericFix checked LP initialization.
+    # PURPOSE: Include a fully feasible LP seed in the motion objective ranking.
+    # REASON: The LP outer envelope alone does not enforce the residual balls.
+    if lp.success:
+        lp_record = candidate(lp.x, None)
+        diagnostics["lp_seed"] = lp_record
+        if lp_record["legal"] and lp_record["objective"] is not None:
+            proposals.append((lp.x, lp_record))
     if lp.success or proposals:
         seed = min(proposals, key=lambda item: item[1]["objective"])[0] if proposals else (
             goal if goal_record["objective"] is not None else zero
@@ -122,7 +132,9 @@ def solve_linearized(problem):
         if proposals:
             x, info = min(proposals, key=lambda item: (item[1]["objective"], item[1]["converged"] is not True))
             return {
-                "status": "optimizer_not_converged" if info["converged"] is False else "linearized_feasible",
+                # Previous status treated a seed (converged=None) as converged.
+                # "status": "optimizer_not_converged" if info["converged"] is False else "linearized_feasible",
+                "status": "linearized_feasible" if info["converged"] is True else "optimizer_not_converged",
                 "direction": x.tolist(), "candidates": diagnostics,
             }
     status = "linearized_infeasible" if lp.status == 2 else "optimizer_not_converged"
@@ -157,8 +169,37 @@ def solve_linearized(problem):
     proposals = [z for z in (x0, recovered.x) if z[-1] >= 0.0 and checked(z[:-1], z[-1])]
     if proposals:
         proposal = min(proposals, key=lambda z: z[-1])
+        # [UPDATED 2026-12-07T23:30:56+08:00] TASK third-joint C-1
+        # FUNCTION: solve_linearized
+        # SOURCE: FIX2 and FIX3 target-preserving projection and minimum-norm preference.
+        # PURPOSE: Optimize the existing motion objective with Phase I slack fixed.
+        # REASON: Improve the recovery direction without giving up checked feasibility.
+        recovery_slack = float(proposal[-1])
+        phase_one_converged = bool(recovered.success) and proposal is recovered.x
+        direction = proposal[:-1]
+        recovery_target = minimize(
+            objective, direction,
+            jac=lambda x: preference.T @ (preference @ x - target),
+            constraints=[{
+                "type": "ineq",
+                "fun": lambda x: values(x) + elastic_gain * recovery_slack,
+                "jac": derivative,
+            }],
+            bounds=bounds, method="SLSQP", options=nonlinear_options,
+        )
+        target_record = candidate(recovery_target.x, bool(recovery_target.success))
+        target_record["recovery_feasible"] = checked(recovery_target.x, recovery_slack)
+        target_record["used"] = (
+            bool(recovery_target.success) and target_record["recovery_feasible"]
+            and target_record["objective"] is not None
+            and target_record["objective"] <= objective(direction)
+        )
+        diagnostics["recovery_target"] = target_record
+        if target_record["used"]:
+            proposal = np.r_[recovery_target.x, recovery_slack]
         diagnostics["recovery"] = {
-            "legal": checked(proposal[:-1]), "converged": bool(recovered.success),
+            # "legal": checked(proposal[:-1]), "converged": bool(recovered.success),
+            "legal": checked(proposal[:-1]), "converged": phase_one_converged,
             "objective": candidate(proposal[:-1], None)["objective"],
         }
         return {
