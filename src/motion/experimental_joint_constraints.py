@@ -384,17 +384,35 @@ def final_margins(L, residuals):
     }
 
 
+# [INTRODUCED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
+# FUNCTION: speed_recovery_scale
+# PURPOSE: Normalize signed speed excess by the same-axis frozen capacity.
+# REASON: Compare only dimensionless violations; preserve unknown sides and
+# explicitly zero-only capacities without inventing a physical tolerance.
+def speed_recovery_scale(limit, axis):
+    return max(
+        (abs(limit[side][axis]) for side in ("lower", "upper") if limit[side][axis] is not None),
+        default=0.0,
+    )
+
+
 def finite_metrics(L, candidate):
     experiment = L["experiment"]
     block_excess = np.maximum(0.0, L["residual_norms"](candidate[0]) / L["tolerances"] - 1.0)
     measured = None if L["initializing"] or L["reference_only"] else candidate[2]
     margins = speed_margins(measured, experiment.velocity_bounds)
-    speed_excess = [
-        max(0.0, occupied - capacity) * L["dt"] * (L["inertia_scale"] if "angular" in key[0] else 1.0)
-        for key, (occupied, capacity) in margins.items()
-    ]
-    return not np.any(block_excess) and not any(speed_excess), max(
-        np.max(block_excess, initial=0.0), max(speed_excess, default=0.0),
+    violations = []
+    for (channel, axis, _), (occupied, capacity) in margins.items():
+        excess = occupied - capacity
+        if not math.isfinite(excess):
+            violations.append(math.inf)
+        elif excess > 0.0:
+            unit = speed_recovery_scale(experiment.velocity_bounds[channel], axis)
+            violations.append(excess / unit if unit else math.inf)
+    # An explicitly zero-only range is strict. BOX and ROM are independently
+    # checked by finite evaluation and never enter this restoration metric.
+    return not np.any(block_excess) and not violations, max(
+        np.max(block_excess, initial=0.0), max(violations, default=0.0),
     ), margins
 
 
@@ -483,12 +501,12 @@ def search_direction(L, feasible, emd):
     else:
         preference, fixed = basis, np.zeros(size)
 
-    speed_rows, speed_limit = [], []
+    speed_rows, speed_limit, speed_units = [], [], []
     measured = None if L["initializing"] or L["reference_only"] else L["evaluated"][2]
     for (key, axis, side), (occupied, capacity) in speed_margins(measured, experiment.velocity_bounds).items():
-        scale = L["dt"] * (L["inertia_scale"] if "angular" in key else 1.0)
-        speed_rows.append(side * velocity_maps[key][axis] * scale)
-        speed_limit.append((capacity - occupied) * scale)
+        speed_rows.append(side * velocity_maps[key][axis])
+        speed_limit.append(capacity - occupied)
+        speed_units.append(speed_recovery_scale(experiment.velocity_bounds[key], axis))
     rom_map, rom = rom_rows(L)
     rom_margin = [capacity - occupied for _, occupied, capacity in rom]
     lower, upper = np.asarray(experiment.root_box, dtype=float)
@@ -496,13 +514,23 @@ def search_direction(L, feasible, emd):
     root_map = np.eye(size)[:3]
     rows = np.vstack((np.asarray(speed_rows).reshape((-1, size)), rom_map, root_map, -root_map)) @ chart
     margin = np.r_[speed_limit, rom_margin, upper - root, root - lower]
+    # [UPDATED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
+    # FUNCTION: search_direction
+    # PURPOSE: Write a^T y <= M as n^T y <= M / ||a|| in the joint solve.
+    # REASON: n^T y is signed normal consumption; tangents contribute zero.
+    # Scale each row, margin and recovery unit together. A zero normal keeps
+    # its constant constraint; no sequential projection removes any DOF.
+    row_norms = np.linalg.norm(rows, axis=1)
+    divisor = np.where(row_norms > 0.0, row_norms, 1.0)
+    row_normals = rows / divisor[:, None]
+    recovery_gain = np.r_[speed_units, np.zeros(len(rom_margin) + 6)] / divisor
     blocks = [(int(a), int(b)) for a, b in zip(L["boundaries"], L["boundaries"][1:])]
     epsilon = np.repeat(L["tolerances"], [b - a for a, b in blocks])
 
     residual_map = (J @ chart) / epsilon[:, None]
     problem = {
-        "size": size, "rows": rows.tolist(), "margin": margin.tolist(),
-        "restorable": [True] * len(speed_rows) + [False] * (len(rom_margin) + 6),
+        "size": size, "rows": row_normals.tolist(), "margin": (margin / divisor).tolist(),
+        "recovery_gain": recovery_gain.tolist(),
         "residual_map": residual_map.tolist(), "blocks": blocks,
         "preference": preference.tolist(), "target": fixed.tolist(), "recover": not feasible,
     }
@@ -547,7 +575,7 @@ def search_direction(L, feasible, emd):
         physical_normals.append(
             start @ residual_map[a:b] / magnitude if magnitude else np.zeros(size)
         )
-    normals_by_constraint = np.vstack((rows, np.asarray(physical_normals).reshape((-1, size))))
+    normals_by_constraint = np.vstack((row_normals, np.asarray(physical_normals).reshape((-1, size))))
     lengths = np.linalg.norm(normals_by_constraint, axis=1, keepdims=True)
     unit = np.divide(
         normals_by_constraint, lengths, out=np.zeros_like(normals_by_constraint), where=lengths != 0,

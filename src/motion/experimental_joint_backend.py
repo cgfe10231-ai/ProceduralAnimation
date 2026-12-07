@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 
 import numpy as np
@@ -19,7 +20,12 @@ def solve_linearized(problem):
 
     rows = np.asarray(problem["rows"], dtype=float).reshape((-1, problem["size"]))
     margin = np.asarray(problem["margin"], dtype=float)
-    restorable = np.asarray(problem["restorable"], dtype=bool)
+    # [UPDATED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
+    # FUNCTION: solve_linearized
+    # PURPOSE: Apply one dimensionless Phase I excess to each independently
+    # normalized bound using its own unit. BOX and ROM have zero gain.
+    # REASON: A common search metric must never compare unlike physical units.
+    recovery_gain = np.asarray(problem["recovery_gain"], dtype=float)
     offset = np.asarray(problem["offset"], dtype=float)
     residual_map = np.asarray(problem["residual_map"], dtype=float).reshape((-1, problem["size"]))
     blocks = [slice(a, b) for a, b in problem["blocks"]]
@@ -44,11 +50,14 @@ def solve_linearized(problem):
             result.append(-(r @ residual_map[block]) / norm if norm else np.zeros(size))
         return np.vstack((-rows, np.asarray(result).reshape((-1, size))))
 
+    elastic_gain = np.r_[recovery_gain, np.ones(len(blocks))]
+
     def checked(x, slack=0.0):
         # An optimizer's status flag never grants permission to use its result.
-        return bool(np.all(np.isfinite(x)) and np.all(values(x) + slack * elastic_mask >= 0.0))
-
-    elastic_mask = np.r_[restorable, np.ones(len(blocks), dtype=bool)]
+        return bool(
+            np.all(np.isfinite(x)) and math.isfinite(slack)
+            and np.all(values(x) + slack * elastic_gain >= 0.0)
+        )
     if lp.success:
         x0 = lp.x if checked(lp.x) else np.zeros(size)
         if checked(np.zeros(size)) and not np.any(target):
@@ -70,7 +79,7 @@ def solve_linearized(problem):
 
     # Phase I permits a common *maximum* normalized violation only for search.
     # Each row/block remains independent. BOX and ROM have zero slack.
-    relax = np.r_[restorable, np.ones(2 * len(offset))]
+    relax = np.r_[recovery_gain, np.ones(2 * len(offset))]
     slack_row = np.r_[np.zeros(size), 1.0]
     relaxed_lp = linprog(
         slack_row, A_ub=np.column_stack((outer_rows, -relax.astype(float))),
@@ -79,15 +88,16 @@ def solve_linearized(problem):
     if not relaxed_lp.success:
         return {"status": status, "direction": None}
     x0 = relaxed_lp.x
+    elastic = elastic_gain > 0.0
     x0[-1] = max(
-        x0[-1], float(np.max(-values(x0[:-1])[elastic_mask], initial=0.0)),
+        x0[-1], float(np.max(-values(x0[:-1])[elastic] / elastic_gain[elastic], initial=0.0)),
     )
     recovered = minimize(
         lambda z: z[-1], x0, jac=lambda z: slack_row,
         constraints=[{
             "type": "ineq",
-            "fun": lambda z: values(z[:-1]) + elastic_mask * z[-1],
-            "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_mask)),
+            "fun": lambda z: values(z[:-1]) + elastic_gain * z[-1],
+            "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)),
         }],
         bounds=[*bounds, (0.0, None)], method="SLSQP",
     )

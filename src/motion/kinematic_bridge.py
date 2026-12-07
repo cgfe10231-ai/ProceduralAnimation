@@ -56,7 +56,10 @@ from src.animation.frame.verification import _verify_frame_animation_state
 from dataclasses import dataclass, field, replace
 import math
 from numbers import Real
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+if TYPE_CHECKING:
+    from src.motion.experimental_joint_constraints import ExperimentalConstraints
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
@@ -1365,11 +1368,14 @@ class KinematicBridgeExecutor:
         keyframe: bool = True,
         enforce_rom_clamping: bool = False,
         dt: Optional[float] = None,
+        *,
+        experiment: Optional[ExperimentalConstraints] = None,
     ) -> BridgeExecutionResult:
         """Run the single coordinated frame pipeline.
 
         enforce_rom_clamping remains an accepted argument for callers. The
         coordinator supplies the ROM-valid candidate and WBC validates it.
+        The sandbox may supply read-only experimental math for this frame.
         """
         arm = self.armature_obj
         root = self.root_obj
@@ -1496,13 +1502,18 @@ class KinematicBridgeExecutor:
                 source_invalidated_contact_ids = tuple(sorted(previous_contact_ids.difference(source_interval_contact_ids)))
                 reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
                 reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
+                # [UPDATED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
+                # FUNCTION: KinematicBridgeExecutor.execute_frame
+                # PURPOSE: Forward the experiment without taking ownership of it.
+                # REASON: Reference-only coordination uses the experimental math and
+                # BOX while excluding actual speed bounds and EMD attribution.
                 _, reference_evidence = self._reconstruct_reference(
                     effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
                     None, self.controller.joint_model, ref_dist,
                     source_endpoint_state=source_state, inertia_model=self.inertia_model,
                     reference_only=True, actuator_pose=observed_pose,
                     committed_actuator_pose=committed_actuator_pose, native_hinge_limits=native_hinge_limits,
-                    active_limb_targets=active_limb_targets,
+                    active_limb_targets=active_limb_targets, experiment=experiment,
                 )
                 next_reference = reference_evidence["reference_state"]
                 reference = prepare_dynamics_reference(self._reference_history, next_reference)
@@ -1538,6 +1549,7 @@ class KinematicBridgeExecutor:
             inertia_model=self.inertia_model, initial_pose=initial_pose,
             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+            experiment=experiment,
         )
         if motion_target is not None:
             coordination_evidence.update(
