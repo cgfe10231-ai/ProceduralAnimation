@@ -28,6 +28,7 @@ from src.motion.joint_limits import (
 )
 
 if TYPE_CHECKING:
+    from src.motion.experimental_joint_constraints import ExperimentalConstraints
     from src.motion.body_inertia import BodyInertiaModel, WholeBodyInertiaState
     from src.motion.body_kinematics import BodyMotionState, BodyPoseSnapshot
     from src.motion.contact_force_solver import ContactConstraintSpec
@@ -96,9 +97,25 @@ def coordinate_articulated_planned_pose(
     committed_actuator_pose: Optional[BodyPoseSnapshot] = None,
     native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
+    experiment: Optional[ExperimentalConstraints] = None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
+
+    # [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
+    # FUNCTION: coordinate_articulated_planned_pose
+    # PURPOSE: Opt into read-only experimental domains within the same finite
+    # evaluation and dispatch path. The sandbox owns the input lifecycle.
+    # SOURCE: FIX-1 BOX, FIX3 directional bounds and the approved joint solve.
+    if experiment is not None:
+        from src.motion.experimental_joint_constraints import (
+            clip_root_seed,
+            final_margins,
+            finite_metrics,
+            inside_box,
+            search_direction,
+            soft_distance,
+        )
 
     from src.motion.framework import validate_root_orientation_quat_world
     from src.motion.kinematic_bridge import PlannedHandTarget
@@ -574,6 +591,8 @@ def coordinate_articulated_planned_pose(
         delta_rotation = (Quaternion(rotation_vector.normalized(), rotation_vector.length)
                           if rotation_vector.length else Quaternion())
         root_position = tuple(source_root + values[:3])
+        if experiment is not None and not inside_box(root_position, experiment.root_box):
+            return None
         orientation = (delta_rotation @ q_source).normalized()
         if orientation.dot(q_source) < 0.0:
             orientation.negate()
@@ -847,28 +866,38 @@ def coordinate_articulated_planned_pose(
 
     # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose
     # Search the shared finite pose domain; only a verified iterate is dispatched.
-    initial = evaluate_candidate(reference, initial=True)
+    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.residual_norms
+    # Keep convergence in the same original-unit block norms as final verification.
+    def residual_norms(values):
+        return np.asarray([np.linalg.norm(values[a:b]) for a, b in zip(boundaries, boundaries[1:])])
+
+    u = reference.copy()
+    if experiment is not None:
+        u = clip_root_seed(u, source_root, experiment.root_box)
+    initial = evaluate_candidate(u, initial=True)
     if initial is None:
         raise ValueError("ARTICULATED_INFEASIBLE: authored finite initializer has no valid geometry")
-    u = reference.copy()
     for bone, local in initial[5].items():
         chart_coordinates(u, bone, local)
     evaluated = evaluate_candidate(u)
     seed = analytic_seed(u, initial)
+    if experiment is not None:
+        seed = clip_root_seed(seed, source_root, experiment.root_box)
     seeded = evaluate_candidate(seed)
-    if seeded is not None and (evaluated is None or np.linalg.norm(seeded[0]/scales) < np.linalg.norm(evaluated[0]/scales)):
-        u, evaluated = seed, seeded
+    if seeded is not None:
+        if evaluated is None:
+            u, evaluated = seed, seeded
+        elif experiment is not None:
+            if finite_metrics(locals(), seeded)[1] < finite_metrics(locals(), evaluated)[1]:
+                u, evaluated = seed, seeded
+        elif np.linalg.norm(seeded[0] / scales) < np.linalg.norm(evaluated[0] / scales):
+            u, evaluated = seed, seeded
     if evaluated is None:
         raise ValueError("ARTICULATED_INFEASIBLE: finite initializer outside ROM after projection")
 
     rank = 0
     iterations = 0
     termination = "iteration_budget"
-    # [INTRODUCED 2026-12-01T20:57:22+08:00] TASK 7D-4. coordinate_articulated_planned_pose.residual_norms
-    # Keep convergence in the same original-unit block norms as final verification.
-    def residual_norms(values):
-        return np.asarray([np.linalg.norm(values[a:b]) for a, b in zip(boundaries, boundaries[1:])])
-
     authored_head = (
         q_plan
         @ root_to_armature.to_quaternion()
@@ -883,193 +912,205 @@ def coordinate_articulated_planned_pose(
     # FUNCTION: coordinate_articulated_planned_pose
     # PURPOSE: Include contact-limb intent in the existing soft preference and line search.
     # REASON: Exact contact and dynamic residuals keep their priority and convergence standards.
+    experimental_status = []
+    emd = None
     for iteration in range(64):
         f = evaluated[0]
         feasible = bool(np.all(residual_norms(f) <= tolerances))
         anchored_error = evaluated[7]
-        if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
-            termination = "finite_constraints_satisfied"
-            break
-        jacobian = np.zeros((len(f), len(u)))
-        directions = np.zeros(len(u), dtype=int)
-        # [UPDATED 2026-12-04T19:46:25+08:00] TASK: FIX-2-2
-        # FUNCTION: coordinate_articulated_planned_pose
-        # PURPOSE: Limit infeasible search directions to hard-constraint recovery.
-        # REASON: Soft motion intent may guide optimization only after all hard constraints are satisfied.
-        if feasible:
-            head_jacobian = np.zeros((3, len(u)))
-            anchored_jacobian = np.zeros((len(anchored_error), len(u)))
-            current_head = evaluated[4]["head"].to_quaternion()
-            head_error = np.asarray(tuple(relative_angular_velocity(
-                current_head, authored_head, 1.0, frame="world",
-            )))
-        for index in range(len(u)):
-            shift = np.zeros(len(u))
-            shift[index] = 1e-4
-            # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+        if experiment is not None:
+            feasible, error, _ = finite_metrics(locals(), evaluated)
+            step, rank, status, emd, directional = search_direction(locals(), feasible, emd)
+            experimental_status.append((status, directional))
+            if step is None or not np.any(step):
+                termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
+                break
+            if feasible:
+                distance = soft_distance(locals(), u, evaluated, emd)
+        else:
+            if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
+                termination = "finite_constraints_satisfied"
+                break
+            jacobian = np.zeros((len(f), len(u)))
+            directions = np.zeros(len(u), dtype=int)
+            # [UPDATED 2026-12-04T19:46:25+08:00] TASK: FIX-2-2
             # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Sample derivatives across compound ROM boundaries.
-            # REASON: Keep coupled directions available without treating probe poses as finite trials.
-            minus = evaluate_candidate(u - shift, compound_probe=True)
-            plus = evaluate_candidate(u + shift, compound_probe=True)
-            if minus is not None and plus is not None:
-                jacobian[:, index] = (plus[0] - minus[0]) / (2e-4)
-            elif plus is not None:
-                directions[index] = 1
-                jacobian[:, index] = (plus[0] - f) / 1e-4
-            elif minus is not None:
-                directions[index] = -1
-                jacobian[:, index] = (f - minus[0]) / 1e-4
-            else:
-                directions[index] = 2
-            if feasible and (plus is not None or minus is not None):
-                # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
-                # coordinate_articulated_planned_pose differences the head error itself
-                # with the sign required by the existing reference step.
-                spacing = (
-                    2e-4 if minus is not None and plus is not None
-                    else 1e-4
-                )
-
-                prior_head_error = (
-                    np.asarray(tuple(relative_angular_velocity(
-                        minus[4]["head"].to_quaternion(),
-                        authored_head,
-                        1.0,
-                        frame="world",
-                    )))
-                    if minus is not None
-                    else head_error
-                )
-
-                after_head_error = (
-                    np.asarray(tuple(relative_angular_velocity(
-                        plus[4]["head"].to_quaternion(),
-                        authored_head,
-                        1.0,
-                        frame="world",
-                    )))
-                    if plus is not None
-                    else head_error
-                )
-
-                head_jacobian[:, index] = (
-                    prior_head_error - after_head_error
-                ) / spacing
-
-                prior = minus[7] if minus is not None else anchored_error
-                after = plus[7] if plus is not None else anchored_error
-                anchored_jacobian[:, index] = (prior - after) / spacing
-        # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
-        # coordinate_articulated_planned_pose maps the candidate CoM derivatives
-        # into the current finite coordinates for the available solve directions.
-        if constrained_interval:
-            _, _, _, candidate_com_columns = compute_body_geometric_jacobians(
-                evaluated[1], mass_distribution,
-            )
-
-            candidate_basis = basis.copy()
-
-            phi = np.asarray(u[3:6], dtype=float)
-            phi_x, phi_y, phi_z = phi
-            skew_phi = np.asarray((
-                (0.0, -phi_z, phi_y),
-                (phi_z, 0.0, -phi_x),
-                (-phi_y, phi_x, 0.0),
-            ), dtype=float)
-
-            theta_sq = float(phi @ phi)
-
-            if theta_sq < 1e-8:
-                coefficient_a = (
-                    0.5 - theta_sq / 24.0
-                    + theta_sq * theta_sq / 720.0
-                )
-                coefficient_b = (
-                    1.0 / 6.0 - theta_sq / 120.0
-                    + theta_sq * theta_sq / 5040.0
-                )
-            else:
-                theta = math.sqrt(theta_sq)
-                coefficient_a = (
-                    (1.0 - math.cos(theta)) / theta_sq
-                )
-                coefficient_b = (
-                    (theta - math.sin(theta))
-                    / (theta_sq * theta)
-                )
-
-            candidate_basis[3:6, 3:6] = (
-                np.eye(3, dtype=float)
-                + coefficient_a * skew_phi
-                + coefficient_b * (skew_phi @ skew_phi)
-            )
-
-            for bone, axes in variable_axes.items():
-                local = evaluated[5][bone]
-
-                rx_t = Matrix.Rotation(
-                    local[0], 3, "X",
-                ).transposed()
-                ry_t = Matrix.Rotation(
-                    local[1], 3, "Y",
-                ).transposed()
-
-                euler_to_tangent = np.asarray((
-                    (1.0, 0.0, 0.0),
-                    tuple(rx_t @ Vector((0.0, 1.0, 0.0))),
-                    tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
-                ), dtype=float).T
-
-                row = columns.index(("JOINT_ROTATION", bone, "X"))
-
-                for axis, index in axes:
-                    candidate_basis[row:row + 3, index] = (
-                        euler_to_tangent[:, axis]
+            # PURPOSE: Limit infeasible search directions to hard-constraint recovery.
+            # REASON: Soft motion intent may guide optimization only after all hard constraints are satisfied.
+            if feasible:
+                head_jacobian = np.zeros((3, len(u)))
+                anchored_jacobian = np.zeros((len(anchored_error), len(u)))
+                current_head = evaluated[4]["head"].to_quaternion()
+                head_error = np.asarray(tuple(relative_angular_velocity(
+                    current_head, authored_head, 1.0, frame="world",
+                )))
+            for index in range(len(u)):
+                shift = np.zeros(len(u))
+                shift[index] = 1e-4
+                # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+                # FUNCTION: coordinate_articulated_planned_pose
+                # PURPOSE: Sample derivatives across compound ROM boundaries.
+                # REASON: Keep coupled directions available without treating probe poses as finite trials.
+                minus = evaluate_candidate(u - shift, compound_probe=True)
+                plus = evaluate_candidate(u + shift, compound_probe=True)
+                if minus is not None and plus is not None:
+                    jacobian[:, index] = (plus[0] - minus[0]) / (2e-4)
+                elif plus is not None:
+                    directions[index] = 1
+                    jacobian[:, index] = (plus[0] - f) / 1e-4
+                elif minus is not None:
+                    directions[index] = -1
+                    jacobian[:, index] = (f - minus[0]) / 1e-4
+                else:
+                    directions[index] = 2
+                if feasible and (plus is not None or minus is not None):
+                    # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+                    # coordinate_articulated_planned_pose differences the head error itself
+                    # with the sign required by the existing reference step.
+                    spacing = (
+                        2e-4 if minus is not None and plus is not None
+                        else 1e-4
                     )
 
-            candidate_com_jacobian = (
-                np.asarray(candidate_com_columns, dtype=float).T
-                @ candidate_basis
-            )
+                    prior_head_error = (
+                        np.asarray(tuple(relative_angular_velocity(
+                            minus[4]["head"].to_quaternion(),
+                            authored_head,
+                            1.0,
+                            frame="world",
+                        )))
+                        if minus is not None
+                        else head_error
+                    )
 
-            available = directions != 2
+                    after_head_error = (
+                        np.asarray(tuple(relative_angular_velocity(
+                            plus[4]["head"].to_quaternion(),
+                            authored_head,
+                            1.0,
+                            frame="world",
+                        )))
+                        if plus is not None
+                        else head_error
+                    )
 
-            jacobian[:3, available] = (
-                candidate_com_jacobian[:, available]
-            )
-        free = directions != 2
-        step = np.zeros_like(u)
-        for _ in range(len(u)):
-            if not np.any(free):
-                break
-            matrix = jacobian[:, free] / scales[:, None]
+                    head_jacobian[:, index] = (
+                        prior_head_error - after_head_error
+                    ) / spacing
+
+                    prior = minus[7] if minus is not None else anchored_error
+                    after = plus[7] if plus is not None else anchored_error
+                    anchored_jacobian[:, index] = (prior - after) / spacing
+            # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+            # coordinate_articulated_planned_pose maps the candidate CoM derivatives
+            # into the current finite coordinates for the available solve directions.
+            if constrained_interval:
+                _, _, _, candidate_com_columns = compute_body_geometric_jacobians(
+                    evaluated[1], mass_distribution,
+                )
+
+                candidate_basis = basis.copy()
+
+                phi = np.asarray(u[3:6], dtype=float)
+                phi_x, phi_y, phi_z = phi
+                skew_phi = np.asarray((
+                    (0.0, -phi_z, phi_y),
+                    (phi_z, 0.0, -phi_x),
+                    (-phi_y, phi_x, 0.0),
+                ), dtype=float)
+
+                theta_sq = float(phi @ phi)
+
+                if theta_sq < 1e-8:
+                    coefficient_a = (
+                        0.5 - theta_sq / 24.0
+                        + theta_sq * theta_sq / 720.0
+                    )
+                    coefficient_b = (
+                        1.0 / 6.0 - theta_sq / 120.0
+                        + theta_sq * theta_sq / 5040.0
+                    )
+                else:
+                    theta = math.sqrt(theta_sq)
+                    coefficient_a = (
+                        (1.0 - math.cos(theta)) / theta_sq
+                    )
+                    coefficient_b = (
+                        (theta - math.sin(theta))
+                        / (theta_sq * theta)
+                    )
+
+                candidate_basis[3:6, 3:6] = (
+                    np.eye(3, dtype=float)
+                    + coefficient_a * skew_phi
+                    + coefficient_b * (skew_phi @ skew_phi)
+                )
+
+                for bone, axes in variable_axes.items():
+                    local = evaluated[5][bone]
+
+                    rx_t = Matrix.Rotation(
+                        local[0], 3, "X",
+                    ).transposed()
+                    ry_t = Matrix.Rotation(
+                        local[1], 3, "Y",
+                    ).transposed()
+
+                    euler_to_tangent = np.asarray((
+                        (1.0, 0.0, 0.0),
+                        tuple(rx_t @ Vector((0.0, 1.0, 0.0))),
+                        tuple(rx_t @ ry_t @ Vector((0.0, 0.0, 1.0))),
+                    ), dtype=float).T
+
+                    row = columns.index(("JOINT_ROTATION", bone, "X"))
+
+                    for axis, index in axes:
+                        candidate_basis[row:row + 3, index] = (
+                            euler_to_tangent[:, axis]
+                        )
+
+                candidate_com_jacobian = (
+                    np.asarray(candidate_com_columns, dtype=float).T
+                    @ candidate_basis
+                )
+
+                available = directions != 2
+
+                jacobian[:3, available] = (
+                    candidate_com_jacobian[:, available]
+                )
+            free = directions != 2
+            step = np.zeros_like(u)
+            for _ in range(len(u)):
+                if not np.any(free):
+                    break
+                matrix = jacobian[:, free] / scales[:, None]
+                if feasible:
+                    d_ref = reference[free] - u[free]
+                    # Consider the world head intent in the same angular scale as the joint reference.
+                    # Equality correction still has priority over this soft reference.
+                    preference_map = np.vstack((
+                        np.diag(weights[free]), inertia_scale * head_jacobian[:, free], anchored_jacobian[:, free],
+                    ))
+                    preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error, anchored_error))
+                    reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
+                    correction, _, rank, _ = np.linalg.lstsq(
+                        matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
+                    )
+                    step[free] = reference_step + correction / weights[free]
+                else:
+                    correction, _, rank, _ = np.linalg.lstsq(
+                        matrix / weights[free], -f / scales, rcond=1e-10,
+                    )
+                    step[free] = correction / weights[free]
+                outward = free & (directions != 0) & (directions * step < 0)
+                if not np.any(outward):
+                    break
+                step[outward] = 0.0
+                free[outward] = False
+            error = np.linalg.norm(f/scales)
             if feasible:
-                d_ref = reference[free] - u[free]
-                # Consider the world head intent in the same angular scale as the joint reference.
-                # Equality correction still has priority over this soft reference.
-                preference_map = np.vstack((
-                    np.diag(weights[free]), inertia_scale * head_jacobian[:, free], anchored_jacobian[:, free],
-                ))
-                preference = np.concatenate((weights[free] * d_ref, inertia_scale * head_error, anchored_error))
-                reference_step, _, _, _ = np.linalg.lstsq(preference_map, preference, rcond=1e-10)
-                correction, _, rank, _ = np.linalg.lstsq(
-                    matrix / weights[free], -f / scales - matrix @ reference_step, rcond=1e-10,
-                )
-                step[free] = reference_step + correction / weights[free]
-            else:
-                correction, _, rank, _ = np.linalg.lstsq(
-                    matrix / weights[free], -f / scales, rcond=1e-10,
-                )
-                step[free] = correction / weights[free]
-            outward = free & (directions != 0) & (directions * step < 0)
-            if not np.any(outward):
-                break
-            step[outward] = 0.0
-            free[outward] = False
-        error = np.linalg.norm(f/scales)
-        if feasible:
-            distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
+                distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         for halving in range(16):
             trial = u + step * (0.5 ** halving)
             # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
@@ -1091,27 +1132,38 @@ def coordinate_articulated_planned_pose(
                 candidate = evaluate_candidate(trial)
                 if candidate is None:
                     continue
-            trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
-            if feasible and trial_feasible:
-                trial_head = candidate[4]["head"].to_quaternion()
-                trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
-                trial_distance = np.linalg.norm(np.concatenate((
-                    weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
-                )))
+            if experiment is not None:
+                trial_feasible, trial_error, _ = finite_metrics(locals(), candidate)
+                if feasible and trial_feasible:
+                    trial_distance = soft_distance(locals(), trial, candidate, emd)
+            else:
+                trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
+                if feasible and trial_feasible:
+                    trial_head = candidate[4]["head"].to_quaternion()
+                    trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
+                    trial_distance = np.linalg.norm(np.concatenate((
+                        weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
+                    )))
             # [UPDATED 2026-12-04T19:41:03+08:00] TASK: FIX-2-1
             # FUNCTION: coordinate_articulated_planned_pose
             # PURPOSE: Accept line-search trials according to hard-constraint feasibility.
             # REASON: Moving from infeasible to feasible takes priority over reducing
             # the scaled residual or improving the soft-reference distance.
             if ((not feasible and trial_feasible)
-                    or (not feasible and not trial_feasible and np.linalg.norm(candidate[0]/scales) < error)
+                    or (not feasible and not trial_feasible
+                        and (trial_error if experiment is not None else np.linalg.norm(candidate[0]/scales)) < error)
                     or (feasible and trial_feasible and trial_distance < distance)):
                 u, evaluated = trial, candidate
                 break
         else:
-            termination = "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
+            termination = "finite_candidate_rejected" if experiment is not None else (
+                "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
+            )
             break
         iterations = iteration + 1
+        if experiment is not None and feasible:
+            termination = "finite_constraints_satisfied"
+            break
     raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, _ = evaluated[:7]
     residuals = {}
     start = 0
@@ -1122,9 +1174,22 @@ def coordinate_articulated_planned_pose(
         if residuals[name] > tolerance:
             failures[name] = residuals[name]
         start = stop
-    if failures:
+    if experiment is not None:
+        feasible, _, candidate_speed_margins = finite_metrics(locals(), evaluated)
+        if not feasible:
+            exceeded_speed = {
+                key: (occupied, capacity, capacity - occupied)
+                for key, (occupied, capacity) in candidate_speed_margins.items() if occupied > capacity
+            }
+            raise ValueError(
+                f"ARTICULATED_SEARCH_STOPPED: {termination}; iterations={iterations}; "
+                f"finite residual violations={failures!r}; finite speed violations={exceeded_speed!r}; "
+                f"linearization statuses={[status for status, _ in experimental_status]!r}"
+            )
+    elif failures:
         raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
-    termination = "finite_constraints_satisfied"
+    if experiment is None:
+        termination = "finite_constraints_satisfied"
     validation = joint_model.validate_rotations(
         {bone: values for bone, values in eulers.items() if bone != "pelvis"},
         in_degrees=False,
@@ -1243,6 +1308,15 @@ def coordinate_articulated_planned_pose(
         "candidate_root_orientation": orientation,
         "candidate_rom_valid": True,
     }
+    if experiment is not None:
+        evidence.update(
+            experimental_solver_steps=tuple(experimental_status),
+            experimental_constraint_margins=final_margins(locals(), residuals),
+            experimental_candidate_speed=tuple(
+                (channel, axis, side, occupied, capacity, capacity - occupied)
+                for (channel, axis, side), (occupied, capacity) in candidate_speed_margins.items()
+            ),
+        )
     if initializing:
         evidence.update(
             solve_phase="INITIAL_CONFIGURATION",

@@ -1,0 +1,564 @@
+"""Opt-in third-item constraints. Inputs and evidence are owned by the sandbox."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+import math
+
+import numpy as np
+from mathutils import Euler, Quaternion, Vector
+
+from src.motion.body_inertia import map_velocity_to_columns
+from src.motion.body_kinematics import relative_angular_velocity
+from src.motion.contact_model import LIMB_TO_BONE_NAME
+from src.motion.joint_limits import ROM_CANDIDATE_TOLERANCE_RAD
+
+
+# [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
+# TYPE: ExperimentalConstraints
+# PURPOSE: Carry read-only frame inputs without acquiring any human state.
+# SOURCE: FIX3 directional limits and FIX-1 sequence BOX, supplied by the sandbox.
+@dataclass(frozen=True)
+class ExperimentalConstraints:
+    root_box: tuple[tuple[float, float, float], tuple[float, float, float]]
+    velocity_bounds: Mapping
+    numerical_backend: Callable
+    emd_attribution: tuple[tuple[str, str, float, Mapping[str, tuple[float, ...]], float], ...] = ()
+    # EMD records: bone, local Euler axis, attributed increment, scaled local
+    # residual blocks keyed by existing residual name, and experimental weight.
+    # None-sided velocity limits are unobserved.
+
+
+def skew(v):
+    x, y, z = v
+    return np.array([[0.0, -z, y], [z, 0.0, -x], [-y, x, 0.0]])
+
+def jl(v):
+    K = skew(v)
+    t2 = float(v @ v)
+    if t2 < 1e-08:
+        a = 0.5 - t2 / 24 + t2 * t2 / 720
+        b = 1 / 6 - t2 / 120 + t2 * t2 / 5040
+    else:
+        t = math.sqrt(t2)
+        a = (1 - math.cos(t)) / t2
+        b = (t - math.sin(t)) / (t2 * t)
+    return np.eye(3) + a * K + b * (K @ K)
+
+def jli(v):
+    K = skew(v)
+    t2 = float(v @ v)
+    if t2 < 1e-08:
+        a = 1 / 12 + t2 / 720 + t2 * t2 / 30240
+    else:
+        t = math.sqrt(t2)
+        if abs(t - math.pi) < 1e-10:
+            raise ValueError('SO(3) shortest-arc Log branch boundary')
+        a = (1 - 0.5 * t / math.tan(0.5 * t)) / t2
+    return np.eye(3) - 0.5 * K + a * (K @ K)
+
+def log_rate_derivative(phi, mapping, right=False):
+    return jli(-phi if right else phi) @ mapping
+
+# [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
+# FUNCTION: analytic
+# SOURCE: FIX3 analytic finite chart, momentum and SO(3) differentiation.
+# PURPOSE: Re-linearize the same residual evaluator at the current finite pose.
+# REASON: Keep left/world and right/local rotation-rate derivatives distinct.
+def analytic(L, *, soft=False):
+    u = L['u']
+    ev = L['evaluated']
+    pose = ev[1]
+    mats = {k: np.asarray(v, dtype=float) for k, v in ev[4].items()}
+    parents = L['parents']
+    cols = L['columns']
+    n = len(u)
+    m = len(cols)
+    B = L['basis'].copy()
+    B[3:6, 3:6] = jl(u[3:6])
+    idx = {c: i for i, c in enumerate(cols)}
+    for bone, axes in L['variable_axes'].items():
+        x, y, _ = ev[5][bone]
+        sx, cx = (math.sin(x), math.cos(x))
+        sy, cy = (math.sin(y), math.cos(y))
+        E = np.array([[1.0, 0.0, -sy], [0.0, cx, sx * cy], [0.0, -sx, cx * cy]])
+        row = idx['JOINT_ROTATION', bone, 'X']
+        for a, j in axes:
+            B[row:row + 3, j] = E[:, a]
+    root = np.asarray(pose.root_position)
+    pelvis_basis = (mats[parents['pelvis']] @ np.asarray(L['rest_matrices']['pelvis'], dtype=float))[:3, :3]
+    axes = np.zeros((m, 3))
+    origins = np.zeros((m, 3))
+    rot = np.zeros(m, dtype=bool)
+    owner = []
+    for j, (kind, bone, axis) in enumerate(cols):
+        a = 'XYZ'.index(axis)
+        if kind == 'ROOT_TRANSLATION':
+            axes[j] = np.eye(3)[a]
+            owner.append(None)
+        elif kind == 'ROOT_ROTATION':
+            axes[j] = np.eye(3)[a]
+            origins[j] = root
+            rot[j] = True
+            owner.append(None)
+        elif kind == 'PELVIS_TRANSLATION':
+            axes[j] = pelvis_basis[:, a]
+            owner.append('pelvis')
+        elif kind == 'JOINT_ROTATION':
+            axes[j] = mats[bone][:3, a]
+            origins[j] = mats[bone][:3, 3]
+            rot[j] = True
+            owner.append(bone)
+        else:
+            raise ValueError('Unknown geometric coordinate ' + repr(cols[j]))
+    ancestor = {}
+    for bone in parents:
+        a = set()
+        k = bone
+        while k is not None:
+            a.add(k)
+            k = parents[k]
+        ancestor[bone] = a
+
+    def geo(bone, p):
+        mask = np.array([o is None or o in ancestor[bone] for o in owner])
+        v = axes.copy()
+        v[rot] = np.cross(axes[rot], p - origins[rot])
+        v *= mask[:, None]
+        w = axes * (mask & rot)[:, None]
+        return (v, w, mask)
+    boneJ = {}
+    boneW = {}
+    for bone, T in mats.items():
+        v, w, _ = geo(bone, T[:3, 3])
+        boneJ[bone] = v.T @ B
+        boneW[bone] = w.T @ B
+
+    def point(bone, p):
+        return geo(bone, p)[0].T @ B
+
+    def error_rotation(bone, goal):
+        e = np.asarray(tuple(relative_angular_velocity(ev[4][bone].to_quaternion(), goal, 1.0, frame='world')))
+        return -log_rate_derivative(e, boneW[bone], right=True)
+
+    def root_local(p):
+        q = Quaternion(pose.root_orientation_quat)
+        offset = np.asarray(tuple(q @ (L['q_plan'].conjugated() @ (Vector(p) - Vector(L['plan_root'])))))
+        return (root + offset, B[:3] - skew(offset) @ B[3:6])
+    segs = L['segments']
+    mass = np.array([s.mass_ratio * L['mass_distribution'].total_mass_kg for s in segs])
+    M = mass.sum()
+    positions = np.array([pose.segment_positions[s.segment_id] for s in segs])
+    geom = [geo(s.bone_name, p) for s, p in zip(segs, positions)]
+    V = np.array([g[0] for g in geom])
+    W = np.array([g[1] for g in geom])
+    Jc = np.einsum('i,imk->mk', mass, V) / M
+    J = np.zeros((len(ev[0]), n))
+    rows = {}
+    soft_maps = []
+    if L['constrained_interval']:
+        rows['com_displacement'] = Jc.T @ B
+        nu = np.array(map_velocity_to_columns(cols, ev[2]))
+        dt = L['dt']
+        dnu = np.zeros((m, n))
+        dnu[:3] = B[:3] / dt
+        dnu[6:9] = B[6:9] / dt
+        dnu[3:6] = log_rate_derivative(nu[3:6] * dt, B[3:6]) / dt
+        for bone in L['variable_axes']:
+            j = idx['JOINT_ROTATION', bone, 'X']
+            sl = slice(j, j + 3)
+            dnu[sl] = log_rate_derivative(nu[sl] * dt, B[sl], right=True) / dt
+        da = np.zeros((m, n, 3))
+        do = np.zeros_like(da)
+        do[3:6] = B[:3].T
+        for j, (kind, bone, axis) in enumerate(cols):
+            if kind == 'PELVIS_TRANSLATION':
+                da[j] = np.cross(boneW[parents['pelvis']].T, axes[j])
+            elif kind == 'JOINT_ROTATION':
+                da[j] = np.cross(boneW[bone].T, axes[j])
+                do[j] = boneJ[bone].T
+        dV = []
+        dW = []
+        for p, (v, w, mask) in zip(positions, geom):
+            dp = (v.T @ B).T
+            dv = da.copy()
+            dv[rot] = np.cross(da[rot], (p - origins[rot])[:, None, :]) + np.cross(axes[rot, None, :], dp[None, :, :] - do[rot])
+            dV.append(dv * mask[:, None, None])
+            dW.append(da * (mask & rot)[:, None, None])
+        dV = np.asarray(dV)
+        dW = np.asarray(dW)
+        dJc = np.einsum('i,imnk->mnk', mass, dV) / M
+        com = np.asarray(pose.com_world)
+        dc = (Jc.T @ B).T
+        A = np.zeros((3, m))
+        dAnu = np.zeros((3, n))
+        for i, s in enumerate(segs):
+            I = np.asarray(ev[3].segments[s.segment_id].world_inertia_com.to_tuple())
+            r = positions[i] - com
+            w = W[i].T @ nu
+            v = (V[i] - Jc).T @ nu
+            dw = np.einsum('m,mnk->nk', nu, dW[i])
+            dv = np.einsum('m,mnk->nk', nu, dV[i] - dJc)
+            omega = (W[i].T @ B).T
+            dIw = np.cross(omega, I @ w) - np.cross(omega, w) @ I.T
+            A += I @ W[i].T + mass[i] * np.cross(r, V[i] - Jc).T
+            dAnu += (dIw + dw @ I.T + mass[i] * (np.cross((V[i].T @ B).T - dc, v) + np.cross(r, dv))).T
+        A0 = np.asarray(L['source_momentum_matrix'][2]).T
+        rows['angular_momentum_integral'] = 0.5 * dt * (dAnu + (A0 + A) @ dnu)
+    for hinge in L['native_hinges']:
+        h = np.zeros((3, n))
+        for a, j in L['variable_axes'][hinge]:
+            if a in (1, 2):
+                h[a, j] = 1.0
+        rows[hinge + '_native_axis'] = h
+    for limb, target in L['targets'].items():
+        if limb not in L['anchor_targets'] and target is None:
+            continue
+        endpoint = LIMB_TO_BONE_NAME[limb]
+        hinge = parents[endpoint]
+        upper = parents[hinge]
+        hand = limb.startswith('hand')
+        p = mats[endpoint][:3, 3]
+        h = mats[hinge][:3, 3]
+        s = mats[upper][:3, 3]
+        dp = boneJ[endpoint]
+        dh = boneJ[hinge]
+        ds = boneJ[upper]
+        if limb in L['anchor_targets']:
+            _, offset = L['anchor_targets'][limb]
+            q = p + mats[endpoint][:3, :3] @ np.asarray(offset)
+            rows[limb + '_anchor'] = point(endpoint, q)
+            if soft and target is not None and (target.world_xyz is not None):
+                soft_maps.append(dp)
+        elif target is not None and target.world_xyz is not None:
+            rows[limb + '_endpoint'] = dp - (root_local(target.world_xyz)[1] if hand and target.position_space == 'ROOT_LOCAL' else 0.0)
+        if target is not None and target.rotation_deg is not None:
+            goal = Euler(tuple((math.radians(v) for v in target.rotation_deg)), 'XYZ').to_quaternion()
+            if not hand:
+                goal = goal @ L['neutral_arm_rotation'] @ L['rest_absolute'][endpoint].to_quaternion()
+            Jr = error_rotation(endpoint, goal)
+            if hand or limb not in L['anchor_targets']:
+                rows[limb + '_rotation'] = Jr
+            elif soft:
+                soft_maps.append(-L['inertia_scale'] * Jr)
+        if target is not None and target.pole_hint_world_xyz is not None:
+            pole = np.asarray(target.pole_hint_world_xyz)
+            dpol = np.zeros((3, n))
+            if hand and target.position_space == 'ROOT_LOCAL':
+                pole, dpol = root_local(pole)
+            a = p - s
+            b = pole - s
+            N = np.cross(a, b)
+            length = np.linalg.norm(N)
+            if length <= 1e-08:
+                raise ValueError('Undefined Pole plane')
+            unit = N / length
+            dN = np.cross((dp - ds).T, b).T + np.cross(a, (dpol - ds).T).T
+            dn = (np.eye(3) - np.outer(unit, unit)) @ dN / length
+            rows[limb + '_pole_plane'] = (unit @ (dh - ds) + (h - s) @ dn)[None, :]
+    for i, (name, _, _) in enumerate(L['specs']):
+        a, b = L['boundaries'][i:i + 2]
+        J[a:b] = rows[name]
+    if not np.isfinite(J).all():
+        raise ValueError('Nonfinite analytic Jacobian')
+    if not soft:
+        return (J, pelvis_basis, None, rate_maps(L, B, Jc, idx))
+    head_map = -error_rotation('head', L['authored_head'])
+    head_error = np.asarray(tuple(relative_angular_velocity(ev[4]['head'].to_quaternion(), L['authored_head'], 1.0, frame='world')))
+    anchor_map = np.vstack(soft_maps) if soft_maps else np.zeros((0, n))
+    if anchor_map.shape[0] != len(ev[7]):
+        raise ValueError('Anchor preference shape mismatch')
+    return (J, pelvis_basis, (head_map, head_error, anchor_map), rate_maps(L, B, Jc, idx))
+
+def rates(v):
+    out = {'root/linear_relative_com': np.asarray(v.root_linear_velocity) - np.asarray(v.com_linear_velocity), 'root/angular_world': np.asarray(v.root_angular_velocity), 'pelvis/linear_local': np.asarray(v.pelvis_local_linear_velocity)}
+    out.update({f'joint/{b}/angular_local': np.asarray(w) for b, w in v.joint_angular_velocities.items()})
+    return out
+
+def rate_maps(L, B, Jc, idx):
+    if L['initializing'] or L['reference_only']:
+        return {}
+    dt = L['dt']
+    v = L['evaluated'][2]
+    rr = rates(v)
+    maps = {'root/linear_relative_com': (B[:3] - Jc.T @ B) / dt, 'root/angular_world': log_rate_derivative(rr['root/angular_world'] * dt, B[3:6]) / dt, 'pelvis/linear_local': B[6:9] / dt}
+    for bone in L['variable_axes']:
+        j = idx['JOINT_ROTATION', bone, 'X']
+        key = f'joint/{bone}/angular_local'
+        maps[key] = log_rate_derivative(np.asarray(v.joint_angular_velocities[bone]) * dt, B[j:j + 3], right=True) / dt
+    return maps
+
+def rom_rows(L):
+    q = L['evaluated'][5]
+    n = len(L['u'])
+    rows = []
+    margins = []
+    tolerance = ROM_CANDIDATE_TOLERANCE_RAD
+
+    def add(row, occupied, capacity, label):
+        rows.append(row)
+        margins.append((label, float(occupied), float(capacity)))
+    for bone, coords in L['variable_axes'].items():
+        spec = L['limits'].get(bone)
+        if spec is None:
+            continue
+        v = np.array(q[bone])
+        B = np.zeros((3, n))
+        for a, j in coords:
+            B[a, j] = 1.0
+            lo, hi = (spec.min_rad[a], spec.max_rad[a])
+            if a == 0 and bone in L['native_hinges'] and (L['native_hinge_limits'] is not None) and (bone in L['native_hinge_limits']):
+                l, r = L['native_hinge_limits'][bone]
+                lo = max(lo, l)
+                hi = min(hi, r)
+            add(B[a], v[a], hi + tolerance, (bone, a, 1))
+            add(-B[a], -v[a], -lo + tolerance, (bone, a, -1))
+        limit = spec.compound_cone_max_rad
+        if limit is None:
+            continue
+        if spec.constraint_mode.name == 'ELLIPTICAL_CONE':
+            a = v[[0, 2]]
+            C = B[[0, 2]]
+            mag = float(np.linalg.norm(a))
+            magnitude_map = a @ C / mag if mag else np.zeros(n)
+            add(magnitude_map, mag, limit + tolerance, (bone, 'cone', 1))
+            radii = np.array([spec.max_rad[i] if v[i] > 0 else -spec.min_rad[i] for i in (0, 2)])
+            inv = np.divide(1.0, radii, out=np.zeros(2), where=radii > 0)
+            scaled = a * inv
+            ratio = np.linalg.norm(scaled)
+            if ratio:
+                ratio_map = (scaled * inv) @ C / ratio
+                # Same angular excess as the existing directional ellipse limit.
+                ellipse_map = (1 - 1 / ratio) * magnitude_map + mag / ratio**2 * ratio_map
+                add(ellipse_map, mag * (1 - 1 / ratio), tolerance, (bone, 'ellipse', 1))
+        else:
+            quat = Euler(tuple(v), 'XYZ').to_quaternion().normalized()
+            xyz = np.array([quat.x, quat.y, quat.z])
+            xyz *= 1 if quat.w >= 0 else -1
+            mag = float(np.linalg.norm(xyz))
+            angle = 2 * math.atan2(mag, abs(quat.w))
+            x, y, _ = v
+            sx, cx = (math.sin(x), math.cos(x))
+            sy, cy = (math.sin(y), math.cos(y))
+            E = np.array([[1.0, 0.0, -sy], [0.0, cx, sx * cy], [0.0, -sx, cx * cy]])
+            add(xyz @ E @ B / mag if mag else np.zeros(n), angle, limit + tolerance, (bone, 'compound', 1))
+    return np.asarray(rows).reshape(-1, n), margins
+
+
+# [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
+# FUNCTION: speed_margins
+# PURPOSE: Read each channel in its original world, CoM-relative, or local space.
+# REASON: Candidate and committed interval measurements use this same mapping.
+def speed_margins(velocity, bounds):
+    if velocity is None:
+        return {}
+    measured = rates(velocity)
+    margins = {}
+    for channel, limit in bounds.items():
+        value = measured[channel]
+        for axis, component in enumerate(value):
+            for side, key in ((1, "upper"), (-1, "lower")):
+                capacity = limit[key][axis]
+                if capacity is not None:
+                    margins[channel, axis, side] = (float(side * component), float(side * capacity))
+    return margins
+
+
+def final_margins(L, residuals):
+    # Physical residual and ROM margins are in the original units.
+    root = L["evaluated"][1].root_position
+    lower, upper = L["experiment"].root_box
+    _, rom = rom_rows(L)
+    return {
+        "physical_residual": tuple(
+            (name, residuals[name], capacity, capacity - residuals[name])
+            for name, capacity, _ in L["specs"]
+        ),
+        "rom": tuple((key, occupied, capacity, capacity - occupied) for key, occupied, capacity in rom),
+        "root_box": tuple(
+            (axis, side, side * value, side * bound, side * (bound - value))
+            for axis, value in enumerate(root)
+            for side, bound in ((1, upper[axis]), (-1, lower[axis]))
+        ),
+    }
+
+
+def finite_metrics(L, candidate):
+    experiment = L["experiment"]
+    block_excess = np.maximum(0.0, L["residual_norms"](candidate[0]) / L["tolerances"] - 1.0)
+    measured = None if L["initializing"] or L["reference_only"] else candidate[2]
+    margins = speed_margins(measured, experiment.velocity_bounds)
+    speed_excess = [
+        max(0.0, occupied - capacity) * L["dt"] * (L["inertia_scale"] if "angular" in key[0] else 1.0)
+        for key, (occupied, capacity) in margins.items()
+    ]
+    return not np.any(block_excess) and not any(speed_excess), max(
+        np.max(block_excess, initial=0.0), max(speed_excess, default=0.0),
+    ), margins
+
+
+def inside_box(position, box):
+    lower, upper = np.asarray(box, dtype=float)
+    return bool(np.all((lower <= position) & (position <= upper)))
+
+
+def clip_root_seed(values, source_root, box):
+    result = values.copy()
+    result[:3] = np.clip(source_root + result[:3], *box) - source_root
+    return result
+
+
+def emd_targets(L, jacobian, baseline):
+    # Fit the attributed local residual to the one annotated axis; the source
+    # sandbox also supplies the signed anomalous displacement.
+    spans = {
+        name: slice(a, b)
+        for (name, _, _), a, b in zip(L["specs"], L["boundaries"], L["boundaries"][1:])
+    }
+    for bone, axis, displacement, local_residuals, weight in L["experiment"].emd_attribution:
+        index = next(
+            (j for a, j in L["variable_axes"].get(bone, ()) if "XYZ"[a] == axis), None,
+        )
+        if (
+            index is None or not math.isfinite(weight) or weight <= 0
+            or not math.isfinite(displacement) or displacement == 0
+            or not local_residuals or not local_residuals.keys() <= spans.keys()
+        ):
+            continue
+        column = jacobian[:, index] / L["scales"]
+        rows = []
+        residuals = []
+        for name, values in local_residuals.items():
+            rows.append(column[spans[name]])
+            residuals.append(np.asarray(values, dtype=float))
+        if any(r.shape != a.shape or not np.all(np.isfinite(r)) for r, a in zip(residuals, rows)):
+            continue
+        Aj, residual = np.concatenate(rows), np.concatenate(residuals)
+        denominator = Aj @ Aj
+        if not np.isfinite(denominator) or denominator <= 0:
+            continue
+        correction = -(Aj @ residual) / denominator
+        if math.isfinite(correction):
+            yield index, float(baseline[index] + correction), math.sqrt(weight)
+
+
+def soft_distance(L, values, candidate, emd):
+    head = relative_angular_velocity(
+        candidate[4]["head"].to_quaternion(), L["authored_head"], 1.0, frame="world",
+    )
+    return float(np.linalg.norm(np.r_[
+        L["weights"] * (values - L["reference"]),
+        L["inertia_scale"] * np.asarray(tuple(head)), candidate[7],
+        [weight * L["weights"][j] * (values[j] - target) for j, target, weight in emd],
+    ]))
+
+
+# [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
+# FUNCTION: search_direction
+# PURPOSE: Jointly constrain V_r and Z in weighted SVD coordinates.
+# REASON: Restore excess only, then use the original reference and attributed EMD
+# terms within the independently verified hard domains.
+def search_direction(L, feasible, emd):
+    J, pelvis_basis, soft, velocity_maps = analytic(L, soft=feasible)
+    weights, u, f = (L[key] for key in ("weights", "u", "f"))
+    experiment = L["experiment"]
+    A = J / L["scales"][:, None] / weights
+    _, singular, transpose = np.linalg.svd(A, full_matrices=True)
+    rank = int(np.count_nonzero(singular > singular[0] * 1e-10)) if singular.size else 0
+    basis = np.column_stack((transpose[:rank].T, transpose[rank:].T))
+    chart = basis / weights[:, None]
+    size = len(u)
+    if emd is None:
+        emd = () if L["initializing"] or L["reference_only"] else tuple(emd_targets(L, J, u))
+    if feasible:
+        head_map, head_error, anchor_map = soft
+        fixed = np.r_[weights * (L["reference"] - u), L["inertia_scale"] * head_error, L["anchored_error"]]
+        preference = np.vstack((basis, L["inertia_scale"] * head_map @ chart, anchor_map @ chart))
+        for j, target, weight in emd:
+            preference = np.vstack((preference, weight * basis[j]))
+            fixed = np.r_[fixed, weight * weights[j] * (target - u[j])]
+        if not np.any(fixed):
+            return np.zeros(size), rank, "finite_constraints_satisfied", emd, None
+    else:
+        preference, fixed = basis, np.zeros(size)
+
+    speed_rows, speed_limit = [], []
+    measured = None if L["initializing"] or L["reference_only"] else L["evaluated"][2]
+    for (key, axis, side), (occupied, capacity) in speed_margins(measured, experiment.velocity_bounds).items():
+        scale = L["dt"] * (L["inertia_scale"] if "angular" in key else 1.0)
+        speed_rows.append(side * velocity_maps[key][axis] * scale)
+        speed_limit.append((capacity - occupied) * scale)
+    rom_map, rom = rom_rows(L)
+    rom_margin = [capacity - occupied for _, occupied, capacity in rom]
+    lower, upper = np.asarray(experiment.root_box, dtype=float)
+    root = L["source_root"] + u[:3]
+    root_map = np.eye(size)[:3]
+    rows = np.vstack((np.asarray(speed_rows).reshape((-1, size)), rom_map, root_map, -root_map)) @ chart
+    margin = np.r_[speed_limit, rom_margin, upper - root, root - lower]
+    blocks = [(int(a), int(b)) for a, b in zip(L["boundaries"], L["boundaries"][1:])]
+    epsilon = np.repeat(L["tolerances"], [b - a for a, b in blocks])
+
+    residual_map = (J @ chart) / epsilon[:, None]
+    problem = {
+        "size": size, "rows": rows.tolist(), "margin": margin.tolist(),
+        "restorable": [True] * len(speed_rows) + [False] * (len(rom_margin) + 6),
+        "residual_map": residual_map.tolist(), "blocks": blocks,
+        "preference": preference.tolist(), "target": fixed.tolist(), "recover": not feasible,
+    }
+
+    def solve(offset):
+        result = experiment.numerical_backend({**problem, "offset": (offset / epsilon).tolist()})
+        coordinates = result["direction"]
+        if coordinates is None:
+            return None, result["status"]
+        values = np.asarray(coordinates, dtype=float)
+        if values.shape != (size,) or not np.all(np.isfinite(values)):
+            return None, "optimizer_not_converged"
+        return values, result["status"]
+
+    coordinates, status = solve(f)
+    if coordinates is None:
+        return None, rank, status, emd, None
+    direction = chart @ coordinates
+    if not feasible:
+        # Keep the second-item mixed term inside a new solve of every row.
+        mixed = np.cross(jl(u[3:6]) @ direction[3:6], pelvis_basis @ direction[6:9])
+        curvature = np.zeros_like(f)
+        for (a, b), (name, _, _) in zip(blocks, L["specs"]):
+            if name == "com_displacement" or name.endswith(("_anchor", "_endpoint")):
+                curvature[a:b] = mixed
+        if np.any(curvature):
+            corrected, corrected_status = solve(f + curvature)
+            if corrected is not None:
+                coordinates, status = corrected, corrected_status
+                direction = chart @ coordinates
+            else:
+                return None, rank, corrected_status, emd, None
+
+    # Each constraint has a signed normal in weighted SVD coordinates.
+    # These projections describe consumption; the solve above handles
+    # simultaneous saturation without sequentially modifying the candidate.
+    normalized_residual = f / epsilon
+    physical_normals = []
+    for a, b in blocks:
+        start = normalized_residual[a:b]
+        magnitude = np.linalg.norm(start)
+        physical_normals.append(
+            start @ residual_map[a:b] / magnitude if magnitude else np.zeros(size)
+        )
+    normals_by_constraint = np.vstack((rows, np.asarray(physical_normals).reshape((-1, size))))
+    lengths = np.linalg.norm(normals_by_constraint, axis=1, keepdims=True)
+    unit = np.divide(
+        normals_by_constraint, lengths, out=np.zeros_like(normals_by_constraint), where=lengths != 0,
+    )
+    normal_motion = unit @ coordinates
+    parallel = normal_motion[:, None] * unit
+    perpendicular = coordinates - parallel
+    directional = {
+        "consuming_rows": int(np.count_nonzero(normal_motion > 0.0)),
+        "releasing_rows": int(np.count_nonzero(normal_motion < 0.0)),
+        "tangent_rows": int(np.count_nonzero(normal_motion == 0.0)),
+        "max_tangent_normal_component": float(np.max(np.abs(np.sum(unit * perpendicular, axis=1)), initial=0.0)),
+    }
+    return direction, rank, status, emd, directional
