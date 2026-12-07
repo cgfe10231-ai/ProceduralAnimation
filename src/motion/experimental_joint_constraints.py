@@ -472,6 +472,95 @@ def soft_distance(L, values, candidate, emd):
     ]))
 
 
+# [INTRODUCED 2026-12-07T23:01:17+08:00] TASK third-joint B-4
+# FUNCTION: mixed_residual
+# SOURCE: Root-Pelvis FIX1 and Third-Joint FIX3.
+# PURPOSE: Form the existing mixed second-order residual in the current chart.
+# REASON: Rotating the world basis of Pelvis-local translation affects
+# the same position rows as before, with no changes to BOX or acceptance.
+def mixed_residual(L, pelvis_basis, first):
+    columns = L["columns"]
+    root_rotation = [columns.index(("ROOT_ROTATION", "CharacterRoot", axis)) for axis in "XYZ"]
+    pelvis_translation = [columns.index(("PELVIS_TRANSLATION", "pelvis", axis)) for axis in "XYZ"]
+    mixed = np.cross(
+        jl(L["u"][root_rotation]) @ first[root_rotation],
+        pelvis_basis @ first[pelvis_translation],
+    )
+    curvature = np.zeros_like(L["f"])
+    for a, b, (name, _, _) in zip(L["boundaries"], L["boundaries"][1:], L["specs"]):
+        if name == "com_displacement" or name.endswith(("_anchor", "_endpoint")):
+            curvature[a:b] = mixed
+    return curvature
+
+
+# [INTRODUCED 2026-12-07T23:01:17+08:00] TASK third-joint B-4/B-6
+# FUNCTION: reference_direction
+# SOURCE: Root-Pelvis FIX1 and the FIX3 initializing/reference-only split.
+# PURPOSE: Restore analytical stage-local first and second order proposals.
+# REASON: Initialization and reference math retain their original objectives
+# and share finite validation without consuming actual speed or EMD inputs.
+def reference_direction(L, feasible, J, pelvis_basis, soft):
+    u, f, scales, weights = (L[key] for key in ("u", "f", "scales", "weights"))
+    first, second = np.zeros_like(u), np.zeros_like(u)
+    rank = 0
+    allow_negative = np.ones(len(u), dtype=bool)
+    allow_positive = np.ones(len(u), dtype=bool)
+    _, rom = rom_rows(L)
+    for (bone, axis, side), occupied, capacity in rom:
+        if not isinstance(axis, int):
+            continue
+        index = next(index for coordinate, index in L["variable_axes"][bone] if coordinate == axis)
+        allowed = allow_positive if side == 1 else allow_negative
+        # Historical FIX1 directional stencil, applied only to the permitted
+        # single-axis interval. The full compound ROM is checked on the trial.
+        allowed[index] = capacity - occupied >= 1e-4
+    free = allow_negative | allow_positive
+    if feasible:
+        head_map, head_error, anchor_map = soft
+        target = np.r_[
+            weights * (L["reference"] - u), L["inertia_scale"] * head_error, L["anchored_error"],
+        ]
+    else:
+        # Recover the radial excess above each original Euclidean ball.
+        # Rows already in the domain request zero CHANGE, not zero residual.
+        correction = np.zeros_like(f)
+        for (a, b), epsilon in zip(zip(L["boundaries"], L["boundaries"][1:]), L["tolerances"]):
+            residual = f[a:b]
+            magnitude = np.linalg.norm(residual)
+            if magnitude > epsilon:
+                correction[a:b] = -(1.0 - epsilon / magnitude) * residual
+    for _ in range(len(u)):
+        if not np.any(free):
+            break
+        A = J[:, free] / scales[:, None] / weights[free]
+        left, singular, right = np.linalg.svd(A, full_matrices=feasible)
+        rank = int(np.count_nonzero(singular > singular[0] * 1e-10)) if singular.size else 0
+        if feasible:
+            null_basis = right[rank:].T
+            if not null_basis.shape[1]:
+                break
+            preference = np.vstack((
+                np.eye(len(u))[:, free], L["inertia_scale"] * head_map[:, free] / weights[free],
+                anchor_map[:, free] / weights[free],
+            ))
+            first[free] = (null_basis @ np.linalg.lstsq(
+                preference @ null_basis, target, rcond=1e-10,
+            )[0]) / weights[free]
+        else:
+            inverse = (right[:rank].T / singular[:rank]) @ left[:, :rank].T
+            first[free] = (inverse @ (correction / scales)) / weights[free]
+        outward = (~allow_negative & (first < 0.0)) | (~allow_positive & (first > 0.0))
+        if np.any(outward):
+            free[outward] = False
+            first[:] = 0.0
+            continue
+        if not feasible:
+            curvature = mixed_residual(L, pelvis_basis, first)
+            second[free] = (inverse @ (-curvature / scales)) / weights[free]
+        break
+    return first, second, rank
+
+
 # [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
 # FUNCTION: search_direction
 # PURPOSE: Jointly constrain V_r and Z in weighted SVD coordinates.
@@ -479,6 +568,9 @@ def soft_distance(L, values, candidate, emd):
 # terms within the independently verified hard domains.
 def search_direction(L, feasible, emd):
     J, pelvis_basis, soft, velocity_maps = analytic(L, soft=feasible)
+    if L["initializing"] or L["reference_only"]:
+        first, second, rank = reference_direction(L, feasible, J, pelvis_basis, soft)
+        return first, second, rank, "reference_analytic", (), None
     weights, u, f = (L[key] for key in ("weights", "u", "f"))
     experiment = L["experiment"]
     A = J / L["scales"][:, None] / weights
@@ -488,7 +580,7 @@ def search_direction(L, feasible, emd):
     chart = basis / weights[:, None]
     size = len(u)
     if emd is None:
-        emd = () if L["initializing"] or L["reference_only"] else tuple(emd_targets(L, J, u))
+        emd = tuple(emd_targets(L, J, u))
     if feasible:
         head_map, head_error, anchor_map = soft
         fixed = np.r_[weights * (L["reference"] - u), L["inertia_scale"] * head_error, L["anchored_error"]]
@@ -497,7 +589,7 @@ def search_direction(L, feasible, emd):
             preference = np.vstack((preference, weight * basis[j]))
             fixed = np.r_[fixed, weight * weights[j] * (target - u[j])]
         if not np.any(fixed):
-            return np.zeros(size), rank, "finite_constraints_satisfied", emd, None
+            return np.zeros(size), None, rank, "finite_constraints_satisfied", emd, None
     else:
         preference, fixed = basis, np.zeros(size)
 
@@ -535,34 +627,65 @@ def search_direction(L, feasible, emd):
         "preference": preference.tolist(), "target": fixed.tolist(), "recover": not feasible,
     }
 
-    def solve(offset):
-        result = experiment.numerical_backend({**problem, "offset": (offset / epsilon).tolist()})
-        coordinates = result["direction"]
-        if coordinates is None:
-            return None, result["status"]
-        values = np.asarray(coordinates, dtype=float)
-        if values.shape != (size,) or not np.all(np.isfinite(values)):
-            return None, "optimizer_not_converged"
-        return values, result["status"]
+    # [UPDATED 2026-12-07T23:01:17+08:00] TASK third-joint B-5
+    # FUNCTION: search_direction
+    # SOURCE: FIX3 retained the first direction when the mixed re-solve failed.
+    # PURPOSE: Independently check each complete response against every row.
+    # REASON: A failed or incompatible second order model cannot erase the
+    # first checked direction. Positive slack is recovery evidence only.
+    normalized_margin = margin / divisor
 
-    coordinates, status = solve(f)
+    def solve(offset):
+        normalized = offset / epsilon
+        result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
+        status = result["status"]
+        info = {
+            "backend_status": status,
+            "candidates": result.get("candidates"),
+            "direction": None,
+            "joint_constraints_checked": False,
+        }
+        if result["direction"] is None:
+            return None, status, info
+        values = np.asarray(result["direction"], dtype=float)
+        slack = float(result.get("recovery_slack", 0.0))
+        if values.shape != (size,) or not np.all(np.isfinite(values)) or not math.isfinite(slack):
+            return None, "optimizer_not_converged", info
+        predicted = normalized + residual_map @ values
+        checked = (
+            slack >= 0.0 and (not feasible or slack == 0.0)
+            and np.all(normalized_margin - row_normals @ values + recovery_gain * slack >= 0.0)
+            and all(np.linalg.norm(predicted[a:b]) <= 1.0 + slack for a, b in blocks)
+        )
+        info.update(
+            joint_constraints_checked=bool(checked),
+            recovery_slack=slack,
+            direction=tuple(float(value) for value in chart @ values),
+        )
+        return (values, status, info) if checked else (None, "linear_candidate_rejected", info)
+
+    coordinates, status, first_info = solve(f)
     if coordinates is None:
-        return None, rank, status, emd, None
+        return None, None, rank, status, emd, {"first": first_info, "second": None}
     direction = chart @ coordinates
+    second_info = None
     if not feasible:
-        # Keep the second-item mixed term inside a new solve of every row.
-        mixed = np.cross(jl(u[3:6]) @ direction[3:6], pelvis_basis @ direction[6:9])
-        curvature = np.zeros_like(f)
-        for (a, b), (name, _, _) in zip(blocks, L["specs"]):
-            if name == "com_displacement" or name.endswith(("_anchor", "_endpoint")):
-                curvature[a:b] = mixed
+        curvature = mixed_residual(L, pelvis_basis, direction)
         if np.any(curvature):
-            corrected, corrected_status = solve(f + curvature)
-            if corrected is not None:
-                coordinates, status = corrected, corrected_status
-                direction = chart @ coordinates
-            else:
-                return None, rank, corrected_status, emd, None
+            try:
+                _, second_status, second_info = solve(f + curvature)
+            except (ArithmeticError, OSError, RuntimeError, ValueError) as error:
+                second_status = "optional_second_solve_failed"
+                second_info = {
+                    "direction": None,
+                    "joint_constraints_checked": False,
+                    "backend_error": f"{type(error).__name__}: {error}",
+                }
+            second_info["status"] = second_status
+            # This solve uses curvature frozen at the first direction. Using
+            # the changed direction as a second coefficient is the open C-2
+            # combination, so only the checked first enters dynamic trials.
+            second_info["used"] = False
 
     # Each constraint has a signed normal in weighted SVD coordinates.
     # These projections describe consumption; the solve above handles
@@ -589,4 +712,5 @@ def search_direction(L, feasible, emd):
         "tangent_rows": int(np.count_nonzero(normal_motion == 0.0)),
         "max_tangent_normal_component": float(np.max(np.abs(np.sum(unit * perpendicular, axis=1)), initial=0.0)),
     }
-    return direction, rank, status, emd, directional
+    directional.update(first=first_info, second=second_info)
+    return direction, None, rank, status, emd, directional

@@ -920,9 +920,14 @@ def coordinate_articulated_planned_pose(
         anchored_error = evaluated[7]
         if experiment is not None:
             feasible, error, _ = finite_metrics(locals(), evaluated)
-            step, rank, status, emd, directional = search_direction(locals(), feasible, emd)
+            # [UPDATED 2026-12-07T23:01:17+08:00] TASK third-joint B-4/B-6
+            # FUNCTION: coordinate_articulated_planned_pose
+            # SOURCE: FIX1 reference stages and their alpha / alpha-squared search.
+            # PURPOSE: Pass distinct orders through the existing finite evaluator.
+            # REASON: The actual joint search may supply just a checked first order step.
+            step, second, rank, status, emd, directional = search_direction(locals(), feasible, emd)
             experimental_status.append((status, directional))
-            if step is None or not np.any(step):
+            if step is None or (not np.any(step) and (second is None or not np.any(second))):
                 termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
                 break
             if feasible:
@@ -1112,7 +1117,10 @@ def coordinate_articulated_planned_pose(
             if feasible:
                 distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         for halving in range(16):
-            trial = u + step * (0.5 ** halving)
+            alpha = 0.5 ** halving
+            trial = u + step * alpha
+            if experiment is not None and second is not None:
+                trial += second * (alpha * alpha)
             # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
             # FUNCTION: coordinate_articulated_planned_pose
             # PURPOSE: Project compound joints together and strictly evaluate the encoded finite trial.

@@ -33,9 +33,23 @@ def solve_linearized(problem):
     target = np.asarray(problem["target"], dtype=float)
     size = problem["size"]
     bounds = [(None, None)] * size
+    # [UPDATED 2026-12-07T22:59:54+08:00] TASK third-joint B-1/B-2
+    # FUNCTION: solve_linearized
+    # SOURCE: Third-Joint preflight numerical settings and F2 NumericFix.
+    # PURPOSE: Normalize LP rows and search with an optional residual-only inset.
+    # REASON: Improve optimizer conditioning independently of physical acceptance.
+    lp_options = {"primal_feasibility_tolerance": 1e-9, "dual_feasibility_tolerance": 1e-9}
+    nonlinear_options = {"ftol": 1e-11, "maxiter": 120}
     outer_rows = np.vstack((rows, residual_map, -residual_map))
     outer_margin = np.r_[margin, 1.0 - offset, 1.0 + offset]
-    lp = linprog(np.zeros(size), A_ub=outer_rows, b_ub=outer_margin, bounds=bounds, method="highs")
+    lengths = np.hypot.reduce(outer_rows, axis=1, initial=0.0)
+    divisor = np.where(lengths > 0.0, lengths, 1.0)
+    outer_rows = outer_rows / divisor[:, None]
+    outer_margin = outer_margin / divisor
+    lp = linprog(
+        np.zeros(size), A_ub=outer_rows, b_ub=outer_margin,
+        bounds=bounds, method="highs", options=lp_options,
+    )
 
     def values(x):
         residual = offset + residual_map @ x
@@ -58,35 +72,73 @@ def solve_linearized(problem):
             np.all(np.isfinite(x)) and math.isfinite(slack)
             and np.all(values(x) + slack * elastic_gain >= 0.0)
         )
-    if lp.success:
-        x0 = lp.x if checked(lp.x) else np.zeros(size)
-        if checked(np.zeros(size)) and not np.any(target):
-            return {"status": "linearized_feasible", "direction": np.zeros(size).tolist()}
-        exact = minimize(
-            lambda x: 0.5 * np.linalg.norm(preference @ x - target) ** 2,
-            x0,
-            jac=lambda x: preference.T @ (preference @ x - target),
-            constraints=[{"type": "ineq", "fun": values, "jac": derivative}],
-            method="SLSQP",
+    # [UPDATED 2026-12-07T22:59:54+08:00] TASK third-joint B-3
+    # FUNCTION: solve_linearized
+    # SOURCE: F2 NumericFix checked seeds and original reference objective.
+    # PURPOSE: Rank only checked candidates by the existing motion objective.
+    # REASON: A zero-objective LP vertex supplies no motion preference.
+    def objective(x):
+        residual = preference @ x - target
+        return float(0.5 * (residual @ residual))
+
+    def candidate(x, converged):
+        legal = checked(x)
+        loss = objective(x) if np.all(np.isfinite(x)) else math.inf
+        return {"legal": legal, "converged": converged, "objective": loss if math.isfinite(loss) else None}
+
+    zero = np.zeros(size)
+    zero_record = candidate(zero, None)
+    diagnostics = {"zero": zero_record}
+    if zero_record["legal"] and zero_record["objective"] == 0.0:
+        return {"status": "linearized_feasible", "direction": zero.tolist(), "candidates": diagnostics}
+    goal = np.linalg.lstsq(preference, target, rcond=1e-10)[0]
+    goal_record = candidate(goal, None)
+    diagnostics["objective_seed"] = goal_record
+    proposals = [(x, info) for x, info in ((zero, zero_record), (goal, goal_record))
+                 if info["legal"] and info["objective"] is not None]
+    if lp.success or proposals:
+        seed = min(proposals, key=lambda item: item[1]["objective"])[0] if proposals else (
+            goal if goal_record["objective"] is not None else zero
         )
-        if exact.success and checked(exact.x):
-            return {"status": "linearized_feasible", "direction": exact.x.tolist()}
-        if checked(x0):
-            return {"status": "optimizer_not_converged", "direction": x0.tolist()}
+        # Preserve numerical insets from preflight and NumericFix in normalized
+        # residual units only. Keep signed speed, ROM, BOX and equality rows
+        # unchanged both here and in the final check. Always retain raw-domain search.
+        for eta in (1e-8, 1e-6, 0.0):
+            inset = np.r_[np.zeros(len(rows)), np.full(len(blocks), eta)]
+            exact = minimize(
+                objective, seed,
+                jac=lambda x: preference.T @ (preference @ x - target),
+                constraints=[{"type": "ineq", "fun": lambda x: values(x) - inset, "jac": derivative}],
+                method="SLSQP", options=nonlinear_options,
+            )
+            info = candidate(exact.x, bool(exact.success))
+            diagnostics[f"optimize_eta_{eta:g}"] = info
+            if info["legal"] and info["objective"] is not None:
+                if info["objective"] < objective(seed) or not checked(seed):
+                    seed = exact.x
+                proposals.append((exact.x, info))
+                if exact.success and (eta == 0.0 or info["objective"] < objective(zero)):
+                    break
+        if proposals:
+            x, info = min(proposals, key=lambda item: (item[1]["objective"], item[1]["converged"] is not True))
+            return {
+                "status": "optimizer_not_converged" if info["converged"] is False else "linearized_feasible",
+                "direction": x.tolist(), "candidates": diagnostics,
+            }
     status = "linearized_infeasible" if lp.status == 2 else "optimizer_not_converged"
     if not problem["recover"]:
-        return {"status": status, "direction": None}
+        return {"status": status, "direction": None, "candidates": diagnostics}
 
     # Phase I permits a common *maximum* normalized violation only for search.
     # Each row/block remains independent. BOX and ROM have zero slack.
-    relax = np.r_[recovery_gain, np.ones(2 * len(offset))]
+    relax = np.r_[recovery_gain, np.ones(2 * len(offset))] / divisor
     slack_row = np.r_[np.zeros(size), 1.0]
     relaxed_lp = linprog(
         slack_row, A_ub=np.column_stack((outer_rows, -relax.astype(float))),
-        b_ub=outer_margin, bounds=[*bounds, (0.0, None)], method="highs",
+        b_ub=outer_margin, bounds=[*bounds, (0.0, None)], method="highs", options=lp_options,
     )
     if not relaxed_lp.success:
-        return {"status": status, "direction": None}
+        return {"status": status, "direction": None, "candidates": diagnostics}
     x0 = relaxed_lp.x
     elastic = elastic_gain > 0.0
     x0[-1] = max(
@@ -99,14 +151,21 @@ def solve_linearized(problem):
             "fun": lambda z: values(z[:-1]) + elastic_gain * z[-1],
             "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)),
         }],
-        bounds=[*bounds, (0.0, None)], method="SLSQP",
+        bounds=[*bounds, (0.0, None)], method="SLSQP", options=nonlinear_options,
     )
     # Compare independently checked proposals; no unconstrained least squares.
     proposals = [z for z in (x0, recovered.x) if z[-1] >= 0.0 and checked(z[:-1], z[-1])]
     if proposals:
         proposal = min(proposals, key=lambda z: z[-1])
-        return {"status": status, "direction": proposal[:-1].tolist()}
-    return {"status": status, "direction": None}
+        diagnostics["recovery"] = {
+            "legal": checked(proposal[:-1]), "converged": bool(recovered.success),
+            "objective": candidate(proposal[:-1], None)["objective"],
+        }
+        return {
+            "status": status, "direction": proposal[:-1].tolist(),
+            "recovery_slack": float(proposal[-1]), "candidates": diagnostics,
+        }
+    return {"status": status, "direction": None, "candidates": diagnostics}
 
 
 if __name__ == "__main__":
