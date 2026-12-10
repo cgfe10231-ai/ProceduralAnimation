@@ -1467,69 +1467,106 @@ class KinematicBridgeExecutor:
             frame_resources=frame_resources,
         )
 
-        initial_pose = None
-        reference_pose_target = None
-        if source is None:
-            if self._last_frame is not None:
-                raise ValueError("Bridge source missing for a previously committed frame")
-            initial_pose = observed_pose
-            source_body, source_state, source_constraints, source_contact = None, None, (), None
-            source_inertia = compute_whole_body_inertia_from_snapshots(initial_pose, inertia_model=self.inertia_model)
-        else:
-            source_body, source_state, source_constraints, source_inertia, source_telemetry = source
-            source_pose = source_body.pose
-            source_contact = self.last_multi_contact
-            if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
-                    or source_contact is None or source_contact.frame != source_pose.frame
-                    or source_contact.time_sec != source_pose.time_sec):
-                raise ValueError("Bridge source pose and contacts must match the last committed frame")
-            if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
-                raise ValueError("Bridge effective_dt must equal target time minus the actual source time")
-            if self.dynamics_config is not None:
-                if source_state is None or source_state.timestamp != source_pose.time_sec:
-                    raise ValueError("Dynamics endpoint must match the last committed frame")
-                # [UPDATED 2026-12-04T00:08:03+08:00] TASK 7-2
-                # Approximate this integration interval with the verified source-time contacts.
-                previous_contact_ids = {
-                    record.contact_id for record in source_contact.effective_contacts.values()
-                }
-                source_contact = refresh_source_contacts(
-                    source_contact, observed_pose, active_limb_targets,
-                    self.environment, self.enable_environment_friction,
-                )
-                source_constraints = convert_effective_contacts_to_force_constraints(source_contact)
-                source_interval_contact_ids = tuple(sorted(spec.contact_id for spec in source_constraints))
-                source_invalidated_contact_ids = tuple(sorted(previous_contact_ids.difference(source_interval_contact_ids)))
-                reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
-                reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
-                # [UPDATED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
-                # FUNCTION: KinematicBridgeExecutor.execute_frame
-                # PURPOSE: Forward the experiment without taking ownership of it.
-                # REASON: Reference-only coordination uses the experimental math and
-                # BOX while excluding actual speed bounds and EMD attribution.
-                _, reference_evidence = self._reconstruct_reference(
-                    effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
-                    None, self.controller.joint_model, ref_dist,
-                    source_endpoint_state=source_state, inertia_model=self.inertia_model,
-                    reference_only=True, actuator_pose=observed_pose,
-                    committed_actuator_pose=committed_actuator_pose, native_hinge_limits=native_hinge_limits,
-                    active_limb_targets=active_limb_targets, experiment=experiment,
-                )
-                next_reference = reference_evidence["reference_state"]
-                reference = prepare_dynamics_reference(self._reference_history, next_reference)
-                telemetry = step_closed_loop_dynamics(
-                    state_curr=source_state,
-                    reference=reference,
-                    contacts=source_constraints,
-                    config=replace(self.dynamics_config, dt=effective_dt),
-                    frame_index=source_pose.frame,
-                )
-                # [UPDATED 2026-12-10T16:39:20+08:00]
-                # TASK: FB-F07-1
-                # FUNCTION: KinematicBridgeExecutor.execute_frame dynamics feedback
-                # PURPOSE: Preserve producer telemetry when the existing target conversion rejects it.
-                # REASON: A returned dynamics result already provides structured evidence; the original exception still propagates.
-                try:
+        # [INTRODUCED 2026-12-10T16:45:40+08:00]
+        # TASK: FB-F08-1
+        # FUNCTION: KinematicBridgeExecutor.execute_frame same-frame feedback
+        # PURPOSE: Retain stage outputs by identity and attach produced evidence to the original exception.
+        # REASON: Reference, prediction and coordinated candidate data precede actual execution and commit.
+        same_frame_feedback: Dict[str, Any] = {
+            "source_frame": self._last_frame,
+            "target_frame": planned.frame,
+            "target_time_sec": time_sec_f,
+            "original_intent": planned,
+            "source_time_sec": self._last_time_sec,
+            "observed_pose": observed_pose,
+            "observation_source": observation_source,
+        }
+        feedback_stage = "prepare_source"
+        try:
+            initial_pose = None
+            reference_pose_target = None
+            if source is None:
+                if self._last_frame is not None:
+                    raise ValueError("Bridge source missing for a previously committed frame")
+                initial_pose = observed_pose
+                source_body, source_state, source_constraints, source_contact = None, None, (), None
+                source_inertia = compute_whole_body_inertia_from_snapshots(initial_pose, inertia_model=self.inertia_model)
+            else:
+                source_body, source_state, source_constraints, source_inertia, source_telemetry = source
+                source_pose = source_body.pose
+                source_contact = self.last_multi_contact
+                same_frame_feedback["source_body_motion_state"] = source_body
+                if source_state is not None:
+                    same_frame_feedback["source_dynamics_state"] = source_state
+                if source_contact is not None:
+                    same_frame_feedback["source_contacts"] = source_contact
+                if (source_pose.frame != self._last_frame or source_pose.time_sec != self._last_time_sec
+                        or source_contact is None or source_contact.frame != source_pose.frame
+                        or source_contact.time_sec != source_pose.time_sec):
+                    raise ValueError("Bridge source pose and contacts must match the last committed frame")
+                if not math.isclose(time_sec_f - source_pose.time_sec, effective_dt, rel_tol=0.0, abs_tol=1e-9):
+                    raise ValueError("Bridge effective_dt must equal target time minus the actual source time")
+                if self.dynamics_config is not None:
+                    if source_state is None or source_state.timestamp != source_pose.time_sec:
+                        raise ValueError("Dynamics endpoint must match the last committed frame")
+                    # [UPDATED 2026-12-04T00:08:03+08:00] TASK 7-2
+                    # Approximate this integration interval with the verified source-time contacts.
+                    previous_contact_ids = {
+                        record.contact_id for record in source_contact.effective_contacts.values()
+                    }
+                    feedback_stage = "refresh_source_contacts"
+                    source_contact = refresh_source_contacts(
+                        source_contact, observed_pose, active_limb_targets,
+                        self.environment, self.enable_environment_friction,
+                    )
+                    same_frame_feedback.update(
+                        refreshed_source_contacts=source_contact,
+                        source_contact_invalidations=source_contact.metadata.get("source_contact_invalidations"),
+                        source_contact_release_requests=source_contact.metadata.get("source_contact_release_requests"),
+                    )
+                    feedback_stage = "convert_effective_contacts_to_force_constraints"
+                    source_constraints = convert_effective_contacts_to_force_constraints(source_contact)
+                    source_interval_contact_ids = tuple(sorted(spec.contact_id for spec in source_constraints))
+                    source_invalidated_contact_ids = tuple(sorted(previous_contact_ids.difference(source_interval_contact_ids)))
+                    same_frame_feedback.update(
+                        source_interval_contact_ids=source_interval_contact_ids,
+                        source_invalidated_contact_ids=source_invalidated_contact_ids,
+                    )
+                    feedback_stage = "_reconstruct_reference"
+                    reference_pose, reference_interval, reference_inertia = self._reference_history[-1]
+                    reference_body = replace(source_body, pose=reference_pose, velocity=reference_interval)
+                    # [UPDATED 2026-12-07T21:50:59+08:00] TASK third-joint final correction
+                    # FUNCTION: KinematicBridgeExecutor.execute_frame
+                    # PURPOSE: Forward the experiment without taking ownership of it.
+                    # REASON: Reference-only coordination uses the experimental math and
+                    # BOX while excluding actual speed bounds and EMD attribution.
+                    reference_planned, reference_evidence = self._reconstruct_reference(
+                        effective_planned, reference_body, reference_inertia, source_contact, source_constraints,
+                        None, self.controller.joint_model, ref_dist,
+                        source_endpoint_state=source_state, inertia_model=self.inertia_model,
+                        reference_only=True, actuator_pose=observed_pose,
+                        committed_actuator_pose=committed_actuator_pose, native_hinge_limits=native_hinge_limits,
+                        active_limb_targets=active_limb_targets, experiment=experiment,
+                    )
+                    same_frame_feedback.update(
+                        reference_planned_pose=reference_planned,
+                        reference_coordination_evidence=reference_evidence,
+                    )
+                    next_reference = reference_evidence["reference_state"]
+                    same_frame_feedback["reference_configuration"] = next_reference[0]
+                    feedback_stage = "prepare_dynamics_reference"
+                    reference = prepare_dynamics_reference(self._reference_history, next_reference)
+                    same_frame_feedback["dynamics_reference"] = reference
+                    feedback_stage = "step_closed_loop_dynamics"
+                    telemetry = step_closed_loop_dynamics(
+                        state_curr=source_state,
+                        reference=reference,
+                        contacts=source_constraints,
+                        config=replace(self.dynamics_config, dt=effective_dt),
+                        frame_index=source_pose.frame,
+                    )
+                    same_frame_feedback["dynamics_telemetry"] = telemetry
+                    feedback_stage = "convert_dynamics_result_to_motion_target"
                     motion_target = convert_dynamics_result_to_motion_target(
                         body_motion=source_body,
                         source_state=source_state,
@@ -1539,29 +1576,40 @@ class KinematicBridgeExecutor:
                         dt=effective_dt,
                         source_interval_telemetry=source_telemetry, source_interval_inertia=source_inertia,
                     )
-                except (TypeError, ValueError) as failure:
-                    failure.dynamics_telemetry = telemetry
-                    failure.target_frame = planned.frame
-                    failure.target_time_sec = time_sec_f
-                    raise
-                reference_pose_target = next_reference[0]
+                    same_frame_feedback["dynamics_motion_target"] = motion_target
+                    reference_pose_target = next_reference[0]
 
-        # [INTRODUCED 2026-12-02T13:38:13+08:00]
-        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Use one production coordination call regardless of the presence of a prediction.
-        # REASON: Only verified candidates supply Root, limbs and native control commands.
-        effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
-            effective_planned, source_body, source_inertia, source_contact,
-            source_constraints if motion_target is not None else (),
-            motion_target, self.controller.joint_model, ref_dist,
-            source_endpoint_state=source_state if motion_target is not None else None,
-            planned_reference_pose=reference_pose_target,
-            inertia_model=self.inertia_model, initial_pose=initial_pose,
-            actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
-            native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
-            experiment=experiment,
-        )
+            # [INTRODUCED 2026-12-02T13:38:13+08:00]
+            # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Use one production coordination call regardless of the presence of a prediction.
+            # REASON: Only verified candidates supply Root, limbs and native control commands.
+            feedback_stage = "coordinate_articulated_planned_pose"
+            effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                effective_planned, source_body, source_inertia, source_contact,
+                source_constraints if motion_target is not None else (),
+                motion_target, self.controller.joint_model, ref_dist,
+                source_endpoint_state=source_state if motion_target is not None else None,
+                planned_reference_pose=reference_pose_target,
+                inertia_model=self.inertia_model, initial_pose=initial_pose,
+                actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
+                native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+                experiment=experiment,
+            )
+        except Exception as failure:
+            same_frame_feedback["failure_stage"] = feedback_stage
+            failure.same_frame_feedback = same_frame_feedback
+            if feedback_stage == "convert_dynamics_result_to_motion_target" and isinstance(failure, (TypeError, ValueError)):
+                # Preserve the existing FB-F07 fields for target conversion errors.
+                failure.dynamics_telemetry = telemetry
+                failure.target_frame = planned.frame
+                failure.target_time_sec = time_sec_f
+            raise
+
+        # The outer coordination evidence already contains the mathematical candidate.
+        # Actual submitted geometry is published separately by the existing execution result.
+        same_frame_feedback["coordinated_planned_pose"] = effective_planned
+        coordination_evidence["same_frame_feedback"] = same_frame_feedback
         if motion_target is not None:
             # [UPDATED 2026-12-10T16:32:51+08:00]
             # TASK: FB-F05-1
