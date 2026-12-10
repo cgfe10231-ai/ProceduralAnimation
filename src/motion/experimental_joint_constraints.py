@@ -659,6 +659,11 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
         "recovery_gain": recovery_gain.tolist(),
         "residual_map": residual_map.tolist(), "blocks": blocks,
         "preference": preference.tolist(), "target": fixed.tolist(), "recover": not feasible,
+        # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+        # FUNCTION: search_direction local preference request
+        # PURPOSE: Identify EMD rows actually present in this original request.
+        # REASON: The backend refines a null-space candidate only for a real local preference.
+        "has_local_recovery_preference": bool(feasible and emd),
     }
 
     # [UPDATED 2026-12-07T23:01:17+08:00] TASK third-joint B-5
@@ -786,7 +791,10 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
                     for j, target, weight in targets:
                         message_preference = np.vstack((message_preference, weight * basis[j]))
                         message_target = np.r_[message_target, weight * weights[j] * (target - u[j])]
-                    request = {**problem, "preference": message_preference.tolist(), "target": message_target.tolist()}
+                    request = {
+                        **problem, "preference": message_preference.tolist(), "target": message_target.tolist(),
+                        "has_local_recovery_preference": True,
+                    }
                     vb_feedback["status"] = "REVERSE_MESSAGE_DELIVERED"
                     vb_feedback["included_in_joint_request"] = True
                     for row in vb_feedback["joints"].values():

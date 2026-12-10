@@ -16,7 +16,7 @@ import numpy as np
 # REASON: Separate proven outer-envelope infeasibility from numerical failure.
 def solve_linearized(problem):
     """Solve one serialized linearization; consume no scene or frame state."""
-    from scipy.optimize import linprog, minimize
+    from scipy.optimize import LinearConstraint, linprog, minimize
 
     rows = np.asarray(problem["rows"], dtype=float).reshape((-1, problem["size"]))
     margin = np.asarray(problem["margin"], dtype=float)
@@ -101,6 +101,43 @@ def solve_linearized(problem):
         }
         candidate_ids_by_record[id(evaluation)] = candidate_id
 
+    # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+    # FUNCTION: solve_linearized.refine_local_preference
+    # SOURCE: CF-REC H refine.
+    # PURPOSE: Optimize the existing joint preference in the residual null space.
+    # REASON: Accept only strict improvements with no increase in any original excess.
+    def refine_local_preference(x, slack):
+        if not problem.get("has_local_recovery_preference", False):
+            return None
+        from scipy.linalg import null_space
+
+        try:
+            null_basis = null_space(residual_map, rcond=1e-12)
+            if not null_basis.shape[1]:
+                return None
+            reduced_rows = rows @ null_basis
+            limit = np.maximum(margin - rows @ x, 0.0)
+            row_norm = np.linalg.norm(reduced_rows, axis=1)
+            scale = np.where(row_norm > 1e-12, row_norm, 1.0)
+            limit -= np.where(row_norm > 1e-12, 1e-9, 0.0)
+            projection = preference @ null_basis
+            error = preference @ x - target
+            refined = minimize(
+                lambda z: 0.5 * np.linalg.norm(projection @ z + error) ** 2,
+                np.zeros(null_basis.shape[1]),
+                jac=lambda z: projection.T @ (projection @ z + error),
+                constraints=[LinearConstraint(reduced_rows / scale[:, None], -np.inf, limit / scale)],
+                method="SLSQP", options={"ftol": 1e-12, "maxiter": 300},
+            )
+            direction = x + null_basis @ refined.x
+            if (refined.success and checked(direction, slack)
+                    and np.all(np.maximum(0.0, -values(direction)) <= np.maximum(0.0, -values(x)))
+                    and objective(direction) < objective(x) and np.any(direction != x)):
+                return direction
+        except (ArithmeticError, ValueError, RuntimeError, np.linalg.LinAlgError):
+            pass
+        return None
+
     zero = np.zeros(size)
     zero_record = candidate(zero, None)
     diagnostics = {"zero": zero_record}
@@ -155,6 +192,12 @@ def solve_linearized(problem):
         if proposals:
             ranked = sorted(proposals, key=lambda item: (item[1]["objective"], item[1]["converged"] is not True))
             x, info = ranked[0]
+            refined = refine_local_preference(x, 0.0)
+            if refined is not None:
+                x, info = refined, candidate(refined, True)
+                diagnostics["local_preference_nullspace"] = info
+                record_direction("local_preference_nullspace", x, info)
+                ranked.insert(0, (x, info))
             return {
                 # Previous status treated a seed (converged=None) as converged.
                 # "status": "optimizer_not_converged" if info["converged"] is False else "linearized_feasible",
@@ -168,85 +211,213 @@ def solve_linearized(problem):
     if not problem["recover"]:
         return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
 
-    # Phase I permits a common *maximum* normalized violation only for search.
-    # Each row/block remains independent. BOX and ROM have zero slack.
+    elastic = elastic_gain > 0.0
+
+    # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+    # FUNCTION: solve_linearized.recovery_caps
+    # PURPOSE: Measure each row or residual ball's own required normalized slack.
+    # REASON: Optimizer slack can differ from the slack required by its returned coordinates.
+    def recovery_caps(x):
+        caps = np.zeros(len(elastic_gain))
+        caps[elastic] = np.maximum(0.0, -values(x)[elastic] / elastic_gain[elastic])
+        return caps
+
+    # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+    # FUNCTION: solve_linearized.record_recovery
+    # PURPOSE: Deliver measured slack and preserve the original strict candidate check.
+    # REASON: Zero-gain rows must still pass independently of any recoverable excess.
+    def record_recovery(candidate_id, x, converged):
+        required = float(np.max(recovery_caps(x), initial=0.0))
+        info = candidate(x, converged)
+        info["recovery_feasible"] = checked(x, required)
+        diagnostics[candidate_id] = info
+        record_direction(candidate_id, x, info, required)
+        return candidate_id, x, required
+
+    recovery_proposals = []
+    # Phase I permits a common maximum normalized violation only for search.
+    # Each row/block remains independent. BOX and ROM have zero gain.
     relax = np.r_[recovery_gain, np.ones(2 * len(offset))] / divisor
     slack_row = np.r_[np.zeros(size), 1.0]
     relaxed_lp = linprog(
         slack_row, A_ub=np.column_stack((outer_rows, -relax.astype(float))),
         b_ub=outer_margin, bounds=[*bounds, (0.0, None)], method="highs", options=lp_options,
     )
-    if not relaxed_lp.success:
-        return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
-    x0 = relaxed_lp.x
-    elastic = elastic_gain > 0.0
-    x0[-1] = max(
-        x0[-1], float(np.max(-values(x0[:-1])[elastic] / elastic_gain[elastic], initial=0.0)),
-    )
-    recovered = minimize(
-        lambda z: z[-1], x0, jac=lambda z: slack_row,
-        constraints=[{
-            "type": "ineq",
-            "fun": lambda z: values(z[:-1]) + elastic_gain * z[-1],
-            "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)),
-        }],
-        bounds=[*bounds, (0.0, None)], method="SLSQP", options=nonlinear_options,
-    )
-    # Compare independently checked proposals; no unconstrained least squares.
-    recovery_proposals = []
-    for candidate_id, z, converged in (
-        ("recovery_seed", x0, None), ("recovery_min_slack", recovered.x, bool(recovered.success)),
-    ):
-        legal = z[-1] >= 0.0 and checked(z[:-1], z[-1])
-        record_direction(candidate_id, z[:-1], {"recovery_feasible": bool(legal), "converged": converged}, z[-1])
-        if legal:
-            recovery_proposals.append((candidate_id, z))
+    if relaxed_lp.success:
+        x0 = relaxed_lp.x
+        x0[-1] = max(x0[-1], float(np.max(recovery_caps(x0[:-1]), initial=0.0)))
+        recovered = minimize(
+            lambda z: z[-1], x0, jac=lambda z: slack_row,
+            constraints=[{
+                "type": "ineq",
+                "fun": lambda z: values(z[:-1]) + elastic_gain * z[-1],
+                "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)),
+            }],
+            bounds=[*bounds, (0.0, None)], method="SLSQP", options=nonlinear_options,
+        )
+        for key, z, converged in (
+            ("recovery_seed", x0, None), ("recovery_min_slack", recovered.x, bool(recovered.success)),
+        ):
+            proposal = record_recovery(key, z[:-1], converged)
+            if diagnostics[key]["recovery_feasible"]:
+                recovery_proposals.append(proposal)
+    recovery_proposals.sort(key=lambda proposal: proposal[2])
+    phase_one_converged = False
     if recovery_proposals:
-        ranked = sorted(recovery_proposals, key=lambda item: item[1][-1])
-        selected_candidate_id, proposal = ranked[0]
-        # [UPDATED 2026-12-07T23:30:56+08:00] TASK third-joint C-1
-        # FUNCTION: solve_linearized
+        key, direction, slack = recovery_proposals[0]
+        phase_one_converged = key == "recovery_min_slack" and diagnostics[key]["converged"]
+        # [UPDATED 2026-12-10T22:17:14+08:00] TASK third-joint C-1 and H recovery integration
+        # FUNCTION: solve_linearized Phase I secondary preference
         # SOURCE: FIX2 and FIX3 target-preserving projection and minimum-norm preference.
-        # PURPOSE: Optimize the existing motion objective with Phase I slack fixed.
-        # REASON: Improve the recovery direction without giving up checked feasibility.
-        recovery_slack = float(proposal[-1])
-        phase_one_converged = bool(recovered.success) and proposal is recovered.x
-        direction = proposal[:-1]
+        # PURPOSE: Optimize the existing motion objective at the independently checked slack.
+        # REASON: Motion preference may not increase the established recovery slack.
         recovery_target = minimize(
             objective, direction,
             jac=lambda x: preference.T @ (preference @ x - target),
             constraints=[{
                 "type": "ineq",
-                "fun": lambda x: values(x) + elastic_gain * recovery_slack,
+                "fun": lambda x: values(x) + elastic_gain * slack,
                 "jac": derivative,
             }],
             bounds=bounds, method="SLSQP", options=nonlinear_options,
         )
-        target_record = candidate(recovery_target.x, bool(recovery_target.success))
-        target_record["recovery_feasible"] = checked(recovery_target.x, recovery_slack)
+        target_proposal = record_recovery("recovery_target", recovery_target.x, bool(recovery_target.success))
+        target_record = diagnostics["recovery_target"]
         target_record["used"] = (
             bool(recovery_target.success) and target_record["recovery_feasible"]
+            and target_proposal[2] <= slack and checked(recovery_target.x, slack)
             and target_record["objective"] is not None
             and target_record["objective"] <= objective(direction)
         )
-        diagnostics["recovery_target"] = target_record
-        record_direction("recovery_target", recovery_target.x, target_record, recovery_slack)
         if target_record["used"]:
-            proposal = np.r_[recovery_target.x, recovery_slack]
-            selected_candidate_id = "recovery_target"
-        diagnostics["recovery"] = {
-            # "legal": checked(proposal[:-1]), "converged": bool(recovered.success),
-            "legal": checked(proposal[:-1]), "converged": phase_one_converged,
-            "objective": candidate(proposal[:-1], None)["objective"],
-        }
-        return {
-            "status": status, "direction": proposal[:-1].tolist(),
-            "recovery_slack": float(proposal[-1]), "candidates": diagnostics,
-            "candidate_directions": candidate_directions,
-            "candidate_order": [selected_candidate_id, *(key for key, _ in ranked if key != selected_candidate_id)],
-            "selected_candidate_id": selected_candidate_id,
-        }
-    return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
+            recovery_proposals.insert(0, target_proposal)
+
+    # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+    # FUNCTION: solve_linearized independent recovery
+    # SOURCE: CF-REC BACKEND_EXTENSION H independent_excess and cf_rec_scaled_recovery.
+    # PURPOSE: Reduce normalized excess under independent ceilings in the same search domain.
+    # REASON: Positive slack remains search evidence and cannot transfer capacity between rows.
+    baseline = recovery_proposals[0] if recovery_proposals else None
+    seed = baseline[1] if baseline is not None else zero
+    has_base_direction = baseline is not None and np.any(seed)
+    seed_caps = recovery_caps(seed)
+    source_caps = recovery_caps(zero)
+    source_slack = float(np.max(source_caps, initial=0.0))
+    h_proposals = []
+    if (np.any(seed_caps) and np.all(np.isfinite(seed_caps)) and math.isfinite(source_slack)
+            and checked(seed, float(np.max(seed_caps)))):
+        excess_scale = max(1.0, float(np.max(seed_caps)))
+
+        # [INTRODUCED 2026-12-10T22:18:03+08:00] TASK third-joint H recovery integration
+        # FUNCTION: solve_linearized.excess_loss
+        # PURPOSE: Evaluate the frozen normalized H excess objective.
+        # REASON: Keep the capacity scale fixed across H candidate comparisons.
+        def excess_loss(x):
+            excess = recovery_caps(x)[elastic] / excess_scale
+            return 0.5 * float(excess @ excess)
+
+        # [INTRODUCED 2026-12-10T22:18:03+08:00] TASK third-joint H recovery integration
+        # FUNCTION: solve_linearized.excess_gradient
+        # PURPOSE: Differentiate the H objective using the existing residual Jacobian.
+        # REASON: Reuse the unchanged constraint derivatives.
+        def excess_gradient(x):
+            excess = recovery_caps(x)[elastic] / excess_scale
+            return -excess @ (derivative(x)[elastic] / elastic_gain[elastic, None] / excess_scale)
+
+        # [INTRODUCED 2026-12-10T22:18:03+08:00] TASK third-joint H recovery integration
+        # FUNCTION: solve_linearized.within_caps
+        # PURPOSE: Check each owner against its individual ceiling.
+        # REASON: Zero-gain rows and unused capacity cannot compensate another row.
+        def within_caps(x, caps):
+            return bool(np.all(values(x)[~elastic] >= 0.0) and np.all(recovery_caps(x) <= caps))
+
+        independent = minimize(
+            excess_loss, seed, jac=excess_gradient,
+            constraints=[{
+                "type": "ineq", "fun": lambda x: values(x) + elastic_gain * seed_caps, "jac": derivative,
+            }],
+            bounds=bounds, method="SLSQP", options=nonlinear_options,
+        )
+        measured = record_recovery("independent_excess", independent.x, bool(independent.success))
+        x = seed
+        if (diagnostics[measured[0]]["recovery_feasible"] and within_caps(independent.x, seed_caps)
+                and excess_loss(independent.x) < excess_loss(seed)):
+            x = independent.x
+            if np.any(x) and measured[2] < source_slack:
+                h_proposals.append(measured)
+        caps = recovery_caps(x)
+        if not has_base_direction and (
+            not np.any(x) or not within_caps(x, source_caps) or float(np.max(caps, initial=0.0)) >= source_slack
+        ):
+            # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+            # FUNCTION: solve_linearized scaled recovery rows
+            # SOURCE: CF-REC H scaled recovery.
+            # PURPOSE: Condition the same independent inequalities when common Phase I has no direction.
+            # REASON: Admission still uses unscaled constraints and recomputed slack.
+            row_scale = np.r_[
+                np.linalg.norm(rows, axis=1),
+                [np.linalg.norm(residual_map[block], ord=2) for block in blocks],
+            ]
+            row_scale = np.where(row_scale > 0.0, row_scale, 1.0)
+            for index, start in enumerate((zero, independent.x)):
+                if not np.all(np.isfinite(start)):
+                    continue
+                scaled = minimize(
+                    excess_loss, start, jac=excess_gradient,
+                    constraints=[{
+                        "type": "ineq",
+                        "fun": lambda y: (values(y) + elastic_gain * source_caps) / row_scale,
+                        "jac": lambda y: derivative(y) / row_scale[:, None],
+                    }],
+                    bounds=bounds, method="SLSQP", options=nonlinear_options,
+                )
+                measured = record_recovery(f"scaled_recovery_{index}", scaled.x, bool(scaled.success))
+                if (diagnostics[measured[0]]["recovery_feasible"] and np.any(scaled.x)
+                        and within_caps(scaled.x, source_caps) and measured[2] < source_slack
+                        and excess_loss(scaled.x) < excess_loss(zero)):
+                    h_proposals.append(measured)
+                    break
+        else:
+            motion = minimize(
+                objective, x, jac=lambda y: preference.T @ (preference @ y - target),
+                constraints=[{
+                    "type": "ineq", "fun": lambda y: values(y) + elastic_gain * caps, "jac": derivative,
+                }],
+                bounds=bounds, method="SLSQP", options=nonlinear_options,
+            )
+            measured = record_recovery("independent_margin_motion", motion.x, bool(motion.success))
+            if (diagnostics[measured[0]]["recovery_feasible"] and np.any(motion.x)
+                    and within_caps(motion.x, caps) and measured[2] < source_slack
+                    and objective(motion.x) <= objective(x)):
+                h_proposals.insert(0, measured)
+
+    recovery_proposals.extend(h_proposals)
+    recovery_proposals.sort(key=lambda proposal: proposal[2])
+    if not recovery_proposals:
+        return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
+
+    selected_candidate_id, direction, recovery_slack = recovery_proposals[0]
+    if selected_candidate_id == "independent_excess" or selected_candidate_id == "independent_margin_motion":
+        status = "recovery_direction" if recovery_slack else "optimizer_not_converged"
+    elif selected_candidate_id.startswith("scaled_recovery_"):
+        status = "recovery_direction" if recovery_slack else "linearized_feasible"
+    refined = refine_local_preference(direction, recovery_slack)
+    if refined is not None:
+        refined_proposal = record_recovery("local_preference_nullspace", refined, True)
+        if diagnostics[refined_proposal[0]]["recovery_feasible"] and refined_proposal[2] <= recovery_slack:
+            selected_candidate_id, direction, recovery_slack = refined_proposal
+            recovery_proposals.insert(0, refined_proposal)
+    diagnostics["recovery"] = {
+        "legal": checked(direction), "converged": phase_one_converged,
+        "objective": candidate(direction, None)["objective"],
+    }
+    return {
+        "status": status, "direction": direction.tolist(),
+        "recovery_slack": recovery_slack, "candidates": diagnostics,
+        "candidate_directions": candidate_directions,
+        "candidate_order": [key for key, _, _ in recovery_proposals],
+        "selected_candidate_id": selected_candidate_id,
+    }
 
 
 if __name__ == "__main__":
