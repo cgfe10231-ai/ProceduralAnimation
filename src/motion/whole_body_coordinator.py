@@ -913,6 +913,12 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Include contact-limb intent in the existing soft preference and line search.
     # REASON: Exact contact and dynamic residuals keep their priority and convergence standards.
     experimental_status = []
+    # [INTRODUCED 2026-12-10T16:55:46+08:00]
+    # TASK: FB-F10-1
+    # FUNCTION: coordinate_articulated_planned_pose candidate feedback
+    # PURPOSE: Associate the delivered direction and finite trials with their original search iteration.
+    # REASON: A diagnostic candidate, a finite trial and an accepted search pose have different lifecycles.
+    experimental_candidate_steps = []
     emd = None
     for iteration in range(64):
         f = evaluated[0]
@@ -925,8 +931,28 @@ def coordinate_articulated_planned_pose(
             # SOURCE: FIX1 reference stages and their alpha / alpha-squared search.
             # PURPOSE: Pass distinct orders through the existing finite evaluator.
             # REASON: The actual joint search may supply just a checked first order step.
-            step, second, rank, status, emd, directional = search_direction(locals(), feasible, emd)
+            try:
+                step, second, rank, status, emd, directional = search_direction(locals(), feasible, emd)
+            except Exception as failure:
+                failure.candidate_search_feedback = {
+                    "termination_reason": "linear_search_exception",
+                    "iteration": iteration,
+                    "steps": tuple(experimental_candidate_steps),
+                    "accepted_search_coordinates": tuple(float(value) for value in u),
+                }
+                raise
             experimental_status.append((status, directional))
+            candidate_step = {
+                "iteration": iteration,
+                "linearization_status": status,
+                "directional": directional,
+                "selected_first_order_direction": tuple(float(value) for value in step) if step is not None else None,
+                "selected_second_order_direction": (
+                    tuple(float(value) for value in second) if second is not None else None
+                ),
+                "finite_trials": [],
+            }
+            experimental_candidate_steps.append(candidate_step)
             if step is None or (not np.any(step) and (second is None or not np.any(second))):
                 termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
                 break
@@ -1116,58 +1142,108 @@ def coordinate_articulated_planned_pose(
             error = np.linalg.norm(f/scales)
             if feasible:
                 distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
-        for halving in range(16):
-            alpha = 0.5 ** halving
-            trial = u + step * alpha
-            if experiment is not None and second is not None:
-                trial += second * (alpha * alpha)
-            # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
-            # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Project compound joints together and strictly evaluate the encoded finite trial.
-            # REASON: Residuals, soft distance and accepted coordinates must describe the same legal pose.
-            candidate = evaluate_candidate(trial, project_compound=True)
-            if candidate is None:
-                continue
-            projected = False
-            for bone, local_euler in candidate[5].items():
-                if any(
-                    local_euler[axis] != angles[bone][axis] + float(trial[index])
-                    for axis, index in variable_axes[bone]
-                ):
-                    chart_coordinates(trial, bone, local_euler)
-                    projected = True
-            if projected:
-                candidate = evaluate_candidate(trial)
+        try:
+            for halving in range(16):
+                alpha = 0.5 ** halving
+                trial = u + step * alpha
+                if experiment is not None and second is not None:
+                    trial += second * (alpha * alpha)
+                # [UPDATED 2026-12-10T16:55:46+08:00]
+                # TASK: FB-F10-1
+                # FUNCTION: coordinate_articulated_planned_pose finite trial feedback
+                # PURPOSE: Preserve raw coordinates and outcomes from the existing finite evaluator.
+                # REASON: Rejected trials must remain distinguishable from the accepted search configuration.
+                trial_feedback = None
+                if experiment is not None:
+                    trial_feedback = {
+                        "halving": halving,
+                        "alpha": alpha,
+                        "requested_coordinates": tuple(float(value) for value in trial),
+                    }
+                    candidate_step["finite_trials"].append(trial_feedback)
+                # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+                # FUNCTION: coordinate_articulated_planned_pose
+                # PURPOSE: Project compound joints together and strictly evaluate the encoded finite trial.
+                # REASON: Residuals, soft distance and accepted coordinates must describe the same legal pose.
+                candidate = evaluate_candidate(trial, project_compound=True)
                 if candidate is None:
+                    if trial_feedback is not None:
+                        trial_feedback.update(rejection_reason="finite_configuration_invalid", evaluation="compound_projection")
                     continue
-            if experiment is not None:
-                trial_feasible, trial_error, _ = finite_metrics(locals(), candidate)
-                if feasible and trial_feasible:
-                    trial_distance = soft_distance(locals(), trial, candidate, emd)
+                projected = False
+                for bone, local_euler in candidate[5].items():
+                    if any(
+                        local_euler[axis] != angles[bone][axis] + float(trial[index])
+                        for axis, index in variable_axes[bone]
+                    ):
+                        chart_coordinates(trial, bone, local_euler)
+                        projected = True
+                if projected:
+                    candidate = evaluate_candidate(trial)
+                    if candidate is None:
+                        if trial_feedback is not None:
+                            trial_feedback.update(
+                                rejection_reason="finite_configuration_invalid",
+                                evaluation="projected_coordinates",
+                                evaluated_coordinates=tuple(float(value) for value in trial),
+                            )
+                        continue
+                if experiment is not None:
+                    trial_feasible, trial_error, trial_speed_margins = finite_metrics(locals(), candidate)
+                    if feasible and trial_feasible:
+                        trial_distance = soft_distance(locals(), trial, candidate, emd)
+                    trial_feedback.update(
+                        evaluated_coordinates=tuple(float(value) for value in trial),
+                        residuals=tuple(float(value) for value in candidate[0]),
+                        hard_constraints_satisfied=bool(trial_feasible),
+                        finite_error=float(trial_error),
+                        speed_margins=trial_speed_margins,
+                        soft_distance=float(trial_distance) if feasible and trial_feasible else None,
+                    )
+                else:
+                    trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
+                    if feasible and trial_feasible:
+                        trial_head = candidate[4]["head"].to_quaternion()
+                        trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
+                        trial_distance = np.linalg.norm(np.concatenate((
+                            weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
+                        )))
+                # [UPDATED 2026-12-04T19:41:03+08:00] TASK: FIX-2-1
+                # FUNCTION: coordinate_articulated_planned_pose
+                # PURPOSE: Accept line-search trials according to hard-constraint feasibility.
+                # REASON: Moving from infeasible to feasible takes priority over reducing
+                # the scaled residual or improving the soft-reference distance.
+                if ((not feasible and trial_feasible)
+                        or (not feasible and not trial_feasible
+                            and (trial_error if experiment is not None else np.linalg.norm(candidate[0]/scales)) < error)
+                        or (feasible and trial_feasible and trial_distance < distance)):
+                    u, evaluated = trial, candidate
+                    if trial_feedback is not None:
+                        trial_feedback["accepted_as_search_configuration"] = True
+                    break
+                if trial_feedback is not None:
+                    trial_feedback.update(
+                        accepted_as_search_configuration=False,
+                        rejection_reason=(
+                            "finite_hard_constraints_unsatisfied" if feasible and not trial_feasible
+                            else "improvement_not_met"
+                        ),
+                    )
             else:
-                trial_feasible = np.all(residual_norms(candidate[0]) <= tolerances)
-                if feasible and trial_feasible:
-                    trial_head = candidate[4]["head"].to_quaternion()
-                    trial_head_error = relative_angular_velocity(trial_head, authored_head, 1.0, frame="world")
-                    trial_distance = np.linalg.norm(np.concatenate((
-                        weights*(trial-reference), inertia_scale * np.asarray(tuple(trial_head_error)), candidate[7],
-                    )))
-            # [UPDATED 2026-12-04T19:41:03+08:00] TASK: FIX-2-1
-            # FUNCTION: coordinate_articulated_planned_pose
-            # PURPOSE: Accept line-search trials according to hard-constraint feasibility.
-            # REASON: Moving from infeasible to feasible takes priority over reducing
-            # the scaled residual or improving the soft-reference distance.
-            if ((not feasible and trial_feasible)
-                    or (not feasible and not trial_feasible
-                        and (trial_error if experiment is not None else np.linalg.norm(candidate[0]/scales)) < error)
-                    or (feasible and trial_feasible and trial_distance < distance)):
-                u, evaluated = trial, candidate
+                termination = "finite_candidate_rejected" if experiment is not None else (
+                    "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
+                )
                 break
-        else:
-            termination = "finite_candidate_rejected" if experiment is not None else (
-                "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
-            )
-            break
+        except Exception as failure:
+            if experiment is not None:
+                failure.candidate_search_feedback = {
+                    "termination_reason": "finite_search_exception",
+                    "iteration": iteration,
+                    "steps": tuple(experimental_candidate_steps),
+                    "accepted_search_coordinates": tuple(float(value) for value in u),
+                    "accepted_search_pose": evaluated[1],
+                }
+            raise
         iterations = iteration + 1
         if experiment is not None and feasible:
             termination = "finite_constraints_satisfied"
@@ -1184,16 +1260,33 @@ def coordinate_articulated_planned_pose(
         start = stop
     if experiment is not None:
         feasible, _, candidate_speed_margins = finite_metrics(locals(), evaluated)
+        # [UPDATED 2026-12-10T16:55:46+08:00]
+        # TASK: FB-F10-1
+        # FUNCTION: coordinate_articulated_planned_pose search termination feedback
+        # PURPOSE: Return or attach the search evidence without relabeling an action failure.
+        # REASON: Bridge propagates the original exception, including evidence already produced by this owner.
+        candidate_search_feedback = {
+            "termination_reason": termination,
+            "iterations": iterations,
+            "steps": tuple(experimental_candidate_steps),
+            "accepted_search_coordinates": tuple(float(value) for value in u),
+            "accepted_search_pose": candidate_pose,
+            "hard_constraints_satisfied": bool(feasible),
+            "finite_residual_violations": failures,
+        }
         if not feasible:
             exceeded_speed = {
                 key: (occupied, capacity, capacity - occupied)
                 for key, (occupied, capacity) in candidate_speed_margins.items() if occupied > capacity
             }
-            raise ValueError(
+            candidate_search_feedback["finite_speed_violations"] = exceeded_speed
+            failure = ValueError(
                 f"ARTICULATED_SEARCH_STOPPED: {termination}; iterations={iterations}; "
                 f"finite residual violations={failures!r}; finite speed violations={exceeded_speed!r}; "
                 f"linearization statuses={[status for status, _ in experimental_status]!r}"
             )
+            failure.candidate_search_feedback = candidate_search_feedback
+            raise failure
     elif failures:
         raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
     if experiment is None:
@@ -1204,7 +1297,11 @@ def coordinate_articulated_planned_pose(
         tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD),
     )
     if not validation.is_valid:
-        raise ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+        failure = ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+        if experiment is not None:
+            candidate_search_feedback["final_rom_violations"] = validation.violations
+            failure.candidate_search_feedback = candidate_search_feedback
+        raise failure
     root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat
     pelvis_location = tuple(linear_pelvis + u[6:9])
     candidate_degrees = {bone: tuple(math.degrees(value) for value in local) for bone, local in eulers.items()}
@@ -1319,6 +1416,7 @@ def coordinate_articulated_planned_pose(
     if experiment is not None:
         evidence.update(
             experimental_solver_steps=tuple(experimental_status),
+            experimental_candidate_feedback=candidate_search_feedback,
             experimental_constraint_margins=final_margins(locals(), residuals),
             experimental_candidate_speed=tuple(
                 (channel, axis, side, occupied, capacity, capacity - occupied)

@@ -635,34 +635,47 @@ def search_direction(L, feasible, emd):
     # first checked direction. Positive slack is recovery evidence only.
     normalized_margin = margin / divisor
 
+    # [UPDATED 2026-12-10T16:55:46+08:00]
+    # TASK: FB-F10-1
+    # FUNCTION: search_direction.solve
+    # PURPOSE: Retain backend coordinates and report the separate linear-admission outcome.
+    # REASON: The current candidates mapping contains diagnostics; only direction carries coordinates.
     def solve(offset):
         normalized = offset / epsilon
         result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
-        status = result["status"]
-        info = {
-            "backend_status": status,
-            "candidates": result.get("candidates"),
-            "direction": None,
-            "joint_constraints_checked": False,
-        }
-        if result["direction"] is None:
-            return None, status, info
-        values = np.asarray(result["direction"], dtype=float)
-        slack = float(result.get("recovery_slack", 0.0))
-        if values.shape != (size,) or not np.all(np.isfinite(values)) or not math.isfinite(slack):
-            return None, "optimizer_not_converged", info
-        predicted = normalized + residual_map @ values
-        checked = (
-            slack >= 0.0 and (not feasible or slack == 0.0)
-            and np.all(normalized_margin - row_normals @ values + recovery_gain * slack >= 0.0)
-            and all(np.linalg.norm(predicted[a:b]) <= 1.0 + slack for a, b in blocks)
-        )
-        info.update(
-            joint_constraints_checked=bool(checked),
-            recovery_slack=slack,
-            direction=tuple(float(value) for value in chart @ values),
-        )
-        return (values, status, info) if checked else (None, "linear_candidate_rejected", info)
+        try:
+            status = result["status"]
+            info = {
+                "backend_result": result,
+                "backend_status": status,
+                "candidates": result.get("candidates"),
+                "direction": None,
+                "joint_constraints_checked": False,
+            }
+            if result["direction"] is None:
+                info["linear_outcome"] = "no_direction_returned"
+                return None, status, info
+            values = np.asarray(result["direction"], dtype=float)
+            slack = float(result.get("recovery_slack", 0.0))
+            if values.shape != (size,) or not np.all(np.isfinite(values)) or not math.isfinite(slack):
+                info["linear_outcome"] = "invalid_direction_or_slack"
+                return None, "optimizer_not_converged", info
+            predicted = normalized + residual_map @ values
+            checked = (
+                slack >= 0.0 and (not feasible or slack == 0.0)
+                and np.all(normalized_margin - row_normals @ values + recovery_gain * slack >= 0.0)
+                and all(np.linalg.norm(predicted[a:b]) <= 1.0 + slack for a, b in blocks)
+            )
+            info.update(
+                joint_constraints_checked=bool(checked),
+                linear_outcome="accepted" if checked else "linear_candidate_rejected",
+                recovery_slack=slack,
+                direction=tuple(float(value) for value in chart @ values),
+            )
+            return (values, status, info) if checked else (None, "linear_candidate_rejected", info)
+        except Exception as failure:
+            failure.backend_result = result
+            raise
 
     coordinates, status, first_info = solve(f)
     if coordinates is None:
@@ -680,7 +693,10 @@ def search_direction(L, feasible, emd):
                     "direction": None,
                     "joint_constraints_checked": False,
                     "backend_error": f"{type(error).__name__}: {error}",
+                    "linear_outcome": "solve_exception",
                 }
+                if hasattr(error, "backend_result"):
+                    second_info["backend_result"] = error.backend_result
             second_info["status"] = second_status
             # This solve uses curvature frozen at the first direction. Using
             # the changed direction as a second coefficient is the open C-2
