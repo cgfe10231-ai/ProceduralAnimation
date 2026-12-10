@@ -1079,20 +1079,47 @@ def refresh_source_contacts(
         time_sec=last_multi_contact.time_sec,
         metadata=deepcopy(last_multi_contact.metadata),
     )
+    # [UPDATED 2026-12-10T16:32:51+08:00]
+    # TASK: FB-F05-1
+    # FUNCTION: refresh_source_contacts source feedback
+    # PURPOSE: Record refresh exclusions and target release requests for this source frame.
+    # REASON: Planned release and invalid source support describe different time endpoints.
+    invalidations: List[Dict[str, Any]] = []
+    release_requests: List[Dict[str, Any]] = []
+    refreshed.metadata["source_contact_invalidations"] = invalidations
+    refreshed.metadata["source_contact_release_requests"] = release_requests
+
     matrices = observed_pose.bone_world_matrices or {}
     for limb, previous in last_multi_contact.effective_contacts.items():
+        identity = {
+            "contact_id": previous.contact_id,
+            "limb": limb,
+            "source_surface_id": previous.surface_id,
+            "source_frame": last_multi_contact.frame,
+        }
+        prepared = active_limb_targets.get(limb)
+        if prepared is not None and prepared.get("lifecycle") == ContactLifecycle.RELEASED:
+            release_requests.append(identity)
+
         bone_world = matrices.get(LIMB_TO_BONE_NAME[limb])
         if bone_world is None:
+            invalidations.append({**identity, "reason": "missing_bone_world_matrix"})
             continue
         measured_anchor = tuple(Matrix(bone_world) @ Vector(previous.body_local_anchor))
         if not all(math.isfinite(component) for component in measured_anchor):
+            invalidations.append({**identity, "reason": "invalid_measured_anchor"})
             continue
 
-        prepared = active_limb_targets.get(limb)
         if prepared is not None and prepared.get("contact_id") == previous.contact_id:
             surface_id = prepared["surface_id"]
             anchor = prepared["target_world"]
-            if surface_id != previous.surface_id or not math.dist(anchor, previous.world_position) <= 1e-5:
+            if surface_id != previous.surface_id:
+                invalidations.append({
+                    **identity, "reason": "surface_identity_mismatch", "observed_surface_id": surface_id,
+                })
+                continue
+            if not math.dist(anchor, previous.world_position) <= 1e-5:
+                invalidations.append({**identity, "reason": "anchor_mismatch"})
                 continue
             normal = prepared["normal_world"]
             allows_support = prepared["allows_regular_support"]
@@ -1106,9 +1133,16 @@ def refresh_source_contacts(
                 environment.query_ground_support_at(point[0], point[1])
                 if is_foot else environment.query_surface_at_point(point, max_distance=0.015)
             )
-            if not query.success or (
-                query.surface_id == "default_ground" and query.source_type not in ("default", "analytical")
-            ):
+            if not query.success:
+                invalidations.append({
+                    **identity, "reason": "environment_query_failed", "environment_error_reason": query.error_reason,
+                })
+                continue
+            if query.surface_id == "default_ground" and query.source_type not in ("default", "analytical"):
+                invalidations.append({
+                    **identity, "reason": "environment_unverified_surface",
+                    "observed_surface_id": query.surface_id, "environment_source_type": query.source_type,
+                })
                 continue
             surface_id = query.surface_id
             anchor = query.contact_point_world
@@ -1129,12 +1163,19 @@ def refresh_source_contacts(
                 or type(allows_support) is not bool
             ):
                 raise ValueError(f"{limb} environment returned invalid source contact geometry")
-            if (
-                (is_foot and not allows_support)
-                or (not is_foot and (abs(distance) > 0.015 or math.dist(point, anchor) > 0.015))
-                or surface_id != previous.surface_id
-                or not math.dist(anchor, previous.world_position) <= 1e-5
-            ):
+            if is_foot and not allows_support:
+                invalidations.append({**identity, "reason": "environment_support_disallowed"})
+                continue
+            if not is_foot and (abs(distance) > 0.015 or math.dist(point, anchor) > 0.015):
+                invalidations.append({**identity, "reason": "attachment_outside_source_query_range"})
+                continue
+            if surface_id != previous.surface_id:
+                invalidations.append({
+                    **identity, "reason": "surface_identity_mismatch", "observed_surface_id": surface_id,
+                })
+                continue
+            if not math.dist(anchor, previous.world_position) <= 1e-5:
+                invalidations.append({**identity, "reason": "anchor_mismatch"})
                 continue
             friction_static = query.friction_coeff if enable_environment_friction else 0.0
             if (
@@ -1153,9 +1194,14 @@ def refresh_source_contacts(
             last_compliance_result=None,
         )
         record.metadata["allows_regular_support"] = allows_support
-        record.set_compliance_result(record.check_geometric_compliance(measured_anchor))
+        compliance = record.check_geometric_compliance(measured_anchor)
+        record.set_compliance_result(compliance)
         if record.is_effective_support:
             refreshed.contacts[limb] = record
+        else:
+            invalidations.append({
+                **identity, "reason": "geometry_noncompliant", "violation_reason": compliance.violation_reason,
+            })
     return refreshed
 
 

@@ -1552,9 +1552,16 @@ class KinematicBridgeExecutor:
             experiment=experiment,
         )
         if motion_target is not None:
+            # [UPDATED 2026-12-10T16:32:51+08:00]
+            # TASK: FB-F05-1
+            # FUNCTION: KinematicBridgeExecutor.execute_frame source contact feedback
+            # PURPOSE: Forward ContactModel's source invalidations and planned releases with the interval IDs.
+            # REASON: The result's multi_contact remains the authority for current executed support.
             coordination_evidence.update(
                 source_interval_contact_ids=source_interval_contact_ids,
                 source_invalidated_contact_ids=source_invalidated_contact_ids,
+                source_contact_invalidations=source_contact.metadata["source_contact_invalidations"],
+                source_contact_release_requests=source_contact.metadata["source_contact_release_requests"],
             )
         if initial_pose is not None:
             reference_pose = coordination_evidence["candidate_pose"]
