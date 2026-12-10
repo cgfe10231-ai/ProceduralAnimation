@@ -1367,12 +1367,8 @@ class TerrainWalkAction(MotionAction):
             )
 
             # 5. Execute 6-Phase Frame via Bridge & WholeBodyController
-            bridge_res = execute_frame(
-                planned=planned_pose,
-            )
-
-            ms = self.consume_bridge_feedback(
-                bridge_res, composed_pose=planned_pose, compose_diag=compose_diag
+            bridge_res, ms = self.execute_bridge_with_feedback(
+                execute_frame, compose_diag, planned=planned_pose
             )
 
             # Extract contacts & telemetry

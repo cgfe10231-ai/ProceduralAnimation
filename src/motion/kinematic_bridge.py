@@ -1671,6 +1671,7 @@ class KinematicBridgeExecutor:
         # Phase 3: WBC Pose Solve (FK & IK Dispatch)
         # ---------------------------------------------------------------------
         prepared = None
+        wbc_validation_result = None
         publication = None
         history_started = False
         animation = None
@@ -1686,8 +1687,14 @@ class KinematicBridgeExecutor:
         # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: prepare_before_commit prepares the next history
         # and captures original references before either history owner writes.
         def prepare_before_commit(wbc_result: WholeBodyControlResult) -> None:
-            nonlocal prepared, publication, animation, scene_execution_observed
+            nonlocal prepared, publication, animation, scene_execution_observed, wbc_validation_result
             scene_execution_observed = True
+            # [UPDATED 2026-12-10T16:50:07+08:00]
+            # TASK: FB-F09-1
+            # FUNCTION: KinematicBridgeExecutor.execute_frame WBC validation feedback
+            # PURPOSE: Preserve the result already produced even if precommit preparation raises.
+            # REASON: WBC validation evidence precedes physical frame publication.
+            wbc_validation_result = wbc_result
             prepared = self._prepare_frame_result(
                 effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
                 coordination_evidence=coordination_evidence,
@@ -1752,7 +1759,7 @@ class KinematicBridgeExecutor:
         # PURPOSE: Run one WBC call with precommit feedback and the existing rollback boundary.
         # REASON: The coordinator owns posture decisions and WBC must not apply a second ROM correction.
         try:
-            self.controller.execute_frame(
+            returned_wbc_result = self.controller.execute_frame(
                 targets=wbc_targets,
                 update_scene=True,
                 enforce_rom_clamping=False,
@@ -1767,7 +1774,7 @@ class KinematicBridgeExecutor:
                 verify_external_output=verify_animation_before_commit if keyframe else None,
                 transaction_outcome=transaction_outcome,
             )
-        except BaseException:
+        except BaseException as failure:
             # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: execute_frame uses the coordinator's
             # outcome to preserve proven rollback and protect uncertain or already committed frames.
             state = transaction_outcome.get("state")
@@ -1779,10 +1786,30 @@ class KinematicBridgeExecutor:
             elif state != "ROLLED_BACK" and (state, failure_class) != ("FAILED", "FAILED-A"):
                 if scene_execution_observed or history_started:
                     self._dynamics_requires_reinitialization = True
+            # [UPDATED 2026-12-10T16:50:07+08:00]
+            # TASK: FB-F09-1
+            # FUNCTION: KinematicBridgeExecutor.execute_frame WBC exception feedback
+            # PURPOSE: Attach the existing transaction outcome and only results produced before failure.
+            # REASON: A prepared result is evidence from before commit, even if the transaction later rolls back.
+            same_frame_feedback.update(failure_stage="wbc_execution", transaction_outcome=dict(transaction_outcome))
+            if "candidate_pose" in coordination_evidence:
+                same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
+            if wbc_validation_result is not None:
+                same_frame_feedback["wbc_validation_result"] = wbc_validation_result
+            if prepared is not None:
+                failure.precommit_bridge_result = prepared[0]
+            failure.same_frame_feedback = same_frame_feedback
             raise
         if prepared is None:
             self._dynamics_requires_reinitialization = True
-            raise RuntimeError("WBC returned without preparing the frame")
+            same_frame_feedback.update(failure_stage="wbc_result_preparation", transaction_outcome=dict(transaction_outcome))
+            if "candidate_pose" in coordination_evidence:
+                same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
+            if returned_wbc_result is not None:
+                same_frame_feedback["wbc_validation_result"] = returned_wbc_result
+            failure = RuntimeError("WBC returned without preparing the frame")
+            failure.same_frame_feedback = same_frame_feedback
+            raise failure
         return prepared[0]
 
 

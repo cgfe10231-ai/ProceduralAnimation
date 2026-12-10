@@ -349,10 +349,8 @@ class SprintStartAction(MotionAction):
             )
 
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
-            bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
-
-            ms = self.consume_bridge_feedback(
-                bridge_res, composed_pose=planned_pose, compose_diag=upper_diag
+            bridge_res, ms = self.execute_bridge_with_feedback(
+                execute_frame, upper_diag, planned_pose, keyframe=True, dt=1.0 / fps
             )
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]

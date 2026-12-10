@@ -1177,8 +1177,35 @@ class MotionAction(ABC):
         failure.unmet_constraints = result.unmet_constraints
         failure.composed_pose = composed_pose
         failure.compose_diag = compose_diag
+        if composed_pose is not None:
+            failure.requested_frame = composed_pose.frame
         raise failure
 
+    # [INTRODUCED 2026-12-10T16:50:07+08:00]
+    # TASK: FB-F09-1
+    # FUNCTION: MotionAction.execute_bridge_with_feedback
+    # PURPOSE: Call the existing executor once and retain the composed request on its original exception.
+    # REASON: A directly raised exception has no returned result for consume_bridge_feedback to associate.
+    def execute_bridge_with_feedback(
+        self,
+        execute_frame: Callable[..., "BridgeExecutionResult"],
+        compose_diag: Dict[str, Any],
+        /,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Tuple["BridgeExecutionResult", MotionState]:
+        composed_pose = args[0] if args else kwargs.get("planned")
+        try:
+            result = execute_frame(*args, **kwargs)
+        except BaseException as failure:
+            failure.composed_pose = composed_pose
+            failure.compose_diag = compose_diag
+            if composed_pose is not None:
+                failure.requested_frame = composed_pose.frame
+            raise
+
+        motion_state = self.consume_bridge_feedback(result, composed_pose=composed_pose, compose_diag=compose_diag)
+        return result, motion_state
 
     def can_start_from(self, state: MotionState) -> bool:
         """Return True if this action can validly transition from `state`."""
@@ -1485,10 +1512,8 @@ class StartStopWalkAction(MotionAction):
             )
 
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
-            bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
-
-            ms = self.consume_bridge_feedback(
-                bridge_res, composed_pose=planned_pose, compose_diag=upper_diag
+            bridge_res, ms = self.execute_bridge_with_feedback(
+                execute_frame, upper_diag, planned_pose, keyframe=True, dt=1.0 / fps
             )
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]
