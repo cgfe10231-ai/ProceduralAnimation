@@ -1593,16 +1593,22 @@ class KinematicBridgeExecutor:
             # PURPOSE: Use one production coordination call regardless of the presence of a prediction.
             # REASON: Only verified candidates supply Root, limbs and native control commands.
             feedback_stage = "coordinate_articulated_planned_pose"
-            effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+            execution_candidates = [] if source is not None else None
+            coordination_args = (
                 effective_planned, source_body, source_inertia, source_contact,
                 source_constraints if motion_target is not None else (),
                 motion_target, self.controller.joint_model, ref_dist,
+            )
+            coordination_inputs = dict(
                 source_endpoint_state=source_state if motion_target is not None else None,
                 planned_reference_pose=reference_pose_target,
                 inertia_model=self.inertia_model, initial_pose=initial_pose,
                 actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
                 native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
-                experiment=experiment, vb_previous=self._vb_state,
+                experiment=experiment, vb_previous=self._vb_state, execution_candidates=execution_candidates,
+            )
+            effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                *coordination_args, **coordination_inputs,
             )
         except Exception as failure:
             same_frame_feedback["failure_stage"] = feedback_stage
@@ -1614,233 +1620,265 @@ class KinematicBridgeExecutor:
                 failure.target_time_sec = time_sec_f
             raise
 
-        # [UPDATED 2026-12-10T20:26:32+08:00] TASK FB-F16-1
-        # FUNCTION: KinematicBridgeExecutor.execute_frame candidate evidence
-        # PURPOSE: Retain the original candidate before WBC verification consumes its input.
-        # REASON: Later rejection must report the same candidate even after verification pops it.
-        same_frame_feedback["coordinated_planned_pose"] = effective_planned
-        if "candidate_pose" in coordination_evidence:
-            same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
-        # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
-        # FUNCTION: KinematicBridgeExecutor.execute_frame VB publication payload
-        # PURPOSE: Preserve the prepared VB transition and its frame transaction evidence.
-        # REASON: Only the existing physical frame transaction can publish the prepared state.
-        vb_next_state = coordination_evidence.pop("vb_next_state", self._vb_state)
-        vb_frame_feedback = coordination_evidence.get("vb_frame_feedback")
-        if vb_frame_feedback is not None:
-            same_frame_feedback["vb_frame_feedback"] = vb_frame_feedback
-        if "experimental_candidate_feedback" in coordination_evidence:
-            same_frame_feedback["experimental_candidate_feedback"] = coordination_evidence["experimental_candidate_feedback"]
-        coordination_evidence["same_frame_feedback"] = same_frame_feedback
-        if motion_target is not None:
-            # [UPDATED 2026-12-10T16:32:51+08:00]
-            # TASK: FB-F05-1
-            # FUNCTION: KinematicBridgeExecutor.execute_frame source contact feedback
-            # PURPOSE: Forward ContactModel's source invalidations and planned releases with the interval IDs.
-            # REASON: The result's multi_contact remains the authority for current executed support.
-            coordination_evidence.update(
-                source_interval_contact_ids=source_interval_contact_ids,
-                source_invalidated_contact_ids=source_invalidated_contact_ids,
-                source_contact_invalidations=source_contact.metadata["source_contact_invalidations"],
-                source_contact_release_requests=source_contact.metadata["source_contact_release_requests"],
-            )
-        if initial_pose is not None:
-            reference_pose = coordination_evidence["candidate_pose"]
-            reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
-            reference_inertia = compute_whole_body_inertia_from_snapshots(
-                reference_pose, reference_velocity, self.inertia_model,
-            )
-            next_reference = (reference_pose, reference_velocity, reference_inertia)
+        # [INTRODUCED 2026-12-10T21:12:11+08:00] TASK FB-F16-2
+        # FUNCTION: KinematicBridgeExecutor.execute_frame same-frame execution attempts
+        # PURPOSE: Present a structured tracking rejection to the coordinator only after verified rollback.
+        # REASON: Every dispatch uses the existing physical transaction and the original frame inputs.
+        frame_feedback = same_frame_feedback
+        rejected_executions = []
+        for _ in range(1 + len(execution_candidates or ())):
+            same_frame_feedback = dict(frame_feedback)
+            # [UPDATED 2026-12-10T20:26:32+08:00] TASK FB-F16-1
+            # FUNCTION: KinematicBridgeExecutor.execute_frame candidate evidence
+            # PURPOSE: Retain the original candidate before WBC verification consumes its input.
+            # REASON: Later rejection must report the same candidate even after verification pops it.
+            same_frame_feedback["coordinated_planned_pose"] = effective_planned
+            if "candidate_pose" in coordination_evidence:
+                same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
+            # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+            # FUNCTION: KinematicBridgeExecutor.execute_frame VB publication payload
+            # PURPOSE: Preserve the prepared VB transition and its frame transaction evidence.
+            # REASON: Only the existing physical frame transaction can publish the prepared state.
+            vb_next_state = coordination_evidence.pop("vb_next_state", self._vb_state)
+            vb_frame_feedback = coordination_evidence.get("vb_frame_feedback")
+            if vb_frame_feedback is not None:
+                same_frame_feedback["vb_frame_feedback"] = vb_frame_feedback
+            if "experimental_candidate_feedback" in coordination_evidence:
+                same_frame_feedback["experimental_candidate_feedback"] = coordination_evidence["experimental_candidate_feedback"]
+            coordination_evidence["same_frame_feedback"] = same_frame_feedback
+            if motion_target is not None:
+                # [UPDATED 2026-12-10T16:32:51+08:00]
+                # TASK: FB-F05-1
+                # FUNCTION: KinematicBridgeExecutor.execute_frame source contact feedback
+                # PURPOSE: Forward ContactModel's source invalidations and planned releases with the interval IDs.
+                # REASON: The result's multi_contact remains the authority for current executed support.
+                coordination_evidence.update(
+                    source_interval_contact_ids=source_interval_contact_ids,
+                    source_invalidated_contact_ids=source_invalidated_contact_ids,
+                    source_contact_invalidations=source_contact.metadata["source_contact_invalidations"],
+                    source_contact_release_requests=source_contact.metadata["source_contact_release_requests"],
+                )
+            if initial_pose is not None:
+                reference_pose = coordination_evidence["candidate_pose"]
+                reference_velocity = create_zero_velocity_state(reference_pose, effective_dt)
+                reference_inertia = compute_whole_body_inertia_from_snapshots(
+                    reference_pose, reference_velocity, self.inertia_model,
+                )
+                next_reference = (reference_pose, reference_velocity, reference_inertia)
 
-        quaternion_mode = effective_planned.root_orientation_quat_world is not None
-        # [INTRODUCED 2026-11-28T22:19:49+08:00]
-        # TASK: 7C-4 FIX-1 / BUG-02
-        # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.root_encoding_admission
-        # PURPOSE: Reject a different rotation encoding against the last successful frame before dispatch.
-        # REASON: Enforce sequence encoding even for unkeyed frames and externally edited Root state.
-        root_encoding = "QUATERNION" if quaternion_mode else "EULER"
-        if (self._committed_root_rotation_encoding is not None
-                and root_encoding != self._committed_root_rotation_encoding):
-            raise ValueError("Root rotation encoding changed; initialize a new sequence")
-        # [INTRODUCED 2026-11-28T21:59:56+08:00]
-        # TASK: 7C-4
-        # FUNCTION: KinematicBridgeExecutor.execute_frame.root_encoding
-        # PURPOSE: Check the current rotation mode and any previously keyed Root rotation channels before dispatch.
-        # REASON: Reject sequence mixing even if the Root rotation mode was changed externally.
-        if self._last_frame is not None and root is not None:
-            if (root.rotation_mode == "QUATERNION") != quaternion_mode:
+            quaternion_mode = effective_planned.root_orientation_quat_world is not None
+            # [INTRODUCED 2026-11-28T22:19:49+08:00]
+            # TASK: 7C-4 FIX-1 / BUG-02
+            # FUNCTION: BUG-02 KinematicBridgeExecutor.execute_frame.root_encoding_admission
+            # PURPOSE: Reject a different rotation encoding against the last successful frame before dispatch.
+            # REASON: Enforce sequence encoding even for unkeyed frames and externally edited Root state.
+            root_encoding = "QUATERNION" if quaternion_mode else "EULER"
+            if (self._committed_root_rotation_encoding is not None
+                    and root_encoding != self._committed_root_rotation_encoding):
                 raise ValueError("Root rotation encoding changed; initialize a new sequence")
-            if has_incompatible_root_rotation_keys(root, quaternion_mode, self._last_frame):
-                raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
+            # [INTRODUCED 2026-11-28T21:59:56+08:00]
+            # TASK: 7C-4
+            # FUNCTION: KinematicBridgeExecutor.execute_frame.root_encoding
+            # PURPOSE: Check the current rotation mode and any previously keyed Root rotation channels before dispatch.
+            # REASON: Reject sequence mixing even if the Root rotation mode was changed externally.
+            if self._last_frame is not None and root is not None:
+                if (root.rotation_mode == "QUATERNION") != quaternion_mode:
+                    raise ValueError("Root rotation encoding changed; initialize a new sequence")
+                if has_incompatible_root_rotation_keys(root, quaternion_mode, self._last_frame):
+                    raise ValueError("Root action already contains another rotation encoding; initialize a new sequence")
 
-        # [INTRODUCED 2026-12-02T14:47:49+08:00]
-        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Send one final configuration and its derived commands to WBC conversion.
-        # REASON: Keep all native seeds and direct rotations tied to the same candidate.
-        wbc_targets = convert_planned_pose_to_wbc_targets(
-            effective_planned, coordination_evidence=coordination_evidence,
-        )
-
-        # ---------------------------------------------------------------------
-        # Phase 2: Contact Coordination & Stance Locking
-        # ---------------------------------------------------------------------
-        # Stance foot locking is handled via `wbc_targets.foot_L.is_locked` and
-        # `wbc_targets.foot_R.is_locked`. WholeBodyController coordinates with
-        # `foot_contact.py` so locked feet remain at their world contact points.
-
-        # ---------------------------------------------------------------------
-        # Phase 3: WBC Pose Solve (FK & IK Dispatch)
-        # ---------------------------------------------------------------------
-        prepared = None
-        wbc_validation_result = None
-        publication = None
-        history_started = False
-        animation = None
-        animation_started = False
-        scene_execution_observed = False
-        transaction_outcome: Dict[str, Any] = {}
-
-        # [INTRODUCED 2026-11-28T21:59:56+08:00]
-        # TASK: 7C-4
-        # FUNCTION: prepare_before_commit()
-        # PURPOSE: Prepare actual feedback before the sole WBC transaction commits.
-        # REASON: Keep contact and conversion failures inside existing pose compensation.
-        # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: prepare_before_commit prepares the next history
-        # and captures original references before either history owner writes.
-        def prepare_before_commit(wbc_result: WholeBodyControlResult) -> None:
-            nonlocal prepared, publication, animation, scene_execution_observed, wbc_validation_result
-            scene_execution_observed = True
-            # [UPDATED 2026-12-10T16:50:07+08:00]
-            # TASK: FB-F09-1
-            # FUNCTION: KinematicBridgeExecutor.execute_frame WBC validation feedback
-            # PURPOSE: Preserve the result already produced even if precommit preparation raises.
-            # REASON: WBC validation evidence precedes physical frame publication.
-            wbc_validation_result = wbc_result
-            prepared = self._prepare_frame_result(
-                effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
-                coordination_evidence=coordination_evidence,
-                active_limb_targets=active_limb_targets, surfaces=surfaces,
-                frame_resources=frame_resources,
+            # [INTRODUCED 2026-12-02T14:47:49+08:00]
+            # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Send one final configuration and its derived commands to WBC conversion.
+            # REASON: Keep all native seeds and direct rotations tied to the same candidate.
+            wbc_targets = convert_planned_pose_to_wbc_targets(
+                effective_planned, coordination_evidence=coordination_evidence,
             )
-            result, kin_result, prepared_targets, next_source = prepared
-            next_history = self._prepare_frame_history(
-                result, kin_result, prepared_targets, next_source, next_reference,
-                root_encoding, frame, time_sec_f, initializing=source is None,
-                vb_next_state=vb_next_state,
-            )
-            publication = (
-                kin_result, next_history,
-                self.kinematics_tracker._capture_history_state(), self._capture_frame_history(),
-            )
-            if keyframe and result.success:
-                self.controller._verify_frame_resource_identity(frame_resources)
-                targets = _resolve_frame_animation_targets(frame_resources, frame, quaternion_mode)
-                animation = _capture_frame_animation_state(targets)
 
-        # [INTRODUCED 2026-12-03T21:07:54+08:00] TASK6-5: publish_before_commit starts the sole
-        # history publication after commit preparation, while both writes remain reversible.
-        def publish_before_commit() -> None:
-            nonlocal history_started, animation_started
-            if publication is None:
-                raise RuntimeError("Bridge history publication was not prepared")
-            kin_result, next_history, _, _ = publication
-            history_started = True
-            self._publish_frame_history(kin_result, effective_dt, next_history)
-            if animation is not None:
-                self.controller._verify_frame_resource_identity(frame_resources)
-                _verify_frame_animation_state(animation)
-                animation_started = True
-                _write_frame_keyframes(arm, frame, animation)
+            # ---------------------------------------------------------------------
+            # Phase 2: Contact Coordination & Stance Locking
+            # ---------------------------------------------------------------------
+            # Stance foot locking is handled via `wbc_targets.foot_L.is_locked` and
+            # `wbc_targets.foot_R.is_locked`. WholeBodyController coordinates with
+            # `foot_contact.py` so locked feet remain at their world contact points.
 
-        # [INTRODUCED 2026-12-03T21:07:54+08:00] TASK6-5: restore_history_before_commit reuses
-        # the captured originals so only history writes attempted by this call are undone.
-        def restore_history_before_commit() -> None:
-            if history_started and publication is not None:
-                _, _, tracker_original, bridge_original = publication
-                self._restore_publication_history(tracker_original, bridge_original)
+            # ---------------------------------------------------------------------
+            # Phase 3: WBC Pose Solve (FK & IK Dispatch)
+            # ---------------------------------------------------------------------
+            prepared = None
+            wbc_validation_result = None
+            publication = None
+            history_started = False
+            animation = None
+            animation_started = False
+            scene_execution_observed = False
+            transaction_outcome: Dict[str, Any] = {}
 
-        # [INTRODUCED 2026-12-03T21:30:04+08:00] TASK6-6
-        # FUNCTION: restore_animation_before_commit
-        # PURPOSE: Restore attempted animation writes using this frame's evidence.
-        # REASON: Revert animation before scene time evaluates the original frame.
-        def restore_animation_before_commit() -> None:
-            if animation_started:
-                _restore_frame_animation_state(animation)
+            # [INTRODUCED 2026-11-28T21:59:56+08:00]
+            # TASK: 7C-4
+            # FUNCTION: prepare_before_commit()
+            # PURPOSE: Prepare actual feedback before the sole WBC transaction commits.
+            # REASON: Keep contact and conversion failures inside existing pose compensation.
+            # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: prepare_before_commit prepares the next history
+            # and captures original references before either history owner writes.
+            def prepare_before_commit(wbc_result: WholeBodyControlResult) -> None:
+                nonlocal prepared, publication, animation, scene_execution_observed, wbc_validation_result
+                scene_execution_observed = True
+                # [UPDATED 2026-12-10T16:50:07+08:00]
+                # TASK: FB-F09-1
+                # FUNCTION: KinematicBridgeExecutor.execute_frame WBC validation feedback
+                # PURPOSE: Preserve the result already produced even if precommit preparation raises.
+                # REASON: WBC validation evidence precedes physical frame publication.
+                wbc_validation_result = wbc_result
+                prepared = self._prepare_frame_result(
+                    effective_planned, planned, wbc_result, time_sec_f, effective_dt, telemetry, motion_target,
+                    coordination_evidence=coordination_evidence,
+                    active_limb_targets=active_limb_targets, surfaces=surfaces,
+                    frame_resources=frame_resources,
+                )
+                result, kin_result, prepared_targets, next_source = prepared
+                next_history = self._prepare_frame_history(
+                    result, kin_result, prepared_targets, next_source, next_reference,
+                    root_encoding, frame, time_sec_f, initializing=source is None,
+                    vb_next_state=vb_next_state,
+                )
+                publication = (
+                    kin_result, next_history,
+                    self.kinematics_tracker._capture_history_state(), self._capture_frame_history(),
+                )
+                if keyframe and result.success:
+                    self.controller._verify_frame_resource_identity(frame_resources)
+                    targets = _resolve_frame_animation_targets(frame_resources, frame, quaternion_mode)
+                    animation = _capture_frame_animation_state(targets)
 
-        # [INTRODUCED 2026-12-03T21:30:04+08:00] TASK6-6
-        # FUNCTION: verify_animation_before_commit
-        # PURPOSE: Prove animation recovery after the original scene has evaluated.
-        # REASON: Keep uncertain output recovery inside the existing failure classification.
-        def verify_animation_before_commit() -> None:
-            if animation_started:
-                _verify_frame_animation_state(animation)
+            # [INTRODUCED 2026-12-03T21:07:54+08:00] TASK6-5: publish_before_commit starts the sole
+            # history publication after commit preparation, while both writes remain reversible.
+            def publish_before_commit() -> None:
+                nonlocal history_started, animation_started
+                if publication is None:
+                    raise RuntimeError("Bridge history publication was not prepared")
+                kin_result, next_history, _, _ = publication
+                history_started = True
+                self._publish_frame_history(kin_result, effective_dt, next_history)
+                if animation is not None:
+                    self.controller._verify_frame_resource_identity(frame_resources)
+                    _verify_frame_animation_state(animation)
+                    animation_started = True
+                    _write_frame_keyframes(arm, frame, animation)
 
-        # [INTRODUCED 2026-12-02T13:38:13+08:00]
-        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-        # FUNCTION: KinematicBridgeExecutor.execute_frame
-        # PURPOSE: Run one WBC call with precommit feedback and the existing rollback boundary.
-        # REASON: The coordinator owns posture decisions and WBC must not apply a second ROM correction.
-        try:
-            returned_wbc_result = self.controller.execute_frame(
-                targets=wbc_targets,
-                update_scene=True,
-                enforce_rom_clamping=False,
-                precommit_validate=prepare_before_commit,
-                frame_resources=frame_resources,
-                advance_scene_time=advance_scene_time,
-                restore_scene_time=restore_scene_time,
-                verify_scene_time=verify_scene_time,
-                publish_external_state=publish_before_commit,
-                restore_external_history=restore_history_before_commit,
-                restore_external_output=restore_animation_before_commit if keyframe else None,
-                verify_external_output=verify_animation_before_commit if keyframe else None,
-                transaction_outcome=transaction_outcome,
-            )
-        except BaseException as failure:
-            # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: execute_frame uses the coordinator's
-            # outcome to preserve proven rollback and protect uncertain or already committed frames.
-            state = transaction_outcome.get("state")
-            failure_class = transaction_outcome.get("failure_class")
-            if state in ("COMMITTED", "CLEANUP_PENDING") or (
-                state == "FAILED" and failure_class in ("FAILED-B", "FAILED-C", "FAILED-D")
-            ):
-                self._dynamics_requires_reinitialization = True
-            elif state != "ROLLED_BACK" and (state, failure_class) != ("FAILED", "FAILED-A"):
-                if scene_execution_observed or history_started:
+            # [INTRODUCED 2026-12-03T21:07:54+08:00] TASK6-5: restore_history_before_commit reuses
+            # the captured originals so only history writes attempted by this call are undone.
+            def restore_history_before_commit() -> None:
+                if history_started and publication is not None:
+                    _, _, tracker_original, bridge_original = publication
+                    self._restore_publication_history(tracker_original, bridge_original)
+
+            # [INTRODUCED 2026-12-03T21:30:04+08:00] TASK6-6
+            # FUNCTION: restore_animation_before_commit
+            # PURPOSE: Restore attempted animation writes using this frame's evidence.
+            # REASON: Revert animation before scene time evaluates the original frame.
+            def restore_animation_before_commit() -> None:
+                if animation_started:
+                    _restore_frame_animation_state(animation)
+
+            # [INTRODUCED 2026-12-03T21:30:04+08:00] TASK6-6
+            # FUNCTION: verify_animation_before_commit
+            # PURPOSE: Prove animation recovery after the original scene has evaluated.
+            # REASON: Keep uncertain output recovery inside the existing failure classification.
+            def verify_animation_before_commit() -> None:
+                if animation_started:
+                    _verify_frame_animation_state(animation)
+
+            # [INTRODUCED 2026-12-02T13:38:13+08:00]
+            # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+            # FUNCTION: KinematicBridgeExecutor.execute_frame
+            # PURPOSE: Run one WBC call with precommit feedback and the existing rollback boundary.
+            # REASON: The coordinator owns posture decisions and WBC must not apply a second ROM correction.
+            try:
+                returned_wbc_result = self.controller.execute_frame(
+                    targets=wbc_targets,
+                    update_scene=True,
+                    enforce_rom_clamping=False,
+                    precommit_validate=prepare_before_commit,
+                    frame_resources=frame_resources,
+                    advance_scene_time=advance_scene_time,
+                    restore_scene_time=restore_scene_time,
+                    verify_scene_time=verify_scene_time,
+                    publish_external_state=publish_before_commit,
+                    restore_external_history=restore_history_before_commit,
+                    restore_external_output=restore_animation_before_commit if keyframe else None,
+                    verify_external_output=verify_animation_before_commit if keyframe else None,
+                    transaction_outcome=transaction_outcome,
+                )
+            except BaseException as failure:
+                # [UPDATED 2026-12-03T21:07:54+08:00] TASK6-5: execute_frame uses the coordinator's
+                # outcome to preserve proven rollback and protect uncertain or already committed frames.
+                state = transaction_outcome.get("state")
+                failure_class = transaction_outcome.get("failure_class")
+                if state in ("COMMITTED", "CLEANUP_PENDING") or (
+                    state == "FAILED" and failure_class in ("FAILED-B", "FAILED-C", "FAILED-D")
+                ):
                     self._dynamics_requires_reinitialization = True
-            # [UPDATED 2026-12-10T16:50:07+08:00]
-            # TASK: FB-F09-1
-            # FUNCTION: KinematicBridgeExecutor.execute_frame WBC exception feedback
-            # PURPOSE: Attach the existing transaction outcome and only results produced before failure.
-            # REASON: A prepared result is evidence from before commit, even if the transaction later rolls back.
-            same_frame_feedback.update(failure_stage="wbc_execution", transaction_outcome=dict(transaction_outcome))
-            # [INTRODUCED 2026-12-10T17:36:23+08:00] TASK FB-F13/14-3
-            # FUNCTION: KinematicBridgeExecutor.execute_frame VB physical feedback
-            # PURPOSE: Associate existing transaction outcomes with the frame's VB observations.
-            # REASON: A physical outcome carries no independent proof of local capacity adoption.
+                elif state != "ROLLED_BACK" and (state, failure_class) != ("FAILED", "FAILED-A"):
+                    if scene_execution_observed or history_started:
+                        self._dynamics_requires_reinitialization = True
+                # [UPDATED 2026-12-10T16:50:07+08:00]
+                # TASK: FB-F09-1
+                # FUNCTION: KinematicBridgeExecutor.execute_frame WBC exception feedback
+                # PURPOSE: Attach the existing transaction outcome and only results produced before failure.
+                # REASON: A prepared result is evidence from before commit, even if the transaction later rolls back.
+                same_frame_feedback.update(failure_stage="wbc_execution", transaction_outcome=dict(transaction_outcome))
+                # [INTRODUCED 2026-12-10T17:36:23+08:00] TASK FB-F13/14-3
+                # FUNCTION: KinematicBridgeExecutor.execute_frame VB physical feedback
+                # PURPOSE: Associate existing transaction outcomes with the frame's VB observations.
+                # REASON: A physical outcome carries no independent proof of local capacity adoption.
+                if vb_frame_feedback is not None:
+                    vb_frame_feedback["physical_transaction_state"] = state
+                if wbc_validation_result is not None:
+                    same_frame_feedback["wbc_validation_result"] = wbc_validation_result
+                if prepared is not None:
+                    failure.precommit_bridge_result = prepared[0]
+                failure.same_frame_feedback = same_frame_feedback
+                rejection = getattr(failure, "execution_candidate_rejection", None)
+                if rejection is not None:
+                    same_frame_feedback["execution_candidate_rejection"] = rejection
+                if (
+                    state != "ROLLED_BACK" or self._dynamics_requires_reinitialization
+                    or rejection is None or rejection.get("kind") != "finite_configuration_mismatch"
+                    or execution_candidates is None
+                ):
+                    if rejected_executions:
+                        failure.prior_execution_rejections = tuple(rejected_executions)
+                    raise
+                rejected_executions.append(failure)
+                replacement = coordinate_articulated_planned_pose(
+                    *coordination_args, **coordination_inputs, execution_rejection=failure,
+                )
+                if replacement is None:
+                    original_failure = rejected_executions[0]
+                    if original_failure is failure:
+                        raise
+                    original_failure.followup_execution_rejections = tuple(rejected_executions[1:])
+                    raise original_failure from None
+                effective_planned, coordination_evidence = replacement
+                continue
+            if prepared is None:
+                self._dynamics_requires_reinitialization = True
+                same_frame_feedback.update(failure_stage="wbc_result_preparation", transaction_outcome=dict(transaction_outcome))
+                if vb_frame_feedback is not None:
+                    vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
+                if returned_wbc_result is not None:
+                    same_frame_feedback["wbc_validation_result"] = returned_wbc_result
+                failure = RuntimeError("WBC returned without preparing the frame")
+                failure.same_frame_feedback = same_frame_feedback
+                raise failure
             if vb_frame_feedback is not None:
-                vb_frame_feedback["physical_transaction_state"] = state
-            if wbc_validation_result is not None:
-                same_frame_feedback["wbc_validation_result"] = wbc_validation_result
-            if prepared is not None:
-                failure.precommit_bridge_result = prepared[0]
-            failure.same_frame_feedback = same_frame_feedback
-            raise
-        if prepared is None:
-            self._dynamics_requires_reinitialization = True
-            same_frame_feedback.update(failure_stage="wbc_result_preparation", transaction_outcome=dict(transaction_outcome))
-            if vb_frame_feedback is not None:
+                same_frame_feedback["transaction_outcome"] = dict(transaction_outcome)
                 vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
-            if returned_wbc_result is not None:
-                same_frame_feedback["wbc_validation_result"] = returned_wbc_result
-            failure = RuntimeError("WBC returned without preparing the frame")
-            failure.same_frame_feedback = same_frame_feedback
-            raise failure
-        if vb_frame_feedback is not None:
-            same_frame_feedback["transaction_outcome"] = dict(transaction_outcome)
-            vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
-        return prepared[0]
+            if rejected_executions:
+                same_frame_feedback["prior_execution_rejections"] = tuple(rejected_executions)
+            return prepared[0]
 
 
     # [INTRODUCED 2026-11-28T21:59:56+08:00]

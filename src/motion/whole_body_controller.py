@@ -727,10 +727,22 @@ class WholeBodyController:
             ).length
             if (not math.isfinite(position_error) or position_error > position_limit
                     or not math.isfinite(rotation_error) or rotation_error > rotation_limit):
-                raise ValueError(
+                # [INTRODUCED 2026-12-10T20:52:39+08:00] TASK FB-F16-2
+                # FUNCTION: WholeBodyController._verify_coordinated_pose
+                # PURPOSE: Identify a finite tracking rejection at its producer.
+                # REASON: Bridge must distinguish candidate mismatch from invalid measurements and rig failures.
+                failure = ValueError(
                     f"ARTICULATED_TRACKING_FAILURE: {bone} candidate pose error "
                     f"{position_error:.9g} m, {math.degrees(rotation_error):.9g} deg"
                 )
+                if math.isfinite(position_error) and math.isfinite(rotation_error):
+                    failure.execution_candidate_rejection = {
+                        "kind": "finite_configuration_mismatch",
+                        "part": bone,
+                        "position_error_m": position_error,
+                        "rotation_error_rad": rotation_error,
+                    }
+                raise failure
             configuration_errors[bone] = (position_error, rotation_error)
         root_position_error = math.dist(candidate_pose.root_position, pose.root_position)
         root_rotation_error = relative_angular_velocity(
@@ -739,10 +751,18 @@ class WholeBodyController:
         ).length
         if (not math.isfinite(root_position_error) or root_position_error > position_limit
                 or not math.isfinite(root_rotation_error) or root_rotation_error > rotation_limit):
-            raise ValueError(
+            failure = ValueError(
                 f"ARTICULATED_TRACKING_FAILURE: CharacterRoot candidate pose error "
                 f"{root_position_error:.9g} m, {math.degrees(root_rotation_error):.9g} deg"
             )
+            if math.isfinite(root_position_error) and math.isfinite(root_rotation_error):
+                failure.execution_candidate_rejection = {
+                    "kind": "finite_configuration_mismatch",
+                    "part": "CharacterRoot",
+                    "position_error_m": root_position_error,
+                    "rotation_error_rad": root_rotation_error,
+                }
+            raise failure
         configuration_errors["CharacterRoot"] = (root_position_error, root_rotation_error)
 
         # [INTRODUCED 2026-12-02T14:49:16+08:00]
@@ -800,19 +820,33 @@ class WholeBodyController:
             # REASON: Reject candidates that the native rig does not reproduce before frame state is published.
             for bone, error in errors.items():
                 if not math.isfinite(error) or error > rotation_limit:
-                    raise ValueError(
+                    failure = ValueError(
                         f"ARTICULATED_TRACKING_FAILURE: {limb}/{bone} candidate joint error "
                         f"{math.degrees(error):.9g} deg"
                     )
+                    if math.isfinite(error):
+                        failure.execution_candidate_rejection = {
+                            "kind": "finite_configuration_mismatch",
+                            "part": f"{limb}/{bone}",
+                            "rotation_error_rad": error,
+                        }
+                    raise failure
 
             hinge = f"shin.{side}" if is_foot else f"forearm.{side}"
             actual_hinge = tuple(Matrix(actual_world[hinge]).translation)
             candidate_hinge = command["candidate_hinge_world_xyz"]
             hinge_error = math.dist(actual_hinge, candidate_hinge)
             if not math.isfinite(hinge_error) or hinge_error > position_limit:
-                raise ValueError(
+                failure = ValueError(
                     f"ARTICULATED_TRACKING_FAILURE: {limb} hinge tracking error {hinge_error:.9g} m"
                 )
+                if math.isfinite(hinge_error):
+                    failure.execution_candidate_rejection = {
+                        "kind": "finite_configuration_mismatch",
+                        "part": f"{limb}/{hinge}",
+                        "position_error_m": hinge_error,
+                    }
+                raise failure
 
             actual_ik_controls[limb] = {
                 "controller_endpoint_world_xyz": tuple(ik_matrix.translation),

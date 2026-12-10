@@ -99,8 +99,26 @@ def coordinate_articulated_planned_pose(
     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
     experiment: Optional[ExperimentalConstraints] = None,
     vb_previous=None,
-) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
-    """Solve finite articulated candidates in the existing native control domain."""
+    execution_candidates=None,
+    execution_rejection=None,
+) -> Optional[Tuple[KinematicPlannedPose, Dict[str, Any]]]:
+    """Solve finite articulated candidates or select a retained candidate after rollback."""
+    # [INTRODUCED 2026-12-10T20:53:54+08:00] TASK FB-F16-2
+    # FUNCTION: coordinate_articulated_planned_pose execution rejection selection
+    # PURPOSE: Select only a fully evaluated configuration retained by this frame's search.
+    # REASON: Reselection must not restart numerical work or submit the rejected configuration again.
+    if execution_rejection is not None:
+        rejected_pose = execution_rejection.same_frame_feedback["candidate_pose"]
+        execution_candidates[:] = [
+            (effective, evidence)
+            for effective, evidence in execution_candidates
+            if evidence["candidate_pose"].root_position != rejected_pose.root_position
+            or evidence["candidate_pose"].bone_world_matrices != rejected_pose.bone_world_matrices
+        ]
+        if execution_candidates:
+            return execution_candidates.pop(0)
+        return None
+
     import numpy as np
 
     # [INTRODUCED 2026-12-07T21:42:23+08:00] TASK third-joint
@@ -936,6 +954,8 @@ def coordinate_articulated_planned_pose(
         )
     emd = None
     emd_suggestions = []
+    retained_trials = []
+    retained_search_error = None
     for iteration in range(64):
         finite_directions = []
         f = evaluated[0]
@@ -1252,12 +1272,18 @@ def coordinate_articulated_planned_pose(
         # FUNCTION: coordinate_articulated_planned_pose shared finite trial budget
         # PURPOSE: Try the preferred direction and ranked alternatives at each existing halving level.
         # REASON: Every candidate trial uses one slot of the same budget and undergoes the original evaluation.
+        # [INTRODUCED 2026-12-10T20:53:54+08:00] TASK FB-F16-2
+        # FUNCTION: coordinate_articulated_planned_pose finite candidate retention
+        # PURPOSE: Use the remaining trials against the same baseline to retain eligible alternatives.
+        # REASON: Preparing alternatives must not displace the accepted search iterate or reset its budget.
+        trial_origin = u
+        accepted_trial = False
         try:
             for trial_index in range(16):
                 halving, direction_index = divmod(trial_index, len(finite_directions))
                 request_id, candidate_id, trial_step, trial_second = finite_directions[direction_index]
                 alpha = 0.5 ** halving
-                trial = u + trial_step * alpha
+                trial = trial_origin + trial_step * alpha
                 if trial_second is not None:
                     trial += trial_second * (alpha * alpha)
                 # [UPDATED 2026-12-10T16:55:46+08:00]
@@ -1351,7 +1377,16 @@ def coordinate_articulated_planned_pose(
                             and (trial_error if experiment is not None else np.linalg.norm(candidate[0]/scales)) < error)
                         or (feasible and trial_feasible
                             and trial_distance < (vb_distance if request_id == "vb_response" else distance))):
+                    if accepted_trial:
+                        if trial_feasible:
+                            retained_trials.append((trial, candidate, trial_feedback))
+                            if trial_feedback is not None:
+                                trial_feedback["retained_for_execution_reselection"] = True
+                        continue
                     u, evaluated = trial, candidate
+                    accepted_trial = True
+                    retained_trials = []
+                    retained_search_error = None
                     if trial_feedback is not None:
                         # [INTRODUCED 2026-12-10T17:08:33+08:00]
                         # FUNCTION: coordinate_articulated_planned_pose finite acceptance feedback
@@ -1378,7 +1413,9 @@ def coordinate_articulated_planned_pose(
                                 if adoption is not None and adoption["included_in_joint_request"]:
                                     adoption["status"] = "UNKNOWN"
                                     adoption["accepted_search_candidate"] = (request_id, candidate_id, trial_index)
-                    break
+                    if execution_candidates is None or not trial_feasible:
+                        break
+                    continue
                 if trial_feedback is not None:
                     trial_feedback.update(
                         accepted_as_search_configuration=False,
@@ -1387,280 +1424,321 @@ def coordinate_articulated_planned_pose(
                             else "improvement_not_met"
                         ),
                     )
-            else:
+            if not accepted_trial:
                 termination = "finite_candidate_rejected" if experiment is not None else (
                     "finite_constraints_satisfied" if feasible else "no_improving_feasible_step"
                 )
                 break
         except Exception as failure:
-            if experiment is not None:
-                failure.candidate_search_feedback = {
-                    "termination_reason": "finite_search_exception",
-                    "eligible_for_execution": False,
-                    "iteration": iteration,
-                    "steps": tuple(experimental_candidate_steps),
-                    "accepted_search_coordinates": tuple(float(value) for value in u),
-                    "accepted_search_pose": evaluated[1],
-                }
-            raise
+            if not accepted_trial:
+                if experiment is not None:
+                    failure.candidate_search_feedback = {
+                        "termination_reason": "finite_search_exception",
+                        "eligible_for_execution": False,
+                        "iteration": iteration,
+                        "steps": tuple(experimental_candidate_steps),
+                        "accepted_search_coordinates": tuple(float(value) for value in u),
+                        "accepted_search_pose": evaluated[1],
+                    }
+                raise
+            retained_search_error = failure
         iterations = iteration + 1
         if experiment is not None and feasible:
             termination = "finite_constraints_satisfied"
             break
-    raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, _ = evaluated[:7]
-    residuals = {}
-    start = 0
-    failures = {}
-    for name, tolerance, _ in specs:
-        stop = start + (1 if name.endswith("_pole_plane") else 3)
-        residuals[name] = float(np.linalg.norm(raw_residual[start:stop]))
-        if residuals[name] > tolerance:
-            failures[name] = residuals[name]
-        start = stop
-    if experiment is not None:
-        feasible, final_finite_error, candidate_speed_margins = finite_metrics(locals(), evaluated)
-        # [UPDATED 2026-12-10T16:55:46+08:00]
-        # TASK: FB-F10-1
-        # FUNCTION: coordinate_articulated_planned_pose search termination feedback
-        # PURPOSE: Return or attach the search evidence without relabeling an action failure.
-        # REASON: Bridge propagates the original exception, including evidence already produced by this owner.
-        # [INTRODUCED 2026-12-10T17:08:33+08:00]
-        # FUNCTION: coordinate_articulated_planned_pose final candidate feedback
-        # PURPOSE: Separate finite search evidence from the final ROM check and execution eligibility.
-        # REASON: FB-F11-1 reserves handoff eligibility for the coordinator's completed output.
-        candidate_search_feedback = {
-            "termination_reason": termination,
-            "configuration_stage": "accepted_search_configuration",
-            "final_rom_valid": None,
-            "eligible_for_execution": False,
-            "iterations": iterations,
-            "steps": tuple(experimental_candidate_steps),
-            "accepted_search_coordinates": tuple(float(value) for value in u),
-            "accepted_search_pose": candidate_pose,
-            "hard_constraints_satisfied": bool(feasible),
-            "finite_residual_violations": failures,
-        }
-        if emd_suggestions:
-            candidate_search_feedback["final_finite_error"] = float(final_finite_error)
-            candidate_search_feedback["final_finite_residuals"] = residuals
-            candidate_search_feedback["final_finite_speed_margins"] = candidate_speed_margins
-        if not feasible:
-            exceeded_speed = {
-                key: (occupied, capacity, capacity - occupied)
-                for key, (occupied, capacity) in candidate_speed_margins.items() if occupied > capacity
-            }
-            candidate_search_feedback["finite_speed_violations"] = exceeded_speed
-            failure = ValueError(
-                f"ARTICULATED_SEARCH_STOPPED: {termination}; iterations={iterations}; "
-                f"finite residual violations={failures!r}; finite speed violations={exceeded_speed!r}; "
-                f"linearization statuses={[status for status, _ in experimental_status]!r}"
-            )
-            failure.candidate_search_feedback = candidate_search_feedback
-            raise failure
-    elif failures:
-        raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
-    if experiment is None:
-        termination = "finite_constraints_satisfied"
-    validation = joint_model.validate_rotations(
-        {bone: values for bone, values in eulers.items() if bone != "pelvis"},
-        in_degrees=False,
-        tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD),
-    )
-    if not validation.is_valid:
-        failure = ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+    # [INTRODUCED 2026-12-10T20:53:54+08:00] TASK FB-F16-2
+    # FUNCTION: coordinate_articulated_planned_pose executable candidate output
+    # PURPOSE: Apply the original final validation and native command construction to each retained trial.
+    # REASON: Both the preferred and alternate outputs require identical mathematical and geometric admission.
+    for index, (u, evaluated, retained_feedback) in enumerate(((u, evaluated, None), *retained_trials)):
+        alternative = index != 0
+        raw_residual, candidate_pose, candidate_velocity, candidate_inertia, candidate_world, eulers, _ = evaluated[:7]
+        residuals = {}
+        start = 0
+        failures = {}
+        for name, tolerance, _ in specs:
+            stop = start + (1 if name.endswith("_pole_plane") else 3)
+            residuals[name] = float(np.linalg.norm(raw_residual[start:stop]))
+            if residuals[name] > tolerance:
+                failures[name] = residuals[name]
+            start = stop
         if experiment is not None:
-            candidate_search_feedback["final_rom_valid"] = False
-            candidate_search_feedback["final_rom_violations"] = validation.violations
-            failure.candidate_search_feedback = candidate_search_feedback
-        raise failure
-    root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat
-    pelvis_location = tuple(linear_pelvis + u[6:9])
-    candidate_degrees = {bone: tuple(math.degrees(value) for value in local) for bone, local in eulers.items()}
-    # [INTRODUCED 2026-12-02T14:45:12+08:00]
-    # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Derive direct joint commands and native chain commands from the same final snapshot.
-    # REASON: Shoulder and all other independently writable joints use the existing FK command map.
-    fk = {bone: values for bone, values in candidate_degrees.items()
-          if bone not in fields and bone not in native_bones}
-    remapped = {}
-    controller_targets = {}
-    for limb, (upper, hinge, endpoint) in chains.items():
-        target = targets[limb]
-        start = candidate_world[upper].translation
-        joint = candidate_world[hinge].translation
-        candidate_endpoint = candidate_world[endpoint].translation
-        if limb.startswith("hand"):
-            axis = candidate_endpoint - start
-            if not all(math.isfinite(value) for value in (*start, *joint, *candidate_endpoint)) or axis.length <= 1e-6:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: invalid finite {limb} chain axis")
-            axis_unit = axis.normalized()
-            radial = joint - start
-            bend = radial - radial.dot(axis_unit) * axis_unit
-            pole = joint
-            if bend.length <= 1e-6:
-                # At full extension the candidate's hinge axis still defines its bend plane.
-                hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
-                bend = -radial.length * hinge_axis.cross(axis_unit)
-                if bend.length <= 1e-6:
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate finite {limb} Pole plane")
-                pole = joint + bend
-            pole = tuple(pole)
-            rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
-            if not all(math.isfinite(value) for value in (*pole, *rotation)):
-                raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite {limb} execution target")
-            command = target if target is not None else PlannedHandTarget(tuple(candidate_endpoint))
-            target = replace(command, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
-                             pole_hint_world_xyz=pole, position_space="WORLD", enabled=True, weight=1.0)
-        else:
-            axis = candidate_endpoint - start
-            if axis.length <= 1e-6:
-                raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} final chain")
-            axis_unit = axis.normalized()
-            radial = joint - start
-            bend = radial - radial.dot(axis_unit) * axis_unit
-            if bend.length <= 1e-6:
-                hinge_axis = candidate_world[hinge].to_3x3().col[0]
-                pole = joint + radial.length * hinge_axis.cross(axis_unit).normalized()
-            else:
+            feasible, final_finite_error, candidate_speed_margins = finite_metrics(locals(), evaluated)
+            # [UPDATED 2026-12-10T16:55:46+08:00]
+            # TASK: FB-F10-1
+            # FUNCTION: coordinate_articulated_planned_pose search termination feedback
+            # PURPOSE: Return or attach the search evidence without relabeling an action failure.
+            # REASON: Bridge propagates the original exception, including evidence already produced by this owner.
+            # [INTRODUCED 2026-12-10T17:08:33+08:00]
+            # FUNCTION: coordinate_articulated_planned_pose final candidate feedback
+            # PURPOSE: Separate finite search evidence from the final ROM check and execution eligibility.
+            # REASON: FB-F11-1 reserves handoff eligibility for the coordinator's completed output.
+            candidate_search_feedback = {
+                "termination_reason": termination,
+                "configuration_stage": "accepted_search_configuration",
+                "final_rom_valid": None,
+                "eligible_for_execution": False,
+                "iterations": iterations,
+                "steps": tuple(experimental_candidate_steps),
+                "accepted_search_coordinates": tuple(float(value) for value in u),
+                "accepted_search_pose": candidate_pose,
+                "hard_constraints_satisfied": bool(feasible),
+                "finite_residual_violations": failures,
+            }
+            if emd_suggestions:
+                candidate_search_feedback["final_finite_error"] = float(final_finite_error)
+                candidate_search_feedback["final_finite_residuals"] = residuals
+                candidate_search_feedback["final_finite_speed_margins"] = candidate_speed_margins
+            if not feasible:
+                if alternative:
+                    continue
+                exceeded_speed = {
+                    key: (occupied, capacity, capacity - occupied)
+                    for key, (occupied, capacity) in candidate_speed_margins.items() if occupied > capacity
+                }
+                candidate_search_feedback["finite_speed_violations"] = exceeded_speed
+                failure = ValueError(
+                    f"ARTICULATED_SEARCH_STOPPED: {termination}; iterations={iterations}; "
+                    f"finite residual violations={failures!r}; finite speed violations={exceeded_speed!r}; "
+                    f"linearization statuses={[status for status, _ in experimental_status]!r}"
+                )
+                failure.candidate_search_feedback = candidate_search_feedback
+                raise failure
+        elif failures:
+            if alternative:
+                continue
+            raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+        if experiment is None:
+            termination = "finite_constraints_satisfied"
+        validation = joint_model.validate_rotations(
+            {bone: values for bone, values in eulers.items() if bone != "pelvis"},
+            in_degrees=False,
+            tolerance_deg=math.degrees(ROM_CANDIDATE_TOLERANCE_RAD),
+        )
+        if not validation.is_valid:
+            if alternative:
+                continue
+            failure = ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
+            if experiment is not None:
+                candidate_search_feedback["final_rom_valid"] = False
+                candidate_search_feedback["final_rom_violations"] = validation.violations
+                failure.candidate_search_feedback = candidate_search_feedback
+            raise failure
+        root_position, orientation = candidate_pose.root_position, candidate_pose.root_orientation_quat
+        pelvis_location = tuple(linear_pelvis + u[6:9])
+        candidate_degrees = {bone: tuple(math.degrees(value) for value in local) for bone, local in eulers.items()}
+        # [INTRODUCED 2026-12-02T14:45:12+08:00]
+        # TASK: 全身统一架构收敛 / 唯一全身构型底座与接触驱动控制权收敛
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Derive direct joint commands and native chain commands from the same final snapshot.
+        # REASON: Shoulder and all other independently writable joints use the existing FK command map.
+        fk = {bone: values for bone, values in candidate_degrees.items()
+              if bone not in fields and bone not in native_bones}
+        remapped = {}
+        controller_targets = {}
+        commands_valid = True
+        for limb, (upper, hinge, endpoint) in chains.items():
+            target = targets[limb]
+            start = candidate_world[upper].translation
+            joint = candidate_world[hinge].translation
+            candidate_endpoint = candidate_world[endpoint].translation
+            if limb.startswith("hand"):
+                axis = candidate_endpoint - start
+                if not all(math.isfinite(value) for value in (*start, *joint, *candidate_endpoint)) or axis.length <= 1e-6:
+                    if alternative:
+                        commands_valid = False
+                        break
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: invalid finite {limb} chain axis")
+                axis_unit = axis.normalized()
+                radial = joint - start
+                bend = radial - radial.dot(axis_unit) * axis_unit
                 pole = joint
-                if target.pole_hint_world_xyz is not None and bend.dot(Vector(target.pole_hint_world_xyz) - start) <= 0.0:
-                    raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects opposite flexion")
-            pole = tuple(pole)
-            # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
-            # coordinate_articulated_planned_pose sends the candidate foot orientation to native world-space IK.
-            rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
-            anchor = tuple(anchor_targets[limb][0]) if limb in anchor_targets else None
-            target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
-                             pole_hint_world_xyz=pole, contact_anchor_world_xyz=anchor)
-        remapped[limb] = target
-        controller_targets[limb] = {
-            "mode": "NATIVE_TWO_BONE_IK",
-            "endpoint_world_xyz": tuple(target.world_xyz),
-            "contact_anchor_world_xyz": getattr(target, "contact_anchor_world_xyz", None),
-            "rotation_deg": rotation,
-            "pole_world_xyz": pole,
-            "weight": 1.0,
-            "candidate_endpoint_world_xyz": tuple(candidate_endpoint),
-            "candidate_hinge_world_xyz": tuple(joint),
-            "candidate_joint_rotations_rad": {name: eulers[name] for name in (upper, hinge, endpoint)},
-        }
+                if bend.length <= 1e-6:
+                    # At full extension the candidate's hinge axis still defines its bend plane.
+                    hinge_axis = candidate_world[hinge].to_3x3() @ Vector((1.0, 0.0, 0.0))
+                    bend = -radial.length * hinge_axis.cross(axis_unit)
+                    if bend.length <= 1e-6:
+                        if alternative:
+                            commands_valid = False
+                            break
+                        raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate finite {limb} Pole plane")
+                    pole = joint + bend
+                pole = tuple(pole)
+                rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
+                if not all(math.isfinite(value) for value in (*pole, *rotation)):
+                    if alternative:
+                        commands_valid = False
+                        break
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: non-finite {limb} execution target")
+                command = target if target is not None else PlannedHandTarget(tuple(candidate_endpoint))
+                target = replace(command, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
+                                 pole_hint_world_xyz=pole, position_space="WORLD", enabled=True, weight=1.0)
+            else:
+                axis = candidate_endpoint - start
+                if axis.length <= 1e-6:
+                    if alternative:
+                        commands_valid = False
+                        break
+                    raise ValueError(f"ARTICULATED_INFEASIBLE: degenerate {limb} final chain")
+                axis_unit = axis.normalized()
+                radial = joint - start
+                bend = radial - radial.dot(axis_unit) * axis_unit
+                if bend.length <= 1e-6:
+                    hinge_axis = candidate_world[hinge].to_3x3().col[0]
+                    pole = joint + radial.length * hinge_axis.cross(axis_unit).normalized()
+                else:
+                    pole = joint
+                    if target.pole_hint_world_xyz is not None and bend.dot(Vector(target.pole_hint_world_xyz) - start) <= 0.0:
+                        if alternative:
+                            commands_valid = False
+                            break
+                        raise ValueError(f"ARTICULATED_INFEASIBLE: {limb} Pole selects opposite flexion")
+                pole = tuple(pole)
+                # [MODIFIED 2026-12-03T00:42:00+08:00] TASK：全身统一架构收敛 / 5-3
+                # coordinate_articulated_planned_pose sends the candidate foot orientation to native world-space IK.
+                rotation = tuple(math.degrees(value) for value in candidate_world[endpoint].to_euler("XYZ"))
+                anchor = tuple(anchor_targets[limb][0]) if limb in anchor_targets else None
+                target = replace(target, world_xyz=tuple(candidate_endpoint), rotation_deg=rotation,
+                                 pole_hint_world_xyz=pole, contact_anchor_world_xyz=anchor)
+            remapped[limb] = target
+            controller_targets[limb] = {
+                "mode": "NATIVE_TWO_BONE_IK",
+                "endpoint_world_xyz": tuple(target.world_xyz),
+                "contact_anchor_world_xyz": getattr(target, "contact_anchor_world_xyz", None),
+                "rotation_deg": rotation,
+                "pole_world_xyz": pole,
+                "weight": 1.0,
+                "candidate_endpoint_world_xyz": tuple(candidate_endpoint),
+                "candidate_hinge_world_xyz": tuple(joint),
+                "candidate_joint_rotations_rad": {name: eulers[name] for name in (upper, hinge, endpoint)},
+            }
 
-    effective = replace(
-        planned, root_position=root_position, root_orientation_quat_world=orientation,
-        pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
-        **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
-    )
-    # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
-    # coordinate_articulated_planned_pose preserves the source linear increment
-    # separately from the finite joint rotations returned in the feedback.
-    linear_geometric = basis @ u
-    geometric = linear_geometric.copy()
-    geometric_reference = basis @ reference
-    for bone in eulers:
-        row = columns.index(("JOINT_ROTATION", bone, "X"))
-        geometric[row:row + 3] = tuple(relative_angular_velocity(
-            source_rotations[bone], Euler(eulers[bone], "XYZ").to_quaternion(), 1.0, frame="local",
-        ))
-    # [INTRODUCED 2026-12-01T23:43:39+08:00]
-    # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Report modeled first-frame geometry separately from measured interval quantities.
-    # REASON: Downstream feedback and reference history must retain their own provenance.
-    evidence = {
-        "target_frame": planned.frame,
-        "columns": columns,
-        "geometric_increment": tuple(float(x) for x in geometric),
-        "reference_generalized_increment": tuple(float(x) for x in geometric_reference),
-        "direct_control_bones": ("CharacterRoot", *fields, *fk),
-        "ik_reserved_bones": tuple(bone for bone in candidate_degrees if bone in native_bones),
-        "candidate_pose": candidate_pose,
-        "ik_controller_targets": controller_targets,
-        "constraint_rank": int(rank),
-        "constraint_residuals": residuals,
-        "iterations": iterations,
-        "termination_reason": termination,
-        "candidate_root_position": root_position,
-        "candidate_root_orientation": orientation,
-        "candidate_rom_valid": True,
-    }
-    if experiment is not None:
-        candidate_search_feedback.update(
-            configuration_stage="final_coordinated_configuration",
-            final_rom_valid=True,
-            eligible_for_execution=not reference_only,
+        if not commands_valid:
+            continue
+
+        effective = replace(
+            planned, root_position=root_position, root_orientation_quat_world=orientation,
+            pelvis_location=pelvis_location, fk_joint_rotations_deg=fk,
+            **{field: candidate_degrees[bone] for bone, field in fields.items()}, **remapped,
         )
-        evidence.update(
-            experimental_solver_steps=tuple(experimental_status),
-            experimental_candidate_feedback=candidate_search_feedback,
-            experimental_constraint_margins=final_margins(locals(), residuals),
-            experimental_candidate_speed=tuple(
-                (channel, axis, side, occupied, capacity, capacity - occupied)
-                for (channel, axis, side), (occupied, capacity) in candidate_speed_margins.items()
-            ),
-        )
-    if initializing:
-        evidence.update(
-            solve_phase="INITIAL_CONFIGURATION",
-            finite_candidate_com_world=candidate_pose.com_world,
-            finite_candidate_segment_positions=candidate_pose.segment_positions,
-            finite_candidate_segment_orientations=candidate_pose.segment_orientations,
-        )
-    # [INTRODUCED 2026-12-02T13:37:11+08:00]
-    # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
-    # FUNCTION: coordinate_articulated_planned_pose
-    # PURPOSE: Publish finite candidate data and optional dynamics targets.
-    # REASON: Keep reconstructed reference state separate from production evidence.
-    elif reference_only:
-        evidence["reference_state"] = (candidate_pose, candidate_velocity, candidate_inertia)
-    else:
-        candidate_displacement = np.asarray(candidate_pose.com_world) - np.asarray(pose.com_world)
         # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
-        # coordinate_articulated_planned_pose pairs the source CoM and momentum maps
-        # with the source linear increment so both predictions expand about the same pose.
-        evidence.update(
-            source_frame=pose.frame,
-            linear_com_displacement=tuple(jc @ linear_geometric),
-            candidate_com_displacement=tuple(float(x) for x in candidate_displacement),
-            candidate_average_angular_momentum=candidate_inertia.interval_angular_momentum_world,
-            finite_candidate_com_world=candidate_pose.com_world,
-            finite_candidate_com_velocity_world=candidate_velocity.com_linear_velocity,
-            finite_candidate_segment_positions=candidate_pose.segment_positions,
-            finite_candidate_segment_orientations=candidate_pose.segment_orientations,
-            finite_candidate_segment_linear_velocities=candidate_velocity.segment_linear_velocities,
-            finite_candidate_segment_angular_velocities=candidate_velocity.segment_angular_velocities,
-            finite_candidate_angular_momentum=candidate_inertia.angular_momentum_body_com,
-        )
-        if constrained_interval:
-            evidence.update(
-                linear_angular_momentum=tuple((ah @ linear_geometric) / dt),
-                target_com_displacement=tuple(float(x) for x in delta_c),
-                target_average_angular_momentum=tuple(float(x) for x in h_mid),
-            )
-    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
-    # FUNCTION: coordinate_articulated_planned_pose VB history payload
-    # PURPOSE: Prepare only the authorized occupation change for physical frame publication.
-    # REASON: The available feedback does not independently establish VB adoption or its magnitude.
-    if vb_state is not None:
-        adoption_evidence = tuple(
-            row["adoption_evidence"]
-            for step_feedback in experimental_candidate_steps
-            for row in step_feedback.get("vb_feedback", {}).get("joints", {}).values()
-            if "adoption_evidence" in row
-        )
-        # [INTRODUCED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
-        # FUNCTION: coordinate_articulated_planned_pose confirmed demand input
-        # PURPOSE: Pass the available attribution evidence to VB's existing frame transition.
-        # REASON: No producer isolates the amount of local buffering adopted in the final whole-body result.
-        vb_frame_feedback = {
-            "adoption_evidence": adoption_evidence,
-            "confirmed_demand": None,
-            "confirmed_demand_source": "UNAVAILABLE_NO_INDEPENDENT_ATTRIBUTION",
-            "physical_transaction_state": None,
-            "previous_occupation": vb_state.occupation,
+        # coordinate_articulated_planned_pose preserves the source linear increment
+        # separately from the finite joint rotations returned in the feedback.
+        linear_geometric = basis @ u
+        geometric = linear_geometric.copy()
+        geometric_reference = basis @ reference
+        for bone in eulers:
+            row = columns.index(("JOINT_ROTATION", bone, "X"))
+            geometric[row:row + 3] = tuple(relative_angular_velocity(
+                source_rotations[bone], Euler(eulers[bone], "XYZ").to_quaternion(), 1.0, frame="local",
+            ))
+        # [INTRODUCED 2026-12-01T23:43:39+08:00]
+        # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Report modeled first-frame geometry separately from measured interval quantities.
+        # REASON: Downstream feedback and reference history must retain their own provenance.
+        evidence = {
+            "target_frame": planned.frame,
+            "columns": columns,
+            "geometric_increment": tuple(float(x) for x in geometric),
+            "reference_generalized_increment": tuple(float(x) for x in geometric_reference),
+            "direct_control_bones": ("CharacterRoot", *fields, *fk),
+            "ik_reserved_bones": tuple(bone for bone in candidate_degrees if bone in native_bones),
+            "candidate_pose": candidate_pose,
+            "ik_controller_targets": controller_targets,
+            "constraint_rank": int(rank),
+            "constraint_residuals": residuals,
+            "iterations": iterations,
+            "termination_reason": termination,
+            "candidate_root_position": root_position,
+            "candidate_root_orientation": orientation,
+            "candidate_rom_valid": True,
         }
-        vb_next = vb_finish(vb_state, dt, confirmed_demand=vb_frame_feedback["confirmed_demand"])
-        vb_frame_feedback["prepared_occupation"] = vb_next.occupation
-        evidence["vb_next_state"] = vb_next
-        evidence["vb_frame_feedback"] = vb_frame_feedback
-    return effective, evidence
+        if experiment is not None:
+            candidate_search_feedback.update(
+                configuration_stage="final_coordinated_configuration",
+                final_rom_valid=True,
+                eligible_for_execution=not reference_only,
+            )
+            evidence.update(
+                experimental_solver_steps=tuple(experimental_status),
+                experimental_candidate_feedback=candidate_search_feedback,
+                experimental_constraint_margins=final_margins(locals(), residuals),
+                experimental_candidate_speed=tuple(
+                    (channel, axis, side, occupied, capacity, capacity - occupied)
+                    for (channel, axis, side), (occupied, capacity) in candidate_speed_margins.items()
+                ),
+            )
+        if initializing:
+            evidence.update(
+                solve_phase="INITIAL_CONFIGURATION",
+                finite_candidate_com_world=candidate_pose.com_world,
+                finite_candidate_segment_positions=candidate_pose.segment_positions,
+                finite_candidate_segment_orientations=candidate_pose.segment_orientations,
+            )
+        # [INTRODUCED 2026-12-02T13:37:11+08:00]
+        # TASK: 全身统一架构收敛 / Bridge 多重生产路径与控制权收敛
+        # FUNCTION: coordinate_articulated_planned_pose
+        # PURPOSE: Publish finite candidate data and optional dynamics targets.
+        # REASON: Keep reconstructed reference state separate from production evidence.
+        elif reference_only:
+            evidence["reference_state"] = (candidate_pose, candidate_velocity, candidate_inertia)
+        else:
+            candidate_displacement = np.asarray(candidate_pose.com_world) - np.asarray(pose.com_world)
+            # [UPDATED 2026-12-03T14:06:18+08:00] TASK: 全身统一架构收敛 / 5-4
+            # coordinate_articulated_planned_pose pairs the source CoM and momentum maps
+            # with the source linear increment so both predictions expand about the same pose.
+            evidence.update(
+                source_frame=pose.frame,
+                linear_com_displacement=tuple(jc @ linear_geometric),
+                candidate_com_displacement=tuple(float(x) for x in candidate_displacement),
+                candidate_average_angular_momentum=candidate_inertia.interval_angular_momentum_world,
+                finite_candidate_com_world=candidate_pose.com_world,
+                finite_candidate_com_velocity_world=candidate_velocity.com_linear_velocity,
+                finite_candidate_segment_positions=candidate_pose.segment_positions,
+                finite_candidate_segment_orientations=candidate_pose.segment_orientations,
+                finite_candidate_segment_linear_velocities=candidate_velocity.segment_linear_velocities,
+                finite_candidate_segment_angular_velocities=candidate_velocity.segment_angular_velocities,
+                finite_candidate_angular_momentum=candidate_inertia.angular_momentum_body_com,
+            )
+            if constrained_interval:
+                evidence.update(
+                    linear_angular_momentum=tuple((ah @ linear_geometric) / dt),
+                    target_com_displacement=tuple(float(x) for x in delta_c),
+                    target_average_angular_momentum=tuple(float(x) for x in h_mid),
+                )
+        # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+        # FUNCTION: coordinate_articulated_planned_pose VB history payload
+        # PURPOSE: Prepare only the authorized occupation change for physical frame publication.
+        # REASON: The available feedback does not independently establish VB adoption or its magnitude.
+        if vb_state is not None:
+            adoption_evidence = tuple(
+                row["adoption_evidence"]
+                for step_feedback in experimental_candidate_steps
+                for row in step_feedback.get("vb_feedback", {}).get("joints", {}).values()
+                if "adoption_evidence" in row
+            )
+            # [INTRODUCED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
+            # FUNCTION: coordinate_articulated_planned_pose confirmed demand input
+            # PURPOSE: Pass the available attribution evidence to VB's existing frame transition.
+            # REASON: No producer isolates the amount of local buffering adopted in the final whole-body result.
+            vb_frame_feedback = {
+                "adoption_evidence": adoption_evidence,
+                "confirmed_demand": None,
+                "confirmed_demand_source": "UNAVAILABLE_NO_INDEPENDENT_ATTRIBUTION",
+                "physical_transaction_state": None,
+                "previous_occupation": vb_state.occupation,
+            }
+            vb_next = vb_finish(vb_state, dt, confirmed_demand=vb_frame_feedback["confirmed_demand"])
+            vb_frame_feedback["prepared_occupation"] = vb_next.occupation
+            evidence["vb_next_state"] = vb_next
+            evidence["vb_frame_feedback"] = vb_frame_feedback
+        if alternative:
+            if retained_feedback is not None:
+                retained_feedback["eligible_for_execution"] = True
+            execution_candidates.append((effective, evidence))
+        else:
+            primary_output = (effective, evidence)
+            if retained_search_error is not None:
+                evidence["retained_candidate_evaluation_error"] = retained_search_error
+    return primary_output
