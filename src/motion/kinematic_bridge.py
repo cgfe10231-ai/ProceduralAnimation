@@ -1614,9 +1614,13 @@ class KinematicBridgeExecutor:
                 failure.target_time_sec = time_sec_f
             raise
 
-        # The outer coordination evidence already contains the mathematical candidate.
-        # Actual submitted geometry is published separately by the existing execution result.
+        # [UPDATED 2026-12-10T20:26:32+08:00] TASK FB-F16-1
+        # FUNCTION: KinematicBridgeExecutor.execute_frame candidate evidence
+        # PURPOSE: Retain the original candidate before WBC verification consumes its input.
+        # REASON: Later rejection must report the same candidate even after verification pops it.
         same_frame_feedback["coordinated_planned_pose"] = effective_planned
+        if "candidate_pose" in coordination_evidence:
+            same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
         # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
         # FUNCTION: KinematicBridgeExecutor.execute_frame VB publication payload
         # PURPOSE: Preserve the prepared VB transition and its frame transaction evidence.
@@ -1625,8 +1629,8 @@ class KinematicBridgeExecutor:
         vb_frame_feedback = coordination_evidence.get("vb_frame_feedback")
         if vb_frame_feedback is not None:
             same_frame_feedback["vb_frame_feedback"] = vb_frame_feedback
-            if "experimental_candidate_feedback" in coordination_evidence:
-                same_frame_feedback["experimental_candidate_feedback"] = coordination_evidence["experimental_candidate_feedback"]
+        if "experimental_candidate_feedback" in coordination_evidence:
+            same_frame_feedback["experimental_candidate_feedback"] = coordination_evidence["experimental_candidate_feedback"]
         coordination_evidence["same_frame_feedback"] = same_frame_feedback
         if motion_target is not None:
             # [UPDATED 2026-12-10T16:32:51+08:00]
@@ -1817,8 +1821,6 @@ class KinematicBridgeExecutor:
             # REASON: A physical outcome carries no independent proof of local capacity adoption.
             if vb_frame_feedback is not None:
                 vb_frame_feedback["physical_transaction_state"] = state
-            if "candidate_pose" in coordination_evidence:
-                same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
             if wbc_validation_result is not None:
                 same_frame_feedback["wbc_validation_result"] = wbc_validation_result
             if prepared is not None:
@@ -1830,8 +1832,6 @@ class KinematicBridgeExecutor:
             same_frame_feedback.update(failure_stage="wbc_result_preparation", transaction_outcome=dict(transaction_outcome))
             if vb_frame_feedback is not None:
                 vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
-            if "candidate_pose" in coordination_evidence:
-                same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
             if returned_wbc_result is not None:
                 same_frame_feedback["wbc_validation_result"] = returned_wbc_result
             failure = RuntimeError("WBC returned without preparing the frame")
@@ -1911,6 +1911,19 @@ class KinematicBridgeExecutor:
             unmet=unmet,
         )
 
+        # [INTRODUCED 2026-12-10T20:26:32+08:00] TASK FB-F16-1
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result precommit measurement
+        # PURPOSE: Retain each raw measurement as it becomes available before publication.
+        # REASON: Later verification or rollback may prevent a BridgeExecutionResult from being prepared.
+        same_frame_feedback = coordination_evidence.get("same_frame_feedback")
+        precommit_measurement = {
+            "measurement_stage": "precommit",
+            "multi_contact": multi_contact,
+            "contact_geometry_errors": contact_geom_errors,
+        }
+        if same_frame_feedback is not None:
+            same_frame_feedback["precommit_measurement"] = precommit_measurement
+
         # Telemetry C: Differential Kinematics (non-publishing until final frame commit)
         # [INTRODUCED 2026-12-01T23:44:47+08:00]
         # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
@@ -1933,6 +1946,7 @@ class KinematicBridgeExecutor:
                 contacts_override=contacts_override, include_joint_space=True,
                 frame_resources=frame_resources,
             )
+            precommit_measurement["pose"] = initial_pose
             kin_result = BodyMotionState(
                 pose=initial_pose, velocity=create_zero_velocity_state(initial_pose, effective_dt),
             )
@@ -1947,6 +1961,9 @@ class KinematicBridgeExecutor:
                 include_joint_space=True,
                 frame_resources=frame_resources,
             )
+
+        precommit_measurement["pose"] = kin_result.pose
+        precommit_measurement["body_motion_state"] = kin_result
 
         # Telemetry D: Rigid Link Inertia Tensor & Whole-Body Angular Momentum
         # [UPDATED 2026-12-03T14:28:42+08:00] TASK: 全身统一架构收敛 / 5-6
@@ -1964,6 +1981,7 @@ class KinematicBridgeExecutor:
             source_pose=source_pose,
             source_inertia=source_inertia,
         )
+        precommit_measurement["inertia_state"] = inertia_state
 
         # ---------------------------------------------------------------------
         # Phase 6: Prepare MotionState without issuing writes or publishing across frames
