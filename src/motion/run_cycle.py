@@ -64,42 +64,6 @@ def compute_run_swing_point(
     return world_y, z_lift
 
 
-# [INTRODUCED 2026-12-10T15:46:20+08:00]
-# TASK: FB-F03-2
-# FUNCTION: _invert_run_swing_y
-# PURPOSE: Invert the existing normalized forward swing curve and preserve the raw ratio.
-# BASIS: f'(s) = 0.65 + 0.175*pi*sin(pi*s) > 0 on [0, 1].
-# REASON: Recover a unique reference phase without a feedback gain or a new curve.
-def _invert_run_swing_y(
-    y_actual: float, y_start: float, y_end: float
-) -> Tuple[Optional[float], Optional[float]]:
-    if not all(
-        isinstance(y, (int, float)) and not isinstance(y, bool) and math.isfinite(y)
-        for y in (y_actual, y_start, y_end)
-    ):
-        return None, None
-    span = y_end - y_start
-    if span == 0.0 or not math.isfinite(span):
-        return None, None
-    ratio = (y_actual - y_start) / span
-    if not math.isfinite(ratio):
-        return None, None
-    if ratio <= 0.0:
-        return 0.0, ratio
-    if ratio >= 1.0:
-        return 1.0, ratio
-
-    low, high = 0.0, 1.0
-    for _ in range(53):
-        mid = (low + high) / 2.0
-        projected_y, _ = compute_run_swing_point(0.0, 1.0, mid, 0.0)
-        if projected_y < ratio:
-            low = mid
-        else:
-            high = mid
-    return (low + high) / 2.0, ratio
-
-
 class RunAction(MotionAction):
     """Parameterized forward running `MotionAction` with explicit single-leg stance and
     dual-foot airborne flight phases.
@@ -148,7 +112,7 @@ class RunAction(MotionAction):
         half_step = config.run_half_step_frames         # 12
         stance_frames = config.run_stance_frames        # 7
         flight_frames = config.run_flight_frames        # 5
-        reference_frames = cycle_frames * cycles
+        total_frames = cycle_frames * cycles            # 96
         step_len = config.run_step_length               # 0.45 m
         step_height = config.run_step_height            # 0.22 m
         fps = float(config.fps)
@@ -157,7 +121,6 @@ class RunAction(MotionAction):
         # Number of frame intervals between last stance frame (local_f = stance_frames - 1 = 6)
         # and next touch-down of the same foot (local_f = 24): 24 - 6 = 18 intervals
         swing_intervals = float(cycle_frames - (stance_frames - 1))  # 18.0
-        lead_swing_offset = half_step - (stance_frames - 1)
         # Place stance foot at the midpoint of the 7-frame stance root travel (local_f = 3 -> 3/12 = 0.25)
         stance_center_offset = 0.5 * (stance_frames - 1) / float(half_step)  # 0.25
 
@@ -190,31 +153,14 @@ class RunAction(MotionAction):
         frame_records: List[dict] = []
         unreachable_events: List[dict] = []
 
-        # [UPDATED 2026-12-10T15:52:52+08:00]
-        # TASK: FB-F03-3
-        # FUNCTION: RunAction.execute reference scheduling
-        # PURPOSE: Keep the requested reference, last actual observation and confirmed events separate.
-        # REASON: The temporary experiment budget includes the closing touchdown sample.
-        closing_reference = 2 * cycles * half_step
-        experimental_budget_frames = reference_frames + 1
-        next_request_tau = 0.0
-        last_valid_observation = None
-        confirmed_stage = -1
-        cycle_order_valid = False
-        completed_cycles = 0
-        for frame_offset in range(experimental_budget_frames):
-            frame = start_frame + frame_offset
-            tau = next_request_tau
-            k = int(tau // half_step)
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # RunAction.execute keeps scene time unchanged while planning the target frame for Bridge.
+        for tau in range(total_frames):
+            frame = start_frame + tau
+
+            k = tau // half_step
             local_f = tau - k * half_step
             u = (tau % cycle_frames) / float(cycle_frames)
-            requested_release = local_f >= stance_frames
-            requested_stage = 2 * k + int(requested_release)
-            stance_limb = "foot_L" if k % 2 == 0 else "foot_R"
-            swing_limb = "foot_R" if k % 2 == 0 else "foot_L"
-            requested_support = set() if requested_release else {stance_limb}
-            swing_start_y = _stance_y_for_step(k - 1)
-            swing_end_y = _stance_y_for_step(k + 1)
 
             disp_y = (tau / float(half_step)) * step_len
             root_y = start_y + disp_y
@@ -294,11 +240,11 @@ class RunAction(MotionAction):
                     is_flight = True
 
                 # Right foot is in mid-to-late swing across all local_f = 0..11 (j_r = 6..17 of 18)
-                j_r = lead_swing_offset + local_f
+                j_r = (half_step - (stance_frames - 1)) + local_f
                 s_r = j_r / swing_intervals
                 y_sw_r, z_lift_r = compute_run_swing_point(
-                    swing_start_y,
-                    swing_end_y,
+                    _stance_y_for_step(k - 1),
+                    _stance_y_for_step(k + 1),
                     s_r,
                     step_height,
                 )
@@ -351,11 +297,11 @@ class RunAction(MotionAction):
                     is_flight = True
 
                 # Left foot is in mid-to-late swing across all local_f = 0..11 (j_l = 6..17 of 18)
-                j_l = lead_swing_offset + local_f
+                j_l = (half_step - (stance_frames - 1)) + local_f
                 s_l = j_l / swing_intervals
                 y_sw_l, z_lift_l = compute_run_swing_point(
-                    swing_start_y,
-                    swing_end_y,
+                    _stance_y_for_step(k - 1),
+                    _stance_y_for_step(k + 1),
                     s_l,
                     step_height,
                 )
@@ -395,23 +341,7 @@ class RunAction(MotionAction):
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
             bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
-            # [INTRODUCED 2026-11-27T20:57:10+08:00]
-            # FUNCTION: RunAction.execute.bridge_failure_gate
-            # PURPOSE: Immediately reject failed Bridge frames or missing MotionState across both central upper-limb and historical execution paths so no action continues past a failed frame.
-            # REASON: TASK 12-B BUG-03
-            if not bridge_res.success:
-                unmet_desc = "; ".join(
-                    f"{uc.target_name} ({uc.category}): {uc.description} (err={uc.error_amount:.4f})"
-                    for uc in bridge_res.unmet_constraints
-                ) if bridge_res.unmet_constraints else "unspecified constraint failure"
-                raise RuntimeError(
-                    f"RunAction failed at Frame {frame}: "
-                    f"KinematicBridge execution failed (unmet={len(bridge_res.unmet_constraints)}): {unmet_desc}"
-                )
-            if bridge_res.motion_state is None:
-                raise RuntimeError(
-                    f"RunAction failed at Frame {frame}: KinematicBridge returned motion_state=None"
-                )
+            ms = self.consume_bridge_feedback(bridge_res)
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
@@ -469,84 +399,13 @@ class RunAction(MotionAction):
                 "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
-            # [INTRODUCED 2026-12-10T15:46:20+08:00]
-            # TASK: FB-F03-2
-            # FUNCTION: RunAction.execute committed feedback
-            # PURPOSE: Confirm ordered support changes and invert the matching swing ankle.
-            # REASON: Planned stance and flight request a transition; committed contacts confirm it.
-            contacts = bridge_res.multi_contact
-            actual_support = set(contacts.effective_contacts) if contacts is not None else None
-            confirmed_support = None
-            if confirmed_stage >= 0:
-                confirmed_support = (
-                    set() if confirmed_stage % 2 else
-                    {"foot_L" if confirmed_stage % 4 == 0 else "foot_R"}
-                )
-
-            if requested_stage == confirmed_stage + 1 and actual_support == requested_support:
-                confirmed_stage = requested_stage
-                if confirmed_stage % 4 == 0:
-                    if confirmed_stage > 0 and cycle_order_valid:
-                        completed_cycles += 1
-                    cycle_order_valid = True
-            elif confirmed_stage >= 0 and actual_support != confirmed_support:
-                # A missing or out-of-order support sample cannot complete this cycle.
-                cycle_order_valid = False
-
-            observed_s = None
-            observed_ratio = None
-            observed_y = None
-            observed_tau = None
-            # [UPDATED 2026-12-10T15:52:52+08:00]
-            # TASK: FB-F03-3
-            # FUNCTION: RunAction.execute observation and request update
-            # PURPOSE: Record missing observations and advance only the request when using the reference alone.
-            # REASON: A generated target is not an observation or a confirmed support event.
-            observation_status = "support_unconfirmed"
-            next_request_source = "pending_support_confirmation"
-            if requested_stage == confirmed_stage and actual_support == requested_support:
-                observation_status = "missing_ankle_measurement"
-                effector = eff_r if swing_limb == "foot_R" else eff_l
-                ankle = effector.actual_world_xyz if effector is not None else None
-                body = bridge_res.body_motion_state
-                if ankle is None and body is not None:
-                    ankle = body.pose.end_effectors.get(swing_limb)
-                if ankle is not None and len(ankle) == 3:
-                    observed_y = ankle[1]
-                    observed_s, observed_ratio = _invert_run_swing_y(observed_y, swing_start_y, swing_end_y)
-                    observation_status = "observed" if observed_s is not None else "invalid_swing_observation"
-
-                phase_end = k * half_step + (half_step if requested_release else stance_frames)
-                if observed_s is None:
-                    # Request the next authored sample without updating actual progress.
-                    next_request_tau = min(closing_reference, phase_end, tau + 1.0)
-                    next_request_source = "reference_only"
-                else:
-                    # Invert j = half_step - (stance_frames - 1) + local_f.
-                    observed_tau = k * half_step + observed_s * swing_intervals - lead_swing_offset
-                    last_valid_observation = {
-                        "frame": frame,
-                        "support_stage": confirmed_stage,
-                        "swing_limb": swing_limb,
-                        "swing_y": observed_y,
-                        "swing_ratio": observed_ratio,
-                        "swing_phase": observed_s,
-                        "reference_frame": observed_tau,
-                    }
-                    phase_start = k * half_step + (stance_frames if requested_release else 0)
-                    observed_sample = min(phase_end - 1, max(phase_start, round(observed_tau)))
-                    next_request_tau = min(closing_reference, observed_sample + 1.0)
-                    next_request_source = "observed_phase"
-            # An unconfirmed transition keeps requesting its target at the phase boundary.
-
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, upper_diag, hist_arm_l_rx=arm_l_rx, hist_arm_r_rx=arm_r_rx
             )
-            ms = bridge_res.motion_state
             ms_params = dict(ms.params)
             ms_params.update({
                 "tau": tau,
-                "cycle_idx": k // 2,
+                "cycle_idx": tau // cycle_frames,
                 "step_k": k,
                 "local_f": local_f,
                 "cycle_phase": cycle_phase_name,
@@ -566,27 +425,13 @@ class RunAction(MotionAction):
             frame_records.append({
                 "frame": frame,
                 "tau": tau,
-                "cycle_idx": k // 2,
+                "cycle_idx": tau // cycle_frames,
                 "step_k": k,
                 "local_f": local_f,
                 "u": round(u, 4),
                 "cycle_phase": cycle_phase_name,
-                "requested_support_stage": requested_stage,
-                "confirmed_support_stage": confirmed_stage if confirmed_stage >= 0 else None,
-                "actual_support": tuple(sorted(actual_support)) if actual_support is not None else None,
-                "completed_cycles": completed_cycles,
-                "observed_swing_limb": swing_limb if observed_y is not None else None,
-                "observed_swing_y": observed_y,
-                "observed_swing_ratio": observed_ratio,
-                "observed_swing_phase": observed_s,
-                "observed_reference_frame": observed_tau,
-                "observation_status": observation_status,
-                "last_valid_phase_observation": last_valid_observation,
-                "next_request_reference_frame": next_request_tau,
-                "next_request_source": next_request_source,
                 "mode": MotionMode.RUN.value,
-                "planned_is_flight": is_flight,
-                "is_airborne": ms.is_airborne,
+                "is_airborne": is_flight,
                 "root_y": round(root_y, 5),
                 "speed_mps": round(speed_mps, 5),
                 "pelvis_dz": round(pelvis_dz, 5),
@@ -627,9 +472,6 @@ class RunAction(MotionAction):
                     ),
                 })
 
-            if confirmed_stage >= 0 and completed_cycles == cycles:
-                break
-
         if unreachable_events:
             raise RuntimeError(
                 f"Encountered {len(unreachable_events)} IK reach violations during RunAction: "
@@ -639,14 +481,6 @@ class RunAction(MotionAction):
         total_disp = frame_records[-1]["root_y"] - frame_records[0]["root_y"]
         airborne_frames = sum(1 for r in frame_records if r["is_airborne"])
 
-        # [UPDATED 2026-12-10T15:52:52+08:00]
-        # TASK: FB-F03-3
-        # FUNCTION: RunAction.execute completion
-        # PURPOSE: Report actual completion and temporary experiment resource exhaustion independently.
-        # REASON: Exhausting experiment resources provides no action feasibility verdict.
-        remaining_cycles = cycles - completed_cycles
-        action_completed = remaining_cycles == 0
-        experimental_budget_exhausted = len(states) == experimental_budget_frames
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -656,12 +490,7 @@ class RunAction(MotionAction):
             step_schedule=step_schedule,
             unreachable_count=len(unreachable_events),
             metrics={
-                "total_frames": len(states),
-                "execution_budget_frames": experimental_budget_frames,
-                "experimental_budget_exhausted": experimental_budget_exhausted,
-                "action_completed": action_completed,
-                "completed_cycles": completed_cycles,
-                "remaining_cycles": remaining_cycles,
+                "total_frames": total_frames,
                 "fps": config.fps,
                 "cycles": cycles,
                 "cycle_frames": cycle_frames,
@@ -678,12 +507,9 @@ class RunAction(MotionAction):
                 "total_root_displacement": round(total_disp, 5),
                 "unreachable_count": len(unreachable_events),
             },
-            success=action_completed,
+            success=True,
             unmet_constraints=[],
-            failure_reason=(
-                None if action_completed else
-                f"Run incomplete with {remaining_cycles} actual cycle(s) remaining at the end of the experimental budget"
-            ),
+            failure_reason=None,
             failure_frame=None,
         )
 

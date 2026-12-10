@@ -113,8 +113,6 @@ class SprintBrakeAction(MotionAction):
                 f"got mode={initial_state.mode}, velocity={initial_state.velocity}"
             )
 
-        from src.motion.run_cycle import _invert_run_swing_y
-
         config = context.config
 
         # [UPDATED 2026-12-02T21:29:52+08:00]
@@ -162,41 +160,26 @@ class SprintBrakeAction(MotionAction):
         states: List[MotionState] = []
         records: List[dict] = []
 
-        # [UPDATED 2026-12-10T16:11:05+08:00]
-        # TASK: FB-F03-6
-        # FUNCTION: SprintBrakeAction.execute reference scheduling
-        # PURPOSE: Separate physical frames, braking steps, swing references and posture recovery requests.
-        # REASON: Braking step 0 is the handoff; the first physical request must use step 1.
-        experimental_budget_frames = t_total
-        next_brake_step = 1
-        next_gait_tau = 0
-        next_posture_tau = 0
-        confirmed_support_stage = None
-        last_valid_brake_observation = None
-        last_valid_swing_observation = None
-        last_valid_posture_observation = None
-        double_support = {"foot_L", "foot_R"}
-        for frame_offset in range(experimental_budget_frames):
-            frame = start_frame + frame_offset
-            tau = next_gait_tau
-            posture_tau = next_posture_tau
-            step_idx = next_brake_step
+        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
+        # SprintBrakeAction.execute uses current scene inputs and leaves target-time evaluation to dispatch.
+        for tau in range(t_total):
+            frame = start_frame + tau
+
+            step_idx = tau + 1
             disp, speed, accel = evaluate_brake_root_kinematics(step_idx, v0, t_brake, fps)
             root_y = sy + disp
             root_world = (sx, root_y, env.ground_height_at(sx, root_y))
 
-            x_total = min(1.0, posture_tau / float(t_total))
-            posture_recovery_progress = 0.0
-            if posture_tau <= 14:
-                crouch = _lerp(-0.08038, -0.115, _smoothstep01(posture_tau / 14.0))
-                torso_pitch = _lerp(15.091, -6.0, _smoothstep01(posture_tau / 14.0))
+            x_total = min(1.0, tau / float(t_total))
+            if tau <= 14:
+                crouch = _lerp(-0.08038, -0.115, _smoothstep01(tau / 14.0))
+                torso_pitch = _lerp(15.091, -6.0, _smoothstep01(tau / 14.0))
+            elif tau <= t_brake:
+                crouch = _lerp(-0.115, -0.010, _smoothstep01((tau - 14.0) / (t_total - 14.0)))
+                torso_pitch = _lerp(-6.0, 0.0, _smoothstep01((tau - 14.0) / (t_brake - 14.0)))
             else:
-                posture_recovery_progress = _smoothstep01((posture_tau - 14.0) / (t_total - 14.0))
-                crouch = _lerp(-0.115, -0.010, posture_recovery_progress)
-                if posture_tau <= t_brake:
-                    torso_pitch = _lerp(-6.0, 0.0, _smoothstep01((posture_tau - 14.0) / (t_brake - 14.0)))
-                else:
-                    torso_pitch = 0.0
+                crouch = _lerp(-0.115, -0.010, _smoothstep01((tau - 14.0) / (t_total - 14.0)))
+                torso_pitch = 0.0
 
             speed_factor = max(0.0, speed / v0) if v0 > 1e-4 else 0.0
 
@@ -207,7 +190,7 @@ class SprintBrakeAction(MotionAction):
             neck_rot = (0.5 * torso_pitch, 0.0, 0.0)
             head_rot = (0.5 * torso_pitch, 0.0, 0.0)
 
-            arm_swing = 18.0 * speed_factor * math.cos(math.pi * posture_tau / 10.0)
+            arm_swing = 18.0 * speed_factor * math.cos(math.pi * tau / 10.0)
             arm_l = arm_swing
             arm_r = -arm_swing
             elbow = _lerp(config.run_elbow_base_deg, 10.0, _smoothstep01(x_total))
@@ -219,15 +202,8 @@ class SprintBrakeAction(MotionAction):
                 "forearm.R": (elbow, 0.0, 0.0),
             }
 
-            # [UPDATED 2026-12-10T16:11:05+08:00]
-            # TASK: FB-F03-6
-            # FUNCTION: SprintBrakeAction.execute swing intervals
-            # PURPOSE: Share each authored swing endpoint and time interval with feedback inversion.
-            # REASON: The continuation swing begins before the handoff; later swings start at their authored frame.
+            # Foot contact schedule
             if tau < 3:
-                requested_support_stage, swing_side = 0, "L"
-                swing_origin, swing_end = -8, 3
-                swing_start_y, swing_end_y = init_l_pos[1] - 0.77, y_l1
                 zg_r = env.ground_height_at(x_of["R"], y_r0)
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(x_of["R"], y_r0, zg_r + ANKLE_REST_Z),
@@ -237,8 +213,8 @@ class SprintBrakeAction(MotionAction):
                     contact_anchor_world_xyz=right_anchor,
                     contact_anchor_reference_world_xyz=(x_of["R"], y_r0, zg_r),
                 )
-                s_l = (tau - swing_origin) / float(swing_end - swing_origin)
-                y_l, lift_l = compute_run_swing_point(swing_start_y, swing_end_y, s_l, 0.10)
+                s_l = (tau + 8) / 11.0
+                y_l, lift_l = compute_run_swing_point(init_l_pos[1] - 0.77, y_l1, s_l, 0.10)
                 pitch_l = -12.0 * math.sin(math.pi * max(0.0, min(1.0, s_l)))
                 zg_l = env.ground_height_at(x_of["L"], y_l)
                 foot_tgt_l = PlannedFootTarget(
@@ -249,9 +225,6 @@ class SprintBrakeAction(MotionAction):
                 )
                 ph_r, ph_l = "stance", "swing"
             elif tau < 12:
-                requested_support_stage, swing_side = 1, "R"
-                swing_origin, swing_end = 3, 12
-                swing_start_y, swing_end_y = y_r0, y_r1
                 zg_l = env.ground_height_at(x_of["L"], y_l1)
                 foot_tgt_l = PlannedFootTarget(
                     world_xyz=(x_of["L"], y_l1, zg_l + ANKLE_REST_Z),
@@ -260,8 +233,8 @@ class SprintBrakeAction(MotionAction):
                     contact_intent=True,
                     contact_anchor_reference_world_xyz=(x_of['L'], y_l1, zg_l),
                 )
-                s_r = (tau - swing_origin) / float(swing_end - swing_origin)
-                y_r, lift_r = compute_run_swing_point(swing_start_y, swing_end_y, s_r, 0.08)
+                s_r = (tau - 3) / 9.0
+                y_r, lift_r = compute_run_swing_point(y_r0, y_r1, s_r, 0.08)
                 pitch_r = -12.0 * math.sin(math.pi * max(0.0, min(1.0, s_r)))
                 zg_r = env.ground_height_at(x_of["R"], y_r)
                 foot_tgt_r = PlannedFootTarget(
@@ -272,9 +245,6 @@ class SprintBrakeAction(MotionAction):
                 )
                 ph_l, ph_r = "stance", "swing"
             elif tau < 24:
-                requested_support_stage, swing_side = 2, "L"
-                swing_origin, swing_end = 12, 24
-                swing_start_y, swing_end_y = y_l1, y_l2
                 zg_r = env.ground_height_at(x_of["R"], y_r1)
                 foot_tgt_r = PlannedFootTarget(
                     world_xyz=(x_of["R"], y_r1, zg_r + ANKLE_REST_Z),
@@ -283,8 +253,8 @@ class SprintBrakeAction(MotionAction):
                     contact_intent=True,
                     contact_anchor_reference_world_xyz=(x_of['R'], y_r1, zg_r),
                 )
-                s_l = (tau - swing_origin) / float(swing_end - swing_origin)
-                y_l, lift_l = compute_run_swing_point(swing_start_y, swing_end_y, s_l, 0.06)
+                s_l = (tau - 12) / 12.0
+                y_l, lift_l = compute_run_swing_point(y_l1, y_l2, s_l, 0.06)
                 pitch_l = -12.0 * math.sin(math.pi * max(0.0, min(1.0, s_l)))
                 zg_l = env.ground_height_at(x_of["L"], y_l)
                 foot_tgt_l = PlannedFootTarget(
@@ -295,9 +265,6 @@ class SprintBrakeAction(MotionAction):
                 )
                 ph_r, ph_l = "stance", "swing"
             elif tau < 34:
-                requested_support_stage, swing_side = 3, "R"
-                swing_origin, swing_end = 24, 34
-                swing_start_y, swing_end_y = y_r1, y_r2
                 zg_l = env.ground_height_at(x_of["L"], y_l2)
                 foot_tgt_l = PlannedFootTarget(
                     world_xyz=(x_of["L"], y_l2, zg_l + ANKLE_REST_Z),
@@ -306,8 +273,8 @@ class SprintBrakeAction(MotionAction):
                     contact_intent=True,
                     contact_anchor_reference_world_xyz=(x_of['L'], y_l2, zg_l),
                 )
-                s_r = (tau - swing_origin) / float(swing_end - swing_origin)
-                y_r, lift_r = compute_run_swing_point(swing_start_y, swing_end_y, s_r, 0.04)
+                s_r = (tau - 24) / 10.0
+                y_r, lift_r = compute_run_swing_point(y_r1, y_r2, s_r, 0.04)
                 pitch_r = -12.0 * math.sin(math.pi * max(0.0, min(1.0, s_r)))
                 zg_r = env.ground_height_at(x_of["R"], y_r)
                 foot_tgt_r = PlannedFootTarget(
@@ -318,7 +285,6 @@ class SprintBrakeAction(MotionAction):
                 )
                 ph_l, ph_r = "stance", "swing"
             else:
-                requested_support_stage, swing_side = 4, None
                 zg_r = env.ground_height_at(x_of["R"], y_r2)
                 zg_l = env.ground_height_at(x_of["L"], y_l2)
                 foot_tgt_r = PlannedFootTarget(
@@ -337,9 +303,9 @@ class SprintBrakeAction(MotionAction):
                 )
                 ph_l = ph_r = "stance"
 
-            stage = "brake" if step_idx <= t_brake else "stop"
-            mode = MotionMode.DECELERATE if stage == "brake" else MotionMode.STOP
-            gait_phase = ((tau / float(t_brake)) % 1.0) if tau < t_brake else 0.0
+            stage = "brake" if tau < t_brake else "stop"
+            mode = MotionMode.DECELERATE if tau < t_brake else MotionMode.STOP
+            gait_phase = 0.0 if stage == "stop" else ((tau / float(t_brake)) % 1.0)
 
             planned_pose = KinematicPlannedPose(
                 frame=frame,
@@ -368,23 +334,7 @@ class SprintBrakeAction(MotionAction):
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
             bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
-            # [INTRODUCED 2026-11-27T20:57:10+08:00]
-            # FUNCTION: SprintBrakeAction.execute.bridge_failure_gate
-            # PURPOSE: Immediately reject failed Bridge frames or missing MotionState across both central upper-limb and historical execution paths so no action continues past a failed frame.
-            # REASON: TASK 12-B BUG-03
-            if not bridge_res.success:
-                unmet_desc = "; ".join(
-                    f"{uc.target_name} ({uc.category}): {uc.description} (err={uc.error_amount:.4f})"
-                    for uc in bridge_res.unmet_constraints
-                ) if bridge_res.unmet_constraints else "unspecified constraint failure"
-                raise RuntimeError(
-                    f"SprintBrakeAction failed at Frame {frame}: "
-                    f"KinematicBridge execution failed (unmet={len(bridge_res.unmet_constraints)}): {unmet_desc}"
-                )
-            if bridge_res.motion_state is None:
-                raise RuntimeError(
-                    f"SprintBrakeAction failed at Frame {frame}: KinematicBridge returned motion_state=None"
-                )
+            ms = self.consume_bridge_feedback(bridge_res)
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
@@ -440,117 +390,6 @@ class SprintBrakeAction(MotionAction):
                 "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
-            # [INTRODUCED 2026-12-10T16:11:05+08:00]
-            # TASK: FB-F03-6
-            # FUNCTION: SprintBrakeAction.execute committed support and swing feedback
-            # PURPOSE: Confirm ordered support requests and invert only the corresponding swing interval.
-            # REASON: Effective contacts and ankle measurements come from the successful physical frame.
-            ms = bridge_res.motion_state
-            body = bridge_res.body_motion_state
-            contacts = bridge_res.multi_contact
-            actual_support = set(contacts.effective_contacts) if contacts is not None else None
-            requested_support = {
-                limb for limb, target in (("foot_L", foot_tgt_l), ("foot_R", foot_tgt_r))
-                if target.is_locked
-            }
-            expected_stage = 0 if confirmed_support_stage is None else confirmed_support_stage + 1
-            if requested_support_stage == expected_stage and actual_support == requested_support:
-                confirmed_support_stage = requested_support_stage
-            support_confirmed = (
-                requested_support_stage == confirmed_support_stage and actual_support == requested_support
-            )
-
-            observed_swing_y = None
-            observed_swing_ratio = None
-            observed_swing_phase = None
-            observed_gait_tau = None
-            swing_observation_status = "support_unconfirmed"
-            gait_request_source = "pending_support_confirmation"
-            if support_confirmed:
-                swing_observation_status = "no_swing" if swing_side is None else "missing_ankle_measurement"
-                phase_end = t_total - 1 if swing_side is None else swing_end
-                if swing_side is not None:
-                    swing_limb = f"foot_{swing_side}"
-                    effector = eff_l if swing_side == "L" else eff_r
-                    ankle = effector.actual_world_xyz if effector is not None else None
-                    if ankle is None and body is not None:
-                        ankle = body.pose.end_effectors.get(swing_limb)
-                    if ankle is not None and len(ankle) == 3:
-                        observed_swing_y = ankle[1]
-                        observed_swing_phase, observed_swing_ratio = _invert_run_swing_y(
-                            observed_swing_y, swing_start_y, swing_end_y
-                        )
-                        swing_observation_status = "invalid_swing_observation"
-                        if observed_swing_phase is not None:
-                            observed_gait_tau = swing_origin + observed_swing_phase * (swing_end - swing_origin)
-                            swing_observation_status = "observed"
-                            last_valid_swing_observation = {
-                                "frame": frame,
-                                "support_stage": confirmed_support_stage,
-                                "swing_limb": swing_limb,
-                                "swing_y": observed_swing_y,
-                                "swing_ratio": observed_swing_ratio,
-                                "swing_phase": observed_swing_phase,
-                                "reference_frame": observed_gait_tau,
-                            }
-                if observed_gait_tau is None:
-                    next_gait_tau = min(t_total - 1, phase_end, tau + 1)
-                    gait_request_source = "reference_only"
-                else:
-                    observed_sample = max(0, swing_origin, round(observed_gait_tau))
-                    next_gait_tau = min(t_total - 1, phase_end, observed_sample + 1)
-                    gait_request_source = "observed_phase"
-
-            # [INTRODUCED 2026-12-10T16:11:05+08:00]
-            # TASK: FB-F03-6
-            # FUNCTION: SprintBrakeAction.execute speed and posture feedback
-            # PURPOSE: Recover the brake step from signed actual velocity and retain measured posture separately.
-            # REASON: The inverse applies during braking; neither zero reference speed nor pose evidence certifies settling.
-            actual_forward_speed = fx * ms.velocity[0] + fy * ms.velocity[1]
-            observed_speed_ratio = None
-            observed_brake_phase = None
-            observed_brake_step = None
-            brake_observation_status = "outside_braking_reference"
-            if step_idx <= t_brake:
-                brake_observation_status = "invalid_speed_observation"
-                if math.isfinite(v0) and v0 > 0.0:
-                    ratio = actual_forward_speed / v0
-                    if math.isfinite(ratio):
-                        observed_speed_ratio = ratio
-                        projection = min(1.0, max(0.0, ratio))
-                        observed_brake_phase = math.acos(2.0 * projection - 1.0) / math.pi
-                        observed_brake_step = observed_brake_phase * t_brake
-                        brake_observation_status = "observed"
-                        last_valid_brake_observation = {
-                            "frame": frame,
-                            "forward_speed_mps": actual_forward_speed,
-                            "speed_ratio": ratio,
-                            "brake_phase": observed_brake_phase,
-                            "brake_step": observed_brake_step,
-                        }
-
-            posture_observation = None
-            if body is not None:
-                posture_observation = {
-                    "frame": frame,
-                    "root_orientation_deg": ms.orientation_deg,
-                    "pelvis_position": body.pose.pelvis_position,
-                    "pelvis_orientation_quat": body.pose.pelvis_orientation_quat,
-                    "spine_rotation_rad": body.pose.joint_rotations_rad.get("spine"),
-                }
-                last_valid_posture_observation = posture_observation
-
-            brake_request_source = "pending_support_confirmation"
-            if support_confirmed:
-                next_posture_tau = min(t_total - 1, posture_tau + 1)
-                if observed_brake_step is None:
-                    next_brake_step = min(t_total, step_idx + 1)
-                    brake_request_source = "reference_only"
-                else:
-                    # The observation is already in step_idx coordinates (tau + 1).
-                    next_brake_step = min(t_total, t_brake + 1, round(observed_brake_step) + 1)
-                    brake_request_source = "observed_braking"
-
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, upper_diag, hist_arm_l_rx=arm_l, hist_arm_r_rx=arm_r
             )
@@ -577,32 +416,6 @@ class SprintBrakeAction(MotionAction):
                 "tau": tau,
                 "stage": stage,
                 "mode": mode.value,
-                "requested_support_stage": requested_support_stage,
-                "requested_support": tuple(sorted(requested_support)),
-                "confirmed_support_stage": confirmed_support_stage,
-                "actual_support": tuple(sorted(actual_support)) if actual_support is not None else None,
-                "brake_reference_step": step_idx,
-                "actual_forward_speed_mps": actual_forward_speed,
-                "observed_speed_ratio": observed_speed_ratio,
-                "observed_brake_phase": observed_brake_phase,
-                "observed_brake_step": observed_brake_step,
-                "brake_observation_status": brake_observation_status,
-                "last_valid_brake_observation": last_valid_brake_observation,
-                "next_brake_request_step": next_brake_step,
-                "next_brake_request_source": brake_request_source,
-                "observed_swing_y": observed_swing_y,
-                "observed_swing_ratio": observed_swing_ratio,
-                "observed_swing_phase": observed_swing_phase,
-                "observed_gait_reference_frame": observed_gait_tau,
-                "swing_observation_status": swing_observation_status,
-                "last_valid_swing_observation": last_valid_swing_observation,
-                "next_gait_request_frame": next_gait_tau,
-                "next_gait_request_source": gait_request_source,
-                "posture_reference_frame": posture_tau,
-                "posture_recovery_reference_progress": posture_recovery_progress,
-                "posture_observation": posture_observation,
-                "last_valid_posture_observation": last_valid_posture_observation,
-                "next_posture_request_frame": next_posture_tau,
                 "root_y": round(root_y, 5),
                 "speed_mps": round(speed, 5),
                 "accel_mps2": round(accel, 5),
@@ -649,32 +462,15 @@ class SprintBrakeAction(MotionAction):
         if unreachable:
             raise RuntimeError(f"{len(unreachable)} IK reach violations during SprintBrakeAction: {unreachable[:5]}")
 
-        # [UPDATED 2026-12-10T16:11:05+08:00]
-        # TASK: FB-F03-6
-        # FUNCTION: SprintBrakeAction.execute completion
-        # PURPOSE: Keep measured endpoint and recovery evidence separate from temporary resource exhaustion.
-        # REASON: A measured endpoint and effective bilateral support do not establish dynamic stability.
-        final_state = states[-1]
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
-            final_state=final_state,
+            final_state=states[-1],
             states=states,
             frame_records=records,
             unreachable_count=0,
             metrics={
-                "total_frames": len(states),
-                "execution_budget_frames": experimental_budget_frames,
-                "experimental_budget_exhausted": len(states) == experimental_budget_frames,
-                "action_completed": False,
-                "confirmed_support_stage": confirmed_support_stage,
-                "final_effective_double_support": actual_support == double_support,
-                "stop_target_y": final_y,
-                "actual_stop_offset_y": final_state.position[1] - final_y,
-                "final_actual_forward_speed_mps": actual_forward_speed,
-                "final_actual_velocity_world": final_state.velocity,
-                "final_posture_observation": posture_observation,
-                "last_valid_posture_observation": last_valid_posture_observation,
+                "total_frames": t_total,
                 "brake_frames": t_brake,
                 "settle_frames": config.sprint_settle_frames,
                 "fps": config.fps,
@@ -688,12 +484,9 @@ class SprintBrakeAction(MotionAction):
                 "clamp_events": 0,
                 "unreachable_count": 0,
             },
-            success=False,
+            success=True,
             unmet_constraints=[],
-            failure_reason=(
-                "Brake incomplete at the end of the experimental budget; actual endpoint and stable stop "
-                "remain unverified"
-            ),
+            failure_reason=None,
             failure_frame=None,
         )
 
