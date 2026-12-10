@@ -754,7 +754,6 @@ class MotionRuntimeContext:
                     f"sequence_duration_sec={validated_seq_dur!r} does not align with integer frame "
                     f"boundaries at fps={fps!r}"
                 )
-            max_seq_frame = self.sequence_start_frame + int(round(raw_seq_intervals))
 
             if isinstance(planned_pose.frame, bool) or not isinstance(planned_pose.frame, int):
                 raise TypeError(f"planned_pose.frame must be int, got {type(planned_pose.frame).__name__}")
@@ -762,12 +761,11 @@ class MotionRuntimeContext:
                 raise ValueError(
                     f"planned_pose.frame ({planned_pose.frame}) precedes sequence_start_frame ({self.sequence_start_frame})"
                 )
-            if planned_pose.frame > max_seq_frame:
-                raise ValueError(
-                    f"planned_pose.frame ({planned_pose.frame}) exceeds central sequence upper bound "
-                    f"{max_seq_frame} (sequence_start_frame={self.sequence_start_frame}, "
-                    f"sequence_duration_sec={validated_seq_dur:.6f}s)"
-                )
+            # [UPDATED 2026-12-10T15:27:16+08:00]
+            # TASK: FB-F02-1
+            # FUNCTION: MotionRuntimeContext.compose_planned_pose
+            # PURPOSE: Pass elapsed sequence time to the existing endpoint-hold evaluator.
+            # REASON: The reference horizon bounds the trajectory input, not actual execution.
             sequence_time_sec = (planned_pose.frame - self.sequence_start_frame) / fps
 
         # Disallow simultaneous central + action-local control on the same side
@@ -1748,7 +1746,7 @@ class MotionPlanner:
 
         if (upper_limb_L is not None or upper_limb_R is not None) and seq_dur is None:
             raise ValueError(
-                "Enabling central upper_limb_L or upper_limb_R requires explicit finite sequence_duration_sec=(total_frames - 1) / fps"
+                "Enabling central upper_limb_L or upper_limb_R requires explicit finite reference sequence_duration_sec"
             )
 
         self.sequence_duration_sec: Optional[float] = seq_dur
@@ -1840,10 +1838,8 @@ class MotionPlanner:
         entry_state = initial_state or create_initial_motion_state(self.config, start_frame=1)
         sequence_start_frame = int(entry_state.frame)
 
-        # Static Phase-0 input, time-bound, admission & conflict checks BEFORE any scene writes
+        # Validate reference inputs, admission and ownership before any scene writes.
         resolved_seq_dur = self.sequence_duration_sec if sequence_duration_sec is _UNSET else sequence_duration_sec
-        declared_seq_total_frames: Optional[int] = None
-        sequence_max_frame: Optional[int] = None
         if resolved_seq_dur is not None:
             if isinstance(resolved_seq_dur, bool) or not isinstance(resolved_seq_dur, (int, float)):
                 raise TypeError(
@@ -1860,9 +1856,6 @@ class MotionPlanner:
                     f"sequence_duration_sec={resolved_seq_dur!r} does not align with integer frame "
                     f"boundaries at fps={fps!r}"
                 )
-            declared_seq_intervals = int(round(raw_seq_intervals))
-            declared_seq_total_frames = declared_seq_intervals + 1
-            sequence_max_frame = sequence_start_frame + declared_seq_intervals
 
         raw_L = self.upper_limb_L if upper_limb_L is _UNSET else upper_limb_L
         raw_R = self.upper_limb_R if upper_limb_R is _UNSET else upper_limb_R
@@ -1870,7 +1863,7 @@ class MotionPlanner:
         if has_central_upper and resolved_seq_dur is None:
             raise ValueError(
                 "MotionPlanner.execute(): enabling central upper_limb_L or upper_limb_R requires "
-                "explicit finite sequence_duration_sec=(total_frames - 1) / fps"
+                "explicit finite reference sequence_duration_sec"
             )
 
         resolved_L = validate_upper_limb_segment_sequence(
@@ -1881,17 +1874,12 @@ class MotionPlanner:
         )
 
         # BUG-02 exact runtime type admission & ownership conflict check BEFORE scene writes (only when central upper-limb enabled)
-        static_action_durations: Dict[int, int] = {}
-        central_contract_active = has_central_upper or (resolved_seq_dur is not None)
-        terrain_action_cls: Optional[type] = None
-
         if has_central_upper:
             from src.motion.terrain_walk import TerrainWalkAction
             from src.motion.run_cycle import RunAction
             from src.motion.sprint_start import SprintStartAction
             from src.motion.sprint_brake import SprintBrakeAction
 
-            terrain_action_cls = TerrainWalkAction
             authorized_central_action_types = (
                 StartStopWalkAction,
                 TerrainWalkAction,
@@ -1914,40 +1902,6 @@ class MotionPlanner:
                     raise ValueError(
                         f"MotionPlanner.execute(): upper_limb_R control conflict — central MotionPlanner "
                         f"trajectory conflicts with action '{action.name}'.upper_limb_R"
-                    )
-
-        # Static sequence duration contract check ONLY when central sequence contract is active
-        # (never alter legacy estimate_duration_frames call counts or contracts when disabled; never forge terrain durations for idx > 0 TerrainWalkAction)
-        if central_contract_active:
-            assert resolved_seq_dur is not None and declared_seq_total_frames is not None
-            if terrain_action_cls is None:
-                from src.motion.terrain_walk import TerrainWalkAction as _TWCls
-                terrain_action_cls = _TWCls
-
-            static_prefix_frames = 0
-            all_durations_statically_known = True
-            for idx, (action, _) in enumerate(self._actions):
-                is_runtime_terrain_dependent = (idx > 0) and (type(action) is terrain_action_cls)
-                if is_runtime_terrain_dependent:
-                    all_durations_statically_known = False
-                    break
-                dur_i = _estimate_action_duration_frames(action, entry_state, self.config, self.environment)
-                static_action_durations[idx] = dur_i
-                static_prefix_frames += dur_i
-
-            if static_prefix_frames > declared_seq_total_frames:
-                raise ValueError(
-                    f"MotionPlanner.execute(): static action prefix frames ({static_prefix_frames}) already exceed "
-                    f"declared sequence frame count {declared_seq_total_frames} "
-                    f"(sequence_duration_sec={resolved_seq_dur:.6f}s)"
-                )
-            if all_durations_statically_known:
-                static_max_seq_time_sec = (static_prefix_frames - 1) / fps
-                if abs(resolved_seq_dur - static_max_seq_time_sec) > 1e-6:
-                    raise ValueError(
-                        f"Declared sequence_duration_sec={resolved_seq_dur:.6f}s conflicts with "
-                        f"statically determined sequence time bound {static_max_seq_time_sec:.6f}s "
-                        f"(total_frames={static_prefix_frames})"
                     )
 
         arm = _resolve_armature(self.armature_obj)
@@ -2038,23 +1992,6 @@ class MotionPlanner:
                     frame=next_frame,
                     time_sec=(next_frame - 1) / fps,
                 )
-            declared_action_frames: Optional[int] = None
-            if central_contract_active:
-                assert sequence_max_frame is not None and resolved_seq_dur is not None
-                if idx in static_action_durations:
-                    declared_action_frames = static_action_durations[idx]
-                else:
-                    declared_action_frames = _estimate_action_duration_frames(
-                        action, action_entry_state, self.config, self.environment
-                    )
-                predicted_end_frame = action_entry_state.frame + declared_action_frames - 1
-                if predicted_end_frame > sequence_max_frame:
-                    raise ValueError(
-                        f"MotionPlanner.execute(): action '{action.name}' predicted end frame {predicted_end_frame} "
-                        f"(start_frame={action_entry_state.frame}, duration_frames={declared_action_frames}) "
-                        f"exceeds central sequence bound {sequence_max_frame} "
-                        f"(sequence_start_frame={sequence_start_frame}, sequence_duration_sec={resolved_seq_dur:.6f}s)"
-                    )
             result = action.execute(action_entry_state, context)
 
             # Contract Validation 1: Verify result type
@@ -2126,12 +2063,34 @@ class MotionPlanner:
                     f"empty trajectory (states={len(result.states)}, frame_records={len(result.frame_records)})."
                 )
 
-            # Contract Validation 4: Verify trajectory entry frame continuity
-            if result.states[0].frame != action_entry_state.frame:
+            # [UPDATED 2026-12-10T15:27:16+08:00]
+            # TASK: FB-F02-1
+            # FUNCTION: MotionPlanner.execute actual trajectory validation
+            # PURPOSE: Verify actual frames, timestamps and frame-record pairing.
+            # REASON: These checks are independent of reference duration and Bridge timestep resolution.
+            if len(result.states) != len(result.frame_records):
                 raise RuntimeError(
-                    f"MotionPlanner execution failed: Action '{result.action_name}' first state frame "
-                    f"({result.states[0].frame}) does not match expected entry frame ({action_entry_state.frame})."
+                    f"MotionPlanner execution failed: Action '{result.action_name}' returned "
+                    f"{len(result.states)} state(s) and {len(result.frame_records)} frame_record(s)."
                 )
+            previous_time_sec = all_states[-1].time_sec if all_states else None
+            for offset, (state, record) in enumerate(zip(result.states, result.frame_records)):
+                expected_frame = action_entry_state.frame + offset
+                if state.frame != expected_frame or record.get("frame") != state.frame:
+                    raise RuntimeError(
+                        f"MotionPlanner execution failed: Action '{result.action_name}' returned "
+                        f"state frame {state.frame} and record frame {record.get('frame')!r} "
+                        f"at offset {offset}, expected frame {expected_frame}."
+                    )
+                if not math.isfinite(state.time_sec) or (
+                    previous_time_sec is not None and state.time_sec - previous_time_sec <= 1e-9
+                ):
+                    raise RuntimeError(
+                        f"MotionPlanner execution failed: Action '{result.action_name}' returned "
+                        f"invalid timestamp {state.time_sec!r} at frame {state.frame} "
+                        f"after {previous_time_sec!r}."
+                    )
+                previous_time_sec = state.time_sec
 
             # Contract Validation 5: Verify final_state consistency with last trajectory frame
             last_state = result.states[-1]
@@ -2144,6 +2103,12 @@ class MotionPlanner:
                     f"MotionPlanner execution failed: Action '{result.action_name}' returned final_state.frame "
                     f"({result.final_state.frame}) mismatch with last state frame ({last_state.frame})."
                 )
+            if not math.isclose(result.final_state.time_sec, last_state.time_sec, rel_tol=0.0, abs_tol=1e-9):
+                raise RuntimeError(
+                    f"MotionPlanner execution failed: Action '{result.action_name}' returned "
+                    f"final_state.time_sec={result.final_state.time_sec!r}, which differs from "
+                    f"the last state timestamp {last_state.time_sec!r}."
+                )
             pos_diff = max(abs(a - b) for a, b in zip(result.final_state.position, last_state.position))
             if pos_diff > 1e-4:
                 raise RuntimeError(
@@ -2151,24 +2116,6 @@ class MotionPlanner:
                     f"{result.final_state.position} mismatch with last state position {last_state.position} "
                     f"(max_diff={pos_diff:.5f}m > 0.0001m)."
                 )
-
-            # Contract Validation 6 (active only under central sequence contract): verify action duration & monotonic frames
-            if central_contract_active:
-                assert declared_action_frames is not None
-                if len(result.states) != declared_action_frames or len(result.frame_records) != declared_action_frames:
-                    raise RuntimeError(
-                        f"MotionPlanner execution failed: Action '{result.action_name}' produced "
-                        f"{len(result.states)} state(s) / {len(result.frame_records)} frame_record(s), "
-                        f"expected declared duration {declared_action_frames} frame(s)."
-                    )
-                for offset, st in enumerate(result.states):
-                    expected_frame = action_entry_state.frame + offset
-                    if st.frame != expected_frame or st.frame < sequence_start_frame:
-                        raise RuntimeError(
-                            f"MotionPlanner execution failed: Action '{result.action_name}' produced invalid "
-                            f"frame sequence {st.frame} at offset {offset} (expected {expected_frame}, "
-                            f"sequence_start_frame={sequence_start_frame})."
-                        )
 
             # [UPDATED 2026-12-02T22:54:58+08:00]
             # TASK: 全身统一架构收敛 / 4-4
@@ -2183,28 +2130,13 @@ class MotionPlanner:
             total_unreachable += result.unreachable_count
             current_state = last_state
 
-        actual_total_frames = len(all_states)
-        actual_end_frame = all_states[-1].frame
-        actual_max_seq_time_sec = (actual_end_frame - sequence_start_frame) / fps
-        if central_contract_active:
-            assert resolved_seq_dur is not None
-            if actual_total_frames != (actual_end_frame - sequence_start_frame + 1):
-                raise RuntimeError(
-                    f"MotionPlanner execution failed: total frames {actual_total_frames} does not match "
-                    f"frame span {sequence_start_frame}..{actual_end_frame}"
-                )
-            if abs(resolved_seq_dur - actual_max_seq_time_sec) > 1e-6:
-                raise ValueError(
-                    f"Declared sequence_duration_sec={resolved_seq_dur:.6f}s conflicts with "
-                    f"realized sequence time bound {actual_max_seq_time_sec:.6f}s "
-                    f"(frames={sequence_start_frame}..{actual_end_frame})"
-                )
-            validate_upper_limb_segment_sequence(
-                resolved_L, "L", max_time_sec=actual_max_seq_time_sec, parameter_name="upper_limb_L"
-            )
-            validate_upper_limb_segment_sequence(
-                resolved_R, "R", max_time_sec=actual_max_seq_time_sec, parameter_name="upper_limb_R"
-            )
+        # [UPDATED 2026-12-10T15:27:16+08:00]
+        # TASK: FB-F02-1
+        # FUNCTION: MotionPlanner.execute actual sequence completion
+        # PURPOSE: Report the final actual frame and elapsed time of the sequence.
+        # REASON: The reference horizon does not define sequence completion.
+        actual_end_frame = current_state.frame
+        actual_duration_sec = current_state.time_sec - all_states[0].time_sec
 
         set_playback_start(scene, sequence_start_frame)
         set_playback_end(scene, actual_end_frame)
@@ -2226,7 +2158,7 @@ class MotionPlanner:
             "fps": self.config.fps,
             "sequence_start_frame": sequence_start_frame,
             "sequence_end_frame": actual_end_frame,
-            "sequence_duration_sec": round(actual_max_seq_time_sec, 6),
+            "sequence_duration_sec": round(actual_duration_sec, 6),
             "central_upper_limb_enabled": {
                 "L": resolved_L is not None,
                 "R": resolved_R is not None,
