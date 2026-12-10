@@ -1194,7 +1194,7 @@ class StartStopWalkAction(MotionAction):
         execute_frame = context.bridge_executor.execute_frame
 
         start_frame = initial_state.frame
-        total_frames = config.start_stop_total_frames
+        experimental_budget_frames = config.start_stop_total_frames
         fps = float(config.fps)
 
         start_x, start_y, start_z = initial_state.position
@@ -1215,10 +1215,18 @@ class StartStopWalkAction(MotionAction):
         frame_records: List[dict] = []
         unreachable_events: List[dict] = []
 
-        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
-        # StartStopWalkAction.execute plans against the current scene before Bridge dispatches the target frame.
-        for tau in range(total_frames):
-            frame = start_frame + tau
+        # [UPDATED 2026-12-10T15:56:45+08:00]
+        # TASK: FB-F03-4
+        # FUNCTION: StartStopWalkAction.execute reference scheduling
+        # PURPOSE: Keep the physical frame, requested reference and confirmed support sequence separate.
+        # REASON: The authored frame count is a finite experiment budget, not a completion criterion.
+        next_request_tau = 0
+        last_valid_observation = None
+        confirmed_step_idx = None
+        double_support = {"foot_L", "foot_R"}
+        for frame_offset in range(experimental_budget_frames):
+            frame = start_frame + frame_offset
+            tau = next_request_tau
 
             disp_y, speed_mps, stage = evaluate_root_kinematics(tau, config)
             accel_mps2 = evaluate_root_acceleration_mps2(tau, config)
@@ -1476,6 +1484,75 @@ class StartStopWalkAction(MotionAction):
                 "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
+            # [INTRODUCED 2026-12-10T15:56:45+08:00]
+            # TASK: FB-F03-4
+            # FUNCTION: StartStopWalkAction.execute committed support and swing feedback
+            # PURPOSE: Confirm the requested support and use the matching measured ankle for the next reference.
+            # REASON: The monotone forward swing blend r(s) = (1 - cos(pi*s)) / 2 has a unique inverse.
+            contacts = bridge_res.multi_contact
+            actual_support = set(contacts.effective_contacts) if contacts is not None else None
+            swing_step = active_step if 0 <= step_idx < len(schedule) else None
+            requested_support = (
+                {f"foot_{swing_step['stance_side']}"} if swing_step is not None else double_support
+            )
+            expected_step_idx = -1 if confirmed_step_idx is None else confirmed_step_idx + 1
+            if step_idx == expected_step_idx and actual_support == requested_support:
+                confirmed_step_idx = step_idx
+
+            observed_y = None
+            observed_ratio = None
+            observed_s = None
+            observed_tau = None
+            observation_status = "support_unconfirmed"
+            next_request_source = "pending_support_confirmation"
+            if step_idx == confirmed_step_idx and actual_support == requested_support:
+                next_request_source = "reference_only"
+                phase_end = t_s if step_idx == -1 else experimental_budget_frames - 1
+                observation_status = "no_swing"
+                if swing_step is not None:
+                    phase_end = min(t_d, swing_step["tau_end"])
+                    swing_limb = f"foot_{swing_step['swing_side']}"
+                    effector = eff_l if swing_limb == "foot_L" else eff_r
+                    ankle = effector.actual_world_xyz if effector is not None else None
+                    body = bridge_res.body_motion_state
+                    if ankle is None and body is not None:
+                        ankle = body.pose.end_effectors.get(swing_limb)
+                    observation_status = "missing_ankle_measurement"
+                    if ankle is not None and len(ankle) == 3:
+                        measured_y = ankle[1]
+                        observation_status = "invalid_swing_observation"
+                        if (
+                            isinstance(measured_y, (int, float)) and not isinstance(measured_y, bool)
+                            and math.isfinite(measured_y)
+                        ):
+                            observed_y = measured_y
+                            # Use the same rounded endpoints as the authored swing evaluator.
+                            y_start = swing_step["swing_y_start"]
+                            span = swing_step["swing_y_end"] - y_start
+                            if math.isfinite(span) and span != 0.0:
+                                ratio = (observed_y - y_start) / span
+                                if math.isfinite(ratio):
+                                    observed_ratio = ratio
+                                    projected_ratio = min(1.0, max(0.0, ratio))
+                                    observed_s = math.acos(1.0 - 2.0 * projected_ratio) / math.pi
+                                    observed_tau = swing_step["tau_start"] + observed_s * swing_step["duration_frames"]
+                                    observation_status = "observed"
+                                    last_valid_observation = {
+                                        "frame": frame,
+                                        "support_stage": confirmed_step_idx,
+                                        "swing_limb": swing_limb,
+                                        "swing_y": observed_y,
+                                        "swing_ratio": observed_ratio,
+                                        "swing_phase": observed_s,
+                                        "reference_frame": observed_tau,
+                                    }
+
+                if observed_tau is None:
+                    next_request_tau = min(experimental_budget_frames - 1, phase_end, tau + 1)
+                else:
+                    next_request_tau = min(experimental_budget_frames - 1, phase_end, round(observed_tau) + 1)
+                    next_request_source = "observed_phase"
+
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, upper_diag, hist_arm_l_rx=arm_l_rx, hist_arm_r_rx=arm_r_rx
             )
@@ -1506,6 +1583,17 @@ class StartStopWalkAction(MotionAction):
                 "stage": stage,
                 "mode": mode.value,
                 "step_k": step_idx,
+                "requested_support_stage": step_idx,
+                "confirmed_support_stage": confirmed_step_idx,
+                "actual_support": tuple(sorted(actual_support)) if actual_support is not None else None,
+                "observed_swing_y": observed_y,
+                "observed_swing_ratio": observed_ratio,
+                "observed_swing_phase": observed_s,
+                "observed_reference_frame": observed_tau,
+                "observation_status": observation_status,
+                "last_valid_phase_observation": last_valid_observation,
+                "next_request_reference_frame": next_request_tau,
+                "next_request_source": next_request_source,
                 "u": round(u, 4),
                 "gait_amp": round(gait_amp, 4),
                 "root_y": round(root_y, 5),
@@ -1558,21 +1646,32 @@ class StartStopWalkAction(MotionAction):
         total_disp = frame_records[-1]["root_y"] - frame_records[0]["root_y"]
         peak_speed = max(r["speed_mps"] for r in frame_records)
 
-        # [UPDATED 2026-12-10T15:32:38+08:00]
-        # TASK: FB-F03-1
+        # [UPDATED 2026-12-10T15:56:45+08:00]
+        # TASK: FB-F03-4
         # FUNCTION: StartStopWalkAction.execute completion
-        # PURPOSE: Return the committed trajectory with completion unverified.
-        # REASON: Exhausting the reference does not establish actual goal attainment.
+        # PURPOSE: Report committed endpoint and closing support evidence separately from experiment resources.
+        # REASON: Position and double support cannot certify a dynamically stopped walk.
+        final_state = states[-1]
+        closing_step_confirmed = confirmed_step_idx == len(schedule)
+        final_double_support = actual_support == double_support
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
-            final_state=states[-1],
+            final_state=final_state,
             states=states,
             frame_records=frame_records,
             step_schedule=schedule,
             unreachable_count=len(unreachable_events),
             metrics={
-                "total_frames": total_frames,
+                "total_frames": len(states),
+                "execution_budget_frames": experimental_budget_frames,
+                "experimental_budget_exhausted": len(states) == experimental_budget_frames,
+                "action_completed": False,
+                "closing_step_confirmed": closing_step_confirmed,
+                "final_effective_double_support": final_double_support,
+                "stop_target_y": stop_y,
+                "actual_stop_offset_y": final_state.position[1] - stop_y,
+                "final_actual_velocity_world": final_state.velocity,
                 "fps": config.fps,
                 "total_root_displacement": round(total_disp, 5),
                 "peak_speed_mps": round(peak_speed, 5),
@@ -1580,7 +1679,7 @@ class StartStopWalkAction(MotionAction):
             },
             success=False,
             unmet_constraints=[],
-            failure_reason="Reference ended without an approved actual walking endpoint and stop criterion",
+            failure_reason="Walk incomplete at the end of the experiment budget; actual endpoint and stable stop remain unverified",
             failure_frame=None,
         )
 
