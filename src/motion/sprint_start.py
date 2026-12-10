@@ -351,7 +351,9 @@ class SprintStartAction(MotionAction):
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
             bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
-            ms = self.consume_bridge_feedback(bridge_res)
+            ms = self.consume_bridge_feedback(
+                bridge_res, composed_pose=planned_pose, compose_diag=upper_diag
+            )
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
@@ -425,6 +427,7 @@ class SprintStartAction(MotionAction):
                 "upper_limb_source_L": upper_fb["upper_limb_source_L"],
                 "upper_limb_source_R": upper_fb["upper_limb_source_R"],
                 "planned_upper_limb": upper_fb["planned_upper_limb"],
+                "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
@@ -450,6 +453,7 @@ class SprintStartAction(MotionAction):
                 "upper_limb_source_L": upper_fb["upper_limb_source_L"],
                 "upper_limb_source_R": upper_fb["upper_limb_source_R"],
                 "planned_upper_limb": upper_fb["planned_upper_limb"],
+                "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
                 "phase_l": ph_l,

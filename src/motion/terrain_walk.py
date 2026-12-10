@@ -1371,7 +1371,9 @@ class TerrainWalkAction(MotionAction):
                 planned=planned_pose,
             )
 
-            ms = self.consume_bridge_feedback(bridge_res)
+            ms = self.consume_bridge_feedback(
+                bridge_res, composed_pose=planned_pose, compose_diag=compose_diag
+            )
 
             # Extract contacts & telemetry
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
@@ -1399,6 +1401,7 @@ class TerrainWalkAction(MotionAction):
                 "upper_limb_source_L": upper_fb["upper_limb_source_L"],
                 "upper_limb_source_R": upper_fb["upper_limb_source_R"],
                 "planned_upper_limb": upper_fb["planned_upper_limb"],
+                "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
@@ -1453,6 +1456,7 @@ class TerrainWalkAction(MotionAction):
                     "planned_hand_L": compose_diag["L"]["planned_target"],
                     "planned_hand_R": compose_diag["R"]["planned_target"],
                     "planned_upper_limb": upper_fb["planned_upper_limb"],
+                    "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                     "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 },
                 # Phase 3: Kinematic Bridge

@@ -53,7 +53,7 @@ from src.animation.sequence import (
 )
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
 from functools import partial
 import inspect
@@ -451,6 +451,11 @@ def _round_optional_vec(vec: Optional[Sequence[float]], digits: int) -> Optional
 # FUNCTION: build_upper_limb_feedback_metadata
 # PURPOSE: Extract unified, non-misleading upper-limb feedback distinguishing planned targets, optional historical arm-swing references, and actual WBC/Bridge execution feedback along BridgeExecutionResult -> MotionState -> ActionExecutionResult.
 # REASON: Enforce TASK 10-d-5 Section 9 across all five MotionAction classes without duplicating feedback formatting or allowing historical arm_l_rx/arm_r_rx values to masquerade as active independent targets or actual bone poses.
+# [UPDATED 2026-12-10T16:27:51+08:00]
+# TASK: FB-F04-1
+# FUNCTION: build_upper_limb_feedback_metadata
+# PURPOSE: Pair each authored upper-limb request with lossless frame execution metadata.
+# REASON: Existing rounded diagnostics are presentation fields and cannot reconstruct the request or result.
 def build_upper_limb_feedback_metadata(
     bridge_res: Any,
     compose_diag: Dict[str, Any],
@@ -461,6 +466,9 @@ def build_upper_limb_feedback_metadata(
     end_effectors = getattr(getattr(bridge_res, "wbc_result", None), "end_effectors", {}) or {}
     rom_violations = getattr(bridge_res, "rom_violations", {}) or {}
     tracking_errors = getattr(bridge_res, "tracking_errors", {}) or {}
+    body_motion = getattr(bridge_res, "body_motion_state", None)
+    measured_joint_rotations = body_motion.pose.joint_rotations_rad if body_motion is not None else {}
+    motion_state = getattr(bridge_res, "motion_state", None)
 
     planned_upper: Dict[str, Any] = {}
     actual_upper: Dict[str, Any] = {}
@@ -474,6 +482,9 @@ def build_upper_limb_feedback_metadata(
             "time_base": sdiag["time_base"],
             "time_sec": round(float(sdiag["time_sec"]), 6) if sdiag["time_sec"] is not None else None,
             "target": sdiag["planned_target"],
+            "reference_time_sec": sdiag["time_sec"],
+            "requested_segment": sdiag.get("requested_segment"),
+            "requested_target": sdiag.get("requested_target"),
         }
 
         eff_hand = end_effectors.get(f"hand_{side}")
@@ -520,6 +531,13 @@ def build_upper_limb_feedback_metadata(
                 else None
             ),
             "rom_violations": side_rom_viols,
+            "end_effector_feedback": asdict(eff_hand) if eff_hand is not None else None,
+            "measured_joint_rotations_rad": {
+                bone: measured_joint_rotations[bone]
+                for bone in (f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}")
+                if bone in measured_joint_rotations
+            },
+            "measured_tracking_error_m": tracking_errors.get(f"hand_{side}"),
         }
 
     hist_ref = {
@@ -530,6 +548,16 @@ def build_upper_limb_feedback_metadata(
         "planned_upper_limb": planned_upper,
         "historical_arm_swing_ref_deg": hist_ref,
         "actual_upper_limb": actual_upper,
+        "upper_limb_feedback_context": {
+            "requested_frame": compose_diag.get("frame"),
+            "requested_time_seconds": compose_diag.get("frame_time_seconds"),
+            "executed_frame": getattr(bridge_res, "frame", None),
+            "executed_time_seconds": motion_state.time_sec if motion_state is not None else None,
+            "sequence_start_frame": compose_diag.get("sequence_start_frame"),
+            "sequence_time_sec": compose_diag.get("sequence_time_sec"),
+            "action_time_sec": compose_diag.get("action_time_sec"),
+            "unmet_constraints": [asdict(item) for item in getattr(bridge_res, "unmet_constraints", ())],
+        },
         "arm_l_rx_effective": (
             hist_ref["L"] if (hist_ref["L"] is not None and not compose_diag["L"]["is_independent"]) else None
         ),
@@ -834,7 +862,7 @@ class MotionRuntimeContext:
                     diag_mode = "IK"
                     planned_target_info: Any = {
                         "mode": "IK",
-                        "world_xyz": [round(float(v), 5) for v in cloned_hand.world_xyz],
+                        "world_xyz": _round_optional_vec(cloned_hand.world_xyz, 5),
                         "rotation_deg": _round_optional_vec(cloned_hand.rotation_deg, 4),
                         "pole_hint_world_xyz": _round_optional_vec(cloned_hand.pole_hint_world_xyz, 5),
                         "weight": cloned_hand.weight,
@@ -917,6 +945,7 @@ class MotionRuntimeContext:
                 "time_base": time_base,
                 "time_sec": float(eval_time),
                 "planned_target": planned_target_info,
+                "requested_segment": asdict(selected_seg),
             }
 
         composed_pose = replace(
@@ -925,7 +954,24 @@ class MotionRuntimeContext:
             hand_R=composed_hands["R"],
             fk_joint_rotations_deg=fk_rotations,
         )
+        # [UPDATED 2026-12-10T16:27:51+08:00]
+        # TASK: FB-F04-1
+        # FUNCTION: MotionRuntimeContext.compose_planned_pose upper-limb request metadata
+        # PURPOSE: Retain the exact dispatched hand and FK requests with their existing side identities.
+        # REASON: The presentation targets omit fields and round coordinates.
+        for side, hand in (("L", composed_pose.hand_L), ("R", composed_pose.hand_R)):
+            side_diag[side]["requested_target"] = {
+                "hand": asdict(hand) if hand is not None else None,
+                "fk_joint_rotations_deg": {
+                    bone: composed_pose.fk_joint_rotations_deg[bone]
+                    for bone in (f"upper_arm.{side}", f"forearm.{side}", f"hand.{side}")
+                    if bone in composed_pose.fk_joint_rotations_deg
+                },
+            }
+
         diagnostics: Dict[str, Any] = {
+            "frame": composed_pose.frame,
+            "frame_time_seconds": composed_pose.time_seconds,
             "sequence_start_frame": self.sequence_start_frame,
             "sequence_time_sec": sequence_time_sec,
             "action_time_sec": validated_action_time_sec,
@@ -1100,7 +1146,18 @@ class MotionAction(ABC):
     # FUNCTION: MotionAction.consume_bridge_feedback
     # PURPOSE: Return the committed MotionState or propagate the full Bridge failure result.
     # REASON: Share the existing frame-result checks without translating failure into a feasibility verdict.
-    def consume_bridge_feedback(self, result: "BridgeExecutionResult") -> MotionState:
+    # [UPDATED 2026-12-10T16:27:51+08:00]
+    # TASK: FB-F04-1
+    # FUNCTION: MotionAction.consume_bridge_feedback
+    # PURPOSE: Attach the dispatched pose and its composition metadata to returned Bridge failures.
+    # REASON: Direct Bridge exceptions retain their original propagation; their structured data is an FB-F09 dependency.
+    def consume_bridge_feedback(
+        self,
+        result: "BridgeExecutionResult",
+        *,
+        composed_pose: Optional["KinematicPlannedPose"] = None,
+        compose_diag: Optional[Dict[str, Any]] = None,
+    ) -> MotionState:
         if result.success and result.motion_state is not None:
             return result.motion_state
 
@@ -1118,6 +1175,8 @@ class MotionAction(ABC):
         failure.bridge_result = result
         failure.failure_frame = result.frame
         failure.unmet_constraints = result.unmet_constraints
+        failure.composed_pose = composed_pose
+        failure.compose_diag = compose_diag
         raise failure
 
 
@@ -1428,7 +1487,9 @@ class StartStopWalkAction(MotionAction):
             planned_pose, upper_diag = context.compose_planned_pose(planned_pose)
             bridge_res = execute_frame(planned_pose, keyframe=True, dt=1.0 / fps)
 
-            ms = self.consume_bridge_feedback(bridge_res)
+            ms = self.consume_bridge_feedback(
+                bridge_res, composed_pose=planned_pose, compose_diag=upper_diag
+            )
 
             has_central_upper = upper_diag["L"]["is_independent"] or upper_diag["R"]["is_independent"]
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
@@ -1503,6 +1564,7 @@ class StartStopWalkAction(MotionAction):
                 "upper_limb_source_L": upper_fb["upper_limb_source_L"],
                 "upper_limb_source_R": upper_fb["upper_limb_source_R"],
                 "planned_upper_limb": upper_fb["planned_upper_limb"],
+                "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
@@ -1531,6 +1593,7 @@ class StartStopWalkAction(MotionAction):
                 "upper_limb_source_L": upper_fb["upper_limb_source_L"],
                 "upper_limb_source_R": upper_fb["upper_limb_source_R"],
                 "planned_upper_limb": upper_fb["planned_upper_limb"],
+                "upper_limb_feedback_context": upper_fb["upper_limb_feedback_context"],
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
