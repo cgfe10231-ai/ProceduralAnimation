@@ -1053,6 +1053,7 @@ class ActionExecutionResult:
     # None means structured feedback was not supplied. candidate_rejected is diagnostic.
     # intent_infeasible and action_infeasible terminate execution at distinct scopes.
     failure_scope: Optional[str] = None
+    # A terminal execution exception, independent of any candidate diagnostic.
     original_exception: Optional[Exception] = None
 
     def __post_init__(self) -> None:
@@ -1068,14 +1069,12 @@ class ActionExecutionResult:
             if not self.failure_reason:
                 self.failure_reason = f"Encountered {len(fatal_unmet)} fatal unmet constraint(s)"
 
-        # [INTRODUCED 2026-12-10T15:14:29+08:00]
-        # TASK: FB-F01-1
+        # [UPDATED 2026-12-10T15:19:50+08:00]
+        # TASK: FB-F01-2
         # FUNCTION: ActionExecutionResult.__post_init__
-        # PURPOSE: Reflect explicit terminal feedback in the existing success contract.
-        # REASON: A rejected candidate alone does not establish terminal failure.
-        if self.failure_scope in ("intent_infeasible", "action_infeasible") or (
-            self.original_exception is not None and self.failure_scope != "candidate_rejected"
-        ):
+        # PURPOSE: Reject terminal or invalid feedback as unsuccessful.
+        # REASON: A candidate diagnostic cannot override a terminal exception.
+        if self.original_exception is not None or self.failure_scope not in (None, "candidate_rejected"):
             self.success = False
 
 
@@ -1092,13 +1091,6 @@ class MotionAction(ABC):
     - Actions in one sequence reuse the supplied runtime context and executor history.
     - Generates movement intent within the selected action. Action selection belongs to MotionPlanner.
     """
-
-    # [INTRODUCED 2026-12-10T15:14:29+08:00]
-    # TASK: FB-F01-1
-    # FUNCTION: MotionAction.allow_replanning
-    # PURPOSE: Let the caller explicitly mark this action as a soft intent with True.
-    # REASON: Existing callers submit hard action instructions by default.
-    allow_replanning: bool = False
 
     @property
     @abstractmethod
@@ -1674,9 +1666,9 @@ class MotionPlanner:
 
     Responsibilities:
     - Owns action-level planning and selection and maintains an ordered queue of actions.
-    - A hard instruction preserves the specified action and target. Only an explicit
-      `allow_replanning is True` permits future action-level replanning that preserves
-      the caller's movement purpose. Replanning is not connected in this contract.
+    - A hard instruction preserves the specified action and target. Callers may opt
+      an individual queue entry into future replanning via `add_action`, within the
+      caller's movement purpose. Replanning is not connected in this contract.
     - Consumes action-level feedback. The whole-body coordinator decides body
       configurations and increments, and the numerical solver supplies mathematical results.
     - Initializes the Blender character rig, IK constraints, `EnvironmentQuery`,
@@ -1730,7 +1722,12 @@ class MotionPlanner:
         self.config = config
         self.armature_obj = armature_obj
         self.environment = environment or EnvironmentQuery(ground_z=0.0)
-        self._actions: List[MotionAction] = []
+        # [UPDATED 2026-12-10T15:19:50+08:00]
+        # TASK: FB-F01-2
+        # FUNCTION: MotionPlanner action queue
+        # PURPOSE: Hold each action with its caller-provided replanning authorization.
+        # REASON: Repeated entries for the same action need independent permissions.
+        self._actions: List[Tuple[MotionAction, bool]] = []
         if sequence_duration_sec is not None:
             if isinstance(sequence_duration_sec, bool) or not isinstance(sequence_duration_sec, (int, float)):
                 raise TypeError(
@@ -1764,9 +1761,18 @@ class MotionPlanner:
 
     @property
     def actions(self) -> Sequence[MotionAction]:
-        return tuple(self._actions)
+        return tuple(action for action, _ in self._actions)
 
-    def add_action(self, action: MotionAction, allow_env_override: bool = False) -> "MotionPlanner":
+    # [UPDATED 2026-12-10T15:19:50+08:00]
+    # TASK: FB-F01-2
+    # FUNCTION: MotionPlanner.add_action
+    # PURPOSE: Accept an explicit, keyword-only permission for the new queue entry.
+    # REASON: Caller authorization must never be inferred from an action instance.
+    def add_action(
+        self, action: MotionAction, allow_env_override: bool = False, *, allow_replanning: bool = False
+    ) -> "MotionPlanner":
+        if type(allow_replanning) is not bool:
+            raise TypeError("allow_replanning must be bool")
         bind_fn = getattr(action, "bind_environment", None)
         if callable(bind_fn):
             supports_allow_override = False
@@ -1799,7 +1805,7 @@ class MotionPlanner:
                     f"action is already bound to {existing_env!r}, which conflicts with planner "
                     f"environment {self.environment!r}."
                 )
-        self._actions.append(action)
+        self._actions.append((action, allow_replanning))
         return self
 
     def execute(
@@ -1893,7 +1899,7 @@ class MotionPlanner:
                 SprintStartAction,
                 SprintBrakeAction,
             )
-            for action in self._actions:
+            for action, _ in self._actions:
                 if type(action) not in authorized_central_action_types:
                     raise TypeError(
                         f"MotionPlanner.execute(): action '{action.name}' of type {type(action).__name__} "
@@ -1920,7 +1926,7 @@ class MotionPlanner:
 
             static_prefix_frames = 0
             all_durations_statically_known = True
-            for idx, action in enumerate(self._actions):
+            for idx, (action, _) in enumerate(self._actions):
                 is_runtime_terrain_dependent = (idx > 0) and (type(action) is terrain_action_cls)
                 if is_runtime_terrain_dependent:
                     all_durations_statically_known = False
@@ -2019,7 +2025,7 @@ class MotionPlanner:
         action_results: List[ActionExecutionResult] = []
         total_unreachable = 0
 
-        for idx, action in enumerate(self._actions):
+        for idx, (action, _) in enumerate(self._actions):
             # [UPDATED 2026-12-02T22:54:58+08:00]
             # TASK: 全身统一架构收敛 / 4-4
             # FUNCTION: MotionPlanner.execute
@@ -2060,7 +2066,17 @@ class MotionPlanner:
 
             # Contract Validation 2: Verify action execution success and absence of fatal constraints
             fatal_unmet = [c for c in result.unmet_constraints if is_fatal_constraint(c)]
-            if (not result.success) or fatal_unmet or (result.unreachable_count > 0):
+            # [UPDATED 2026-12-10T15:19:50+08:00]
+            # TASK: FB-F01-2
+            # FUNCTION: MotionPlanner.execute action feedback validation
+            # PURPOSE: Honor the current feedback on the returned result.
+            # REASON: An action can populate its mutable result after construction.
+            failure_scope = result.failure_scope
+            if (
+                not result.success or fatal_unmet or result.unreachable_count > 0
+                or result.original_exception is not None
+                or failure_scope not in (None, "candidate_rejected")
+            ):
                 fail_parts = []
                 if result.failure_reason:
                     fail_parts.append(result.failure_reason)
@@ -2078,21 +2094,27 @@ class MotionPlanner:
                 if result.unreachable_count > 0:
                     fail_parts.append(f"unreachable count={result.unreachable_count}")
 
-                # [INTRODUCED 2026-12-10T15:14:29+08:00]
-                # TASK: FB-F01-1
+                # [UPDATED 2026-12-10T15:19:50+08:00]
+                # TASK: FB-F01-2
                 # FUNCTION: MotionPlanner.execute action failure propagation
-                # PURPOSE: Report explicit action-level scope and retain the original exception.
-                # REASON: Candidate diagnostics do not decide action feasibility.
-                if result.failure_scope == "intent_infeasible":
+                # PURPOSE: Preserve the full result and classification on the RuntimeError.
+                # REASON: Feedback consumers need the original data and exception chain.
+                if failure_scope == "intent_infeasible":
                     fail_parts.append("current movement intent infeasible")
-                elif result.failure_scope == "action_infeasible":
+                elif failure_scope == "action_infeasible":
                     fail_parts.append("whole action infeasible")
+                elif failure_scope not in (None, "candidate_rejected"):
+                    fail_parts.append(f"invalid failure_scope={failure_scope!r}")
+                if result.original_exception is not None:
+                    fail_parts.append("action reported a terminal exception")
 
                 reason_str = " | ".join(fail_parts)
                 frame_str = f" at Frame {result.failure_frame}" if result.failure_frame is not None else ""
                 failure = RuntimeError(
                     f"MotionPlanner execution failed: Action '{result.action_name}' failed{frame_str}: {reason_str}"
                 )
+                failure.action_result = result
+                failure.failure_scope = failure_scope
                 if result.original_exception is not None:
                     raise failure from result.original_exception
                 raise failure
@@ -2192,7 +2214,7 @@ class MotionPlanner:
 
         print(
             f"[MOTION_PLANNER] Executed {len(action_results)} action(s) "
-            f"({[a.name for a in self._actions]}): frames {scene.frame_start}..{scene.frame_end} "
+            f"({[action.name for action, _ in self._actions]}): frames {scene.frame_start}..{scene.frame_end} "
             f"(@ {self.config.fps} FPS), root Y {all_frame_records[0]['root_y']:.4f}m -> "
             f"{all_frame_records[-1]['root_y']:.4f}m (disp={total_disp:.4f}m, "
             f"peak_speed={peak_speed:.4f}m/s, unreachable={total_unreachable})"
@@ -2218,7 +2240,7 @@ class MotionPlanner:
             "final_state": current_state,
             "states": all_states,
             "action_results": action_results,
-            "action_names": [a.name for a in self._actions],
+            "action_names": [action.name for action, _ in self._actions],
         }
 
 
