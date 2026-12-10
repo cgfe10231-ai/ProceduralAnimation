@@ -1524,15 +1524,26 @@ class KinematicBridgeExecutor:
                     config=replace(self.dynamics_config, dt=effective_dt),
                     frame_index=source_pose.frame,
                 )
-                motion_target = convert_dynamics_result_to_motion_target(
-                    body_motion=source_body,
-                    source_state=source_state,
-                    dynamics_result=telemetry,
-                    target_frame=planned.frame,
-                    target_time_sec=time_sec_f,
-                    dt=effective_dt,
-                    source_interval_telemetry=source_telemetry, source_interval_inertia=source_inertia,
-                )
+                # [UPDATED 2026-12-10T16:39:20+08:00]
+                # TASK: FB-F07-1
+                # FUNCTION: KinematicBridgeExecutor.execute_frame dynamics feedback
+                # PURPOSE: Preserve producer telemetry when the existing target conversion rejects it.
+                # REASON: A returned dynamics result already provides structured evidence; the original exception still propagates.
+                try:
+                    motion_target = convert_dynamics_result_to_motion_target(
+                        body_motion=source_body,
+                        source_state=source_state,
+                        dynamics_result=telemetry,
+                        target_frame=planned.frame,
+                        target_time_sec=time_sec_f,
+                        dt=effective_dt,
+                        source_interval_telemetry=source_telemetry, source_interval_inertia=source_inertia,
+                    )
+                except (TypeError, ValueError) as failure:
+                    failure.dynamics_telemetry = telemetry
+                    failure.target_frame = planned.frame
+                    failure.target_time_sec = time_sec_f
+                    raise
                 reference_pose_target = next_reference[0]
 
         # [INTRODUCED 2026-12-02T13:38:13+08:00]
@@ -1964,6 +1975,29 @@ class KinematicBridgeExecutor:
         )
         if feedback_error is not None:
             motion_state.params["dynamics_feedback_error"] = feedback_error
+
+        # [UPDATED 2026-12-10T16:39:20+08:00]
+        # TASK: FB-F07-1
+        # FUNCTION: KinematicBridgeExecutor._prepare_frame_result dynamics feasibility feedback
+        # PURPOSE: Carry the producer's interval outcome in the measured state returned to the action.
+        # REASON: Dynamics advancement and control satisfaction are separate; the raw interval and measured state remain on BridgeExecutionResult.
+        if motion_target is not None and telemetry is not None:
+            motion_state.params["dynamics_feasibility"] = {
+                "source_frame": motion_target.source_frame,
+                "target_frame": motion_target.target_frame,
+                "source_time_sec": motion_target.source_time_sec,
+                "target_time_sec": motion_target.target_time_sec,
+                "step_status": telemetry.step_status.value,
+                "solver_status": telemetry.solver_status.value,
+                "state_advanced": telemetry.state_advanced,
+                "is_physically_valid": telemetry.is_physically_valid,
+                "solver_is_physically_valid": telemetry.solver_is_physically_valid,
+                "is_contact_solution_physically_valid": telemetry.is_contact_solution_physically_valid,
+                "is_policy_admitted": telemetry.is_policy_admitted,
+                "is_control_feasible": telemetry.is_control_feasible,
+                "is_target_satisfied": telemetry.is_target_satisfied,
+                "message": telemetry.message,
+            }
 
         motion_state = enrich_motion_state_with_kinematics(motion_state, kin_result)
         motion_state = enrich_motion_state_with_contacts(motion_state, multi_contact)
