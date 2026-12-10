@@ -635,28 +635,22 @@ def search_direction(L, feasible, emd):
     # first checked direction. Positive slack is recovery evidence only.
     normalized_margin = margin / divisor
 
-    # [UPDATED 2026-12-10T16:55:46+08:00]
-    # TASK: FB-F10-1
+    # [UPDATED 2026-12-10T17:02:26+08:00]
+    # TASK: FB-F10-2
     # FUNCTION: search_direction.solve
-    # PURPOSE: Retain backend coordinates and report the separate linear-admission outcome.
-    # REASON: The current candidates mapping contains diagnostics; only direction carries coordinates.
+    # PURPOSE: Independently admit each delivered direction under the same linearized problem.
+    # REASON: Only the first solve's ranked alternatives may enter first-order finite trials.
     def solve(offset):
         normalized = offset / epsilon
         result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
-        try:
-            status = result["status"]
-            info = {
-                "backend_result": result,
-                "backend_status": status,
-                "candidates": result.get("candidates"),
-                "direction": None,
-                "joint_constraints_checked": False,
-            }
-            if result["direction"] is None:
+
+        def admit(delivery, status):
+            info = {"direction": None, "joint_constraints_checked": False}
+            if delivery["direction"] is None:
                 info["linear_outcome"] = "no_direction_returned"
                 return None, status, info
-            values = np.asarray(result["direction"], dtype=float)
-            slack = float(result.get("recovery_slack", 0.0))
+            values = np.asarray(delivery["direction"], dtype=float)
+            slack = float(delivery.get("recovery_slack", 0.0))
             if values.shape != (size,) or not np.all(np.isfinite(values)) or not math.isfinite(slack):
                 info["linear_outcome"] = "invalid_direction_or_slack"
                 return None, "optimizer_not_converged", info
@@ -673,6 +667,34 @@ def search_direction(L, feasible, emd):
                 direction=tuple(float(value) for value in chart @ values),
             )
             return (values, status, info) if checked else (None, "linear_candidate_rejected", info)
+
+        try:
+            backend_status = result["status"]
+            coordinates, status, info = admit(result, backend_status)
+            selected_id = result.get("selected_candidate_id")
+            candidate_order = result.get("candidate_order", ())
+            candidate_checks = {}
+            for candidate_id, delivery in result.get("candidate_directions", {}).items():
+                if candidate_id == selected_id:
+                    candidate_checks[candidate_id] = dict(info)
+                else:
+                    _, _, candidate_checks[candidate_id] = admit(delivery, backend_status)
+                candidate_checks[candidate_id]["ranked_for_selection"] = candidate_id in candidate_order
+            info.update(
+                backend_result=result,
+                backend_status=backend_status,
+                candidates=result.get("candidates"),
+                selected_candidate_id=selected_id,
+                candidate_checks=candidate_checks,
+                alternative_directions=tuple(
+                    (candidate_id, candidate_checks[candidate_id]["direction"])
+                    for candidate_id in candidate_order
+                    if candidate_id != selected_id
+                    and candidate_id in candidate_checks
+                    and candidate_checks[candidate_id]["joint_constraints_checked"]
+                ),
+            )
+            return coordinates, status, info
         except Exception as failure:
             failure.backend_result = result
             raise

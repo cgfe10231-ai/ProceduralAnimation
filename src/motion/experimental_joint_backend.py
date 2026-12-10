@@ -86,14 +86,34 @@ def solve_linearized(problem):
         loss = objective(x) if np.all(np.isfinite(x)) else math.inf
         return {"legal": legal, "converged": converged, "objective": loss if math.isfinite(loss) else None}
 
+    # [INTRODUCED 2026-12-10T17:01:18+08:00]
+    # TASK: FB-F10-2
+    # FUNCTION: solve_linearized candidate delivery
+    # PURPOSE: Serialize existing candidate coordinates and their original evaluations.
+    # REASON: The candidates diagnostic mapping has no coordinates and must stay compatible.
+    candidate_directions = {}
+    candidate_ids_by_record = {}
+    def record_direction(candidate_id, x, evaluation, slack=0.0):
+        candidate_directions[candidate_id] = {
+            "direction": [float(v) if math.isfinite(v) else str(float(v)) for v in x],
+            "evaluation": evaluation,
+            "recovery_slack": float(slack) if math.isfinite(slack) else str(float(slack)),
+        }
+        candidate_ids_by_record[id(evaluation)] = candidate_id
+
     zero = np.zeros(size)
     zero_record = candidate(zero, None)
     diagnostics = {"zero": zero_record}
+    record_direction("zero", zero, zero_record)
     if zero_record["legal"] and zero_record["objective"] == 0.0:
-        return {"status": "linearized_feasible", "direction": zero.tolist(), "candidates": diagnostics}
+        return {
+            "status": "linearized_feasible", "direction": zero.tolist(), "candidates": diagnostics,
+            "candidate_directions": candidate_directions, "candidate_order": ["zero"], "selected_candidate_id": "zero",
+        }
     goal = np.linalg.lstsq(preference, target, rcond=1e-10)[0]
     goal_record = candidate(goal, None)
     diagnostics["objective_seed"] = goal_record
+    record_direction("objective_seed", goal, goal_record)
     proposals = [(x, info) for x, info in ((zero, zero_record), (goal, goal_record))
                  if info["legal"] and info["objective"] is not None]
     # [UPDATED 2026-12-07T23:30:56+08:00] TASK third-joint B-3
@@ -104,6 +124,7 @@ def solve_linearized(problem):
     if lp.success:
         lp_record = candidate(lp.x, None)
         diagnostics["lp_seed"] = lp_record
+        record_direction("lp_seed", lp.x, lp_record)
         if lp_record["legal"] and lp_record["objective"] is not None:
             proposals.append((lp.x, lp_record))
     if lp.success or proposals:
@@ -122,7 +143,9 @@ def solve_linearized(problem):
                 method="SLSQP", options=nonlinear_options,
             )
             info = candidate(exact.x, bool(exact.success))
-            diagnostics[f"optimize_eta_{eta:g}"] = info
+            candidate_id = f"optimize_eta_{eta:g}"
+            diagnostics[candidate_id] = info
+            record_direction(candidate_id, exact.x, info)
             if info["legal"] and info["objective"] is not None:
                 if info["objective"] < objective(seed) or not checked(seed):
                     seed = exact.x
@@ -130,16 +153,20 @@ def solve_linearized(problem):
                 if exact.success and (eta == 0.0 or info["objective"] < objective(zero)):
                     break
         if proposals:
-            x, info = min(proposals, key=lambda item: (item[1]["objective"], item[1]["converged"] is not True))
+            ranked = sorted(proposals, key=lambda item: (item[1]["objective"], item[1]["converged"] is not True))
+            x, info = ranked[0]
             return {
                 # Previous status treated a seed (converged=None) as converged.
                 # "status": "optimizer_not_converged" if info["converged"] is False else "linearized_feasible",
                 "status": "linearized_feasible" if info["converged"] is True else "optimizer_not_converged",
                 "direction": x.tolist(), "candidates": diagnostics,
+                "candidate_directions": candidate_directions,
+                "candidate_order": [candidate_ids_by_record[id(record)] for _, record in ranked],
+                "selected_candidate_id": candidate_ids_by_record[id(info)],
             }
     status = "linearized_infeasible" if lp.status == 2 else "optimizer_not_converged"
     if not problem["recover"]:
-        return {"status": status, "direction": None, "candidates": diagnostics}
+        return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
 
     # Phase I permits a common *maximum* normalized violation only for search.
     # Each row/block remains independent. BOX and ROM have zero slack.
@@ -150,7 +177,7 @@ def solve_linearized(problem):
         b_ub=outer_margin, bounds=[*bounds, (0.0, None)], method="highs", options=lp_options,
     )
     if not relaxed_lp.success:
-        return {"status": status, "direction": None, "candidates": diagnostics}
+        return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
     x0 = relaxed_lp.x
     elastic = elastic_gain > 0.0
     x0[-1] = max(
@@ -166,9 +193,17 @@ def solve_linearized(problem):
         bounds=[*bounds, (0.0, None)], method="SLSQP", options=nonlinear_options,
     )
     # Compare independently checked proposals; no unconstrained least squares.
-    proposals = [z for z in (x0, recovered.x) if z[-1] >= 0.0 and checked(z[:-1], z[-1])]
-    if proposals:
-        proposal = min(proposals, key=lambda z: z[-1])
+    recovery_proposals = []
+    for candidate_id, z, converged in (
+        ("recovery_seed", x0, None), ("recovery_min_slack", recovered.x, bool(recovered.success)),
+    ):
+        legal = z[-1] >= 0.0 and checked(z[:-1], z[-1])
+        record_direction(candidate_id, z[:-1], {"recovery_feasible": bool(legal), "converged": converged}, z[-1])
+        if legal:
+            recovery_proposals.append((candidate_id, z))
+    if recovery_proposals:
+        ranked = sorted(recovery_proposals, key=lambda item: item[1][-1])
+        selected_candidate_id, proposal = ranked[0]
         # [UPDATED 2026-12-07T23:30:56+08:00] TASK third-joint C-1
         # FUNCTION: solve_linearized
         # SOURCE: FIX2 and FIX3 target-preserving projection and minimum-norm preference.
@@ -195,8 +230,10 @@ def solve_linearized(problem):
             and target_record["objective"] <= objective(direction)
         )
         diagnostics["recovery_target"] = target_record
+        record_direction("recovery_target", recovery_target.x, target_record, recovery_slack)
         if target_record["used"]:
             proposal = np.r_[recovery_target.x, recovery_slack]
+            selected_candidate_id = "recovery_target"
         diagnostics["recovery"] = {
             # "legal": checked(proposal[:-1]), "converged": bool(recovered.success),
             "legal": checked(proposal[:-1]), "converged": phase_one_converged,
@@ -205,8 +242,11 @@ def solve_linearized(problem):
         return {
             "status": status, "direction": proposal[:-1].tolist(),
             "recovery_slack": float(proposal[-1]), "candidates": diagnostics,
+            "candidate_directions": candidate_directions,
+            "candidate_order": [selected_candidate_id, *(key for key, _ in ranked if key != selected_candidate_id)],
+            "selected_candidate_id": selected_candidate_id,
         }
-    return {"status": status, "direction": None, "candidates": diagnostics}
+    return {"status": status, "direction": None, "candidates": diagnostics, "candidate_directions": candidate_directions}
 
 
 if __name__ == "__main__":

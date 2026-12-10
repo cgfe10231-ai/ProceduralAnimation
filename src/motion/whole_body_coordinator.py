@@ -921,6 +921,7 @@ def coordinate_articulated_planned_pose(
     experimental_candidate_steps = []
     emd = None
     for iteration in range(64):
+        finite_directions = []
         f = evaluated[0]
         feasible = bool(np.all(residual_norms(f) <= tolerances))
         anchored_error = evaluated[7]
@@ -953,7 +954,27 @@ def coordinate_articulated_planned_pose(
                 "finite_trials": [],
             }
             experimental_candidate_steps.append(candidate_step)
-            if step is None or (not np.any(step) and (second is None or not np.any(second))):
+            # [UPDATED 2026-12-10T17:03:06+08:00]
+            # TASK: FB-F10-2
+            # FUNCTION: coordinate_articulated_planned_pose finite candidate selection
+            # PURPOSE: Keep the preferred direction first and admit ranked alternatives from the first solve only.
+            # REASON: A different linearization, a zero vector or a duplicate must not spend a finite trial.
+            first_feedback = (directional or {}).get("first") or {}
+            preferred_id = first_feedback.get("selected_candidate_id") or "preferred"
+            if step is not None and (np.any(step) or (second is not None and np.any(second))):
+                finite_directions.append((preferred_id, step, second))
+            skipped_candidates = {}
+            for candidate_id, direction in first_feedback.get("alternative_directions", ()):
+                alternative = np.asarray(direction, dtype=float)
+                if not np.any(alternative):
+                    skipped_candidates[candidate_id] = "zero_direction"
+                elif any(np.array_equal(alternative, prior) for _, prior, _ in finite_directions):
+                    skipped_candidates[candidate_id] = "duplicate_direction"
+                else:
+                    finite_directions.append((candidate_id, alternative, None))
+            candidate_step["finite_candidate_order"] = tuple(key for key, _, _ in finite_directions)
+            candidate_step["skipped_candidates"] = skipped_candidates
+            if not finite_directions:
                 termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
                 break
             if feasible:
@@ -1142,12 +1163,21 @@ def coordinate_articulated_planned_pose(
             error = np.linalg.norm(f/scales)
             if feasible:
                 distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
+        if experiment is None:
+            finite_directions.append(("preferred", step, None))
+        # [UPDATED 2026-12-10T17:03:06+08:00]
+        # TASK: FB-F10-2
+        # FUNCTION: coordinate_articulated_planned_pose shared finite trial budget
+        # PURPOSE: Try the preferred direction and ranked alternatives at each existing halving level.
+        # REASON: Every candidate trial uses one slot of the same budget and undergoes the original evaluation.
         try:
-            for halving in range(16):
+            for trial_index in range(16):
+                halving, direction_index = divmod(trial_index, len(finite_directions))
+                candidate_id, trial_step, trial_second = finite_directions[direction_index]
                 alpha = 0.5 ** halving
-                trial = u + step * alpha
-                if experiment is not None and second is not None:
-                    trial += second * (alpha * alpha)
+                trial = u + trial_step * alpha
+                if trial_second is not None:
+                    trial += trial_second * (alpha * alpha)
                 # [UPDATED 2026-12-10T16:55:46+08:00]
                 # TASK: FB-F10-1
                 # FUNCTION: coordinate_articulated_planned_pose finite trial feedback
@@ -1156,6 +1186,8 @@ def coordinate_articulated_planned_pose(
                 trial_feedback = None
                 if experiment is not None:
                     trial_feedback = {
+                        "candidate_id": candidate_id,
+                        "trial_index": trial_index,
                         "halving": halving,
                         "alpha": alpha,
                         "requested_coordinates": tuple(float(value) for value in trial),
@@ -1220,6 +1252,7 @@ def coordinate_articulated_planned_pose(
                     u, evaluated = trial, candidate
                     if trial_feedback is not None:
                         trial_feedback["accepted_as_search_configuration"] = True
+                        candidate_step["accepted_candidate_id"] = candidate_id
                     break
                 if trial_feedback is not None:
                     trial_feedback.update(
