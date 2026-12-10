@@ -1043,23 +1043,30 @@ class TerrainWalkAction(MotionAction):
         unreachable_count = 0
         current_motion_state = initial_state
 
-        # ---------------------------------------------------------------------
-        # Frame-by-Frame Traversal Execution Loop
-        # ---------------------------------------------------------------------
-        for f_idx in range(total_frames):
+        # [UPDATED 2026-12-10T16:16:55+08:00]
+        # TASK: FB-F03-7
+        # FUNCTION: TerrainWalkAction.execute reference scheduling
+        # PURPOSE: Select steps by requested reference frame while physical frames keep advancing.
+        # REASON: Authored duration is a temporary experiment budget, independent of actual route progress.
+        experimental_budget_frames = total_frames
+        final_reference_frame = start_frame + total_frames - 1
+        next_reference_frame = start_frame
+        confirmed_support_stage = None
+        last_valid_swing_observation = None
+        for f_idx in range(experimental_budget_frames):
             current_frame = start_frame + f_idx
             time_sec = (current_frame - 1) / fps
+            reference_frame = next_reference_frame
 
-            # 2. Determine Stance/Swing Phase & Gait Parameter
             active_step: Optional[TerrainStepPlan] = None
             for step in schedule:
-                if step.frame_start <= current_frame < step.frame_end:
+                if step.frame_start <= reference_frame < step.frame_end:
                     active_step = step
                     break
 
             if active_step is None:
                 # Stationary standing (Start preparation or Final stop)
-                is_start_stand = f_idx < self.spec.stand_start_frames
+                is_start_stand = not schedule or reference_frame < schedule[0].frame_start
                 mode = MotionMode.IDLE
                 gait_u = 0.0
                 gait_amp = 0.0
@@ -1129,7 +1136,7 @@ class TerrainWalkAction(MotionAction):
                 # Active step transition
                 mode = MotionMode.WALK
                 dur = active_step.duration_frames
-                step_progress = (current_frame - active_step.frame_start) / float(dur) if dur > 0 else 1.0
+                step_progress = (reference_frame - active_step.frame_start) / float(dur) if dur > 0 else 1.0
                 step_progress = max(0.0, min(1.0, step_progress))
                 step_alpha = _smoothstep01(step_progress)
 
@@ -1237,7 +1244,7 @@ class TerrainWalkAction(MotionAction):
 
                 root_x = init_corridor_x
                 root_y = _evaluate_root_y_hermite(
-                    current_frame=current_frame,
+                    current_frame=reference_frame,
                     step_k=active_step.k,
                     knot_frames=knot_frames,
                     knot_y=knot_y,
@@ -1406,6 +1413,102 @@ class TerrainWalkAction(MotionAction):
             reach_l = eff_l.is_reachable if eff_l is not None else None
             reach_r = eff_r.is_reachable if eff_r is not None else None
 
+            # [INTRODUCED 2026-12-10T16:16:55+08:00]
+            # TASK: FB-F03-7
+            # FUNCTION: TerrainWalkAction.execute committed support and swing feedback
+            # PURPOSE: Confirm ordered terrain support and invert the observed ankle in the authored XY plane.
+            # REASON: Contact requests and terrain height are not measurements of horizontal swing progress.
+            contacts = bridge_res.multi_contact
+            actual_surfaces = (
+                {limb: contact.surface_id for limb, contact in contacts.effective_contacts.items()}
+                if contacts is not None else None
+            )
+            requested_support_stage = None
+            phase_end = final_reference_frame
+            if active_step is not None:
+                requested_support_stage = active_step.k
+                requested_surfaces = {f"foot_{st_side}": active_step.stance_surface_id}
+                phase_end = active_step.frame_end
+            elif is_start_stand:
+                requested_surfaces = {"foot_L": init_l_surf_id, "foot_R": init_r_surf_id}
+                if schedule:
+                    requested_support_stage = -1
+                    phase_end = schedule[0].frame_start
+            else:
+                requested_support_stage = len(schedule)
+                last_step = schedule[-1]
+                requested_surfaces = {
+                    f"foot_{last_step.stance_side}": last_step.stance_surface_id,
+                    f"foot_{last_step.swing_side}": last_step.swing_surface_id,
+                }
+
+            support_matches = actual_surfaces == requested_surfaces
+            expected_stage = (
+                (-1 if schedule and start_frame < schedule[0].frame_start else 0)
+                if confirmed_support_stage is None else confirmed_support_stage + 1
+            )
+            if requested_support_stage == expected_stage and support_matches:
+                confirmed_support_stage = requested_support_stage
+            support_confirmed = support_matches and requested_support_stage == confirmed_support_stage
+
+            observed_ankle_xy = None
+            observed_alpha = None
+            observed_swing_phase = None
+            observed_reference_frame = None
+            observation_status = "support_unconfirmed"
+            next_request_source = "pending_support_confirmation"
+            if support_confirmed:
+                observation_status = "no_swing" if active_step is None else "missing_ankle_measurement"
+                if active_step is not None:
+                    swing_limb = f"foot_{sw_side}"
+                    effector = eff_l if sw_side == "L" else eff_r
+                    ankle = effector.actual_world_xyz if effector is not None else None
+                    body = bridge_res.body_motion_state
+                    if ankle is None and body is not None:
+                        ankle = body.pose.end_effectors.get(swing_limb)
+                    if ankle is not None and len(ankle) == 3:
+                        observation_status = "invalid_swing_observation"
+                        ankle_x, ankle_y, _ = ankle
+                        if all(
+                            isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                            for value in (ankle_x, ankle_y)
+                        ):
+                            observed_ankle_xy = (ankle_x, ankle_y)
+                            x0, y0, _ = active_step.swing_start_xyz
+                            x1, y1, _ = active_step.swing_end_xyz
+                            dx, dy = x1 - x0, y1 - y0
+                            span_squared = dx * dx + dy * dy
+                            if math.isfinite(span_squared) and span_squared > 0.0:
+                                alpha = ((ankle_x - x0) * dx + (ankle_y - y0) * dy) / span_squared
+                                if math.isfinite(alpha):
+                                    observed_alpha = alpha
+                                    projected_alpha = min(1.0, max(0.0, alpha))
+                                    observed_swing_phase = math.acos(1.0 - 2.0 * projected_alpha) / math.pi
+                                    observed_reference_frame = (
+                                        active_step.frame_start + observed_swing_phase * active_step.duration_frames
+                                    )
+                                    observation_status = "observed"
+                                    last_valid_swing_observation = {
+                                        "frame": current_frame,
+                                        "support_stage": confirmed_support_stage,
+                                        "swing_limb": swing_limb,
+                                        "ankle_xy": observed_ankle_xy,
+                                        "alpha": observed_alpha,
+                                        "swing_phase": observed_swing_phase,
+                                        "reference_frame": observed_reference_frame,
+                                    }
+
+                if observed_reference_frame is None:
+                    next_reference_frame = min(final_reference_frame, phase_end, reference_frame + 1)
+                    next_request_source = "reference_only"
+                else:
+                    next_reference_frame = min(final_reference_frame, phase_end, round(observed_reference_frame) + 1)
+                    next_request_source = "observed_swing"
+
+            actual_root = current_motion_state.position
+            reference_root = base_planned_pose.root_position
+            route_offset_world = tuple(actual - reference for actual, reference in zip(actual_root, reference_root))
+
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, compose_diag, hist_arm_l_rx=arm_l_rx, hist_arm_r_rx=arm_r_rx
             )
@@ -1457,6 +1560,23 @@ class TerrainWalkAction(MotionAction):
                 "motion_planning": {
                     "action_name": self.name,
                     "action_time_sec": round(action_time_sec, 6),
+                    "reference_frame": reference_frame,
+                    "requested_support_stage": requested_support_stage,
+                    "requested_support_surfaces": requested_surfaces,
+                    "confirmed_support_stage": confirmed_support_stage,
+                    "actual_support_surfaces": actual_surfaces,
+                    "observed_swing_ankle_xy": observed_ankle_xy,
+                    "observed_swing_alpha": observed_alpha,
+                    "observed_swing_phase": observed_swing_phase,
+                    "observed_swing_reference_frame": observed_reference_frame,
+                    "swing_observation_status": observation_status,
+                    "last_valid_swing_observation": last_valid_swing_observation,
+                    "next_reference_frame": next_reference_frame,
+                    "next_request_source": next_request_source,
+                    "actual_root_position_world": actual_root,
+                    "reference_root_position_world": reference_root,
+                    "actual_route_progress_y": actual_root[1] - init_y,
+                    "actual_route_offset_world": route_offset_world,
                     "active_step_k": active_step.k if active_step else -1,
                     "stage_name": active_step.stage_name if active_step else "standing",
                     "phase_L": phase_l,
@@ -1548,15 +1668,27 @@ class TerrainWalkAction(MotionAction):
         disp_y = states[-1].position[1] - states[0].position[1] if states else 0.0
         disp_z = states[-1].position[2] - states[0].position[2] if states else 0.0
 
-        # [UPDATED 2026-12-10T15:32:38+08:00]
-        # TASK: FB-F03-1
+        # [UPDATED 2026-12-10T16:16:55+08:00]
+        # TASK: FB-F03-7
         # FUNCTION: TerrainWalkAction.execute completion
-        # PURPOSE: Return the committed trajectory with completion unverified.
-        # REASON: Exhausting the reference does not establish actual goal attainment.
+        # PURPOSE: Preserve measured arrival, closing support and stopped-pose evidence independently of budget.
+        # REASON: An empty gait is a standing request and bilateral contact alone cannot prove a stable stop.
+        final_state = states[-1]
+        if schedule:
+            last_step = schedule[-1]
+            reference_stop = (
+                init_corridor_x, knot_y[-1], 0.5 * (last_step.stance_xyz[2] + last_step.swing_end_xyz[2])
+            )
+        else:
+            reference_stop = (init_corridor_x, init_y, init_z)
+        route_target = self.route.target_pos if self.route is not None else reference_stop
+        final_route_offset_world = tuple(actual - goal for actual, goal in zip(final_state.position, route_target))
+        final_double_support = actual_surfaces is not None and actual_surfaces.keys() == {"foot_L", "foot_R"}
+        final_body = bridge_res.body_motion_state
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
-            final_state=states[-1] if states else initial_state,
+            final_state=final_state,
             states=states,
             frame_records=frame_records,
             unreachable_count=unreachable_count,
@@ -1575,6 +1707,22 @@ class TerrainWalkAction(MotionAction):
                 for s in schedule
             ],
             metrics={
+                "total_frames": len(states),
+                "execution_budget_frames": experimental_budget_frames,
+                "experimental_budget_exhausted": len(states) == experimental_budget_frames,
+                "action_completed": False,
+                "standing_only": not schedule,
+                "closing_step_confirmed": confirmed_support_stage == len(schedule) if schedule else None,
+                "final_effective_double_support": final_double_support,
+                "route_target_world": route_target,
+                "reference_stop_root_world": reference_stop,
+                "actual_route_endpoint_offset_world": final_route_offset_world,
+                "final_actual_root_position_world": final_state.position,
+                "final_actual_velocity_world": final_state.velocity,
+                "final_actual_root_orientation_deg": final_state.orientation_deg,
+                "final_actual_pelvis_orientation_quat": (
+                    final_body.pose.pelvis_orientation_quat if final_body is not None else None
+                ),
                 "total_disp_y": disp_y,
                 "total_disp_z": disp_z,
                 "unreachable_count": unreachable_count,
@@ -1582,6 +1730,9 @@ class TerrainWalkAction(MotionAction):
             },
             success=False,
             unmet_constraints=[],
-            failure_reason="Reference ended without an approved actual terrain arrival and stop criterion",
+            failure_reason=(
+                ("Terrain walk" if schedule else "Standing trial") + " incomplete at the end of the experimental budget; "
+                "actual endpoint and stable stop remain unverified"
+            ),
             failure_frame=None,
         )
