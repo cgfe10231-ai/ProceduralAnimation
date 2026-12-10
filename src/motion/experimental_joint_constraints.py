@@ -673,7 +673,7 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
     # FUNCTION: search_direction.solve
     # PURPOSE: Independently admit each delivered direction under the same linearized problem.
     # REASON: Only the first solve's ranked alternatives may enter first-order finite trials.
-    def solve(offset, *, feedback_request=None):
+    def solve(offset, *, feedback_request=None, request_id="original"):
         normalized = offset / epsilon
         # [INTRODUCED 2026-12-10T17:14:08+08:00]
         # FUNCTION: search_direction.solve EMD delivery feedback
@@ -731,6 +731,8 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
             info.update(
                 backend_result=result,
                 backend_status=backend_status,
+                request_id=request_id,
+                linearization="mixed_second_order" if request_id == "mixed_second" else "first_order",
                 candidates=result.get("candidates"),
                 selected_candidate_id=selected_id,
                 candidate_checks=candidate_checks,
@@ -748,45 +750,62 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
             raise
 
     coordinates, status, first_info = solve(f)
-    if coordinates is None:
-        return None, None, rank, status, emd, {"first": first_info, "second": None}
-    direction = chart @ coordinates
-    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+    direction = None if coordinates is None else chart @ coordinates
+    # [UPDATED 2026-12-10T17:34:07+08:00] TASK FB-F13/14-3
     # FUNCTION: search_direction VB exchange
-    # PURPOSE: Return the fresh EMD message to the same feasible joint problem.
-    # REASON: Preserve the original recovery objective, acceptance budget and linearization.
-    if vb_state is not None and feasible and np.any(direction):
+    # SOURCE: run_crossframe.py exchange and message_search.
+    # PURPOSE: Return finite VB/EMD evidence from both actual phases with its first-order request identity.
+    # REASON: The live recovery solver lacks the H sandbox's per-row recovery interface.
+    if vb_state is not None and vb_feedback is not None:
         from src.motion.bidirectional_elastic_buffer import exchange
 
-        raw_coordinates = u + direction
-        raw_candidate = L["evaluate_candidate"](raw_coordinates)
-        vb_feedback["source_candidate_id"] = first_info["selected_candidate_id"]
-        vb_feedback["source_linear_feedback"] = first_info
-        if raw_candidate is None:
-            vb_feedback["status"] = "RAW_GEOMETRY_UNAVAILABLE"
-        else:
-            vb_feedback.update(exchange(L, vb_state, raw_coordinates, raw_candidate, analytic, emd_targets))
-            targets = vb_feedback["buffered_emd"]
-            vb_feedback["status"] = "REVERSE_MESSAGE_DELIVERED" if targets else "NO_VALID_EMD_MESSAGE"
-            if targets:
-                message_preference, message_target = base_preference, base_target
-                for j, target, weight in targets:
-                    message_preference = np.vstack((message_preference, weight * basis[j]))
-                    message_target = np.r_[message_target, weight * weights[j] * (target - u[j])]
-                request = {**problem, "preference": message_preference.tolist(), "target": message_target.tolist()}
+        source_id = first_info["selected_candidate_id"] or "preferred"
+        source_direction = direction
+        if source_direction is None or not np.any(source_direction):
+            source_id, source_direction = next(
+                ((key, values) for key, values in first_info["alternative_directions"] if np.any(values)),
+                (None, None),
+            )
+        if source_direction is not None:
+            raw_coordinates = u + np.asarray(source_direction, dtype=float)
+            vb_feedback["source_candidate_id"] = source_id
+            vb_feedback["source_request_id"] = first_info["request_id"]
+            vb_feedback["source_linear_feedback"] = first_info
+            raw_candidate = L["evaluate_candidate"](raw_coordinates)
+            if raw_candidate is None:
+                vb_feedback["status"] = "RAW_GEOMETRY_UNAVAILABLE"
+            else:
+                vb_feedback.update(exchange(L, vb_state, raw_coordinates, raw_candidate, analytic, emd_targets))
+                targets = vb_feedback["buffered_emd"]
                 vb_feedback["reverse_delivered"] = targets
-                message_coordinates, message_status, message_info = solve(f, feedback_request=request)
-                vb_feedback["response_linear_feedback"] = message_info
-                if message_coordinates is not None:
-                    coordinates, status, first_info = message_coordinates, message_status, message_info
-                    direction = chart @ coordinates
-                    vb_feedback["response_selected_for_finite_search"] = True
+                if not targets:
+                    vb_feedback["status"] = "NO_VALID_EMD_MESSAGE"
+                elif not feasible:
+                    vb_feedback["status"] = "RECOVERY_MESSAGE_RETURNED_TO_COORDINATOR"
+                    vb_feedback["solver_dependency"] = "H_PER_ROW_RECOVERY_INTERFACE_UNAVAILABLE"
+                else:
+                    message_preference, message_target = base_preference, base_target
+                    for j, target, weight in targets:
+                        message_preference = np.vstack((message_preference, weight * basis[j]))
+                        message_target = np.r_[message_target, weight * weights[j] * (target - u[j])]
+                    request = {**problem, "preference": message_preference.tolist(), "target": message_target.tolist()}
+                    vb_feedback["status"] = "REVERSE_MESSAGE_DELIVERED"
+                    vb_feedback["included_in_joint_request"] = True
+                    for row in vb_feedback["joints"].values():
+                        adoption = row.get("adoption_evidence")
+                        if adoption is not None:
+                            adoption["included_in_joint_request"] = bool(adoption["emd_axes"])
+                    _, response_status, response_info = solve(f, feedback_request=request, request_id="vb_response")
+                    response_info["status"] = response_status
+                    vb_feedback["response_linear_feedback"] = response_info
+    if coordinates is None:
+        return None, None, rank, status, emd, {"first": first_info, "second": None}
     second_info = None
     if not feasible:
         curvature = mixed_residual(L, pelvis_basis, direction)
         if np.any(curvature):
             try:
-                _, second_status, second_info = solve(f + curvature)
+                _, second_status, second_info = solve(f + curvature, request_id="mixed_second")
             except (ArithmeticError, OSError, RuntimeError, ValueError) as error:
                 second_status = "optional_second_solve_failed"
                 second_info = {

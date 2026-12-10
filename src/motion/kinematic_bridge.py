@@ -1811,6 +1811,12 @@ class KinematicBridgeExecutor:
             # PURPOSE: Attach the existing transaction outcome and only results produced before failure.
             # REASON: A prepared result is evidence from before commit, even if the transaction later rolls back.
             same_frame_feedback.update(failure_stage="wbc_execution", transaction_outcome=dict(transaction_outcome))
+            # [INTRODUCED 2026-12-10T17:36:23+08:00] TASK FB-F13/14-3
+            # FUNCTION: KinematicBridgeExecutor.execute_frame VB physical feedback
+            # PURPOSE: Associate existing transaction outcomes with the frame's VB observations.
+            # REASON: A physical outcome carries no independent proof of local capacity adoption.
+            if vb_frame_feedback is not None:
+                vb_frame_feedback["physical_transaction_state"] = state
             if "candidate_pose" in coordination_evidence:
                 same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
             if wbc_validation_result is not None:
@@ -1822,6 +1828,8 @@ class KinematicBridgeExecutor:
         if prepared is None:
             self._dynamics_requires_reinitialization = True
             same_frame_feedback.update(failure_stage="wbc_result_preparation", transaction_outcome=dict(transaction_outcome))
+            if vb_frame_feedback is not None:
+                vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
             if "candidate_pose" in coordination_evidence:
                 same_frame_feedback["candidate_pose"] = coordination_evidence["candidate_pose"]
             if returned_wbc_result is not None:
@@ -1831,6 +1839,7 @@ class KinematicBridgeExecutor:
             raise failure
         if vb_frame_feedback is not None:
             same_frame_feedback["transaction_outcome"] = dict(transaction_outcome)
+            vb_frame_feedback["physical_transaction_state"] = transaction_outcome.get("state")
         return prepared[0]
 
 

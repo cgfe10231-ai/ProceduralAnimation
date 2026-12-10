@@ -960,9 +960,9 @@ def coordinate_articulated_planned_pose(
             }
             vb_feedback = {
                 "reverse_absorption": "UNCALIBRATED_NO_ABSORPTION",
-                "status": "NO_CHECKED_SOURCE_DIRECTION" if feasible else "DEFERRED_DURING_RECOVERY",
+                "status": "NO_CHECKED_SOURCE_DIRECTION",
                 "reverse_delivered": (),
-                "response_selected_for_finite_search": False,
+                "included_in_joint_request": False,
                 "accepted_search_candidate": None,
                 "actual_contribution": None,
                 "actual_execution_result": None,
@@ -1005,38 +1005,62 @@ def coordinate_articulated_planned_pose(
             }
             if emd_suggestions:
                 candidate_step["emd_feedback"] = emd_feedback
-            trial_emd = emd
+            response_feedback = None
             if vb_feedback is not None:
                 candidate_step["vb_feedback"] = vb_feedback
-                if vb_feedback["response_selected_for_finite_search"]:
-                    trial_emd = vb_feedback["reverse_delivered"]
+                response_feedback = vb_feedback.get("response_linear_feedback")
             experimental_candidate_steps.append(candidate_step)
             # [UPDATED 2026-12-10T17:03:06+08:00]
             # TASK: FB-F10-2
             # FUNCTION: coordinate_articulated_planned_pose finite candidate selection
             # PURPOSE: Keep the preferred direction first and admit ranked alternatives from the first solve only.
             # REASON: A different linearization, a zero vector or a duplicate must not spend a finite trial.
+            # [UPDATED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
+            # FUNCTION: coordinate_articulated_planned_pose request-scoped candidate selection
+            # PURPOSE: Keep both first-order requests eligible under the shared FB-F10 line search.
+            # REASON: A rejected VB response must leave the original preferred direction and alternatives available.
             first_feedback = (directional or {}).get("first") or {}
+            requests = {"original": first_feedback}
+            if response_feedback is not None:
+                requests = {"vb_response": response_feedback, **requests}
+                if response_feedback["joint_constraints_checked"] and np.any(response_feedback["direction"]):
+                    preferred_id = response_feedback["selected_candidate_id"] or "preferred"
+                    finite_directions.append((
+                        "vb_response", preferred_id, np.asarray(response_feedback["direction"], dtype=float), None,
+                    ))
             preferred_id = first_feedback.get("selected_candidate_id") or "preferred"
             if step is not None and (np.any(step) or (second is not None and np.any(second))):
-                finite_directions.append((preferred_id, step, second))
-            skipped_candidates = {}
-            for candidate_id, direction in first_feedback.get("alternative_directions", ()):
-                alternative = np.asarray(direction, dtype=float)
-                if not np.any(alternative):
-                    skipped_candidates[candidate_id] = "zero_direction"
-                elif any(np.array_equal(alternative, prior) for _, prior, _ in finite_directions):
-                    skipped_candidates[candidate_id] = "duplicate_direction"
-                else:
-                    finite_directions.append((candidate_id, alternative, None))
-            candidate_step["finite_candidate_order"] = tuple(key for key, _, _ in finite_directions)
-            candidate_step["skipped_candidates"] = skipped_candidates
+                finite_directions.append(("original", preferred_id, step, second))
+            skipped_by_request = {}
+            for request_id, request_feedback in requests.items():
+                skipped = skipped_by_request[request_id] = {}
+                for candidate_id, direction in request_feedback.get("alternative_directions", ()):
+                    alternative = np.asarray(direction, dtype=float)
+                    if not np.any(alternative):
+                        skipped[candidate_id] = "zero_direction"
+                    elif any(
+                        request_id == owner and np.array_equal(alternative, prior)
+                        for owner, _, prior, _ in finite_directions
+                    ):
+                        skipped[candidate_id] = "duplicate_direction"
+                    else:
+                        finite_directions.append((request_id, candidate_id, alternative, None))
+            candidate_step["finite_candidate_order"] = tuple(key for _, key, _, _ in finite_directions)
+            candidate_step["finite_candidate_requests"] = tuple(
+                (request_id, key) for request_id, key, _, _ in finite_directions
+            )
+            candidate_step["skipped_candidates"] = skipped_by_request["original"]
+            if response_feedback is not None:
+                vb_feedback["skipped_candidates"] = skipped_by_request["vb_response"]
             if not finite_directions:
                 termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
                 break
             if feasible:
-                distance = soft_distance(locals(), u, evaluated, trial_emd)
+                distance = soft_distance(locals(), u, evaluated, emd)
                 candidate_step["baseline_soft_distance"] = float(distance)
+                if any(owner == "vb_response" for owner, _, _, _ in finite_directions):
+                    vb_distance = soft_distance(locals(), u, evaluated, vb_feedback["reverse_delivered"])
+                    vb_feedback["baseline_soft_distance"] = float(vb_distance)
         else:
             if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
                 termination = "finite_constraints_satisfied"
@@ -1222,7 +1246,7 @@ def coordinate_articulated_planned_pose(
             if feasible:
                 distance = np.linalg.norm(np.concatenate((weights*(u-reference), inertia_scale * head_error, anchored_error)))
         if experiment is None:
-            finite_directions.append(("preferred", step, None))
+            finite_directions.append(("original", "preferred", step, None))
         # [UPDATED 2026-12-10T17:03:06+08:00]
         # TASK: FB-F10-2
         # FUNCTION: coordinate_articulated_planned_pose shared finite trial budget
@@ -1231,7 +1255,7 @@ def coordinate_articulated_planned_pose(
         try:
             for trial_index in range(16):
                 halving, direction_index = divmod(trial_index, len(finite_directions))
-                candidate_id, trial_step, trial_second = finite_directions[direction_index]
+                request_id, candidate_id, trial_step, trial_second = finite_directions[direction_index]
                 alpha = 0.5 ** halving
                 trial = u + trial_step * alpha
                 if trial_second is not None:
@@ -1245,6 +1269,7 @@ def coordinate_articulated_planned_pose(
                 if experiment is not None:
                     trial_feedback = {
                         "candidate_id": candidate_id,
+                        "request_id": request_id,
                         "trial_index": trial_index,
                         "halving": halving,
                         "alpha": alpha,
@@ -1256,6 +1281,8 @@ def coordinate_articulated_planned_pose(
                     }
                     if emd_suggestions:
                         trial_feedback["emd_in_soft_evaluation"] = False
+                    if vb_feedback is not None:
+                        trial_feedback["vb_emd_in_soft_evaluation"] = False
                     candidate_step["finite_trials"].append(trial_feedback)
                 # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
                 # FUNCTION: coordinate_articulated_planned_pose
@@ -1293,11 +1320,10 @@ def coordinate_articulated_planned_pose(
                     trial_feasible, trial_error, trial_speed_margins = finite_metrics(locals(), candidate)
                     if feasible and trial_feasible:
                         if emd_suggestions:
-                            trial_feedback["emd_in_soft_evaluation"] = bool(emd) and not (
-                                vb_feedback is not None and vb_feedback["response_selected_for_finite_search"]
-                            )
+                            trial_feedback["emd_in_soft_evaluation"] = bool(emd) and request_id == "original"
                         if vb_feedback is not None:
-                            trial_feedback["vb_emd_in_soft_evaluation"] = vb_feedback["response_selected_for_finite_search"]
+                            trial_feedback["vb_emd_in_soft_evaluation"] = request_id == "vb_response"
+                        trial_emd = vb_feedback["reverse_delivered"] if request_id == "vb_response" else emd
                         trial_distance = soft_distance(locals(), trial, candidate, trial_emd)
                     trial_feedback.update(
                         evaluated_coordinates=tuple(float(value) for value in trial),
@@ -1323,7 +1349,8 @@ def coordinate_articulated_planned_pose(
                 if ((not feasible and trial_feasible)
                         or (not feasible and not trial_feasible
                             and (trial_error if experiment is not None else np.linalg.norm(candidate[0]/scales)) < error)
-                        or (feasible and trial_feasible and trial_distance < distance)):
+                        or (feasible and trial_feasible
+                            and trial_distance < (vb_distance if request_id == "vb_response" else distance))):
                     u, evaluated = trial, candidate
                     if trial_feedback is not None:
                         # [INTRODUCED 2026-12-10T17:08:33+08:00]
@@ -1339,8 +1366,18 @@ def coordinate_articulated_planned_pose(
                             ),
                         )
                         candidate_step["accepted_candidate_id"] = candidate_id
-                        if vb_feedback is not None and vb_feedback["response_selected_for_finite_search"]:
+                        candidate_step["accepted_candidate_request_id"] = request_id
+                        if request_id == "vb_response":
                             vb_feedback["accepted_search_candidate"] = (candidate_id, trial_index)
+                            # [INTRODUCED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
+                            # FUNCTION: coordinate_articulated_planned_pose capacity adoption feedback
+                            # PURPOSE: Associate acceptance with the proposal without assigning a load.
+                            # REASON: Candidate acceptance cannot isolate the amount adopted by any joint.
+                            for row in vb_feedback["joints"].values():
+                                adoption = row.get("adoption_evidence")
+                                if adoption is not None and adoption["included_in_joint_request"]:
+                                    adoption["status"] = "UNKNOWN"
+                                    adoption["accepted_search_candidate"] = (request_id, candidate_id, trial_index)
                     break
                 if trial_feedback is not None:
                     trial_feedback.update(
@@ -1605,11 +1642,25 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Prepare only the authorized occupation change for physical frame publication.
     # REASON: The available feedback does not independently establish VB adoption or its magnitude.
     if vb_state is not None:
-        vb_next = vb_finish(vb_state, dt)
-        evidence["vb_next_state"] = vb_next
-        evidence["vb_frame_feedback"] = {
-            "previous_occupation": vb_state.occupation,
-            "prepared_occupation": vb_next.occupation,
+        adoption_evidence = tuple(
+            row["adoption_evidence"]
+            for step_feedback in experimental_candidate_steps
+            for row in step_feedback.get("vb_feedback", {}).get("joints", {}).values()
+            if "adoption_evidence" in row
+        )
+        # [INTRODUCED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
+        # FUNCTION: coordinate_articulated_planned_pose confirmed demand input
+        # PURPOSE: Pass the available attribution evidence to VB's existing frame transition.
+        # REASON: No producer isolates the amount of local buffering adopted in the final whole-body result.
+        vb_frame_feedback = {
+            "adoption_evidence": adoption_evidence,
             "confirmed_demand": None,
+            "confirmed_demand_source": "UNAVAILABLE_NO_INDEPENDENT_ATTRIBUTION",
+            "physical_transaction_state": None,
+            "previous_occupation": vb_state.occupation,
         }
+        vb_next = vb_finish(vb_state, dt, confirmed_demand=vb_frame_feedback["confirmed_demand"])
+        vb_frame_feedback["prepared_occupation"] = vb_next.occupation
+        evidence["vb_next_state"] = vb_next
+        evidence["vb_frame_feedback"] = vb_frame_feedback
     return effective, evidence

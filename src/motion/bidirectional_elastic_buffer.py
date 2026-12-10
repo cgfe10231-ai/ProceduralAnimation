@@ -361,9 +361,22 @@ def exchange(L, frame_state, raw_coordinates, raw_candidate, analytic, emd_targe
             row.update(final_context_before=before, final_context_after=after,
                        final_context_recoverable=after is not None and after <= 1.)
 
-    for row in rows.values():
+    # [INTRODUCED 2026-12-10T17:35:36+08:00] TASK FB-F13/14-3
+    # FUNCTION: exchange capacity proposal provenance
+    # PURPOSE: Associate each locally proposed absorption with its frame, iteration and EMD axes.
+    # REASON: run_crossframe.py vb_accept/vb_finish did not establish actual per-bone adoption.
+    for bone, row in rows.items():
         if "samples" in row:
             row["samples"] = tuple(row["samples"].values())
+        if row.get("proposed_absorption", 0.) > 0.:
+            row["adoption_evidence"] = {
+                "suggestion_id": (L["planned"].frame, L["iteration"], bone),
+                "proposed_absorption": row["proposed_absorption"],
+                "emd_axes": tuple(item["axis"] for item in suggestions if item["bone"] == bone),
+                "included_in_joint_request": False,
+                "status": "NOT_ADOPTED",
+                "confirmed_demand": None,
+            }
     return {
         "joints": rows, "raw_emd": raw_targets, "buffered_emd": targets, "suggestions": tuple(suggestions),
         "buffered_geometry_valid": candidate is not None,
