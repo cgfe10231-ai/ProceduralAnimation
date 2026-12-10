@@ -625,6 +625,7 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
             return np.zeros(size), None, rank, "finite_constraints_satisfied", emd, None
     else:
         preference, fixed = basis, np.zeros(size)
+        base_preference, base_target = preference, fixed
 
     speed_rows, speed_limit, speed_units = [], [], []
     measured = None if L["initializing"] or L["reference_only"] else L["evaluated"][2]
@@ -751,11 +752,11 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
 
     coordinates, status, first_info = solve(f)
     direction = None if coordinates is None else chart @ coordinates
-    # [UPDATED 2026-12-10T17:34:07+08:00] TASK FB-F13/14-3
+    # [UPDATED 2026-12-10T20:18:53+08:00] TASK FB-F13/14-4
     # FUNCTION: search_direction VB exchange
-    # SOURCE: run_crossframe.py exchange and message_search.
-    # PURPOSE: Return finite VB/EMD evidence from both actual phases with its first-order request identity.
-    # REASON: The live recovery solver lacks the H sandbox's per-row recovery interface.
+    # SOURCE: Existing VB exchange and Phase I secondary preference interface.
+    # PURPOSE: Submit buffered EMD rows in both actual phases through the existing VB response request.
+    # REASON: Preserve the original request and recover flag while allowing Phase I to consume the secondary target.
     if vb_state is not None and vb_feedback is not None:
         from src.motion.bidirectional_elastic_buffer import exchange
 
@@ -780,9 +781,6 @@ def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_f
                 vb_feedback["reverse_delivered"] = targets
                 if not targets:
                     vb_feedback["status"] = "NO_VALID_EMD_MESSAGE"
-                elif not feasible:
-                    vb_feedback["status"] = "RECOVERY_MESSAGE_RETURNED_TO_COORDINATOR"
-                    vb_feedback["solver_dependency"] = "H_PER_ROW_RECOVERY_INTERFACE_UNAVAILABLE"
                 else:
                     message_preference, message_target = base_preference, base_target
                     for j, target, weight in targets:
