@@ -920,6 +920,7 @@ def coordinate_articulated_planned_pose(
     # REASON: A diagnostic candidate, a finite trial and an accepted search pose have different lifecycles.
     experimental_candidate_steps = []
     emd = None
+    emd_suggestions = []
     for iteration in range(64):
         finite_directions = []
         f = evaluated[0]
@@ -932,8 +933,20 @@ def coordinate_articulated_planned_pose(
             # SOURCE: FIX1 reference stages and their alpha / alpha-squared search.
             # PURPOSE: Pass distinct orders through the existing finite evaluator.
             # REASON: The actual joint search may supply just a checked first order step.
+            # [INTRODUCED 2026-12-10T17:14:08+08:00]
+            # FUNCTION: coordinate_articulated_planned_pose EMD candidate feedback
+            # PURPOSE: Link local suggestions to this iteration's search and finite evaluation evidence.
+            # REASON: FB-F14-1 preserves adoption and physical execution as unknown here.
+            emd_feedback = {
+                "suggestions": emd_suggestions,
+                "included_in_joint_request": False,
+                "actual_contribution": None,
+                "actual_execution_result": None,
+            }
             try:
-                step, second, rank, status, emd, directional = search_direction(locals(), feasible, emd)
+                step, second, rank, status, emd, directional = search_direction(
+                    locals(), feasible, emd, emd_feedback=emd_feedback,
+                )
             except Exception as failure:
                 failure.candidate_search_feedback = {
                     "termination_reason": "linear_search_exception",
@@ -942,6 +955,8 @@ def coordinate_articulated_planned_pose(
                     "steps": tuple(experimental_candidate_steps),
                     "accepted_search_coordinates": tuple(float(value) for value in u),
                 }
+                if emd_suggestions:
+                    failure.candidate_search_feedback["emd_feedback"] = emd_feedback
                 raise
             experimental_status.append((status, directional))
             # [INTRODUCED 2026-12-10T17:08:33+08:00]
@@ -961,6 +976,8 @@ def coordinate_articulated_planned_pose(
                 ),
                 "finite_trials": [],
             }
+            if emd_suggestions:
+                candidate_step["emd_feedback"] = emd_feedback
             experimental_candidate_steps.append(candidate_step)
             # [UPDATED 2026-12-10T17:03:06+08:00]
             # TASK: FB-F10-2
@@ -1205,6 +1222,8 @@ def coordinate_articulated_planned_pose(
                         "hard_constraints_satisfied": None,
                         "eligible_for_execution": False,
                     }
+                    if emd_suggestions:
+                        trial_feedback["emd_in_soft_evaluation"] = False
                     candidate_step["finite_trials"].append(trial_feedback)
                 # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
                 # FUNCTION: coordinate_articulated_planned_pose
@@ -1241,6 +1260,8 @@ def coordinate_articulated_planned_pose(
                 if experiment is not None:
                     trial_feasible, trial_error, trial_speed_margins = finite_metrics(locals(), candidate)
                     if feasible and trial_feasible:
+                        if emd_suggestions:
+                            trial_feedback["emd_in_soft_evaluation"] = bool(emd)
                         trial_distance = soft_distance(locals(), trial, candidate, emd)
                     trial_feedback.update(
                         evaluated_coordinates=tuple(float(value) for value in trial),
@@ -1322,7 +1343,7 @@ def coordinate_articulated_planned_pose(
             failures[name] = residuals[name]
         start = stop
     if experiment is not None:
-        feasible, _, candidate_speed_margins = finite_metrics(locals(), evaluated)
+        feasible, final_finite_error, candidate_speed_margins = finite_metrics(locals(), evaluated)
         # [UPDATED 2026-12-10T16:55:46+08:00]
         # TASK: FB-F10-1
         # FUNCTION: coordinate_articulated_planned_pose search termination feedback
@@ -1344,6 +1365,10 @@ def coordinate_articulated_planned_pose(
             "hard_constraints_satisfied": bool(feasible),
             "finite_residual_violations": failures,
         }
+        if emd_suggestions:
+            candidate_search_feedback["final_finite_error"] = float(final_finite_error)
+            candidate_search_feedback["final_finite_residuals"] = residuals
+            candidate_search_feedback["final_finite_speed_margins"] = candidate_speed_margins
         if not feasible:
             exceeded_speed = {
                 key: (occupied, capacity, capacity - occupied)

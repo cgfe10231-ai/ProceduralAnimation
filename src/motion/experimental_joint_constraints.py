@@ -427,14 +427,15 @@ def clip_root_seed(values, source_root, box):
     return result
 
 
-def emd_targets(L, jacobian, baseline):
+def emd_targets(L, jacobian, baseline, *, suggestions=None):
     # Fit the attributed local residual to the one annotated axis; the source
     # sandbox also supplies the signed anomalous displacement.
     spans = {
         name: slice(a, b)
         for (name, _, _), a, b in zip(L["specs"], L["boundaries"], L["boundaries"][1:])
     }
-    for bone, axis, displacement, local_residuals, weight in L["experiment"].emd_attribution:
+    for attribution_index, attribution in enumerate(L["experiment"].emd_attribution):
+        bone, axis, displacement, local_residuals, weight = attribution
         index = next(
             (j for a, j in L["variable_axes"].get(bone, ()) if "XYZ"[a] == axis), None,
         )
@@ -458,7 +459,27 @@ def emd_targets(L, jacobian, baseline):
             continue
         correction = -(Aj @ residual) / denominator
         if math.isfinite(correction):
-            yield index, float(baseline[index] + correction), math.sqrt(weight)
+            # [INTRODUCED 2026-12-10T17:14:08+08:00]
+            # FUNCTION: emd_targets suggestion feedback
+            # PURPOSE: Associate each emitted target with its original local attribution.
+            # REASON: FB-F14-1 traces existing suggestions without changing their calculation.
+            target = float(baseline[index] + correction)
+            target_weight = math.sqrt(weight)
+            if suggestions is not None:
+                suggestions.append({
+                    "attribution_index": attribution_index,
+                    "bone": bone,
+                    "axis": axis,
+                    "attributed_displacement": displacement,
+                    "local_residuals": dict(local_residuals),
+                    "input_weight": weight,
+                    "coordinate_index": index,
+                    "baseline_coordinate": float(baseline[index]),
+                    "suggested_correction": float(correction),
+                    "target_coordinate": target,
+                    "target_weight": target_weight,
+                })
+            yield index, target, target_weight
 
 
 def soft_distance(L, values, candidate, emd):
@@ -566,7 +587,7 @@ def reference_direction(L, feasible, J, pelvis_basis, soft):
 # PURPOSE: Jointly constrain V_r and Z in weighted SVD coordinates.
 # REASON: Restore excess only, then use the original reference and attributed EMD
 # terms within the independently verified hard domains.
-def search_direction(L, feasible, emd):
+def search_direction(L, feasible, emd, *, emd_feedback=None):
     J, pelvis_basis, soft, velocity_maps = analytic(L, soft=feasible)
     if L["initializing"] or L["reference_only"]:
         first, second, rank = reference_direction(L, feasible, J, pelvis_basis, soft)
@@ -580,7 +601,8 @@ def search_direction(L, feasible, emd):
     chart = basis / weights[:, None]
     size = len(u)
     if emd is None:
-        emd = tuple(emd_targets(L, J, u))
+        suggestions = emd_feedback["suggestions"] if emd_feedback is not None else None
+        emd = tuple(emd_targets(L, J, u, suggestions=suggestions))
     if feasible:
         head_map, head_error, anchor_map = soft
         fixed = np.r_[weights * (L["reference"] - u), L["inertia_scale"] * head_error, L["anchored_error"]]
@@ -642,6 +664,12 @@ def search_direction(L, feasible, emd):
     # REASON: Only the first solve's ranked alternatives may enter first-order finite trials.
     def solve(offset):
         normalized = offset / epsilon
+        # [INTRODUCED 2026-12-10T17:14:08+08:00]
+        # FUNCTION: search_direction.solve EMD delivery feedback
+        # PURPOSE: Record when the live joint request contains the existing EMD preference rows.
+        # REASON: FB-F14-1 distinguishes a sent preference from a candidate's actual adoption.
+        if emd_feedback is not None and feasible and emd:
+            emd_feedback["included_in_joint_request"] = True
         result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
 
         def admit(delivery, status):
