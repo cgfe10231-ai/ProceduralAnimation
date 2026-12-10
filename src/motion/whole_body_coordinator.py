@@ -937,14 +937,22 @@ def coordinate_articulated_planned_pose(
             except Exception as failure:
                 failure.candidate_search_feedback = {
                     "termination_reason": "linear_search_exception",
+                    "eligible_for_execution": False,
                     "iteration": iteration,
                     "steps": tuple(experimental_candidate_steps),
                     "accepted_search_coordinates": tuple(float(value) for value in u),
                 }
                 raise
             experimental_status.append((status, directional))
+            # [INTRODUCED 2026-12-10T17:08:33+08:00]
+            # FUNCTION: coordinate_articulated_planned_pose candidate search feedback
+            # PURPOSE: Record the current search phase and its original finite baseline.
+            # REASON: FB-F11-1 distinguishes recovery acceptance from feasible refinement.
             candidate_step = {
                 "iteration": iteration,
+                "search_phase": "feasible_refinement" if feasible else "recovery",
+                "baseline_hard_constraints_satisfied": bool(feasible),
+                "baseline_finite_error": float(error),
                 "linearization_status": status,
                 "directional": directional,
                 "selected_first_order_direction": tuple(float(value) for value in step) if step is not None else None,
@@ -979,6 +987,7 @@ def coordinate_articulated_planned_pose(
                 break
             if feasible:
                 distance = soft_distance(locals(), u, evaluated, emd)
+                candidate_step["baseline_soft_distance"] = float(distance)
         else:
             if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
                 termination = "finite_constraints_satisfied"
@@ -1191,6 +1200,10 @@ def coordinate_articulated_planned_pose(
                         "halving": halving,
                         "alpha": alpha,
                         "requested_coordinates": tuple(float(value) for value in trial),
+                        "evaluation_stage": "finite_trial",
+                        "accepted_as_search_configuration": None,
+                        "hard_constraints_satisfied": None,
+                        "eligible_for_execution": False,
                     }
                     candidate_step["finite_trials"].append(trial_feedback)
                 # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
@@ -1200,7 +1213,11 @@ def coordinate_articulated_planned_pose(
                 candidate = evaluate_candidate(trial, project_compound=True)
                 if candidate is None:
                     if trial_feedback is not None:
-                        trial_feedback.update(rejection_reason="finite_configuration_invalid", evaluation="compound_projection")
+                        trial_feedback.update(
+                            accepted_as_search_configuration=False,
+                            rejection_reason="finite_configuration_invalid",
+                            evaluation="compound_projection",
+                        )
                     continue
                 projected = False
                 for bone, local_euler in candidate[5].items():
@@ -1215,6 +1232,7 @@ def coordinate_articulated_planned_pose(
                     if candidate is None:
                         if trial_feedback is not None:
                             trial_feedback.update(
+                                accepted_as_search_configuration=False,
                                 rejection_reason="finite_configuration_invalid",
                                 evaluation="projected_coordinates",
                                 evaluated_coordinates=tuple(float(value) for value in trial),
@@ -1251,7 +1269,18 @@ def coordinate_articulated_planned_pose(
                         or (feasible and trial_feasible and trial_distance < distance)):
                     u, evaluated = trial, candidate
                     if trial_feedback is not None:
-                        trial_feedback["accepted_as_search_configuration"] = True
+                        # [INTRODUCED 2026-12-10T17:08:33+08:00]
+                        # FUNCTION: coordinate_articulated_planned_pose finite acceptance feedback
+                        # PURPOSE: Report which existing acceptance branch was taken.
+                        # REASON: FB-F11-1 keeps an improving internal recovery pose distinct from a feasible pose.
+                        trial_feedback.update(
+                            accepted_as_search_configuration=True,
+                            acceptance_reason=(
+                                "soft_distance_reduced" if feasible
+                                else "finite_feasibility_restored" if trial_feasible
+                                else "finite_recovery_error_reduced"
+                            ),
+                        )
                         candidate_step["accepted_candidate_id"] = candidate_id
                     break
                 if trial_feedback is not None:
@@ -1271,6 +1300,7 @@ def coordinate_articulated_planned_pose(
             if experiment is not None:
                 failure.candidate_search_feedback = {
                     "termination_reason": "finite_search_exception",
+                    "eligible_for_execution": False,
                     "iteration": iteration,
                     "steps": tuple(experimental_candidate_steps),
                     "accepted_search_coordinates": tuple(float(value) for value in u),
@@ -1298,8 +1328,15 @@ def coordinate_articulated_planned_pose(
         # FUNCTION: coordinate_articulated_planned_pose search termination feedback
         # PURPOSE: Return or attach the search evidence without relabeling an action failure.
         # REASON: Bridge propagates the original exception, including evidence already produced by this owner.
+        # [INTRODUCED 2026-12-10T17:08:33+08:00]
+        # FUNCTION: coordinate_articulated_planned_pose final candidate feedback
+        # PURPOSE: Separate finite search evidence from the final ROM check and execution eligibility.
+        # REASON: FB-F11-1 reserves handoff eligibility for the coordinator's completed output.
         candidate_search_feedback = {
             "termination_reason": termination,
+            "configuration_stage": "accepted_search_configuration",
+            "final_rom_valid": None,
+            "eligible_for_execution": False,
             "iterations": iterations,
             "steps": tuple(experimental_candidate_steps),
             "accepted_search_coordinates": tuple(float(value) for value in u),
@@ -1332,6 +1369,7 @@ def coordinate_articulated_planned_pose(
     if not validation.is_valid:
         failure = ValueError(f"ARTICULATED_INFEASIBLE: candidate ROM violations {validation.violations!r}")
         if experiment is not None:
+            candidate_search_feedback["final_rom_valid"] = False
             candidate_search_feedback["final_rom_violations"] = validation.violations
             failure.candidate_search_feedback = candidate_search_feedback
         raise failure
@@ -1447,6 +1485,11 @@ def coordinate_articulated_planned_pose(
         "candidate_rom_valid": True,
     }
     if experiment is not None:
+        candidate_search_feedback.update(
+            configuration_stage="final_coordinated_configuration",
+            final_rom_valid=True,
+            eligible_for_execution=not reference_only,
+        )
         evidence.update(
             experimental_solver_steps=tuple(experimental_status),
             experimental_candidate_feedback=candidate_search_feedback,

@@ -645,7 +645,15 @@ def search_direction(L, feasible, emd):
         result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
 
         def admit(delivery, status):
-            info = {"direction": None, "joint_constraints_checked": False}
+            # [INTRODUCED 2026-12-10T17:08:33+08:00]
+            # FUNCTION: search_direction.solve.admit
+            # PURPOSE: Identify the scope of the existing linear admission evidence.
+            # REASON: FB-F11-1 keeps linear recovery slack separate from finite feasibility.
+            info = {
+                "evaluation_stage": "linear_search",
+                "direction": None,
+                "joint_constraints_checked": False,
+            }
             if delivery["direction"] is None:
                 info["linear_outcome"] = "no_direction_returned"
                 return None, status, info
