@@ -141,6 +141,8 @@ class SprintStartAction(MotionAction):
         if not self.can_start_from(initial_state):
             raise ValueError(f"SprintStartAction cannot start from mode={initial_state.mode}")
 
+        from src.motion.run_cycle import _invert_run_swing_y
+
         config = context.config
 
         # [UPDATED 2026-12-02T21:29:52+08:00]
@@ -152,8 +154,11 @@ class SprintStartAction(MotionAction):
 
         env = context.environment
         fps = float(config.fps)
-        total = config.sprint_total_frames
+        experimental_budget_frames = config.sprint_total_frames
         prep = config.sprint_prep_frames
+        accel_frames = config.sprint_accel_frames
+        accel_end = prep + accel_frames
+        vmax = config.sprint_target_speed
 
         start_frame = initial_state.frame
         sx, sy, _ = initial_state.position
@@ -174,12 +179,24 @@ class SprintStartAction(MotionAction):
         unreachable: List[dict] = []
         clamp_events: List[dict] = []
 
-        # [UPDATED 2026-12-03T18:46:03+08:00] TASK: 全身统一架构收敛 / 6-2
-        # SprintStartAction.execute uses current scene inputs and leaves target-time evaluation to dispatch.
-        for tau in range(total):
-            frame = start_frame + tau
+        # [UPDATED 2026-12-10T16:03:24+08:00]
+        # TASK: FB-F03-5
+        # FUNCTION: SprintStartAction.execute reference scheduling
+        # PURPOSE: Separate physical frames, gait requests and Root acceleration requests.
+        # REASON: The variable step schedule and the acceleration curve provide distinct reference coordinates.
+        next_gait_tau = 0
+        next_root_tau = 0
+        confirmed_support_stage = None
+        last_valid_swing_observation = None
+        last_valid_accel_observation = None
+        double_support = {"foot_L", "foot_R"}
+        last_reference_tau = experimental_budget_frames - 1
+        for frame_offset in range(experimental_budget_frames):
+            frame = start_frame + frame_offset
+            tau = next_gait_tau
+            root_tau = next_root_tau
 
-            disp, speed, accel, stage = evaluate_sprint_root_kinematics(tau, config)
+            disp, speed, accel, stage = evaluate_sprint_root_kinematics(root_tau, config)
             root_y = sy + disp
             root_world = (sx, root_y, env.ground_height_at(sx, root_y))
             amp = _smoothstep01((tau - prep) / 30.0)
@@ -202,10 +219,8 @@ class SprintStartAction(MotionAction):
                 psi = 0.5 * f / fs if f < fs else 0.5 + 0.5 * (f - fs) / (1.0 - fs)
                 u = ((k % 2) + psi) / 2.0
 
-            p = float(config.sprint_prep_frames)
-            a_f = float(config.sprint_accel_frames)
-            prep_prog = _smoothstep01(tau / p)
-            accel_prog = _smoothstep01((tau - p) / a_f)
+            prep_prog = _smoothstep01(tau / float(prep))
+            accel_prog = _smoothstep01((root_tau - prep) / float(accel_frames))
 
             crouch = _lerp(0.0, config.sprint_crouch_start, prep_prog)
             crouch = _lerp(crouch, config.sprint_pelvis_base_z, accel_prog)
@@ -305,7 +320,9 @@ class SprintStartAction(MotionAction):
                 t_land_ot = float(steps[k + 1]["tau_start"])
                 s_ot = (tau - e_ot) / (t_land_ot - e_ot) if t_land_ot > e_ot else 0.0
                 hgt_ot = steps[max(k - 1, 0)]["step_height"]
-                y_ot, lift_ot = compute_run_swing_point(stance_y(k - 1), stance_y(k + 1), s_ot, hgt_ot)
+                swing_start_y = stance_y(k - 1)
+                swing_end_y = stance_y(k + 1)
+                y_ot, lift_ot = compute_run_swing_point(swing_start_y, swing_end_y, s_ot, hgt_ot)
                 pitch_ot = -36.0 * math.sin(math.pi * max(0.0, min(1.0, s_ot)))
                 zg_ot = env.ground_height_at(x_of[ot_side], y_ot)
                 foot_tgt_ot = PlannedFootTarget(
@@ -423,10 +440,107 @@ class SprintStartAction(MotionAction):
                 "position_error_m": eff_r.position_error_m if eff_r is not None else None,
             }
 
+            # [INTRODUCED 2026-12-10T16:03:24+08:00]
+            # TASK: FB-F03-5
+            # FUNCTION: SprintStartAction.execute committed support and swing feedback
+            # PURPOSE: Confirm requested support in sequence and invert the matching swing interval.
+            # REASON: Variable stance and swing timing must use the same intervals as the authored targets.
+            ms = bridge_res.motion_state
+            body = bridge_res.body_motion_state
+            contacts = bridge_res.multi_contact
+            actual_support = set(contacts.effective_contacts) if contacts is not None else None
+            if active is None:
+                requested_support_stage = -1
+                requested_support = double_support
+                gait_phase_end = prep
+            else:
+                requested_support_stage = 2 * k + int(is_flight)
+                requested_support = set() if is_flight else {f"foot_{st_side}"}
+                gait_phase_end = active["tau_end"] if is_flight else active["tau_start"] + step_s
+
+            expected_stage = -1 if confirmed_support_stage is None else confirmed_support_stage + 1
+            if requested_support_stage == expected_stage and actual_support == requested_support:
+                confirmed_support_stage = requested_support_stage
+            support_confirmed = (
+                requested_support_stage == confirmed_support_stage and actual_support == requested_support
+            )
+            observed_swing_y = None
+            observed_swing_ratio = None
+            observed_swing_phase = None
+            observed_gait_tau = None
+            gait_observation_status = "support_unconfirmed"
+            gait_request_source = "pending_support_confirmation"
+            if support_confirmed:
+                gait_observation_status = "no_swing" if active is None else "missing_ankle_measurement"
+                if active is not None:
+                    swing_limb = f"foot_{ot_side}"
+                    effector = eff_l if ot_side == "L" else eff_r
+                    ankle = effector.actual_world_xyz if effector is not None else None
+                    if ankle is None and body is not None:
+                        ankle = body.pose.end_effectors.get(swing_limb)
+                    if ankle is not None and len(ankle) == 3:
+                        observed_swing_y = ankle[1]
+                        observed_swing_phase, observed_swing_ratio = _invert_run_swing_y(
+                            observed_swing_y, swing_start_y, swing_end_y
+                        )
+                        gait_observation_status = "invalid_swing_observation"
+                        if observed_swing_phase is not None and t_land_ot > e_ot:
+                            observed_gait_tau = e_ot + observed_swing_phase * (t_land_ot - e_ot)
+                            gait_observation_status = "observed"
+                            last_valid_swing_observation = {
+                                "frame": frame,
+                                "support_stage": confirmed_support_stage,
+                                "swing_limb": swing_limb,
+                                "swing_phase": observed_swing_phase,
+                                "reference_frame": observed_gait_tau,
+                            }
+
+                if observed_gait_tau is None:
+                    next_gait_tau = min(last_reference_tau, gait_phase_end, tau + 1)
+                    gait_request_source = "reference_only"
+                else:
+                    gait_phase_start = active["tau_start"] + (step_s if is_flight else 0)
+                    observed_sample = min(gait_phase_end - 1, max(gait_phase_start, round(observed_gait_tau)))
+                    next_gait_tau = min(last_reference_tau, observed_sample + 1)
+                    gait_request_source = "observed_phase"
+
+            # [INTRODUCED 2026-12-10T16:03:24+08:00]
+            # TASK: FB-F03-5
+            # FUNCTION: SprintStartAction.execute acceleration feedback
+            # PURPOSE: Invert only the accelerating segment of the original Root speed curve.
+            # REASON: The signed velocity along the authored heading distinguishes forward and reverse motion.
+            actual_forward_speed = fx * ms.velocity[0] + fy * ms.velocity[1]
+            observed_speed_ratio = None
+            observed_accel_phase = None
+            observed_accel_tau = None
+            if prep < root_tau <= accel_end and math.isfinite(vmax) and vmax > 0.0:
+                ratio = actual_forward_speed / vmax
+                if math.isfinite(ratio):
+                    observed_speed_ratio = ratio
+                    projected_ratio = min(1.0, max(0.0, ratio))
+                    observed_accel_phase = 1.0 - math.sqrt(1.0 - projected_ratio)
+                    observed_accel_tau = prep + observed_accel_phase * accel_frames
+                    last_valid_accel_observation = {
+                        "frame": frame,
+                        "forward_speed_mps": actual_forward_speed,
+                        "speed_ratio": ratio,
+                        "accel_phase": observed_accel_phase,
+                        "reference_frame": observed_accel_tau,
+                    }
+
+            root_request_source = "pending_support_confirmation"
+            if support_confirmed:
+                if observed_accel_tau is None:
+                    root_request_end = prep if active is None else last_reference_tau
+                    next_root_tau = min(last_reference_tau, root_request_end, root_tau + 1)
+                    root_request_source = "reference_only"
+                else:
+                    next_root_tau = min(last_reference_tau, accel_end + 1, round(observed_accel_tau) + 1)
+                    root_request_source = "observed_acceleration"
+
             upper_fb = build_upper_limb_feedback_metadata(
                 bridge_res, upper_diag, hist_arm_l_rx=arm_l, hist_arm_r_rx=arm_r
             )
-            ms = bridge_res.motion_state
             ms_params = dict(ms.params)
             ms_params.update({
                 "tau": tau,
@@ -456,7 +570,33 @@ class SprintStartAction(MotionAction):
                 "step_k": k,
                 "local_f": local,
                 "cycle_phase": phase_name,
-                "is_airborne": is_flight,
+                "planned_is_flight": is_flight,
+                "is_airborne": ms.is_airborne,
+                "requested_support_stage": requested_support_stage,
+                "requested_support": tuple(sorted(requested_support)),
+                "confirmed_support_stage": confirmed_support_stage,
+                "actual_support": tuple(sorted(actual_support)) if actual_support is not None else None,
+                "prep_reference_progress": prep_prog,
+                "actual_root_orientation_deg": ms.orientation_deg,
+                "actual_pelvis_position": body.pose.pelvis_position if body is not None else None,
+                "actual_pelvis_orientation_quat": body.pose.pelvis_orientation_quat if body is not None else None,
+                "actual_spine_rotation_rad": body.pose.joint_rotations_rad.get("spine") if body is not None else None,
+                "root_reference_frame": root_tau,
+                "actual_forward_speed_mps": actual_forward_speed,
+                "observed_speed_ratio": observed_speed_ratio,
+                "observed_accel_phase": observed_accel_phase,
+                "observed_accel_reference_frame": observed_accel_tau,
+                "last_valid_accel_observation": last_valid_accel_observation,
+                "next_root_request_frame": next_root_tau,
+                "next_root_request_source": root_request_source,
+                "observed_swing_y": observed_swing_y,
+                "observed_swing_ratio": observed_swing_ratio,
+                "observed_swing_phase": observed_swing_phase,
+                "observed_gait_reference_frame": observed_gait_tau,
+                "gait_observation_status": gait_observation_status,
+                "last_valid_swing_observation": last_valid_swing_observation,
+                "next_gait_request_frame": next_gait_tau,
+                "next_gait_request_source": gait_request_source,
                 "root_y": round(root_y, 5),
                 "speed_mps": round(speed, 5),
                 "accel_mps2": round(accel, 5),
@@ -503,12 +643,13 @@ class SprintStartAction(MotionAction):
         if unreachable:
             raise RuntimeError(f"{len(unreachable)} IK reach violations during SprintStartAction: {unreachable[:5]}")
 
-        used_steps = [s for s in steps if s["tau_start"] < total]
-        # [UPDATED 2026-12-10T15:32:38+08:00]
-        # TASK: FB-F03-1
+        used_steps = [s for s in steps if s["tau_start"] < experimental_budget_frames]
+
+        # [UPDATED 2026-12-10T16:03:24+08:00]
+        # TASK: FB-F03-5
         # FUNCTION: SprintStartAction.execute completion
-        # PURPOSE: Return the committed trajectory with completion unverified.
-        # REASON: Exhausting the reference does not establish actual goal attainment.
+        # PURPOSE: Report the observed speed and gait evidence separately from experiment resources.
+        # REASON: The authored preparation and steady sprint targets do not define actual completion tests.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -518,7 +659,13 @@ class SprintStartAction(MotionAction):
             step_schedule=used_steps,
             unreachable_count=len(unreachable),
             metrics={
-                "total_frames": total,
+                "total_frames": len(states),
+                "execution_budget_frames": experimental_budget_frames,
+                "experimental_budget_exhausted": len(states) == experimental_budget_frames,
+                "action_completed": False,
+                "confirmed_support_stage": confirmed_support_stage,
+                "target_forward_speed_mps": vmax,
+                "final_actual_forward_speed_mps": actual_forward_speed,
                 "fps": config.fps,
                 "peak_speed_mps": round(max(r["speed_mps"] for r in records), 5),
                 "final_speed_mps": round(records[-1]["speed_mps"], 5),
@@ -528,7 +675,10 @@ class SprintStartAction(MotionAction):
             },
             success=False,
             unmet_constraints=[],
-            failure_reason="Reference ended without an approved actual sprint speed and transition criterion",
+            failure_reason=(
+                "Sprint incomplete at the end of the experimental budget; "
+                "actual preparation completion and sustained sprint criteria remain unverified"
+            ),
             failure_frame=None,
         )
 
