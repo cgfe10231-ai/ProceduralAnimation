@@ -101,11 +101,11 @@ def solve_linearized(problem):
         }
         candidate_ids_by_record[id(evaluation)] = candidate_id
 
-    # [INTRODUCED 2026-12-10T22:17:14+08:00] TASK third-joint H recovery integration
+    # [UPDATED 2026-12-10T23:01:30+08:00] TASK third-joint H numerical consistency
     # FUNCTION: solve_linearized.refine_local_preference
     # SOURCE: CF-REC H refine.
-    # PURPOSE: Optimize the existing joint preference in the residual null space.
-    # REASON: Accept only strict improvements with no increase in any original excess.
+    # PURPOSE: Compare each linear row's excess using the historical subtraction order.
+    # REASON: Residual blocks continue through the original strict check at the given slack.
     def refine_local_preference(x, slack):
         if not problem.get("has_local_recovery_preference", False):
             return None
@@ -131,7 +131,7 @@ def solve_linearized(problem):
             )
             direction = x + null_basis @ refined.x
             if (refined.success and checked(direction, slack)
-                    and np.all(np.maximum(0.0, -values(direction)) <= np.maximum(0.0, -values(x)))
+                    and np.all(np.maximum(0.0, rows @ direction - margin) <= np.maximum(0.0, rows @ x - margin))
                     and objective(direction) < objective(x) and np.any(direction != x)):
                 return direction
         except (ArithmeticError, ValueError, RuntimeError, np.linalg.LinAlgError):
@@ -235,6 +235,16 @@ def solve_linearized(problem):
         return candidate_id, x, required
 
     recovery_proposals = []
+    # [INTRODUCED 2026-12-10T23:01:30+08:00] TASK third-joint H numerical consistency
+    # FUNCTION: solve_linearized Phase I constraint search
+    # SOURCE: CF-REC H row scales and reduced-space search inset.
+    # PURPOSE: Condition Phase I and inset its zero-gain linear search rows.
+    # REASON: Candidate admission and recovery slack use the original unscaled constraints.
+    linear_scale = np.linalg.norm(rows, axis=1)
+    phase_scale = np.r_[linear_scale, [np.linalg.norm(residual_map[block], ord=2) for block in blocks]]
+    phase_scale = np.where(phase_scale > 0.0, phase_scale, 1.0)
+    hard_search_inset = np.r_[np.where(recovery_gain == 0.0, 1e-9 * linear_scale, 0.0), np.zeros(len(blocks))]
+
     # Phase I permits a common maximum normalized violation only for search.
     # Each row/block remains independent. BOX and ROM have zero gain.
     relax = np.r_[recovery_gain, np.ones(2 * len(offset))] / divisor
@@ -250,8 +260,8 @@ def solve_linearized(problem):
             lambda z: z[-1], x0, jac=lambda z: slack_row,
             constraints=[{
                 "type": "ineq",
-                "fun": lambda z: values(z[:-1]) + elastic_gain * z[-1],
-                "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)),
+                "fun": lambda z: (values(z[:-1]) + elastic_gain * z[-1] - hard_search_inset) / phase_scale,
+                "jac": lambda z: np.column_stack((derivative(z[:-1]), elastic_gain)) / phase_scale[:, None],
             }],
             bounds=[*bounds, (0.0, None)], method="SLSQP", options=nonlinear_options,
         )
@@ -324,12 +334,34 @@ def solve_linearized(problem):
             excess = recovery_caps(x)[elastic] / excess_scale
             return -excess @ (derivative(x)[elastic] / elastic_gain[elastic, None] / excess_scale)
 
-        # [INTRODUCED 2026-12-10T22:18:03+08:00] TASK third-joint H recovery integration
+        # [UPDATED 2026-12-10T23:01:30+08:00] TASK third-joint H numerical consistency
         # FUNCTION: solve_linearized.within_caps
-        # PURPOSE: Check each owner against its individual ceiling.
-        # REASON: Zero-gain rows and unused capacity cannot compensate another row.
+        # SOURCE: CF-REC H check(x, cap) and _pressure_eval at zero common slack.
+        # PURPOSE: Restore the historical arithmetic envelope for each elastic owner.
+        # REASON: Zero-gain rows and final candidate admission remain strict.
         def within_caps(x, caps):
-            return bool(np.all(values(x)[~elastic] >= 0.0) and np.all(recovery_caps(x) <= caps))
+            machine_epsilon = np.finfo(float).eps
+            unit = machine_epsilon / 2
+            gamma = (size + 8) * unit / (1 - (size + 8) * unit)
+            abs_x = np.abs(x)
+            linear_error = gamma * (np.abs(margin) + np.abs(rows) @ abs_x)
+            residual = offset + residual_map @ x
+            err = gamma * (np.abs(offset) + np.abs(residual_map) @ abs_x)
+            envelope = np.r_[linear_error, [
+                np.linalg.norm(err[block]) + gamma * (1 + np.linalg.norm(residual[block]))
+                for block in blocks
+            ]]
+            v = values(x)
+            shift = elastic_gain * caps
+            return bool(
+                np.all(np.isfinite(x)) and np.all(np.isfinite(v))
+                and np.all(np.isfinite(envelope)) and np.all(np.isfinite(shift))
+                and np.all(v[~elastic] >= 0.0)
+                and np.all(
+                    v[elastic] + shift[elastic]
+                    >= -(envelope[elastic] + machine_epsilon * np.abs(shift[elastic]))
+                )
+            )
 
         independent = minimize(
             excess_loss, seed, jac=excess_gradient,
@@ -354,11 +386,6 @@ def solve_linearized(problem):
             # SOURCE: CF-REC H scaled recovery.
             # PURPOSE: Condition the same independent inequalities when common Phase I has no direction.
             # REASON: Admission still uses unscaled constraints and recomputed slack.
-            row_scale = np.r_[
-                np.linalg.norm(rows, axis=1),
-                [np.linalg.norm(residual_map[block], ord=2) for block in blocks],
-            ]
-            row_scale = np.where(row_scale > 0.0, row_scale, 1.0)
             for index, start in enumerate((zero, independent.x)):
                 if not np.all(np.isfinite(start)):
                     continue
@@ -366,8 +393,8 @@ def solve_linearized(problem):
                     excess_loss, start, jac=excess_gradient,
                     constraints=[{
                         "type": "ineq",
-                        "fun": lambda y: (values(y) + elastic_gain * source_caps) / row_scale,
-                        "jac": lambda y: derivative(y) / row_scale[:, None],
+                        "fun": lambda y: (values(y) + elastic_gain * source_caps) / phase_scale,
+                        "jac": lambda y: derivative(y) / phase_scale[:, None],
                     }],
                     bounds=bounds, method="SLSQP", options=nonlinear_options,
                 )
