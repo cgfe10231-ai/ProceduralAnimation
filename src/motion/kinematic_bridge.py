@@ -1128,6 +1128,11 @@ class KinematicBridgeExecutor:
         # PURPOSE: Record which Root rotation representation the frame commit published.
         # REASON: Keep sequence identity independent of mutable scene properties and animation data.
         self._committed_root_rotation_encoding: Optional[str] = None
+        # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+        # FUNCTION: KinematicBridgeExecutor frame history VB payload
+        # PURPOSE: Publish and restore the immutable VB payload with the existing frame history.
+        # REASON: The Bridge transports the payload without computing buffer transitions.
+        self._vb_state = None
         self.armature_obj = armature_obj
         self.root_obj = _resolve_rig_root(armature_obj, root_obj)
         # [UPDATED 2026-12-02T21:44:51+08:00]
@@ -1247,6 +1252,7 @@ class KinematicBridgeExecutor:
             "_reference_history": self._reference_history,
             "_reference_bootstrap_frame": self._reference_bootstrap_frame,
             "_committed_root_rotation_encoding": self._committed_root_rotation_encoding,
+            "_vb_state": self._vb_state,
         }
 
     # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
@@ -1305,6 +1311,7 @@ class KinematicBridgeExecutor:
         time_sec_f: float,
         *,
         initializing: bool,
+        vb_next_state=None,
     ) -> Dict[str, Any]:
         if next_source[0] is not kin_result or execution_result.body_motion_state is not kin_result:
             raise RuntimeError("Bridge history requires a shared actual motion state")
@@ -1338,6 +1345,7 @@ class KinematicBridgeExecutor:
             "_reference_history": reference_history,
             "_reference_bootstrap_frame": bootstrap_frame,
             "_committed_root_rotation_encoding": root_encoding,
+            "_vb_state": vb_next_state,
         }
 
     # [INTRODUCED 2026-12-03T20:54:58+08:00] TASK: 全身统一架构收敛 / 6-4
@@ -1594,7 +1602,7 @@ class KinematicBridgeExecutor:
                 inertia_model=self.inertia_model, initial_pose=initial_pose,
                 actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
                 native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
-                experiment=experiment,
+                experiment=experiment, vb_previous=self._vb_state,
             )
         except Exception as failure:
             same_frame_feedback["failure_stage"] = feedback_stage
@@ -1609,6 +1617,16 @@ class KinematicBridgeExecutor:
         # The outer coordination evidence already contains the mathematical candidate.
         # Actual submitted geometry is published separately by the existing execution result.
         same_frame_feedback["coordinated_planned_pose"] = effective_planned
+        # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+        # FUNCTION: KinematicBridgeExecutor.execute_frame VB publication payload
+        # PURPOSE: Preserve the prepared VB transition and its frame transaction evidence.
+        # REASON: Only the existing physical frame transaction can publish the prepared state.
+        vb_next_state = coordination_evidence.pop("vb_next_state", self._vb_state)
+        vb_frame_feedback = coordination_evidence.get("vb_frame_feedback")
+        if vb_frame_feedback is not None:
+            same_frame_feedback["vb_frame_feedback"] = vb_frame_feedback
+            if "experimental_candidate_feedback" in coordination_evidence:
+                same_frame_feedback["experimental_candidate_feedback"] = coordination_evidence["experimental_candidate_feedback"]
         coordination_evidence["same_frame_feedback"] = same_frame_feedback
         if motion_target is not None:
             # [UPDATED 2026-12-10T16:32:51+08:00]
@@ -1705,6 +1723,7 @@ class KinematicBridgeExecutor:
             next_history = self._prepare_frame_history(
                 result, kin_result, prepared_targets, next_source, next_reference,
                 root_encoding, frame, time_sec_f, initializing=source is None,
+                vb_next_state=vb_next_state,
             )
             publication = (
                 kin_result, next_history,
@@ -1810,6 +1829,8 @@ class KinematicBridgeExecutor:
             failure = RuntimeError("WBC returned without preparing the frame")
             failure.same_frame_feedback = same_frame_feedback
             raise failure
+        if vb_frame_feedback is not None:
+            same_frame_feedback["transaction_outcome"] = dict(transaction_outcome)
         return prepared[0]
 
 

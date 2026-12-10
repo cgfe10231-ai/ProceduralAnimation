@@ -98,6 +98,7 @@ def coordinate_articulated_planned_pose(
     native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
     experiment: Optional[ExperimentalConstraints] = None,
+    vb_previous=None,
 ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
     """Solve finite articulated candidates in the existing native control domain."""
     import numpy as np
@@ -919,6 +920,20 @@ def coordinate_articulated_planned_pose(
     # PURPOSE: Associate the delivered direction and finite trials with their original search iteration.
     # REASON: A diagnostic candidate, a finite trial and an accepted search pose have different lifecycles.
     experimental_candidate_steps = []
+    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+    # FUNCTION: coordinate_articulated_planned_pose VB frame scope
+    # PURPOSE: Prepare one elastic update using only the existing actual frame interval.
+    # REASON: Initialization, reference reconstruction and rejected trials cannot advance VB history.
+    vb_enabled = (experiment is not None and experiment.vb_reference_capacity is not None
+                  and experiment.vb_epsilon > 0.0 and not initializing and not reference_only)
+    vb_state = None
+    if not initializing and not reference_only and (vb_enabled or vb_previous is not None):
+        from src.motion.bidirectional_elastic_buffer import vb_begin, vb_finish
+
+        vb_state = (
+            vb_begin(vb_previous, experiment.vb_reference_capacity, experiment.vb_epsilon)
+            if vb_enabled else vb_previous
+        )
     emd = None
     emd_suggestions = []
     for iteration in range(64):
@@ -943,9 +958,19 @@ def coordinate_articulated_planned_pose(
                 "actual_contribution": None,
                 "actual_execution_result": None,
             }
+            vb_feedback = {
+                "reverse_absorption": "UNCALIBRATED_NO_ABSORPTION",
+                "status": "NO_CHECKED_SOURCE_DIRECTION" if feasible else "DEFERRED_DURING_RECOVERY",
+                "reverse_delivered": (),
+                "response_selected_for_finite_search": False,
+                "accepted_search_candidate": None,
+                "actual_contribution": None,
+                "actual_execution_result": None,
+            } if vb_enabled else None
             try:
                 step, second, rank, status, emd, directional = search_direction(
                     locals(), feasible, emd, emd_feedback=emd_feedback,
+                    vb_state=vb_state if vb_enabled else None, vb_feedback=vb_feedback,
                 )
             except Exception as failure:
                 failure.candidate_search_feedback = {
@@ -957,6 +982,8 @@ def coordinate_articulated_planned_pose(
                 }
                 if emd_suggestions:
                     failure.candidate_search_feedback["emd_feedback"] = emd_feedback
+                if vb_feedback is not None:
+                    failure.candidate_search_feedback["vb_feedback"] = vb_feedback
                 raise
             experimental_status.append((status, directional))
             # [INTRODUCED 2026-12-10T17:08:33+08:00]
@@ -978,6 +1005,11 @@ def coordinate_articulated_planned_pose(
             }
             if emd_suggestions:
                 candidate_step["emd_feedback"] = emd_feedback
+            trial_emd = emd
+            if vb_feedback is not None:
+                candidate_step["vb_feedback"] = vb_feedback
+                if vb_feedback["response_selected_for_finite_search"]:
+                    trial_emd = vb_feedback["reverse_delivered"]
             experimental_candidate_steps.append(candidate_step)
             # [UPDATED 2026-12-10T17:03:06+08:00]
             # TASK: FB-F10-2
@@ -1003,7 +1035,7 @@ def coordinate_articulated_planned_pose(
                 termination = status if step is None or status == "finite_constraints_satisfied" else "no_improving_feasible_step"
                 break
             if feasible:
-                distance = soft_distance(locals(), u, evaluated, emd)
+                distance = soft_distance(locals(), u, evaluated, trial_emd)
                 candidate_step["baseline_soft_distance"] = float(distance)
         else:
             if feasible and not anchored_error.size and np.linalg.norm(weights * (reference - u)) <= 1e-9:
@@ -1261,8 +1293,12 @@ def coordinate_articulated_planned_pose(
                     trial_feasible, trial_error, trial_speed_margins = finite_metrics(locals(), candidate)
                     if feasible and trial_feasible:
                         if emd_suggestions:
-                            trial_feedback["emd_in_soft_evaluation"] = bool(emd)
-                        trial_distance = soft_distance(locals(), trial, candidate, emd)
+                            trial_feedback["emd_in_soft_evaluation"] = bool(emd) and not (
+                                vb_feedback is not None and vb_feedback["response_selected_for_finite_search"]
+                            )
+                        if vb_feedback is not None:
+                            trial_feedback["vb_emd_in_soft_evaluation"] = vb_feedback["response_selected_for_finite_search"]
+                        trial_distance = soft_distance(locals(), trial, candidate, trial_emd)
                     trial_feedback.update(
                         evaluated_coordinates=tuple(float(value) for value in trial),
                         residuals=tuple(float(value) for value in candidate[0]),
@@ -1303,6 +1339,8 @@ def coordinate_articulated_planned_pose(
                             ),
                         )
                         candidate_step["accepted_candidate_id"] = candidate_id
+                        if vb_feedback is not None and vb_feedback["response_selected_for_finite_search"]:
+                            vb_feedback["accepted_search_candidate"] = (candidate_id, trial_index)
                     break
                 if trial_feedback is not None:
                     trial_feedback.update(
@@ -1562,4 +1600,16 @@ def coordinate_articulated_planned_pose(
                 target_com_displacement=tuple(float(x) for x in delta_c),
                 target_average_angular_momentum=tuple(float(x) for x in h_mid),
             )
+    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+    # FUNCTION: coordinate_articulated_planned_pose VB history payload
+    # PURPOSE: Prepare only the authorized occupation change for physical frame publication.
+    # REASON: The available feedback does not independently establish VB adoption or its magnitude.
+    if vb_state is not None:
+        vb_next = vb_finish(vb_state, dt)
+        evidence["vb_next_state"] = vb_next
+        evidence["vb_frame_feedback"] = {
+            "previous_occupation": vb_state.occupation,
+            "prepared_occupation": vb_next.occupation,
+            "confirmed_demand": None,
+        }
     return effective, evidence

@@ -28,6 +28,11 @@ class ExperimentalConstraints:
     # EMD records: bone, local Euler axis, attributed increment, scaled local
     # residual blocks keyed by existing residual name, and experimental weight.
     # None-sided velocity limits are unobserved.
+    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+    # TYPE: ExperimentalConstraints
+    # PURPOSE: Opt into VB with caller-supplied research calibration, without production defaults.
+    vb_reference_capacity: Mapping[str, float] | None = None
+    vb_epsilon: float = 0.0
 
 
 def skew(v):
@@ -436,6 +441,11 @@ def emd_targets(L, jacobian, baseline, *, suggestions=None):
     }
     for attribution_index, attribution in enumerate(L["experiment"].emd_attribution):
         bone, axis, displacement, local_residuals, weight = attribution
+        # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+        # FUNCTION: emd_targets local ownership
+        # PURPOSE: Reserve Root/Pelvis for the whole-body coordinator.
+        if bone in ("root", "pelvis"):
+            continue
         index = next(
             (j for a, j in L["variable_axes"].get(bone, ()) if "XYZ"[a] == axis), None,
         )
@@ -587,7 +597,7 @@ def reference_direction(L, feasible, J, pelvis_basis, soft):
 # PURPOSE: Jointly constrain V_r and Z in weighted SVD coordinates.
 # REASON: Restore excess only, then use the original reference and attributed EMD
 # terms within the independently verified hard domains.
-def search_direction(L, feasible, emd, *, emd_feedback=None):
+def search_direction(L, feasible, emd, *, emd_feedback=None, vb_state=None, vb_feedback=None):
     J, pelvis_basis, soft, velocity_maps = analytic(L, soft=feasible)
     if L["initializing"] or L["reference_only"]:
         first, second, rank = reference_direction(L, feasible, J, pelvis_basis, soft)
@@ -607,6 +617,7 @@ def search_direction(L, feasible, emd, *, emd_feedback=None):
         head_map, head_error, anchor_map = soft
         fixed = np.r_[weights * (L["reference"] - u), L["inertia_scale"] * head_error, L["anchored_error"]]
         preference = np.vstack((basis, L["inertia_scale"] * head_map @ chart, anchor_map @ chart))
+        base_preference, base_target = preference, fixed
         for j, target, weight in emd:
             preference = np.vstack((preference, weight * basis[j]))
             fixed = np.r_[fixed, weight * weights[j] * (target - u[j])]
@@ -662,15 +673,16 @@ def search_direction(L, feasible, emd, *, emd_feedback=None):
     # FUNCTION: search_direction.solve
     # PURPOSE: Independently admit each delivered direction under the same linearized problem.
     # REASON: Only the first solve's ranked alternatives may enter first-order finite trials.
-    def solve(offset):
+    def solve(offset, *, feedback_request=None):
         normalized = offset / epsilon
         # [INTRODUCED 2026-12-10T17:14:08+08:00]
         # FUNCTION: search_direction.solve EMD delivery feedback
         # PURPOSE: Record when the live joint request contains the existing EMD preference rows.
         # REASON: FB-F14-1 distinguishes a sent preference from a candidate's actual adoption.
-        if emd_feedback is not None and feasible and emd:
+        if feedback_request is None and emd_feedback is not None and feasible and emd:
             emd_feedback["included_in_joint_request"] = True
-        result = experiment.numerical_backend({**problem, "offset": normalized.tolist()})
+        request = problem if feedback_request is None else feedback_request
+        result = experiment.numerical_backend({**request, "offset": normalized.tolist()})
 
         def admit(delivery, status):
             # [INTRODUCED 2026-12-10T17:08:33+08:00]
@@ -739,6 +751,36 @@ def search_direction(L, feasible, emd, *, emd_feedback=None):
     if coordinates is None:
         return None, None, rank, status, emd, {"first": first_info, "second": None}
     direction = chart @ coordinates
+    # [INTRODUCED 2026-12-10T17:25:39+08:00] TASK FB-F13/14-2
+    # FUNCTION: search_direction VB exchange
+    # PURPOSE: Return the fresh EMD message to the same feasible joint problem.
+    # REASON: Preserve the original recovery objective, acceptance budget and linearization.
+    if vb_state is not None and feasible and np.any(direction):
+        from src.motion.bidirectional_elastic_buffer import exchange
+
+        raw_coordinates = u + direction
+        raw_candidate = L["evaluate_candidate"](raw_coordinates)
+        vb_feedback["source_candidate_id"] = first_info["selected_candidate_id"]
+        vb_feedback["source_linear_feedback"] = first_info
+        if raw_candidate is None:
+            vb_feedback["status"] = "RAW_GEOMETRY_UNAVAILABLE"
+        else:
+            vb_feedback.update(exchange(L, vb_state, raw_coordinates, raw_candidate, analytic, emd_targets))
+            targets = vb_feedback["buffered_emd"]
+            vb_feedback["status"] = "REVERSE_MESSAGE_DELIVERED" if targets else "NO_VALID_EMD_MESSAGE"
+            if targets:
+                message_preference, message_target = base_preference, base_target
+                for j, target, weight in targets:
+                    message_preference = np.vstack((message_preference, weight * basis[j]))
+                    message_target = np.r_[message_target, weight * weights[j] * (target - u[j])]
+                request = {**problem, "preference": message_preference.tolist(), "target": message_target.tolist()}
+                vb_feedback["reverse_delivered"] = targets
+                message_coordinates, message_status, message_info = solve(f, feedback_request=request)
+                vb_feedback["response_linear_feedback"] = message_info
+                if message_coordinates is not None:
+                    coordinates, status, first_info = message_coordinates, message_status, message_info
+                    direction = chart @ coordinates
+                    vb_feedback["response_selected_for_finite_search"] = True
     second_info = None
     if not feasible:
         curvature = mixed_residual(L, pelvis_basis, direction)
