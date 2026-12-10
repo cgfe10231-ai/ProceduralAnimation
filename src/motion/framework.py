@@ -1045,6 +1045,16 @@ class ActionExecutionResult:
     failure_reason: Optional[str] = None
     failure_frame: Optional[int] = None
 
+    # [INTRODUCED 2026-12-10T15:14:29+08:00]
+    # TASK: FB-F01-1
+    # FUNCTION: ActionExecutionResult failure feedback
+    # PURPOSE: Preserve the reported failure level, reason and original exception.
+    # REASON: Action planning needs explicit feedback without inferring it from solver errors.
+    # None means structured feedback was not supplied. candidate_rejected is diagnostic.
+    # intent_infeasible and action_infeasible terminate execution at distinct scopes.
+    failure_scope: Optional[str] = None
+    original_exception: Optional[Exception] = None
+
     def __post_init__(self) -> None:
         """Enforce contract consistency: do not let default success=True mask explicit failures."""
         if self.unreachable_count > 0 and self.success:
@@ -1058,6 +1068,16 @@ class ActionExecutionResult:
             if not self.failure_reason:
                 self.failure_reason = f"Encountered {len(fatal_unmet)} fatal unmet constraint(s)"
 
+        # [INTRODUCED 2026-12-10T15:14:29+08:00]
+        # TASK: FB-F01-1
+        # FUNCTION: ActionExecutionResult.__post_init__
+        # PURPOSE: Reflect explicit terminal feedback in the existing success contract.
+        # REASON: A rejected candidate alone does not establish terminal failure.
+        if self.failure_scope in ("intent_infeasible", "action_infeasible") or (
+            self.original_exception is not None and self.failure_scope != "candidate_rejected"
+        ):
+            self.success = False
+
 
 class MotionAction(ABC):
     """Abstract base interface for composable procedural motion actions.
@@ -1070,7 +1090,15 @@ class MotionAction(ABC):
     - For a subsequent action, `MotionPlanner` derives an entry scheduling input from that state
       with the next frame and time. This input does not constitute a newly measured or committed state.
     - Actions in one sequence reuse the supplied runtime context and executor history.
+    - Generates movement intent within the selected action. Action selection belongs to MotionPlanner.
     """
+
+    # [INTRODUCED 2026-12-10T15:14:29+08:00]
+    # TASK: FB-F01-1
+    # FUNCTION: MotionAction.allow_replanning
+    # PURPOSE: Let the caller explicitly mark this action as a soft intent with True.
+    # REASON: Existing callers submit hard action instructions by default.
+    allow_replanning: bool = False
 
     @property
     @abstractmethod
@@ -1645,7 +1673,12 @@ class MotionPlanner:
     """High-level motion sequence orchestrator.
 
     Responsibilities:
-    - Maintains an ordered queue of `MotionAction` instances.
+    - Owns action-level planning and selection and maintains an ordered queue of actions.
+    - A hard instruction preserves the specified action and target. Only an explicit
+      `allow_replanning is True` permits future action-level replanning that preserves
+      the caller's movement purpose. Replanning is not connected in this contract.
+    - Consumes action-level feedback. The whole-body coordinator decides body
+      configurations and increments, and the numerical solver supplies mathematical results.
     - Initializes the Blender character rig, IK constraints, `EnvironmentQuery`,
       `ContactConstraintAdapter`, and `BlenderPoseApplicator`.
     - Executes actions sequentially, feeding the `final_state` of action `i` (with
@@ -2045,11 +2078,24 @@ class MotionPlanner:
                 if result.unreachable_count > 0:
                     fail_parts.append(f"unreachable count={result.unreachable_count}")
 
+                # [INTRODUCED 2026-12-10T15:14:29+08:00]
+                # TASK: FB-F01-1
+                # FUNCTION: MotionPlanner.execute action failure propagation
+                # PURPOSE: Report explicit action-level scope and retain the original exception.
+                # REASON: Candidate diagnostics do not decide action feasibility.
+                if result.failure_scope == "intent_infeasible":
+                    fail_parts.append("current movement intent infeasible")
+                elif result.failure_scope == "action_infeasible":
+                    fail_parts.append("whole action infeasible")
+
                 reason_str = " | ".join(fail_parts)
                 frame_str = f" at Frame {result.failure_frame}" if result.failure_frame is not None else ""
-                raise RuntimeError(
+                failure = RuntimeError(
                     f"MotionPlanner execution failed: Action '{result.action_name}' failed{frame_str}: {reason_str}"
                 )
+                if result.original_exception is not None:
+                    raise failure from result.original_exception
+                raise failure
 
             # Contract Validation 3: Verify trajectory is non-empty (motion contract disallows 0-frame actions)
             if not result.states or not result.frame_records:
