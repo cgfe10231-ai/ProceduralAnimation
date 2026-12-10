@@ -479,6 +479,11 @@ class SprintBrakeAction(MotionAction):
         if unreachable:
             raise RuntimeError(f"{len(unreachable)} IK reach violations during SprintBrakeAction: {unreachable[:5]}")
 
+        # [UPDATED 2026-12-10T15:32:38+08:00]
+        # TASK: FB-F03-1
+        # FUNCTION: SprintBrakeAction.execute completion
+        # PURPOSE: Return the committed trajectory with completion unverified.
+        # REASON: Exhausting the reference does not establish actual goal attainment.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -501,9 +506,9 @@ class SprintBrakeAction(MotionAction):
                 "clamp_events": 0,
                 "unreachable_count": 0,
             },
-            success=True,
+            success=False,
             unmet_constraints=[],
-            failure_reason=None,
+            failure_reason="Reference ended without an approved actual braking endpoint and stop criterion",
             failure_frame=None,
         )
 

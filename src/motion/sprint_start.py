@@ -504,6 +504,11 @@ class SprintStartAction(MotionAction):
             raise RuntimeError(f"{len(unreachable)} IK reach violations during SprintStartAction: {unreachable[:5]}")
 
         used_steps = [s for s in steps if s["tau_start"] < total]
+        # [UPDATED 2026-12-10T15:32:38+08:00]
+        # TASK: FB-F03-1
+        # FUNCTION: SprintStartAction.execute completion
+        # PURPOSE: Return the committed trajectory with completion unverified.
+        # REASON: Exhausting the reference does not establish actual goal attainment.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -521,9 +526,9 @@ class SprintStartAction(MotionAction):
                 "airborne_frames_total": sum(1 for r in records if r["is_airborne"]),
                 "clamp_events": 0,
             },
-            success=True,
+            success=False,
             unmet_constraints=[],
-            failure_reason=None,
+            failure_reason="Reference ended without an approved actual sprint speed and transition criterion",
             failure_frame=None,
         )
 

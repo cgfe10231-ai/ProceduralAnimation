@@ -498,6 +498,11 @@ class RunAction(MotionAction):
         total_disp = frame_records[-1]["root_y"] - frame_records[0]["root_y"]
         airborne_frames = sum(1 for r in frame_records if r["is_airborne"])
 
+        # [UPDATED 2026-12-10T15:32:38+08:00]
+        # TASK: FB-F03-1
+        # FUNCTION: RunAction.execute completion
+        # PURPOSE: Return the committed trajectory with completion unverified.
+        # REASON: Exhausting the reference does not establish actual goal attainment.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -524,9 +529,9 @@ class RunAction(MotionAction):
                 "total_root_displacement": round(total_disp, 5),
                 "unreachable_count": len(unreachable_events),
             },
-            success=True,
+            success=False,
             unmet_constraints=[],
-            failure_reason=None,
+            failure_reason="Reference ended without an approved actual running cycle completion criterion",
             failure_frame=None,
         )
 

@@ -1558,6 +1558,11 @@ class StartStopWalkAction(MotionAction):
         total_disp = frame_records[-1]["root_y"] - frame_records[0]["root_y"]
         peak_speed = max(r["speed_mps"] for r in frame_records)
 
+        # [UPDATED 2026-12-10T15:32:38+08:00]
+        # TASK: FB-F03-1
+        # FUNCTION: StartStopWalkAction.execute completion
+        # PURPOSE: Return the committed trajectory with completion unverified.
+        # REASON: Exhausting the reference does not establish actual goal attainment.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -1573,9 +1578,9 @@ class StartStopWalkAction(MotionAction):
                 "peak_speed_mps": round(peak_speed, 5),
                 "unreachable_count": len(unreachable_events),
             },
-            success=True,
+            success=False,
             unmet_constraints=[],
-            failure_reason=None,
+            failure_reason="Reference ended without an approved actual walking endpoint and stop criterion",
             failure_frame=None,
         )
 

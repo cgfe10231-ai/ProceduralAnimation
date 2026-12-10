@@ -1252,7 +1252,13 @@ class TerrainWalkAction(MotionAction):
             # -----------------------------------------------------------------
             # 3. Dynamic Posture, Knee Flexion & Slope Adaptation (Pure Geometry)
             # -----------------------------------------------------------------
-            res_root = environment.query_ground_support_at(root_x, root_y)
+            # [UPDATED 2026-12-10T15:32:38+08:00]
+            # TASK: FB-F03-1
+            # FUNCTION: TerrainWalkAction.execute terrain posture intent
+            # PURPOSE: Sample terrain at the last committed Root for posture adaptation.
+            # REASON: Apply the existing slope equations to the terrain the body reached.
+            actual_x, actual_y, _ = current_motion_state.position
+            res_root = environment.query_ground_support_at(actual_x, actual_y)
             terr_norm = res_root.surface_normal_world if res_root.success else (0.0, 0.0, 1.0)
             slope_pitch_deg = pitch_from_surface_normal(terr_norm)
 
@@ -1388,6 +1394,8 @@ class TerrainWalkAction(MotionAction):
                     f"KinematicBridge returned motion_state=None"
                 )
 
+            current_motion_state = ms
+
             # Extract contacts & telemetry
             eff_l = bridge_res.wbc_result.end_effectors.get("foot_L")
             eff_r = bridge_res.wbc_result.end_effectors.get("foot_R")
@@ -1417,9 +1425,7 @@ class TerrainWalkAction(MotionAction):
                 "historical_arm_swing_ref_deg": upper_fb["historical_arm_swing_ref_deg"],
                 "actual_upper_limb": upper_fb["actual_upper_limb"],
             })
-            ms = ms.clone_with(mode=mode, params=ms_params)
-
-            current_motion_state = ms
+            ms = ms.clone_with(params=ms_params)
             states.append(ms)
 
             # Build 6-Phase Diagnostic Record for this frame
@@ -1542,6 +1548,11 @@ class TerrainWalkAction(MotionAction):
         disp_y = states[-1].position[1] - states[0].position[1] if states else 0.0
         disp_z = states[-1].position[2] - states[0].position[2] if states else 0.0
 
+        # [UPDATED 2026-12-10T15:32:38+08:00]
+        # TASK: FB-F03-1
+        # FUNCTION: TerrainWalkAction.execute completion
+        # PURPOSE: Return the committed trajectory with completion unverified.
+        # REASON: Exhausting the reference does not establish actual goal attainment.
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -1569,8 +1580,8 @@ class TerrainWalkAction(MotionAction):
                 "unreachable_count": unreachable_count,
                 "schedule_steps": len(schedule),
             },
-            success=True,
+            success=False,
             unmet_constraints=[],
-            failure_reason=None,
+            failure_reason="Reference ended without an approved actual terrain arrival and stop criterion",
             failure_frame=None,
         )
