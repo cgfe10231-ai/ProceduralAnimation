@@ -190,19 +190,21 @@ class RunAction(MotionAction):
         frame_records: List[dict] = []
         unreachable_events: List[dict] = []
 
-        # [UPDATED 2026-12-10T15:46:20+08:00]
-        # TASK: FB-F03-2
+        # [UPDATED 2026-12-10T15:52:52+08:00]
+        # TASK: FB-F03-3
         # FUNCTION: RunAction.execute reference scheduling
-        # PURPOSE: Separate the physical frame budget, reference phase and confirmed support sequence.
-        # REASON: The original reference interval includes a closing touchdown at its right endpoint.
+        # PURPOSE: Keep the requested reference, last actual observation and confirmed events separate.
+        # REASON: The temporary experiment budget includes the closing touchdown sample.
         closing_reference = 2 * cycles * half_step
-        reference_tau = 0.0
+        experimental_budget_frames = reference_frames + 1
+        next_request_tau = 0.0
+        last_valid_observation = None
         confirmed_stage = -1
         cycle_order_valid = False
         completed_cycles = 0
-        for frame_offset in range(reference_frames + 1):
+        for frame_offset in range(experimental_budget_frames):
             frame = start_frame + frame_offset
-            tau = reference_tau
+            tau = next_request_tau
             k = int(tau // half_step)
             local_f = tau - k * half_step
             u = (tau % cycle_frames) / float(cycle_frames)
@@ -495,7 +497,15 @@ class RunAction(MotionAction):
             observed_ratio = None
             observed_y = None
             observed_tau = None
+            # [UPDATED 2026-12-10T15:52:52+08:00]
+            # TASK: FB-F03-3
+            # FUNCTION: RunAction.execute observation and request update
+            # PURPOSE: Record missing observations and advance only the request when using the reference alone.
+            # REASON: A generated target is not an observation or a confirmed support event.
+            observation_status = "support_unconfirmed"
+            next_request_source = "pending_support_confirmation"
             if requested_stage == confirmed_stage and actual_support == requested_support:
+                observation_status = "missing_ankle_measurement"
                 effector = eff_r if swing_limb == "foot_R" else eff_l
                 ankle = effector.actual_world_xyz if effector is not None else None
                 body = bridge_res.body_motion_state
@@ -504,16 +514,29 @@ class RunAction(MotionAction):
                 if ankle is not None and len(ankle) == 3:
                     observed_y = ankle[1]
                     observed_s, observed_ratio = _invert_run_swing_y(observed_y, swing_start_y, swing_end_y)
+                    observation_status = "observed" if observed_s is not None else "invalid_swing_observation"
 
-                phase_start = k * half_step + (stance_frames if requested_release else 0)
                 phase_end = k * half_step + (half_step if requested_release else stance_frames)
-                advance_from = tau
-                if observed_s is not None:
+                if observed_s is None:
+                    # Request the next authored sample without updating actual progress.
+                    next_request_tau = min(closing_reference, phase_end, tau + 1.0)
+                    next_request_source = "reference_only"
+                else:
                     # Invert j = half_step - (stance_frames - 1) + local_f.
                     observed_tau = k * half_step + observed_s * swing_intervals - lead_swing_offset
-                    # Select the next discrete reference sample from the observed phase.
-                    advance_from = min(phase_end - 1, max(phase_start, round(observed_tau)))
-                reference_tau = min(closing_reference, phase_end, advance_from + 1.0)
+                    last_valid_observation = {
+                        "frame": frame,
+                        "support_stage": confirmed_stage,
+                        "swing_limb": swing_limb,
+                        "swing_y": observed_y,
+                        "swing_ratio": observed_ratio,
+                        "swing_phase": observed_s,
+                        "reference_frame": observed_tau,
+                    }
+                    phase_start = k * half_step + (stance_frames if requested_release else 0)
+                    observed_sample = min(phase_end - 1, max(phase_start, round(observed_tau)))
+                    next_request_tau = min(closing_reference, observed_sample + 1.0)
+                    next_request_source = "observed_phase"
             # An unconfirmed transition keeps requesting its target at the phase boundary.
 
             upper_fb = build_upper_limb_feedback_metadata(
@@ -557,6 +580,10 @@ class RunAction(MotionAction):
                 "observed_swing_ratio": observed_ratio,
                 "observed_swing_phase": observed_s,
                 "observed_reference_frame": observed_tau,
+                "observation_status": observation_status,
+                "last_valid_phase_observation": last_valid_observation,
+                "next_request_reference_frame": next_request_tau,
+                "next_request_source": next_request_source,
                 "mode": MotionMode.RUN.value,
                 "planned_is_flight": is_flight,
                 "is_airborne": ms.is_airborne,
@@ -612,12 +639,14 @@ class RunAction(MotionAction):
         total_disp = frame_records[-1]["root_y"] - frame_records[0]["root_y"]
         airborne_frames = sum(1 for r in frame_records if r["is_airborne"])
 
-        # [UPDATED 2026-12-10T15:46:20+08:00]
-        # TASK: FB-F03-2
+        # [UPDATED 2026-12-10T15:52:52+08:00]
+        # TASK: FB-F03-3
         # FUNCTION: RunAction.execute completion
-        # PURPOSE: Report confirmed cycles independently of finite execution resources.
-        # REASON: The original reference budget can end before the requested actual cycles.
+        # PURPOSE: Report actual completion and temporary experiment resource exhaustion independently.
+        # REASON: Exhausting experiment resources provides no action feasibility verdict.
         remaining_cycles = cycles - completed_cycles
+        action_completed = remaining_cycles == 0
+        experimental_budget_exhausted = len(states) == experimental_budget_frames
         return ActionExecutionResult(
             action_name=self.name,
             initial_state=initial_state,
@@ -628,7 +657,9 @@ class RunAction(MotionAction):
             unreachable_count=len(unreachable_events),
             metrics={
                 "total_frames": len(states),
-                "execution_budget_frames": reference_frames + 1,
+                "execution_budget_frames": experimental_budget_frames,
+                "experimental_budget_exhausted": experimental_budget_exhausted,
+                "action_completed": action_completed,
                 "completed_cycles": completed_cycles,
                 "remaining_cycles": remaining_cycles,
                 "fps": config.fps,
@@ -647,11 +678,11 @@ class RunAction(MotionAction):
                 "total_root_displacement": round(total_disp, 5),
                 "unreachable_count": len(unreachable_events),
             },
-            success=remaining_cycles == 0,
+            success=action_completed,
             unmet_constraints=[],
             failure_reason=(
-                f"Finite run execution budget exhausted with {remaining_cycles} actual cycle(s) remaining"
-                if remaining_cycles else None
+                None if action_completed else
+                f"Run incomplete with {remaining_cycles} actual cycle(s) remaining at the end of the experimental budget"
             ),
             failure_frame=None,
         )
