@@ -1,0 +1,56 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_05\generate.py", line 301, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 129, in execute
+    return super().execute(initial_state,RunningContext(**vars(context),action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 128, in execute
+    setup, keys = self.prepare(context, pose, state, forward, leg, reach)
+                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 139, in prepare
+    setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\playground_actions.py", line 73, in prepare
+    steps,_=plan_terrain_footsteps(route,ctx.environment,state.frame)
+            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 620, in plan_terrain_footsteps
+    adj_y = _adjust_footfall_for_seams_and_edges(
+        environment, sw_x, cand_land_y, y0, y_tgt,
+        sw_start_xyz=sw_start, max_step_length_m=max_reach
+    )
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 285, in _adjust_footfall_for_seams_and_edges
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Footstep at (0.11, -9.65) requires vertical reach 0.385m, exceeding physical stepping limit (0.35m)
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_05\generate.py", line 301, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 129, in execute
+    return super().execute(initial_state,RunningContext(**vars(context),action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 128, in execute
+    setup, keys = self.prepare(context, pose, state, forward, leg, reach)
+                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 139, in prepare
+    setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\playground_actions.py", line 73, in prepare
+    steps,_=plan_terrain_footsteps(route,ctx.environment,state.frame)
+            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 620, in plan_terrain_footsteps
+    adj_y = _adjust_footfall_for_seams_and_edges(
+        environment, sw_x, cand_land_y, y0, y_tgt,
+        sw_start_xyz=sw_start, max_step_length_m=max_reach
+    )
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 285, in _adjust_footfall_for_seams_and_edges
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Footstep at (0.11, -9.65) requires vertical reach 0.385m, exceeding physical stepping limit (0.35m)
+
+Error: script failed, file: 'output/parkour_05/generate.py', exiting.

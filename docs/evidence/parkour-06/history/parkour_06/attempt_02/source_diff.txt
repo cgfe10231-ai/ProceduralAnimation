@@ -1,0 +1,1833 @@
+diff --git a/src/motion/kinematic_bridge.py b/src/motion/kinematic_bridge.py
+index 39e96145045ecff614192f39aa6bdbb3addaccbc..4bf2b68ed8278dd17955d25f8fea9e184f480104 100644
+--- a/src/motion/kinematic_bridge.py
++++ b/src/motion/kinematic_bridge.py
+@@ -1538,6 +1538,8 @@ class KinematicBridgeExecutor:
+             inertia_model=self.inertia_model, initial_pose=initial_pose,
+             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
+             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
++            # [2026-12-12] ANIMATION-INTENT-AB: production kinematic intent only.
++            prefer_authored_motion=self.dynamics_config is None,
+         )
+         if motion_target is not None:
+             coordination_evidence.update(
+diff --git a/src/motion/whole_body_coordinator.py b/src/motion/whole_body_coordinator.py
+index adb5770c52055aef22ffe93f5cdf39e6213bd8e2..2ebd9faa5c14787584fd3227203f5abd4df27544 100644
+--- a/src/motion/whole_body_coordinator.py
++++ b/src/motion/whole_body_coordinator.py
+@@ -96,6 +96,8 @@ def coordinate_articulated_planned_pose(
+     committed_actuator_pose: Optional[BodyPoseSnapshot] = None,
+     native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
+     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
++    # [2026-12-12] ANIMATION-INTENT-AB: protect authored base motion in kinematic production only.
++    prefer_authored_motion: bool = False,
+ ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
+     """Solve finite articulated candidates in the existing native control domain."""
+     import numpy as np
+@@ -110,6 +112,7 @@ def coordinate_articulated_planned_pose(
+     # REASON: Require actual source identity and elapsed time only for interval inputs.
+     initializing = initial_pose is not None
+     constrained_interval = motion_target is not None
++    prefer_authored_motion = prefer_authored_motion and not constrained_interval and not reference_only
+     if initializing:
+         if (source_body is not None or source_endpoint_state is not None
+                 or source_contacts is not None or source_constraints
+@@ -465,6 +468,10 @@ def coordinate_articulated_planned_pose(
+     # REASON: Preserve world contact anchors and apply ROOT_LOCAL targets in the source Root frame.
+     basis = np.column_stack(basis_columns)
+     reference = np.asarray(ref, dtype=float)
++    # [2026-12-12] ANIMATION-INTENT-AB: remove authored Root/pelvis coordinates from
++    # local recovery directions. These are per-frame intent values, not a world lock.
++    protected_indices = (set(range(9)) | {index for _, index in variable_axes["pelvis"]}
++                         if prefer_authored_motion else set())
+     # [INTRODUCED 2026-12-01T23:43:39+08:00]
+     # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+     # FUNCTION: coordinate_articulated_planned_pose
+@@ -549,7 +556,10 @@ def coordinate_articulated_planned_pose(
+         # REASON: A pose-only actuator request keeps its anatomical degrees of freedom.
+         if limb in anchor_targets or (target is not None and target.world_xyz is not None):
+             specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
+-        if target is not None and target.rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
++        # A free foot orientation is a local preference; preserve the foot lift/position target.
++        if target is not None and target.rotation_deg is not None and (
++            limb.startswith("hand") or (limb not in anchor_targets and not prefer_authored_motion)
++        ):
+             specs.append((f"{limb}_rotation", 1e-5, 1.0))
+         if target is not None and target.pole_hint_world_xyz is not None:
+             specs.append((f"{limb}_pole_plane", 1e-5, 1.0))
+@@ -738,7 +748,7 @@ def coordinate_articulated_planned_pose(
+                     # evaluate_candidate applies the world offset to the assembled neutral foot.
+                     goal = goal @ neutral_arm_rotation @ rest_absolute[endpoint].to_quaternion()
+                 rotation_error = relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")
+-                if not is_hand and limb in anchor_targets:
++                if not is_hand and (limb in anchor_targets or prefer_authored_motion):
+                     anchored_preference.extend(inertia_scale * rotation_error)
+                 else:
+                     residual.append(tuple(rotation_error))
+@@ -904,6 +914,9 @@ def coordinate_articulated_planned_pose(
+                 current_head, authored_head, 1.0, frame="world",
+             )))
+         for index in range(len(u)):
++            if index in protected_indices:
++                directions[index] = 2
++                continue
+             shift = np.zeros(len(u))
+             shift[index] = 1e-4
+             # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3
+diff --git a/src/motion/parkour_actions.py b/src/motion/parkour_actions.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c28f8d910fac7cc594ade8f55b5b247c076a6ec9
+--- /dev/null
++++ b/src/motion/parkour_actions.py
+@@ -0,0 +1,341 @@
++"""PARKOUR-03A motion intentions. All scene mutation belongs to the shared executor."""
++from dataclasses import replace
++from math import atan2, degrees, radians, sin, pi
++import numpy as np
++from mathutils import Matrix, Quaternion, Vector
++
++from .body_kinematics import sample_body_pose_snapshot
++from .contact_model import ContactType, compute_hand_target_from_surface
++from .framework import MotionAction, MotionMode, ActionExecutionResult
++from .joint_limits import compute_two_bone_reach_bounds
++from .kinematic_bridge import KinematicPlannedPose, PlannedFootTarget, PlannedHandTarget
++from .run_cycle import RunAction, compute_run_swing_point
++from .sprint_brake import evaluate_brake_root_kinematics
++from .upper_limb_trajectory import UpperLimbSegment, validate_upper_limb_segment_sequence
++
++UP = Vector((0, 0, 1))
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A heading: recover horizontal travel from measured velocity so a rotating Root cannot reverse the route.
++def heading(state):
++    direction = Vector(state.velocity)
++    direction.z = 0
++    if direction.length < 1e-6:
++        direction = Vector(state.forward_direction_world())
++        direction.z = 0
++    return direction.normalized()
++
++
++class CarryRun(RunAction):
++    # [2026-12-12T23:40:43+08:00] PARKOUR-03A can_start_from: admit moving sprint and roll exits that RunAction does not recognize.
++    def can_start_from(self, state):
++        return state.mode in (MotionMode.SPRINT, MotionMode.ROLL, MotionMode.RUN) and state.horizontal_speed_mps > 0
++
++    # [2026-12-12T23:40:43+08:00] PARKOUR-03A execute: carry the preceding flight into the next touchdown because RunAction starts at phase zero.
++    def execute(self, initial_state, context):
++        cfg = context.config
++        speed = initial_state.horizontal_speed_mps
++        forward = heading(initial_state)
++        if forward.dot(Vector((0, 1, 0))) < .99999:
++            raise ValueError("RunAction requires its authored +Y corridor")
++        if initial_state.contacts["foot_R"].is_locked or initial_state.gait_phase < .9:
++            raise ValueError("RunAction requires the flight preceding left stance")
++        origin = Vector(initial_state.position) + forward * (speed / cfg.fps)
++        local = replace(cfg, run_step_length=speed * cfg.run_half_step_frames / cfg.fps)
++        result = super().execute(initial_state.clone_with(position=tuple(origin)), replace(context, config=local))
++        result.initial_state = initial_state
++        return result
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A point: require real mesh hits because a missed ray must not become a placement.
++def point(hit):
++    if not hit.success:
++        raise ValueError(hit.error_reason)
++    return Vector(hit.contact_point_world)
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A arm_tracks: start action-local FK segments at observed joint angles to avoid a reset between actions.
++def arm_tracks(pose, duration, keys):
++    tracks = []
++    for side in "LR":
++        previous = tuple(tuple(map(degrees, pose.joint_rotations_rad[b + "." + side]))
++                         for b in ("upper_arm", "forearm", "hand"))
++        start = 0.
++        segments = []
++        for phase, left, right in keys:
++            upper, elbow, wrist, spread = left if side == "L" else right
++            goal = ((upper, 0., spread), (elbow, 0., 0.), (wrist, 0., 0.))
++            stop = phase * duration
++            segments.append(UpperLimbSegment("FK", start, stop-start, fk_start_deg=previous, fk_end_deg=goal))
++            previous, start = goal, stop
++        tracks.append(validate_upper_limb_segment_sequence(tuple(segments), side, max_time_sec=duration))
++    return tracks
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A phase_value: sample normalized trunk and leg style independently of scene dimensions and absolute frames.
++def phase_value(t, knots):
++    return float(np.interp(t, *zip(*knots)))
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A free_stride: express free ankle arcs using sampled rest offsets, leaving actual joint solving to coordination.
++def free_stride(pose, side, hip, orientation, flex, bend, fk):
++    suffix = "." + side
++    rest = pose.bone_rest_parent_matrices
++    thigh, shin, foot = (b + suffix for b in ("thigh", "shin", "foot"))
++    # Positive sagittal angle swings a hanging segment toward the direction of travel.
++    shin_angle = flex - bend
++    ankle_pitch = min(21., max(-34., -shin_angle))
++    offset = (Quaternion((1,0,0), radians(flex)) @ Vector((0,0,-pose.bone_rest_lengths[thigh]))
++              + Quaternion((1,0,0), radians(shin_angle)) @ Vector((0,0,-pose.bone_rest_lengths[shin])))
++    ankle = hip + orientation @ (Matrix(rest[thigh]).translation + offset)
++    fk[thigh], fk[shin], fk[foot] = (flex,0.,0.), (-bend,0.,0.), (ankle_pitch,0.,0.)
++    rotation = orientation @ Quaternion((1,0,0), radians(shin_angle + ankle_pitch))
++    return PlannedFootTarget(tuple(ankle), rotation_deg=tuple(map(degrees, rotation.to_euler())), contact_intent=False)
++
++
++# [2026-12-12T23:40:43+08:00] PARKOUR-03A stance: query each landing through the environment because the sole anchor and ankle differ.
++def stance(env, location, clearance):
++    ground = env.query_ground_support_at(location.x, location.y)
++    anchor = point(ground)
++    ankle = anchor + Vector(ground.surface_normal_world) * clearance
++    return PlannedFootTarget(tuple(ankle), is_locked=True, surface_id=ground.surface_id,
++                             contact_anchor_reference_world_xyz=tuple(anchor))
++
++
++class _ParkourAction(MotionAction):
++
++    # [2026-12-12T23:40:43+08:00] PARKOUR-03A estimate_duration_frames: include recovery within one gait-aligned action to keep the next touchdown continuous.
++    def estimate_duration_frames(self, initial_state, config, environment=None):
++        return 2 * config.run_cycle_frames
++
++    # [2026-12-12T23:40:43+08:00] PARKOUR-03A execute: plan from the committed body and compose local tracks before each shared Bridge dispatch.
++    def execute(self, initial_state, context):
++        cfg = context.config
++        n = self.estimate_duration_frames(initial_state, cfg)
++        dt = 1 / cfg.fps
++        state = initial_state
++        pose = sample_body_pose_snapshot(context.armature_obj, context.root_obj,
++            time_sec=state.time_sec-dt, frame=state.frame-1, include_joint_space=True,
++            joint_model=context.bridge_executor.controller.joint_model)
++        forward = heading(state)
++        yaw = Quaternion(UP, atan2(-forward.x, forward.y))
++        lengths = pose.bone_rest_lengths
++        model = context.bridge_executor.controller.joint_model
++        _, leg = compute_two_bone_reach_bounds(lengths["thigh.L"], lengths["shin.L"], model.get_spec("shin.L"))
++        _, reach = compute_two_bone_reach_bounds(lengths["upper_arm.L"], lengths["forearm.L"], model.get_spec("forearm.L"))
++        base = Matrix(pose.root_to_armature_matrix) @ Matrix(pose.bone_rest_parent_matrices["root"]) @ Matrix(pose.bone_rest_parent_matrices["pelvis"])
++        ankle_h = base.translation.z - lengths["thigh.L"] - lengths["shin.L"]
++        setup, keys = self.prepare(context, pose, state, forward, leg, reach)
++        tracks = arm_tracks(pose, (n-1)*dt, keys)
++        states, rows = [], []
++        for i in range(n):
++            frame = initial_state.frame+i
++            t = i/(n-1)
++            root, hip, spin, pitch, spine, neck, mode, feet, fk, hands = self.intent(
++                context, setup, state, pose, forward, yaw, leg, ankle_h, t, i)
++            q = yaw @ Quaternion((1,0,0), radians(-spin))
++            if q.dot(Quaternion(pose.root_orientation_quat)) < 0:
++                q.negate()
++            # Keep the intended hip pivot in world space while the assembly rotates about its own origin.
++            displacement = base.inverted() @ (q.inverted() @ (hip-root))
++            speed = (root-Vector(state.position)).dot(forward)/dt
++            plan = KinematicPlannedPose(frame=frame, time_seconds=(frame-1)*dt, dt=dt,
++                root_position=tuple(root), root_orientation_quat_world=tuple(q), root_yaw_deg=state.yaw_deg,
++                pelvis_location=tuple(displacement), pelvis_rotation_deg=(-pitch,0.,0.),
++                spine_rotation_deg=(-spine,0.,0.), neck_rotation_deg=(-neck,0.,0.), head_rotation_deg=(-.46*neck,0.,0.),
++                speed_mps=speed, accel_mps2=(speed-state.horizontal_speed_mps)/dt, motion_mode=mode,
++                gait_phase=(initial_state.gait_phase+(i+1)/cfg.run_cycle_frames)%1.,
++                foot_L=feet[0], foot_R=feet[1], fk_joint_rotations_deg=fk,
++                is_flight=not (hands or any(foot.is_locked for foot in feet)))
++            plan, _ = context.compose_planned_pose(plan, tracks[0], tracks[1], action_time_sec=i*dt)
++            # FK tracks clear both hand fields. Attach the real mesh contact after composition without enabling native arm IK.
++            plan = replace(plan, hand_L=hands.get("L", PlannedHandTarget(None)), hand_R=hands.get("R", PlannedHandTarget(None)))
++            result = context.bridge_executor.execute_frame(plan, keyframe=True, dt=dt)
++            if not result.success or result.motion_state is None or result.body_motion_state is None:
++                raise RuntimeError((frame, result.unmet_constraints))
++            state, pose = result.motion_state, result.body_motion_state.pose
++            states.append(state)
++            rows.append(dict(frame=frame, root_y=state.position[1], speed_mps=state.horizontal_speed_mps,
++                             com_world=pose.com_world, mode=state.mode.value))
++        return ActionExecutionResult(self.name, initial_state, states[-1], states, rows)
++
++
++class ForwardRollAction(_ParkourAction):
++    name = "forward_roll"
++
++    # [2026-12-12T23:41:57+08:00] PARKOUR-03A prepare: derive tuck scale and arm timing from the running body rather than a saved recovery frame.
++    def prepare(self, ctx, pose, state, forward, leg, reach):
++        hip = Matrix(pose.bone_world_matrices["pelvis"]).translation
++        height = hip.z - state.position[2]
++        keys = [
++            (.10, (26,44,0,-6), (32,44,0,6)),
++            (.25, (103,28,0,-10), (106,32,0,10)),
++            (.36, (122,60,0,-10), (117,64,0,10)),
++            (.53, (65,96,0,-9), (71,93,0,9)),
++            (.66, (43,72,0,-8), (47,70,0,8)),
++            (.80, (59,42,0,-6), (53,45,0,6)),
++            (.92, (-37,65,0,-5), (39,83,0,5)),
++            (1., (-15,65,0,-5), (15,72,0,5))]
++        return (height, state.horizontal_speed_mps, pose.com_world[2]-hip.z), keys
++
++    # [2026-12-12T23:41:57+08:00] PARKOUR-03A intent: separate forward roll, pelvic pitch and limb tuck, then regain stance within the same gait.
++    def intent(self, ctx, setup, state, pose, forward, yaw, leg, clearance, t, i):
++        cfg = ctx.config
++        height, speed, balance = setup
++        root = Vector(state.position) + forward * (state.horizontal_speed_mps / cfg.fps)
++        root.z = point(ctx.environment.query_ground_support_at(root.x, root.y)).z
++        phase = (state.gait_phase + 1/cfg.run_cycle_frames) % 1.
++        spin = phase_value(t, [(0,0),(.1,2),(.2,22),(.35,87),(.50,180),(.65,270),(.75,328),(.85,358),(.92,360),(1,360)])
++        pitch = phase_value(t, [(0,3.4),(.1,11),(.24,21),(.35,20),(.5,5),(.65,-5),(.75,-7),(.85,-3),(.94,1),(1,3.4)])
++        spine = phase_value(t, [(0,12),(.2,39),(.37,56),(.52,56),(.72,42),(.90,21),(1,12)])
++        neck = phase_value(t, [(0,-7),(.2,25),(.35,44),(.55,44),(.75,22),(.93,0),(1,-7)])
++        bulk = pose.bone_rest_lengths["pelvis"] + pose.bone_rest_lengths["spine"]
++        h = phase_value(t, [(0,height),(.1,.87*leg),(.2,.65*leg),(.275,.75*leg),
++            (.35,1.26*bulk),(.425,1.34*bulk),(.5,1.05*bulk),(.575,.54*bulk),
++            (.65,.225*leg),(.72,.33*leg),(.8,.56*leg),(.9,.83*leg),(1,height)])
++        hip = root + UP*h
++        orientation = yaw @ Quaternion((1,0,0), radians(-spin-pitch))
++        feet, fk = [], {}
++        for side, sign in (("L",-1),("R",1)):
++            swing = (phase + (0 if side=="L" else .5)) % 1.
++            prior = state.contacts["foot_"+side]
++            lateral = yaw @ Matrix(pose.bone_rest_parent_matrices["thigh."+side]).translation
++            if t < .095:
++                # Continue the inherited landing and contralateral swing before push-off.
++                local = round(swing*cfg.run_cycle_frames)
++                lead = (cfg.run_stance_frames-1)/2
++                center = root + lateral + forward*((lead-local)*speed/cfg.fps)
++                if local < cfg.run_stance_frames:
++                    anchor = Vector(prior.contact_world_xyz) if prior.is_locked else center
++                    feet.append(stance(ctx.environment, anchor, clearance))
++                    continue
++                u = (local-2*lead)/(cfg.run_cycle_frames-2*lead)
++                travel, lift = compute_run_swing_point(0., speed*cfg.run_cycle_frames/cfg.fps, u, cfg.run_step_height)
++                target = center + forward*travel + UP*(lift+clearance)
++                feet.append(PlannedFootTarget(tuple(target), rotation_deg=(-38*sin(pi*u),0.,0.), contact_intent=False))
++                continue
++            if side == "R" and .835 <= t <= .91:
++                offset = (balance - (pose.com_world[2]-Matrix(pose.bone_world_matrices["pelvis"]).translation.z))
++                anchor = Vector(prior.contact_world_xyz) if prior.is_locked else root+lateral+forward*(speed/cfg.fps+offset*.2)
++                feet.append(stance(ctx.environment, anchor, clearance))
++                continue
++            flex = phase_value(t, [(0,30),(.1,54),(.2,91),(.35,110),(.46,116),(.68,116),
++                (.76,110 if sign<0 else 98),(.84,91 if sign<0 else 59),(.92,72 if sign<0 else 26),(1,34 if sign<0 else 39)])
++            bend = phase_value(t, [(0,50),(.10,85),(.20,110),(.35,125),(.46,135),(.70,135),
++                (.8,129 if sign<0 else 122),(.9,105 if sign<0 else 69),(1,44 if sign<0 else 100)])
++            asym = sign*2*sin(pi*t)
++            feet.append(free_stride(pose,side,hip,orientation,flex+asym,bend+asym,fk))
++        return root, hip, spin, pitch, spine, neck, MotionMode.ROLL, feet, fk, {}
++
++
++class WallTraverseAction(_ParkourAction):
++    name = "wall_traverse"
++
++    # [2026-12-12T23:41:57+08:00] PARKOUR-03A estimate_duration_frames: scale takeoff, pull, clearance and settling with playback rate.
++    def estimate_duration_frames(self, initial_state, config, environment=None):
++        return round(2.42*config.fps)
++
++    # [2026-12-12T23:41:57+08:00] PARKOUR-03A prepare: sense both wall faces, support depth and grasp patches to replace scene-specific coordinates.
++    def prepare(self, ctx, pose, state, forward, leg, reach):
++        env = ctx.environment
++        mesh = env.mesh_adapter
++        origin = Vector(state.position)
++        face = env.query_spatial_surface(tuple(pose.com_world), tuple(forward), max_distance=leg*6)
++        front = point(face)
++        normal = Vector(face.surface_normal_world)
++        inward = -normal
++        right = inward.cross(UP).normalized()
++        hand = pose.bone_rest_lengths["hand.L"]
++        above = front + UP*(leg*4) + inward*(hand*.4)
++        cap = mesh.ray_cast(tuple(above), tuple(-UP), distance=leg*5)
++        top = point(cap)
++        edge = top - inward*((top-front).dot(inward))
++        back = point(mesh.ray_cast(tuple(front + inward*leg*4),tuple(normal),distance=leg*5))
++        depth = (back-front).dot(inward)
++        floor = point(env.query_ground_support_at(origin.x, origin.y))
++        rise = top.z-floor.z
++        torso = pose.bone_rest_lengths["pelvis"] + pose.bone_rest_lengths["spine"]
++        grips = {}
++        for side, sign in (("L",-1), ("R",1)):
++            shoulder = Matrix(pose.bone_world_matrices["upper_arm."+side]).translation
++            width = abs((shoulder-origin).dot(right))
++            sample = edge + inward*min(depth*.25,hand*.4) + right*sign*width
++            surface = mesh.find_nearest(tuple(sample), max_distance=hand*.5)
++            wrist, rotation = compute_hand_target_from_surface(side, surface, tuple(inward))
++            grips[side] = PlannedHandTarget(wrist, enabled=False, rotation_deg=rotation,
++                is_locked=True, contact_intent=True, surface_id=surface.surface_id,
++                contact_type=ContactType.GRASP, normal_world=surface.surface_normal_world)
++        print("WALL", tuple(edge), tuple(normal), rise, depth, grips, flush=True)
++        keys = [
++            (.06, (-39,36,0,-4),(-36,40,0,4)), (.12, (32,62,0,-3),(45,54,0,3)),
++            (.19, (74,73,-23,0),(78,69,-23,0)), (.25, (88,87,-62,0),(88,87,-62,0)),
++            (.31, (47,114,-53,0),(47,114,-53,0)), (.36,(30,120,-35,0),(30,120,-35,0)),
++            (.43,(12,101,15,0),(12,101,15,0)), (.49,(26,62,53,0),(26,62,53,0)),
++            (.56,(6,39,28,0),(7,41,28,0)), (.65,(10,50,4,0),(29,51,4,0)),
++            (.74,(58,45,0,-4),(80,38,0,4)), (.81,(76,25,0,-6),(52,42,0,6)),
++            (.87,(24,28,0,-6),(8,32,0,6)), (.93,(-11,19,0,-5),(-14,18,0,5)),
++            (1.,(0,13,0,-5),(0,13,0,5))]
++        return (origin, edge, inward, depth, rise, grips, torso, reach, state.horizontal_speed_mps), keys
++
++
++    # [2026-12-12T23:42:45+08:00] PARKOUR-03A intent: turn measured approach speed into upward motion and clear the sensed cap before sitting.
++    def intent(self, ctx, setup, state, pose, forward, yaw, leg, clearance, t, i):
++        origin, edge, inward, depth, rise, grips, torso, reach, speed = setup
++        cfg = ctx.config
++        n = self.estimate_duration_frames(state, cfg)
++        brake = round(.25*n)
++        travel = (edge-origin).dot(inward)
++        step = i+1
++        disp = evaluate_brake_root_kinematics(step, speed, brake, cfg.fps)[0]
++        full = evaluate_brake_root_kinematics(brake, speed, brake, cfg.fps)[0]
++        seat = min(depth*.55, depth-.55*pose.bone_rest_lengths["thigh.L"])
++        if step <= brake:
++            u = step/brake
++            gap = travel - disp - (travel-full-.93*reach)*u*u*(3-2*u)
++        else:
++            gap = phase_value(t, [(.24,.93*reach),(.31,.84*reach),(.49,.82*reach),
++                (.56,.77*reach),(.62,.60*reach),(.70,.12*reach),(.79,-.52*seat),(.89,-seat),(1,-seat)])
++        root = edge - inward*gap - UP*rise
++        h = phase_value(t, [(0,leg+clearance+cfg.run_pelvis_base_z),(.045,.88*leg),(.075,leg),
++            (.12,.52*rise),(.18,.60*rise),(.25,rise-torso-.07*reach),(.31,rise-.96*reach),
++            (.36,rise-.75*reach),(.43,rise-.34*reach),(.49,rise+.05*reach),
++            (.56,rise+.43*reach),(.62,rise+.70*leg),(.70,rise+.72*leg),
++            (.78,rise+.52*leg),(.84,rise+.27*leg),(.88,rise+.13*leg),
++            (.91,rise+clearance),(.96,rise+.10*leg),(1,rise+.10*leg)])
++        hip = root + UP*h
++        pitch = phase_value(t, [(0,3.4),(.07,6),(.25,4),(.36,9),(.5,19),(.56,20),(.64,4),
++                                (.74,-14),(.84,-10),(.91,1),(.96,-2),(1,-2)])
++        spine = phase_value(t, [(0,12),(.05,18),(.18,9),(.25,10),(.36,17),(.5,32),(.56,35),
++                                (.64,23),(.74,8),(.84,8),(.91,12),(.96,5),(1,5)])
++        orientation = yaw @ Quaternion((1,0,0),radians(-pitch))
++        hands = grips if .25 <= t <= .49 else {}
++        feet, fk = [], {}
++        for side in "LR":
++            suffix = "."+side
++            lateral = yaw @ Matrix(pose.bone_rest_parent_matrices["thigh"+suffix]).translation
++            if side=="L" and t<=.07:
++                prior = state.contacts["foot_L"]
++                anchor = Vector(prior.contact_world_xyz) if prior.is_locked else origin + lateral + forward*(speed*2.5/cfg.fps)
++                feet.append(stance(ctx.environment,anchor,clearance))
++            elif side=="R" and .18<=t<=.31:
++                # The free foot aims its toe at the face. Vertical ground locking is not a wall contact.
++                toe = edge + lateral - UP*(.55*rise)
++                ankle = toe - inward*pose.bone_rest_lengths["foot.R"]
++                feet.append(PlannedFootTarget(tuple(ankle), contact_intent=False))
++            else:
++                if side=="L":
++                    flex = phase_value(t,[(0,34),(.07,15),(.12,14),(.25,58),(.36,79),(.49,78),
++                        (.56,88),(.62,108),(.65,116),(.74,104),(.84,91),(.90,88),(.96,89),(1,89)])
++                    bend = phase_value(t,[(0,44),(.07,36),(.12,44),(.25,105),(.49,114),(.62,130),
++                        (.70,94),(.78,65),(.86,78),(.91,102),(.96,90),(1,90)])
++                else:
++                    flex = phase_value(t,[(0,39),(.07,85),(.12,101),(.18,108),(.31,69),(.43,39),
++                        (.49,45),(.56,61),(.62,92),(.7,116),(.79,106),(.87,87),(.96,88),(1,88)])
++                    bend = phase_value(t,[(0,100),(.05,113),(.12,88),(.31,68),(.43,65),(.49,92),
++                        (.56,115),(.62,129),(.70,113),(.79,77),(.91,98),(.96,93),(1,93)])
++                feet.append(free_stride(pose,side,hip,orientation,flex,bend,fk))
++        mode = (MotionMode.JUMP if t<.18 else MotionMode.WALL_RUN if t<.25 else
++                MotionMode.CLIMB if t<.5 else MotionMode.VAULT if t<.91 else MotionMode.STOP)
++        return root, hip, 0., pitch, spine, -min(17.,(pitch+spine)*.48), mode, feet, fk, hands
++
++
+diff --git a/src/motion/playground_actions.py b/src/motion/playground_actions.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f737ace72e4038c16e72f4b60069cd13540be259
+--- /dev/null
++++ b/src/motion/playground_actions.py
+@@ -0,0 +1,394 @@
++"""PARKOUR-04 route-aware intentions for the shared motion runtime."""
++from dataclasses import replace
++from math import sin, cos, pi, radians, degrees, acos, atan2
++import bpy
++from mathutils import Vector, Matrix, Quaternion
++from .parkour_actions import _ParkourAction, UP, point, free_stride, stance, heading
++from .framework import MotionMode
++from .kinematic_bridge import PlannedFootTarget, PlannedHandTarget
++from .contact_model import compute_hand_target_from_surface, ContactType
++from .run_cycle import RunAction, compute_run_swing_point
++from .terrain_walk import TerrainRouteInput, plan_terrain_footsteps, pitch_from_surface_normal, _smoothstep01
++from .sprint_brake import evaluate_brake_root_kinematics
++from .body_inertia import compute_whole_body_inertia_from_snapshots
++
++
++# [2026-12-13T00:11:28+08:00] PARKOUR-04 bounds: get the real target envelope for ray origins without coupling actions to course dimensions.
++def bounds(name):
++    obj=bpy.data.objects[name].evaluated_get(bpy.context.evaluated_depsgraph_get())
++    pts=[obj.matrix_world @ Vector(c) for c in obj.bound_box]
++    return tuple((min(values),max(values)) for values in zip(*pts))
++
++
++# [2026-12-13T00:11:28+08:00] PARKOUR-04 palm: express a measured grasp or unilateral contact after FK track composition without changing actuators.
++def palm(env, side, hit, tangent, kind):
++    patch=env.mesh_adapter.find_nearest(tuple(point(hit)),max_distance=.01)
++    wrist,angle=compute_hand_target_from_surface(side,patch,tuple(tangent))
++    return PlannedHandTarget(wrist,rotation_deg=angle,is_locked=True,contact_intent=True,
++        surface_id=patch.surface_id,contact_type=kind,normal_world=patch.surface_normal_world,enabled=False)
++
++
++# [2026-12-13T00:11:28+08:00] PARKOUR-04 symmetric: package arm goals for the existing independent segment evaluator.
++def symmetric(t,arm,elbow,wrist=0.,spread=0.):
++    return (t,(arm,elbow,wrist,-spread),(arm,elbow,wrist,spread))
++
++
++class StrideLink(RunAction):
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 execute: advance the first gait sample from actual velocity, matching step length and cadence on flat exits.
++    def execute(self,initial_state,context):
++        cfg=context.config
++        v=initial_state.horizontal_speed_mps
++        origin=Vector(initial_state.position)+heading(initial_state)*v/cfg.fps
++        half=round(cfg.fps*(.22 if v>3 else .35))
++        local=replace(cfg,run_cycle_frames=2*half,run_stance_frames=max(2,round(half*.53)),run_step_length=v*half/cfg.fps)
++        result=super().execute(initial_state.clone_with(position=tuple(origin)),replace(context,config=local))
++        result.initial_state=initial_state
++        return result
++
++
++class RampRunAction(_ParkourAction):
++    name="ramp_run"
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 estimate_duration_frames: derive an even number of strides from remaining support and incoming cadence.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.edge=bounds("Surface_Ramp_ExitGround")[1][1]
++        travel=self.edge-initial_state.position[1]-initial_state.horizontal_speed_mps/config.fps*2
++        cycles=max(1,round(travel*config.fps/(initial_state.horizontal_speed_mps*config.run_cycle_frames)))
++        return cycles*config.run_cycle_frames
++
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 prepare: use seam-aware landing plans and real slope normals to time running support.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        c=ctx.config
++        n=self.estimate_duration_frames(state,c)
++        half=c.run_half_step_frames
++        origin=Vector(state.position)
++        step=state.horizontal_speed_mps/c.fps
++        target=self.edge-2*step
++        stride=(target-origin.y)*half/n
++        start=origin+forward*(1.5*stride/half)
++        finish=start+forward*((n//half-1)*stride)
++        width=abs(Matrix(pose.bone_rest_parent_matrices["thigh.L"]).translation.x)*2
++        route=TerrainRouteInput(tuple(start),tuple(finish),nominal_stride_m=stride,step_width_m=width,
++            max_step_length_m=2.6*stride,step_frames=half,stand_start_frames=0,stand_stop_frames=0,
++            base_clearance_m=c.run_step_height)
++        steps,_=plan_terrain_footsteps(route,ctx.environment,state.frame)
++        anchors=[steps[0].stance_xyz]+[s.swing_end_xyz for s in steps[:-1]]
++        self.surfaces=[s.stance_surface_id for s in steps]
++        print("FOOTHOLDS",anchors,flush=True)
++        keys=[]
++        for k in range(n//half):
++            drive=c.run_arm_swing_deg*(-1)**k
++            keys.append(((k+.5)*half/n,(drive,77,0,-5),(-drive,77,0,5)))
++        keys.append(symmetric(1.,-16,56))
++        return (origin,target,anchors,half,n,stride),keys
++
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 intent: alternate true sole locks and swing arcs, letting downhill stride travel grow with speed.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,target,anchors,half,n,stride=setup
++        env=ctx.environment
++        u=(i+1)/n
++        root=origin+forward*((target-origin.y)*(u+.055*u*(1-u)*(1-2*u)))
++        ground=env.query_ground_support_at(root.x,root.y)
++        root.z=point(ground).z
++        grade=pitch_from_surface_normal(ground.surface_normal_world)
++        k,local=divmod(i,half)
++        anchor=Vector(anchors[k])
++        support=env.query_ground_support_at(anchor.x,anchor.y)
++        slope=pitch_from_surface_normal(support.surface_normal_world)
++        h=leg+clearance+ctx.config.run_pelvis_base_z-.035-.002*abs(grade)
++        h+=.028*sin(pi*local/half)**2
++        hip=root+UP*h
++        feet=[]
++        for j,side in enumerate("LR"):
++            age=local if k%2==j else local+half
++            if age<ctx.config.run_stance_frames:
++                feet.append(replace(stance(env,anchor,clearance),rotation_deg=(slope,0.,0.)))
++                continue
++            start=k if k%2==j else k-1
++            span=ctx.config.run_stance_frames-1
++            phase=(age-span)/(2*half-span)
++            a=anchors[start][1] if start>=0 else anchors[0][1]-stride
++            b=anchors[start+2][1] if start+2<len(anchors) else a+2*stride
++            y,lift=compute_run_swing_point(a,b,phase,ctx.config.run_step_height)
++            x=root.x+Matrix(pose.bone_rest_parent_matrices["thigh."+side]).translation.x
++            floor=env.query_ground_support_at(x,y)
++            pos=point(floor)+UP*(clearance+lift)
++            feet.append(PlannedFootTarget(tuple(pos),rotation_deg=(grade-39*sin(pi*phase),0.,0.),contact_intent=False))
++        lean=ctx.config.run_torso_lean_deg+.44*grade
++        return root,hip,0.,4.,lean,-lean*.55,MotionMode.RUN,feet,{},{}
++
++
++class BarSwingAction(_ParkourAction):
++    name="bar_swing"
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 estimate_duration_frames: derive jump timing from the two real lips and bar, including a planted landing.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.near=bounds("Surface_Ramp_ExitGround")[1][1]
++        self.far=bounds("Landing")[1][0]
++        box=bounds("Surface_LedgeBar_Crossbar")
++        self.bar=tuple((a+b)/2 for a,b in box)
++        v=initial_state.horizontal_speed_mps
++        return round((self.far-initial_state.position[1])/v*config.fps)+round(.45*config.fps)
++
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 prepare: measure reach, center of mass, air gap and the real front face for a bilateral hang.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        env=ctx.environment
++        c=ctx.config
++        n=self.estimate_duration_frames(state,c)
++        origin=Vector(state.position)
++        v=state.horizontal_speed_mps
++        dy=v/c.fps
++        take=point(env.query_ground_support_at(origin.x,self.near-dy))
++        land=point(env.query_ground_support_at(origin.x,self.far+dy))
++        air=env.ray_ground_elevation(origin.x,(self.near+self.far)/2,start_z=take.z+clearance_height(pose))
++        if air is not None: raise ValueError(("Unexpected support in gap",air))
++        inertia=compute_whole_body_inertia_from_snapshots(pose)
++        com=Vector(inertia.com_world)
++        arms={}
++        for side in "LR":
++            shoulder=Matrix(pose.bone_world_matrices["upper_arm."+side]).translation
++            ray=(shoulder.x,self.near,self.bar[2])
++            hit=env.query_spatial_surface(ray,tuple(forward),max_distance=self.far-self.near)
++            arms[side]=palm(env,side,hit,UP,ContactType.GRASP)
++        wrist=(Vector(arms["L"].world_xyz)+Vector(arms["R"].world_xyz))*.5
++        spine=pose.bone_rest_lengths["pelvis"]+pose.bone_rest_lengths["spine"]
++        radius=spine+.80*reach
++        angle=min(23.,degrees(atan2(v*.14,radius+abs(com.z-pose.pelvis_position[2]))))
++        extent=radius*sin(radians(angle))
++        catch=max(3,round((wrist.y-extent-origin.y)/dy))
++        release=catch+max(4,round(2*radius*radians(angle)*c.fps/(v*.66)))
++        landing=n-1
++        self.measurements=dict(takeoff=tuple(take),gap_support=air,landing=tuple(land),wrist=tuple(wrist),
++            entry_speed=v,com=tuple(com),bar_surface=arms["L"].surface_id,catch=catch,release=release)
++        keys=[symmetric(.08,-26,50),symmetric((catch-1)/(n-1),143-angle*.18,74,-40+angle),
++              symmetric((release-1)/(n-1),143+angle*.18,74,-40-angle),
++              symmetric(.89,44,58,0,8),symmetric(1.,-10,67,0,5)]
++        self.free=None
++        return (origin,dy,take,land,wrist,radius,angle,extent,catch,release,landing,arms),keys
++
++    # [2026-12-13T00:11:28+08:00] PARKOUR-04 intent: rotate an articulated hanging body around the grasp and carry measured release speed into flight.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,dy,take,land,wrist,radius,angle,extent,catch,release,landing,arms=setup
++        k=i+1
++        hands={}
++        root=origin.copy()
++        level=wrist.z-radius*cos(radians(angle))
++        if k<catch:
++            u=k/catch
++            root.y=origin.y+dy*k+(wrist.y-extent-origin.y-dy*catch)*u*u
++            h=take.z+leg+(level-take.z-leg)*u-.11*leg*sin(2*pi*u)
++            lean=12+(angle-12)*u
++        elif k<=release:
++            u=(k-catch)/(release-catch)
++            theta=angle*(2*u-1)
++            root.y=wrist.y+radius*sin(radians(theta))
++            h=wrist.z-radius*cos(radians(theta))
++            lean=-theta
++            hands=arms
++        else:
++            if self.free is None:
++                self.free=(Vector(state.position),Vector(state.velocity),pose.pelvis_position[2])
++            pos,vel,h0=self.free
++            span=landing-release
++            u=min(1.,(k-release)/span)
++            distance=land.y-pos.y
++            advance=vel.dot(forward)*span/ctx.config.fps
++            root=pos+forward*(advance*u+(distance-advance)*u*u)
++            root.z=take.z+(land.z-take.z)*u
++            h=h0+(land.z+.90*leg-h0)*u+.30*leg*sin(pi*u)
++            lean=-angle+(angle+15)*u
++            if k>landing:
++                root.y=land.y+dy*(k-landing)
++                h=land.z+leg
++        hip=Vector((root.x,root.y,h))
++        p=lean*.80
++        orient=yaw @ Quaternion((1,0,0),radians(-p))
++        feet,fk=[],{}
++        for j,side in enumerate("LR"):
++            lateral=Matrix(pose.bone_rest_parent_matrices["thigh."+side]).translation
++            if k==1 and j==0:
++                feet.append(stance(ctx.environment,take+lateral,clearance))
++            elif k>=landing and j==1:
++                feet.append(stance(ctx.environment,land+lateral+forward*(dy*.5),clearance))
++            else:
++                tuck=sin(pi*t)
++                flex=44+35*tuck+(1-2*j)*19*sin(2*pi*t)
++                bend=76+37*tuck+(1-2*j)*10*sin(2*pi*t)
++                feet.append(free_stride(pose,side,hip,orient,flex,bend,fk))
++        mode=MotionMode.RUN if k>=landing else MotionMode.CLIMB if hands else MotionMode.JUMP
++        return root,hip,0.,p,lean-p,-lean*.4,mode,feet,fk,hands
++
++
++# [2026-12-13T00:12:50+08:00] PARKOUR-04 clearance_height: place low probes below ceilings and the bar using measured torso size.
++def clearance_height(pose):
++    return pose.bone_rest_lengths["spine"]
++
++
++class SpeedVaultAction(_ParkourAction):
++    name="speed_vault"
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 estimate_duration_frames: adjust flight and planting time to the barrier profile and approach speed.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.box=bounds("Surface_VaultBox")
++        _,(front,back),(base,top)=self.box
++        return round(config.fps*((back-initial_state.position[1]+(top-base))/initial_state.horizontal_speed_mps+.3))
++
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 prepare: query the support patch, opposite face and receiving ground before choosing one supporting palm.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        env=ctx.environment
++        c=ctx.config
++        n=self.estimate_duration_frames(state,c)
++        origin=Vector(state.position)
++        (xmin,xmax),(a,b),(low,high)=self.box
++        probe=origin+UP*((high-low)*.5)
++        front=point(env.query_spatial_surface(tuple(probe),tuple(forward),max_distance=b-origin.y))
++        back=point(env.mesh_adapter.ray_cast((origin.x,b+leg,probe.z),tuple(-forward),distance=2*leg))
++        side="R"
++        shoulder=Matrix(pose.bone_world_matrices["upper_arm.R"]).translation
++        width=back.y-front.y
++        patch=env.query_ground_support_at(shoulder.x,front.y+width*.42)
++        top=point(patch)
++        hand=palm(env,side,patch,forward,ContactType.UNILATERAL)
++        land=point(env.query_ground_support_at(origin.x,back.y+leg*1.04))
++        dy=state.horizontal_speed_mps/c.fps
++        self.measurements=dict(front=tuple(front),back=tuple(back),support=tuple(top),surface=patch.surface_id,
++                               lateral_interval=(xmin,xmax),landing=tuple(land),duration=n)
++        load=(top.z-origin.z)/leg
++        keys=[(.14,(-24,45,0,-8),(31,41,0,3)),
++              (.35,(55,51,0,-49),(20,52,24,0)),
++              (.53,(81,36,0,-62),(4,52,46,0)),
++              (.72,(34,56,0,-29),(-27,39,11,4)),
++              (1.,(-18,68,0,-5),(22,72,0,5))]
++        return (origin,dy,n,top,land,hand,load,reach),keys
++
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 intent: use unilateral support, free-arm balance and lateral knee tucking to clear the measured top.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,dy,n,top,land,hand,load,reach=setup
++        k=i+1
++        plant=max(3,round(n*.36))
++        release=plant+max(1,round(n*.12))
++        touch=n-1
++        root=origin.copy()
++        if k<=plant:
++            u=k/plant
++            root.y=origin.y+dy*k+(top.y-.69*reach-origin.y-dy*plant)*u*u
++        elif k<=release:
++            root.y=top.y-reach*(.69-.21*(k-plant)/(release-plant))
++        else:
++            progress=min(1.,(k-release)/(touch-release))
++            root.y=top.y-.48*reach+(land.y-top.y+.48*reach)*progress**1.45
++        if k>touch: root.y=land.y+dy
++        hands={"R":hand} if plant<=k<=release else {}
++        torso=pose.bone_rest_lengths["pelvis"]+pose.bone_rest_lengths["spine"]
++        base=origin.z+.93*leg
++        push=top.z+.86*reach-.97*torso
++        apex=top.z+leg*(.70+.18*load)
++        if k<plant:
++            h=base+(push-base)*_smoothstep01(k/plant)
++        elif k<=release:
++            h=push
++        else:
++            u=(k-release)/(touch-release)
++            h=push+(base-push)*u+(apex-push)*sin(pi*min(1.,u))
++        lift=sin(pi*_smoothstep01(t))
++        hip=Vector((root.x-.14*leg*lift*_smoothstep01((k-release)/3),root.y,h))
++        lean=13+6*lift
++        p=5.
++        # Move the tuck to the free side after the plant without rotating the grasped wrist.
++        orientation=yaw @ Quaternion((1,0,0),radians(-p))
++        feet,fk=[],{}
++        for j,side in enumerate("LR"):
++            lateral=Matrix(pose.bone_rest_parent_matrices["thigh."+side]).translation
++            if k==1 and j==0:
++                feet.append(stance(ctx.environment,root+lateral,clearance))
++            elif k>=touch and j==1:
++                feet.append(stance(ctx.environment,land+lateral+forward*dy*.5,clearance))
++            else:
++                # [2026-12-13T00:25:29+08:00] PARKOUR-04 SpeedVaultAction.intent: pivot both limbs at the hips to keep foot and joint references consistent.
++                arc=max(0.,min(1.,(k-release)/(touch-release)))
++                tuck=_smoothstep01(arc/.34)*(1-_smoothstep01((arc-.62)/.38))
++                trail=_smoothstep01(k/plant)*(1-_smoothstep01(arc/.28))
++                flex=42-27*trail+(60+7*load)*tuck
++                bend=73+26*trail+(55-6*j)*tuck
++                sweep=(20+4*j)*tuck
++                rotated=orientation @ Quaternion(UP,radians(sweep))
++                pivot=hip+(orientation @ lateral)-(rotated @ lateral)
++                foot=free_stride(pose,side,pivot,rotated,flex,bend,fk)
++                fk["thigh."+side]=(flex,-sweep,0.)
++                feet.append(foot)
++        return root,hip,0.,p,lean-p,-7.,MotionMode.RUN if k>=touch else MotionMode.VAULT,feet,fk,hands
++
++
++class SlideAction(_ParkourAction):
++    name="slide"
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 estimate_duration_frames: reserve a body-length beyond the roof so recovery starts in clear air.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.roof=bounds("Underpass")
++        length=self.roof[1][1]-initial_state.position[1]
++        return round(config.fps*(length/(.76*initial_state.horizontal_speed_mps)+.65))
++
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 prepare: probe the ceiling from below and use a low ground ray instead of standing on the roof.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        c=ctx.config
++        n=self.estimate_duration_frames(state,c)
++        env=ctx.environment
++        origin=Vector(state.position)
++        _,(a,b),(lo,hi)=self.roof
++        front=point(env.query_spatial_surface((origin.x,origin.y,(hi+lo)/2),tuple(forward),max_distance=b-origin.y))
++        back=point(env.mesh_adapter.ray_cast((origin.x,b+leg,(hi+lo)/2),tuple(-forward),distance=2*leg))
++        probe=(origin.x,(front.y+back.y)/2,origin.z+clearance_height(pose))
++        floor=env.query_ground_support_at(*probe)
++        roof=point(env.mesh_adapter.ray_cast(probe,tuple(UP),distance=leg*3))
++        gap=(roof-point(floor)).dot(Vector(floor.surface_normal_world))
++        trunk=sum(pose.bone_rest_lengths[b] for b in ("pelvis","spine","neck","head"))
++        low=min(leg*.32,gap*.23)
++        recline=degrees(acos(min(1.,(gap-low-leg*.20)/trunk)))+6
++        v=state.horizontal_speed_mps
++        exit_speed=min(v*.56,2.)
++        self.measurements=dict(entrance=tuple(front),exit=tuple(back),floor=tuple(point(floor)),normal=floor.surface_normal_world,
++            clearance=gap,recline=recline,contact_model="kinematic slide without stationary foot locks")
++        keys=[symmetric(.19,24,51,0,9),symmetric(.4,-24,44,0,16),
++              symmetric(.70,-18,41,0,12),symmetric(.87,31,62,0,6),symmetric(1.,0,65,0,5)]
++        return (origin,n,v,exit_speed,front,back,low,recline,trunk),keys
++
++    # [2026-12-13T00:12:50+08:00] PARKOUR-04 intent: reuse braking displacement and preserve a moving slide under real clearance without false locks.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,n,v,end,front,back,low,recline,trunk=setup
++        fps=ctx.config.fps
++        distance=evaluate_brake_root_kinematics(i+1,v-end,n-1,fps)[0]+end*(i+1)/fps
++        travel=(end*n+(v-end)*(n-1)*.5)/fps
++        correction=(back.y-origin.y+1.65*trunk)-travel
++        distance+=correction*_smoothstep01(min(1.,(i+1)/(n-1)))
++        root=origin+forward*distance
++        ground=ctx.environment.query_ground_support_at(root.x,root.y,start_z=origin.z+clearance_height(pose))
++        root.z=point(ground).z
++        down=_smoothstep01(distance/(front.y-origin.y))
++        up=_smoothstep01((root.y-back.y-.33*trunk)/(trunk*.9))
++        slide=down*(1-up)
++        h=leg*(1-slide)+low*slide
++        hip=root+UP*h
++        pitch=4.-(recline*.33+4.)*slide
++        spine=11.-(recline*.67+11.)*slide
++        orient=yaw @ Quaternion((1,0,0),radians(-pitch))
++        feet,fk=[],{}
++        for j,side in enumerate("LR"):
++            flex=38+(85-.33*recline+(19 if j else 0)-38)*slide
++            knee=74+((59 if j else 14)-74)*slide
++            foot=free_stride(pose,side,hip,orient,flex,knee,fk)
++            pos=Vector(foot.world_xyz)
++            pos.z=max(pos.z,root.z+clearance)
++            feet.append(replace(foot,world_xyz=tuple(pos)))
++        return root,hip,0.,pitch,spine,slide*22-6,MotionMode.RUN if i==n-1 else MotionMode.SLIDE,feet,fk,{}
++
++
++
++from .parkour_actions import ForwardRollAction
++
++
++class ApproachRoll(ForwardRollAction):
++    # [2026-12-13T00:14:12+08:00] PARKOUR-04 execute: retain the final slower run cadence after braking so the inherited roll sees matching swing phases.
++    def execute(self,initial_state,context):
++        cfg=context.config
++        half=round(.35*cfg.fps)
++        local=replace(cfg,run_cycle_frames=2*half,run_stance_frames=max(2,round(.53*half)),
++                      run_step_length=initial_state.horizontal_speed_mps*half/cfg.fps)
++        return super().execute(initial_state,replace(context,config=local))
++
++
+diff --git a/src/motion/active_parkour.py b/src/motion/active_parkour.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3216c743ab6fa257e461555536329dcdf7a82233
+--- /dev/null
++++ b/src/motion/active_parkour.py
+@@ -0,0 +1,369 @@
++"""PARKOUR-05 planning only. One shared executor, no change to the Bridge dynamics mode."""
++from dataclasses import dataclass, replace
++from math import pi, radians, degrees, sin, cos, atan2, acos
++import bpy
++from mathutils import Vector, Quaternion, Matrix
++from . import playground_actions as route
++from .parkour_actions import UP, point, stance, free_stride
++from .terrain_walk import _smoothstep01 as ease, pitch_from_surface_normal
++from .framework import MotionMode, MotionRuntimeContext
++from .sprint_start import SprintStartAction
++from .sprint_brake import evaluate_brake_root_kinematics
++from .contact_dynamics import SingleContactDynamics
++from .contact_force_solver import ContactWrenchTarget
++from .closed_loop_dynamics import ClosedLoopControllerConfig, DesiredMotionReference, step_closed_loop_dynamics
++from .kinematic_bridge import convert_body_motion_to_dynamics_state, convert_effective_contacts_to_force_constraints
++
++
++# [2026-12-13T16:19:45+08:00] PARKOUR-05 force_sample: use the repository contact lever and impulse for both requested moments and solved loads.
++def force_sample(spec,force,state,dt):
++    return SingleContactDynamics(spec.contact_id,spec.contact_point_world,force,state.com_position_world,
++                                 spec.surface_normal_world,spec.friction_coeff,dt,spec.surface_id)
++
++
++@dataclass
++class RunningContext(MotionRuntimeContext):
++    action: object=None
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 compose_planned_pose: turn support-leg extension into a one-step forecast before the shared composer dispatches each stride.
++    def compose_planned_pose(self,planned_pose,*args,**kwargs):
++        a=self.action
++        executor=self.bridge_executor
++        source=executor._last_dynamics_source
++        p=planned_pose
++        if source is None:
++            return super().compose_planned_pose(p,*args,**kwargs)
++        body,_,_,inertia,_=source
++        state=convert_body_motion_to_dynamics_state(body,inertia,mass_distribution=executor.controller.mass_distribution)
++        contact=executor.last_multi_contact
++        specs=convert_effective_contacts_to_force_constraints(contact)
++        dt=p.dt
++        cfg=self.config
++        pose=body.pose
++        leg=sum(pose.bone_rest_lengths[b+'.L'] for b in ('thigh','shin'))
++        v=body.root_linear_velocity[1]
++        sprint=isinstance(a,SprintStartAction)
++        ramp=isinstance(a,route.RampRunAction)
++        prep=sprint and p.active_step_index<0
++        knees=[abs(pose.joint_rotations_rad['shin.'+key[-1]][0]) for key in contact.effective_contacts]
++        load=min(1.,max(knees,default=0.)/(pi*.48))
++        releasing=any(not getattr(p,key).is_locked for key in contact.effective_contacts)
++        drive=(.70+.30*load) if specs else 0.
++        goal=a.cruise
++        if prep: goal=0.
++        elif ramp:
++            remaining=(a.finish_frame-p.frame+1)*dt
++            goal=(a.target-pose.root_position[1])/remaining
++            grade=pitch_from_surface_normal(self.environment.query_ground_support_at(*pose.root_position[:2]).surface_normal_world)
++            goal+=max(-.19,min(.19,-grade*.016))
++            exit_weight=ease(1-remaining/(cfg.run_cycle_frames*dt))
++            goal=goal*(1-exit_weight)+cfg.sprint_target_speed*exit_weight
++        thrust=min(6.4*drive,max(-3.5*drive,(goal-v)*(.86 if sprint else .77)/dt)) if specs else 0.
++        vertical=(1.6+load*2.4+(1.6 if releasing else 0.)) if specs and not prep else 0.
++        policy=ClosedLoopControllerConfig(dt=dt)
++        intent=(0.,thrust,vertical) if specs else policy.gravity_acceleration_world
++        wrench=ContactWrenchTarget.from_target_motion(state.mass,intent,state.com_position_world,
++                                                       gravity_acceleration_world=policy.gravity_acceleration_world)
++        moment=Vector((0,0,0))
++        for spec in specs:
++            share=tuple(Vector(wrench.target_force_world)/len(specs))
++            moment+=Vector(force_sample(spec,share,state,dt).torque_about_com)
++        ref=DesiredMotionReference(target_linear_acceleration_world=intent,target_angular_momentum_rate_world=tuple(moment))
++        pred=step_closed_loop_dynamics(state,ref,specs,policy,frame_index=pose.frame)
++        forces=pred.actual_contact_forces
++        impulse=sum(force_sample(s,forces[s.contact_id],state,dt).linear_impulse[1] for s in specs if s.contact_id in forces)
++        valid=pred.state_advanced and pred.is_physically_valid
++        dv=pred.state_next.com_velocity_world[1]-state.com_velocity_world[1] if valid else 0.
++        # Keep measured internal motion separate from the forward change predicted at the COM.
++        speed=v+dv
++        root=Vector(pose.root_position)
++        root.y+=dt*speed
++        env=self.environment
++        root.z=point(env.query_ground_support_at(root.x,root.y)).z
++        a.predictions[p.frame]=dict(source=pose.frame,source_com_v=state.com_velocity_world,source_support=list(contact.effective_contacts),
++            intent_speed=goal,intent_accel=intent,load=load,releasing=releasing,solver=pred.solver_status.value,
++            status=pred.step_status.value,valid=valid,control_feasible=pred.is_control_feasible,message=pred.message,
++            predicted_forces_N=dict(forces),forward_impulse_Ns=impulse,predicted_com_v=pred.state_next.com_velocity_world,
++            predicted_com=pred.state_next.com_position_world,reference_speed=speed)
++        ratio=min(1.,max(0.,speed/cfg.sprint_target_speed))
++        feet={}
++        for side in 'LR':
++            key='foot_'+side
++            f=getattr(p,key)
++            x,y,z=f.world_xyz
++            if f.is_locked:
++                if ramp:
++                    feet[key]=f
++                    continue
++                if key not in contact.effective_contacts:
++                    lead=(cfg.run_stance_frames-1)*.5*speed*dt
++                    anchor=Vector((x,root.y+min(lead,leg*.25),root.z))
++                    f=stance(env,anchor,z-f.contact_anchor_reference_world_xyz[2])
++                    patch=env.query_ground_support_at(anchor.x,anchor.y)
++                    f=replace(f,rotation_deg=(pitch_from_surface_normal(patch.surface_normal_world),0.,0.))
++                else:
++                    rec=contact.effective_contacts[key]
++                    f=replace(f,world_xyz=tuple(Vector(rec.world_position)+Vector(rec.world_normal)*(z-f.contact_anchor_reference_world_xyz[2])),
++                              contact_anchor_reference_world_xyz=rec.world_position,surface_id=rec.surface_id)
++            else:
++                offset=y-p.root_position[1]
++                reach=min(.76*leg,leg*(.36+.40*ratio))
++                dest=root.y+max(-reach,min(reach,offset*(1+.13*ratio)))
++                ground=point(env.query_ground_support_at(x,y)).z
++                height=z-ground+.054*ratio*abs(sin(radians(f.rotation_deg[0])))
++                if p.is_flight and key in contact.effective_contacts:
++                    # Follow through behind the pelvis before recovering the unloaded heel.
++                    extension=leg*(.88+.08*drive)
++                    lift=leg*(.15+.08*ratio)
++                    hip_z=pose.pelvis_position[2]-pose.root_position[2]
++                    behind=max(0.,extension**2-(hip_z-lift)**2)**.5
++                    dest=root.y-min(leg*(.36+.17*ratio),behind)
++                    height=lift
++                elif sprint and not prep and p.is_flight and specs:
++                    dest=max(dest,root.y+leg*(.30+.17*ratio))
++                    height=max(height,leg*(.29+.11*ratio))
++                f=replace(f,world_xyz=(x,dest,point(env.query_ground_support_at(x,dest)).z+height))
++            feet[key]=f
++        fk=dict(p.fk_joint_rotations_deg)
++        lateral,h,fore=p.pelvis_location
++        if sprint and not prep:
++            for j,side in enumerate('LR'):
++                key='upper_arm.'+side
++                swing=(-1)**j*sin(2*pi*p.gait_phase)
++                fk[key]=(cfg.sprint_arm_swing_deg*(.60+.40*ratio)*swing,0.,fk[key][2])
++                fk['forearm.'+side]=(68+18*max(0.,swing),0.,0.)
++            h+=leg*(.055 if p.is_flight and releasing else .032 if len(specs)==1 else -.015)*drive
++        p=replace(p,root_position=tuple(root),speed_mps=speed,accel_mps2=dv/dt,
++                  pelvis_location=(lateral,h,fore),fk_joint_rotations_deg=fk,**feet)
++        return super().compose_planned_pose(p,*args,**kwargs)
++
++
++class Propelled:
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 execute: bind a planning context to the original action without replacing its Bridge or changing its dynamics policy.
++    def execute(self,initial_state,context):
++        self.predictions={}
++        if isinstance(self,route.RampRunAction):
++            self.leg=sum(context.bridge_executor._last_dynamics_source[0].pose.bone_rest_lengths[b+".L"] for b in ("thigh","shin"))
++        self.cruise=initial_state.horizontal_speed_mps or context.config.sprint_target_speed
++        return super().execute(initial_state,RunningContext(**vars(context),action=self))
++
++
++class Launch(Propelled,SprintStartAction):
++    pass
++
++
++class Hills(Propelled,route.RampRunAction):
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 estimate_duration_frames: budget alternating footholds using incline and measured leg length to keep uphill steps reachable.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        from math import ceil
++        nominal=super().estimate_duration_frames(initial_state,config,environment)
++        _,(start,end),(base,peak)=route.bounds('Surface_Ramp_Up')
++        grade=(peak-base)/(end-start)
++        travel=self.edge-initial_state.position[1]-2*initial_state.horizontal_speed_mps/config.fps
++        stride=self.leg/(1+.36*grade)
++        return max(nominal,ceil(travel/(2*stride))*config.run_cycle_frames)
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 prepare: use the measured remaining terrain and stride budget for speed feedback on the slopes.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
++        self.target=setup[1]
++        self.finish_frame=state.frame+setup[4]-1
++        return setup,keys
++
++
++class Link(Propelled,route.RunAction):
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 execute: derive cadence and stride from incoming speed, support and measured leg reach before invoking RunAction.
++    def execute(self,initial_state,context):
++        cfg=context.config
++        body=context.bridge_executor._last_dynamics_source[0]
++        leg=sum(body.pose.bone_rest_lengths[b+'.L'] for b in ('thigh','shin'))
++        v=initial_state.horizontal_speed_mps
++        supported=bool(context.bridge_executor.last_multi_contact.effective_contacts)
++        half=max(3,round(min(.35,leg*1.12/v)*cfg.fps))
++        local=replace(cfg,run_cycle_frames=2*half,run_stance_frames=max(2,round(half*(.55 if supported else .5))),
++                      run_step_length=v*half/cfg.fps)
++        return super().execute(initial_state,replace(context,config=local))
++
++
++@dataclass
++class VaultContext(MotionRuntimeContext):
++    action: object=None
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 compose_planned_pose: turn the pelvic girdle with both legs while the shoulders counter-rotate to retain palm contact.
++    def compose_planned_pose(self,p,*args,**kwargs):
++        turn=self.action.turn
++        p=replace(p,pelvis_rotation_deg=(p.pelvis_rotation_deg[0],turn,0.),
++                  spine_rotation_deg=(p.spine_rotation_deg[0],-.65*turn,0.))
++        return super().compose_planned_pose(p,*args,**kwargs)
++
++
++# [2026-12-13T16:19:45+08:00] PARKOUR-05 landing_leg: request a level loaded foot by coordinating ankle dorsiflexion with knee flexion and the measured leg length.
++def landing_leg(ctx,pose,root,hip,orient,pitch,side,clearance,leg,speed,fk):
++    ankle=ctx.bridge_executor.controller.joint_model.get_spec('foot.'+side)
++    bend=ankle.max_deg[0]*min(.94,.61+.07*speed)
++    hip.z=root.z+clearance+leg*cos(radians(bend))
++    contact=free_stride(pose,side,hip,orient,pitch+bend,2*bend,fk)
++    fk['foot.'+side]=(bend,0.,0.)
++    return stance(ctx.environment,Vector(contact.world_xyz),clearance)
++
++
++class Vault(route.SpeedVaultAction):
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 execute: supply the extra pelvic degree of freedom through the existing planning interface.
++    def execute(self,initial_state,context):
++        return super().execute(initial_state,VaultContext(**vars(context),action=self))
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 prepare: preserve the queried support patch and tailor free-arm balance and supporting elbow extension to its height.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
++        self.local=parts_in_rest(ctx,pose)
++        origin,dy,n,top,land,hand,load,_=setup
++        front=self.measurements['front'][1]
++        usable=self.measurements['back'][1]-front
++        inset=min(.5*usable,pose.bone_rest_lengths['hand.R']*.56)
++        patch=ctx.environment.query_ground_support_at(top.x,front+inset)
++        hand=route.palm(ctx.environment,'R',patch,forward,route.ContactType.UNILATERAL)
++        top=point(patch)
++        self.measurements.update(support=tuple(top),surface=patch.surface_id)
++        setup=origin,dy,n,top,land,hand,load,reach
++        keys[1]=(.32,(65,69,0,-57),(32,65+6*load,19,0))
++        keys[2]=(.51,(78,36,0,-69),(2,32-5*load,49,0))
++        self.start_z=pose.pelvis_position[2]
++        return setup,keys
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 intent: sequence single-leg compression, lateral lead, arm extension, asymmetric tuck and foot recovery around the measured box.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,dy,n,top,land,hand,load,reach=setup
++        k=i+1
++        plant=max(3,round(.36*n))
++        release=plant+max(2,round(.14*n))
++        touch=n-1
++        push=ease((k-1)/(plant-1))
++        press=ease((k-plant)/(release-plant))
++        arc=max(0.,min(1.,(k-release)/(touch-release)))
++        fold=ease(arc/.14)*(1-ease((arc-.61)/.39))
++        lead=push*(1-ease(arc/.14))
++        center=top.y-.72*reach
++        end=top.y-.54*reach
++        root=origin.copy()
++        if k<=plant:
++            root.y=origin.y+dy*k+(center-origin.y-dy*plant)*(k/plant)**2
++        elif k<=release:
++            root.y=center+(end-center)*(k-plant)/(release-plant)
++        else:
++            root.y=end+(land.y-end)*arc**1.38+max(0,k-touch)*dy
++        trunk=sum(pose.bone_rest_lengths[b] for b in ('pelvis','spine'))
++        start=top.z+.80*reach-.97*trunk
++        raised=start+.12*reach
++        if k<=release:
++            h=self.start_z+(start-self.start_z)*push-.07*leg*sin(pi*min(1.,k/plant))+.12*reach*press
++        else:
++            h=raised+(land.z+.94*leg-raised)*arc+(top.z+.92*leg-raised)*sin(pi*arc)**.70
++        self.turn=5*press*(1-arc)+14*fold
++        hip=root.copy()
++        hip.x-=leg*(.045*press*(1-arc)+.136*fold)
++        hip.z=h
++        pitch=5+3*press*(1-arc)
++        orient=yaw @ Quaternion(UP,radians(self.turn)) @ Quaternion((1,0,0),radians(-pitch))
++        feet,fk=[],{}
++        planted='L' if k==1 else 'R' if k==touch else None
++        if planted:
++            support=landing_leg(ctx,pose,root,hip,orient,pitch,planted,clearance,leg,dy*ctx.config.fps,fk)
++        for j,side in enumerate('LR'):
++            offset=Matrix(pose.bone_rest_parent_matrices['thigh.'+side]).translation
++            if side==planted:
++                feet.append(support)
++            else:
++                sweep=(14+4*j)*fold+(5 if j==0 else 19)*lead
++                flex=39+(-33 if j==0 else -19)*lead+(71-4*j)*fold
++                knee=75+(22-8*j)*lead+(26-6*j)*fold
++                lateral=(32 if not j else 20)*lead
++                rot=orient @ Quaternion((0,1,0),radians(lateral)) @ Quaternion(UP,radians(sweep))
++                foot=free_stride(pose,side,hip+orient@offset-rot@offset,rot,flex,knee,fk)
++                fk['thigh.'+side]=(flex,-sweep,lateral)
++                pos=Vector(foot.world_xyz)
++                heel=min((rot@Quaternion((1,0,0),radians(flex-knee+fk['foot.'+side][0]))@v).z for v in self.local['Foot_'+side])
++                forefoot=rot@Quaternion((1,0,0),radians(flex-knee+fk['foot.'+side][0]))
++                span=[pos.y+(forefoot@v).y for v in self.local['Foot_'+side]]
++                crossing=max(span)>self.measurements['front'][1] and min(span)<self.measurements['back'][1]
++                surface=top.z if crossing else root.z
++                pos.z=max(pos.z,surface-heel+leg*.035)
++                feet.append(replace(foot,world_xyz=tuple(pos)))
++        hands={'R':hand} if plant<=k<=release else {}
++        return root,hip,0.,pitch,12+4*lead-5*press*(1-arc),-7.,MotionMode.RUN if k>=touch else MotionMode.VAULT,feet,fk,hands
++
++
++# [2026-12-13T16:19:45+08:00] PARKOUR-05 geometry: sample real bone-parented mesh vertices in world space for floor and roof feedback without posing any bones.
++def geometry(arm):
++    graph=bpy.context.evaluated_depsgraph_get()
++    parts={}
++    for obj in arm.children:
++        if obj.type=='MESH' and obj.parent_bone:
++            mesh=obj.evaluated_get(graph)
++            parts[obj.name]=[mesh.matrix_world@v.co for v in mesh.data.vertices]
++    return parts
++
++
++# [2026-12-13T16:19:45+08:00] PARKOUR-05 parts_in_rest: recover mesh offsets from the current articulated pose so both heel clearance and seat height use the same geometry.
++def parts_in_rest(ctx,pose):
++    local={}
++    for name,verts in geometry(ctx.armature_obj).items():
++        bone=bpy.data.objects[name].parent_bone
++        world=Matrix(pose.bone_world_matrices[bone])
++        rest=ctx.armature_obj.data.bones[bone].matrix_local.to_3x3()
++        local[name]=[rest@(world.inverted()@v) for v in verts]
++    return local
++
++
++class GroundSlide(route.SlideAction):
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 prepare: measure actual mesh extents in their bone frames to seat the projected thigh and pelvis on the queried ground.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
++        self.local=parts_in_rest(ctx,pose)
++        self.start=pose.pelvis_position[2]-setup[0].z
++        self.measurements['contact_model']='moving mesh clearance only, no friction force or locked slide anchor'
++        self.flex_max=ctx.bridge_executor.controller.joint_model.get_spec('thigh.L').max_deg[0]
++        return setup,keys
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 bottom: project the measured mesh around its joint pivot so ankle pitch and thigh flexion affect required clearance.
++    def bottom(self,name,pitch):
++        return min((Quaternion((1,0,0),radians(pitch))@v).z for v in self.local[name])
++
++    # [2026-12-13T16:19:45+08:00] PARKOUR-05 intent: align moving thigh, heel and seat during braking, then retract the trail foot before the first recovery stance.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,n,v,end,front,back,_,recline,trunk=setup
++        fps=ctx.config.fps
++        d=evaluate_brake_root_kinematics(i+1,v-end,n-1,fps)[0]+end*(i+1)/fps
++        travel=(end*n+(v-end)*(n-1)*.5)/fps
++        d+=(back.y-origin.y+1.65*trunk-travel)*ease((i+1)/(n-1))
++        root=origin+forward*d
++        floor=ctx.environment.query_ground_support_at(root.x,root.y,start_z=origin.z+route.clearance_height(pose))
++        root.z=point(floor).z
++        down=ease(d/(front.y-origin.y))
++        up=ease((root.y-back.y-.39*trunk)/(.91*trunk))
++        slide=down*(1-up)
++        tilt=min(recline*.81,40.)
++        pitch=4-(tilt+4)*slide
++        spine=11-(recline-tilt+11)*slide
++        drift=sin(pi*max(0.,min(1.,(root.y-front.y)/(back.y-front.y))))
++        height=max(-self.bottom('Pelvis',tilt),-self.bottom('UpperLeg_L',90))+.003
++        self.measurements.update(seat_offset=height,tilt=tilt)
++        h=(1-slide)*(self.start*(1-up)+leg*up)+height*slide
++        hip=root+UP*h
++        orientation=yaw@Quaternion((1,0,0),radians(-pitch))
++        feet,fk=[],{}
++        if i==n-1:
++            support=landing_leg(ctx,pose,root,hip,orientation,pitch,'R',clearance,leg,end,fk)
++        for j,side in enumerate('LR'):
++            thigh=96+drift if not j else 128+4*drift
++            bend=7+drift if not j else 71+8*drift
++            flex=min(self.flex_max,39+(thigh-tilt-39)*slide+27*sin(pi*slide))
++            knee=73+(bend-73)*slide+36*sin(pi*slide)
++            if i==n-1 and j==1:
++                feet.append(support)
++                continue
++            foot=free_stride(pose,side,hip,orientation,flex,knee,fk)
++            pos=Vector(foot.world_xyz)
++            pos.z=max(pos.z,root.z-self.bottom('Foot_'+side,foot.rotation_deg[0])+.004,root.z+clearance)
++            feet.append(replace(foot,world_xyz=tuple(pos)))
++        return root,hip,0.,pitch,spine,slide*17-6,MotionMode.RUN if i==n-1 else MotionMode.SLIDE,feet,fk,{}
++
+diff --git a/src/motion/supported_parkour.py b/src/motion/supported_parkour.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f191983509e466f73babab51d158f91d7c9ff7c
+--- /dev/null
++++ b/src/motion/supported_parkour.py
+@@ -0,0 +1,223 @@
++"""PARKOUR-06: two support-led actions on the unchanged playground runtime."""
++from dataclasses import dataclass, replace
++from math import radians, degrees, asin, sin, pi
++from mathutils import Matrix, Quaternion, Vector
++from . import active_parkour as active, playground_actions as route, parkour_actions as old
++from .framework import MotionMode, MotionRuntimeContext
++from .contact_model import ContactType
++from .parkour_actions import UP, free_stride, point
++from .terrain_walk import _smoothstep01 as ease
++
++
++@dataclass
++class SupportContext(MotionRuntimeContext):
++    action: object=None
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 compose_planned_pose: express bank and spinal counter-bend independently so the loaded shoulder stays over the palm.
++    def compose_planned_pose(self,p,*args,**kwargs):
++        a=self.action
++        if a.bank or a.side:
++            p=replace(p,pelvis_rotation_deg=(p.pelvis_rotation_deg[0],0.,-a.bank),
++                      spine_rotation_deg=(p.spine_rotation_deg[0],0.,-a.side))
++        return super().compose_planned_pose(p,*args,**kwargs)
++
++
++class Supported:
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 execute: retain the shared Bridge and existing arm segment composer when adding lateral pelvic motion.
++    def execute(self,initial_state,context):
++        self.bank=self.side=0.
++        self.phase='approach'
++        self.local=None
++        return old._ParkourAction.execute(self,initial_state,SupportContext(**vars(context),action=self))
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 orientation: match the plan's anatomical roll axis when expressing swing targets in the moving pelvis frame.
++    def orientation(self,yaw,pitch):
++        return yaw@Quaternion((0,1,0),radians(self.bank))@Quaternion((1,0,0),radians(-pitch))
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 sweep: move left and right feet independently with the measured sole envelope and existing free-stride reference.
++    def sweep(self,pose,side,hip,orient,flex,bend,fk,front,back,top,ground):
++        foot=free_stride(pose,side,hip,orient,flex,bend,fk)
++        pos=Vector(foot.world_xyz)
++        rot=orient@Quaternion((1,0,0),radians(flex-bend+fk['foot.'+side][0]))
++        offsets=[rot@v for v in self.local['Foot_'+side]]
++        ys=[pos.y+v.y for v in offsets]
++        floor=top if max(ys)>front and min(ys)<back else ground
++        pos.z=max(pos.z,floor-min(v.z for v in offsets)+pose.bone_rest_lengths['foot.'+side]*.09)
++        return replace(foot,world_xyz=tuple(pos))
++
++
++class SpeedVaultAction(Supported,active.Vault):
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 estimate_duration_frames: keep incoming travel per sample through the vault instead of waiting at the hand plant.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.box=route.bounds('Surface_VaultBox')
++        _,(_,back),(base,top)=self.box
++        return round((back-initial_state.position[1]+top-base)*config.fps/initial_state.horizontal_speed_mps)+1
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 prepare: select a real far-side palm patch and use incoming momentum and arm span to time the supported traverse.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        setup,_=route.SpeedVaultAction.prepare(self,ctx,pose,state,forward,leg,reach)
++        origin,dy,n,top,land,_,load,_=setup
++        self.local=active.parts_in_rest(ctx,pose)
++        self.front=self.measurements['front'][1]
++        self.back=self.measurements['back'][1]
++        shoulder=Matrix(pose.bone_world_matrices['upper_arm.R']).translation
++        patch=ctx.environment.query_ground_support_at(shoulder.x+.29*reach,self.back-pose.bone_rest_lengths['hand.R']*.71)
++        top=point(patch)
++        hand=route.palm(ctx.environment,'R',patch,forward,ContactType.UNILATERAL)
++        self.start_h=pose.pelvis_position[2]
++        self.plant=round((top.y-origin.y-.87*reach)/dy)
++        self.release=self.plant+max(2,round(.78*reach/dy))
++        self.measurements.update(support=tuple(top),surface=patch.surface_id,plant=self.plant,release=self.release,entry_speed=state.horizontal_speed_mps)
++        first=(self.plant-1)/(n-1)
++        last=(self.release-1)/(n-1)
++        keys=[(.28*first,(-24,58,0,6),(34,62,0,-8)),
++              (first,(70,45,0,44),(18,83,39,-34)),
++              (last,(109,24,0,51),(-4,32,53,-49)),
++              ((1+last)/2,(37,51,0,19),(-32,50,12,-18)),
++              (1.,(-22,70,0,-5),(25,74,0,5))]
++        return (origin,dy,n,top,land,hand,load,reach),keys
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 intent: carry the center forward as the right shoulder takes load and the two trailing legs scissor over the top.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,dy,n,top,land,hand,load,reach=setup
++        k=i+1
++        plant,release,touch=self.plant,self.release,n-1
++        push=ease((k-1)/(plant-1))
++        press=ease((k-plant)/(release-plant))
++        out=ease((k-release)/(touch-release))
++        recover=ease((k-release-.27*(touch-release))/(.73*(touch-release)))
++        on=plant<=k<=release
++        self.phase='plant_push' if on else 'takeoff' if k<plant else 'landing' if k>=touch else 'follow_through'
++        root=origin+forward*((land.y-origin.y)*min(1.,k/touch)+max(0,k-touch)*dy)
++        # Shoulder travels over a stationary support while the pelvis trails the root's travel direction.
++        hip=root.copy()
++        hip.y+=(top.y-.91*reach-(origin.y+(land.y-origin.y)*plant/touch))*push*(1-out)
++        hip.y-=.14*reach*press*(1-out)
++        bank=(64+6*load)*push+20*press
++        bank*=1-recover
++        self.bank=bank
++        self.side=-min(32.,bank*.32)
++        pitch=5+(14*push-12*press)*(1-recover)
++        spine=10+(3*push-13*press)*(1-recover)
++        hip.x-=reach*(.34*push+.08*press)*(1-recover)
++        high=top.z+reach*(.43+.21*press)
++        hip.z=self.start_h+(high-self.start_h)*push+(land.z+leg-high)*recover
++        orient=self.orientation(yaw,pitch)
++        feet,fk=[],{}
++        planted='L' if k==1 else 'R' if k==touch else None
++        if planted:
++            support=active.landing_leg(ctx,pose,root,hip,orient,pitch,planted,clearance,leg,dy*ctx.config.fps,fk)
++        for j,side in enumerate('LR'):
++            if side==planted:
++                feet.append(support)
++                continue
++            swing=ease((k-plant+1.8-2.0*j)/(release-plant+2.2))
++            extend=ease((k-release-1.4+.55*j)/(touch-release-1.4+.55*j))
++            flex=36*(1-push)+(pitch-8+(103-11*j)*swing)*push
++            flex+=(24+16*j-flex)*extend
++            bend=65+(9*j-29)*push-(17-6*j)*swing
++            bend+=(84-26*j-bend)*extend
++            feet.append(self.sweep(pose,side,hip,orient,flex,bend,fk,self.front,self.back,top.z,origin.z))
++        hands={'R':hand} if on else {}
++        return root,hip,0.,pitch,spine,-9.,MotionMode.RUN if k>=touch else MotionMode.VAULT,feet,fk,hands
++
++
++class WallSupport(Supported,old.WallTraverseAction):
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 estimate_duration_frames: retain original approach timing and allow distinct palm transfers and weight settlement.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        self.entry=old.WallTraverseAction()
++        self.prefix=self.entry.estimate_duration_frames(initial_state,config)-1
++        self.pull=round(.45*self.prefix)
++        self.transfer=round(2.15*config.fps)
++        return self.pull+1+self.transfer
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 prepare: query separate top patches and derive the seated hip pitch from real pelvis and thigh mesh depths.
++    def prepare(self,ctx,pose,state,forward,leg,reach):
++        setup,keys=self.entry.prepare(ctx,pose,state,forward,leg,reach)
++        origin,edge,inward,depth,rise,grips,trunk,_,speed=setup
++        self.local=active.parts_in_rest(ctx,pose)
++        self.cap={}
++        self.patches={}
++        for side,sign in (('L',-1),('R',1)):
++            width=abs(Matrix(pose.bone_world_matrices['upper_arm.'+side]).translation.x-origin.x)
++            at=edge+inward*depth*(.76 if side=='R' else .62)+inward.cross(UP)*sign*(width+reach*(.20 if side=='R' else .08))
++            hit=ctx.environment.mesh_adapter.ray_cast(tuple(at+UP*reach),tuple(-UP),distance=reach*2)
++            self.cap[side]=route.palm(ctx.environment,side,hit,inward,ContactType.UNILATERAL)
++            self.patches[side]=tuple(point(hit))
++        seat=max(abs(v.y) for v in self.local['Pelvis'])
++        self.pad=max(abs(v.y) for v in self.local['UpperLeg_L'])
++        self.seat_pitch=-degrees(asin(min(.85,self.pad/seat)))
++        self.depth=min(depth-seat,max(seat,depth-.56*pose.bone_rest_lengths['thigh.L']))
++        self.measurements=dict(edge=tuple(edge),depth=depth,palms=self.patches,seat_depth=self.depth,
++                               seat_pitch=self.seat_pitch,seat_offset=self.pad,seat_model='mesh contact only, no force')
++        total=self.pull+self.transfer
++        tracks=[(phase*self.prefix/total,left,right) for phase,left,right in keys if phase<=.49]
++        for u,left,right in [
++            (.12,(24,70,43,0),(46,79,27,-8)),
++            (.20,(49,91,24,8),(40,63,38,-8)),
++            (.25,(41,74,37,9),(38,56,44,-8)),
++            (.36,(45,43,48,8),(43,40,52,-9)),
++            (.40,(64,72,25,19),(40,44,51,-13)),
++            (.51,(85,54,0,34),(21,52,49,-35)),
++            (.68,(97,39,0,46),(5,46,52,-51)),
++            (.85,(36,64,0,19),(6,45,48,-31)),
++            (.92,(28,65,12,9),(5,48,45,-28)),
++            (1.,(22,43,6,8),(12,36,6,-8))]:
++            tracks.append(((self.pull+u*self.transfer)/total,left,right))
++        return setup,tracks
++
++    # [2026-12-13T17:05:37+08:00] PARKOUR-06 intent: pull, exchange each grip independently, push on the cap, sweep the legs past the far face and unload only on the seat.
++    def intent(self,ctx,setup,state,pose,forward,yaw,leg,clearance,t,i):
++        origin,edge,inward,depth,rise,grips,trunk,reach,speed=setup
++        if i<=self.pull:
++            self.phase='pull' if i>=.25*self.prefix else 'approach'
++            return self.entry.intent(ctx,setup,state,pose,forward,yaw,leg,clearance,i/self.prefix,i)
++        s=i-self.pull
++        u=s/self.transfer
++        change=round(.11*self.transfer)
++        other=change+round(.10*self.transfer)
++        push=ease((u-.15)/.21)
++        pull=ease(u/.18)
++        lean=ease((u-.36)/.22)
++        cross=ease((u-.56)/.20)
++        sit=ease((u-.74)/.15)
++        rest=ease((u-.9)/.1)
++        self.phase=('pull_to_press' if s<=other else 'press' if u<=.36 else
++                    'leg_transfer' if u<.75 else 'seat_transfer' if u<=.9 else 'seated')
++        hands={}
++        if s<change: hands['R']=grips['R']
++        elif s>change: hands['R']=self.cap['R']
++        if s<other: hands['L']=grips['L']
++        elif s>other and u<=.36: hands['L']=self.cap['L']
++        if u>.9:
++            seat=min(active.geometry(ctx.armature_obj)['Pelvis'],key=lambda v:v.z)
++            if 0<=(seat-edge).dot(inward)<=depth and abs(seat.z-edge.z)<.002:
++                hands={}
++        # Bank around the last bearing arm, then settle the rear face of the pelvis and both thighs together.
++        self.bank=86*lean*(1-sit)
++        self.side=-30*lean*(1-sit)-33*sit*(1-rest)
++        pitch=17+12*pull+6*push-36*lean+(self.seat_pitch+1)*sit
++        spine=29+3*pull-3*push-13*lean+(36-11*rest)*sit
++        approach=-.823*reach+.18*reach*pull+.18*reach*push
++        offset=approach*(1-cross)+self.depth*cross
++        root=edge+inward*offset-UP*rise
++        hip=root.copy()
++        hip.x-=reach*(.45*lean-.31*sit)
++        base=-.185*reach+.162*reach*pull+.164*reach*push
++        h=base+(.66*reach-base)*lean
++        hip.z=edge.z+h*(1-sit)+self.pad*sit
++        orient=self.orientation(yaw,pitch)
++        feet,fk=[],{}
++        for j,side in enumerate('LR'):
++            sweep=ease((u-.49-.055*j)/.21)
++            tuck=ease((u-.08)/.29)
++            initial=78 if j==0 else 42
++            trail=initial+(pitch+4-initial)*tuck
++            flex=trail+(pitch+101-5*j-trail)*sweep
++            flex+=(pitch+90-flex)*sit
++            knee=(111-25*j)*(1-lean)+(58+9*j)*lean
++            knee+=(42+5*j-knee)*sweep
++            knee+=(90+2*j-knee)*sit
++            feet.append(self.sweep(pose,side,hip,orient,flex,knee,fk,edge.y,edge.y+depth,edge.z,origin.z))
++        return root,hip,0.,pitch,spine,-min(20.,(pitch+spine)*.46),MotionMode.STOP if not hands else MotionMode.CLIMB,feet,fk,hands
++
+diff --git a/output/parkour_06/generate.py b/output/parkour_06/generate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..92c26ae814e2725003b8fdae037dc87458d949b6
+--- /dev/null
++++ b/output/parkour_06/generate.py
+@@ -0,0 +1,374 @@
++"""PARKOUR-06 full course. Blender 5.1.1."""
++import sys, time, json, traceback
++from pathlib import Path
++from collections import Counter
++import bpy
++from mathutils import Vector
++start=time.monotonic()
++base=Path(__file__).resolve().parent
++repo=base.parents[1]
++sys.path.insert(0,str(repo))
++from src.config import PipelineConfig
++from src.scene import builder, playground_character_assembly as assembly, playground_terrain_traversal as traversal
++from src.scene.blender_mesh_query_adapter import BlenderMeshEnvironmentAdapter as Mesh, create_mesh_backed_dynamics_query
++from src.scene.environment_query import DynamicsEnvironmentQuery as Env
++from src.camera.controller import setup_pipeline_tracking_camera
++from src.motion import framework as fw, kinematic_bridge as kb, body_kinematics as body, body_inertia as inertia
++from src.motion import upper_limb_trajectory as arms, contact_model as contact, joint_limits as limits
++from src.motion import sprint_start as sprint, sprint_brake as brake, run_cycle as run, terrain_walk as terrain
++from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
++from src.motion.whole_body_controller import WholeBodyController
++from src.motion import parkour_actions as old, playground_actions as course
++
++from src.motion import active_parkour as active, closed_loop_dynamics as loop, forward_dynamics as dyn, contact_force_solver as force
++from math import degrees
++from src.motion import supported_parkour as revised
++from mathutils import Matrix
++strikes={}
++variant=False
++out=base/"variant" if variant else base
++out.mkdir(exist_ok=True)
++name="Parkour_06_Variant" if variant else "Parkour_06"
++print(bpy.app.version_string,name,flush=True)
++if bpy.app.version!=(5,1,1): raise RuntimeError(bpy.app.version_string)
++cfg=PipelineConfig(fps=14,sprint_prep_frames=7,sprint_accel_frames=13,sprint_steady_frames=22,
++    sprint_target_speed=4.05,sprint_step_frames_start=5,sprint_step_frames_sprint=3,
++    sprint_stance_frames_start=4,sprint_stance_frames_sprint=2,sprint_crouch_start=-.143,
++    sprint_pelvis_base_z=-.091,sprint_step_height_sprint=.31,sprint_arm_swing_deg=53.,
++    sprint_lean_start_deg=25.,sprint_lean_sprint_deg=16.,sprint_start_frames=6,
++    run_cycle_frames=6,run_stance_frames=2,run_pelvis_base_z=-.081,run_step_height=.285,
++    run_torso_lean_deg=15.,run_arm_swing_deg=49.)
++cfg.run_step_length=cfg.sprint_target_speed*cfg.run_half_step_frames/cfg.fps
++layout=dict(gap=3.55 if variant else 3.2,bar_fraction=.54 if variant else .5,bar_height=2.32 if variant else 2.20,
++            vault_height=.79 if variant else .9,clearance=1.02 if variant else 1.12,
++            roof_length=1.6,wall_height=2.15,wall_depth=.44,ramp_cycles=3 if variant else 4)
++calls=Counter()
++stage="scene"
++action=None
++previous=None
++seq=0
++last=0
++frames=[]
++queries=[]
++events=[]
++mon=sys.monitoring
++tool=mon.PROFILER_ID
++bridge=kb.KinematicBridgeExecutor.execute_frame.__code__
++entries={sprint.SprintStartAction.execute.__code__,old._ParkourAction.execute.__code__,active.Link.execute.__code__}
++watch=[revised.SpeedVaultAction.intent,revised.SpeedVaultAction.prepare,revised.WallSupport.intent,
++       revised.WallSupport.prepare,revised.SupportContext.compose_planned_pose,revised.Supported.sweep,course.palm,
++       active.landing_leg,active.parts_in_rest,active.RunningContext.compose_planned_pose,active.VaultContext.compose_planned_pose,
++    active.Vault.intent,active.GroundSlide.intent,active.geometry,active.force_sample,
++    kb.convert_body_motion_to_dynamics_state,kb.convert_effective_contacts_to_force_constraints,
++    loop.compute_commanded_accelerations,loop.step_closed_loop_dynamics,force.ContactWrenchTarget.from_target_motion,
++    force.solve_contact_forces,dyn.integrate_forward_dynamics_single_step,active.SingleContactDynamics.linear_impulse.fget,
++    active.SingleContactDynamics.torque_about_com.fget,builder.build_dynamics_playground,builder.create_box_mesh,builder.create_mesh_object,
++    assembly.assemble_character_in_playground,traversal.ensure_ramp_corridor_ground_surfaces,
++    setup_pipeline_tracking_camera,Mesh.__init__,Mesh.ray_cast,Mesh.find_nearest,create_mesh_backed_dynamics_query,
++    Env.query_spatial_surface,Env.query_ground_support_at,Env.ray_ground_elevation,
++    terrain.plan_terrain_footsteps,terrain.pitch_from_surface_normal,fw.MotionPlanner.execute,fw.MotionPlanner.add_action,
++    fw.MotionRuntimeContext.compose_planned_pose,body.sample_body_pose_snapshot,inertia.compute_whole_body_inertia_from_snapshots,
++    limits.compute_two_bone_reach_bounds,kb.KinematicBridgeExecutor.execute_frame,WholeBodyController.execute_frame,
++    coordinate_articulated_planned_pose,arms.evaluate_upper_limb_sequence_at_time,arms.validate_upper_limb_segment_sequence,
++    contact.compute_hand_target_from_surface,contact.prepare_frame_contacts,contact.confirm_frame_contacts,
++    sprint.build_sprint_schedule,sprint.evaluate_sprint_root_kinematics,run.RunAction.execute,run.compute_run_swing_point,
++    brake.evaluate_brake_root_kinematics,old.arm_tracks,old.free_stride,old.stance,old.ForwardRollAction.intent,
++    old.WallTraverseAction.intent,course.ApproachRoll.execute,course.BarSwingAction.intent,course.RampRunAction.intent,
++    course.SpeedVaultAction.intent,course.SlideAction.intent]
++codes={f.__code__ for f in watch}|entries
++paths={code:Path(code.co_filename).resolve().relative_to(repo).as_posix() for code in codes}
++hit_codes={Mesh.ray_cast.__code__,Mesh.find_nearest.__code__,Env.query_ground_support_at.__code__,
++           Env.query_spatial_surface.__code__,Env.ray_ground_elevation.__code__}
++
++# [2026-12-13T00:15:03+08:00] PARKOUR-04 report: keep action-scoped live counts and measured results durable across timeout.
++def report():
++    rows=[dict(file=paths[code],function=code.co_qualname,caller=caller,line=line,phase=phase,count=count)
++          for (code,caller,line,phase),count in calls.items()]
++    data=dict(animation=name,layout=layout,interfaces=rows,queries=queries,actions=events,frames=frames,
++        contact_limits="Kinematic grasp only. No bar force, vertical foot load, sliding friction or shoulder contact model.")
++    tmp=out/"usage.tmp"
++    tmp.write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf8")
++    tmp.replace(out/"runtime_interface_usage.json")
++
++# [2026-12-13T00:15:03+08:00] PARKOUR-04 save: keep recovery copies without modifying active animation resources or time.
++def save(label):
++    file=(base if label==name else out)/(label+".blend")
++    if file.exists() or "FINISHED" not in bpy.ops.wm.save_as_mainfile(filepath=str(file),copy=True,relative_remap=False):
++        raise RuntimeError(str(file))
++    print("\033[36mSAVED",label,"\033[0m",flush=True)
++
++# [2026-12-13T00:15:03+08:00] PARKOUR-04 entered: attribute live calls to the planner action and actual Python call site.
++def entered(code,offset):
++    global stage,action,seq
++    frame=sys._getframe(1)
++    if code in entries:
++        action=frame.f_locals["self"]
++        seq+=1
++        stage=f"{seq:02d}_{action.name}"
++        scene.timeline_markers.new(stage,frame=last+1)
++        print("ACTION",stage,flush=True)
++    caller=frame.f_back
++    path=Path(caller.f_code.co_filename)
++    calls[code,path.relative_to(repo).as_posix() if path.is_relative_to(repo) else str(path),caller.f_lineno,stage]+=1
++
++# [2026-12-13T00:15:03+08:00] PARKOUR-04 returned: publish actual query hits, contact identities, speed and landing observations only after Bridge success.
++def returned(code,offset,result):
++    global last,previous
++    if code in hit_codes:
++        if result is None or isinstance(result,(float,int)):
++            queries.append([stage,last+1,code.co_name,result])
++        else:
++            queries.append([stage,last+1,code.co_name,result.success,result.surface_id,
++                            result.contact_point_world,result.surface_normal_world,result.allows_regular_support])
++        return
++    if code in entries:
++        events.append(dict(stage=stage,end=last,measurements=getattr(action,"measurements",{})))
++        save(stage)
++        report()
++        return
++    if not result.success: return
++    state=result.motion_state
++    pose=result.body_motion_state.pose
++    last=state.frame
++    x,y,z=state.position
++    scene.frame_end=last
++    contacts={key:dict(surface=rec.surface_id,id=str(rec.contact_id),type=rec.contact_type.value,
++                       world=rec.world_position,lifecycle=rec.lifecycle.value)
++              for key,rec in result.multi_contact.contacts.items() if rec.is_effective_support}
++    support=result.multi_contact.support_type
++    landing={key:info["world"] for key,info in contacts.items() if key.startswith("foot") and key not in (previous or {})}
++    previous=contacts
++    elapsed=time.monotonic()-start
++    frames.append(dict(frame=last,phase=stage,mode=state.mode.value,position=state.position,velocity=state.velocity,
++        speed=state.horizontal_speed_mps,com=pose.com_world,hip=pose.pelvis_position,contacts=contacts,
++        support=support.value,ledge_hang=support==contact.SupportType.LEDGE_HANG,landings=landing,elapsed=elapsed))
++    row=frames[-1]
++    row['com_velocity']=result.body_motion_state.velocity.com_linear_velocity
++    row['joint_deg']={bone:tuple(map(degrees,angles)) for bone,angles in pose.joint_rotations_rad.items()
++                      if bone.split('.')[0] in ('thigh','shin','foot','pelvis','upper_arm','forearm','spine')}
++    row['prediction']=getattr(action,'predictions',{}).get(last)
++    if isinstance(action,active.Propelled):
++        for key,pos in landing.items():
++            other='foot_R' if key=='foot_L' else 'foot_L'
++            for prior,kind in ((other,'step'),(key,'stride')):
++                if prior in strikes and strikes[prior][0]<last and strikes[prior][0]>1:
++                    f,at=strikes[prior]
++                    row[kind+'_length_m']=pos[1]-at[1]
++                    row[kind+'_hz']=cfg.fps/(last-f)
++            strikes[key]=(last,pos)
++    else:
++        strikes.clear()
++    if isinstance(action,(active.Vault,active.GroundSlide,revised.WallSupport)):
++        meshes=active.geometry(arm)
++        row['bounds']={part:[[min(v[j] for v in vs),max(v[j] for v in vs)] for j in range(3)] for part,vs in meshes.items()}
++        if isinstance(action,active.GroundSlide):
++            measure=action.measurements
++            floor=Vector(measure['floor'])
++            normal=Vector(measure['normal'])
++            row['floor_gaps_m']={part:min((v-floor).dot(normal) for v in vs) for part,vs in meshes.items()}
++            row['roof_gaps_m']={part:measure['clearance']-max((v-floor).dot(normal) for v in vs)
++                for part,vs in meshes.items() if row['bounds'][part][1][1]>=measure['entrance'][1] and row['bounds'][part][1][0]<=measure['exit'][1]}
++        else:
++            row['support_phase']=action.phase
++            row['hands']={key:value for key,value in contacts.items() if key.startswith('hand_')}
++            row['limbs']={b:tuple(Matrix(m).translation) for b,m in pose.bone_world_matrices.items()
++                          if b.split('.')[0] in ('upper_arm','forearm','hand','thigh','shin','foot','head')}
++            if isinstance(action,revised.WallSupport):
++                row['pelvis_low']=tuple(min(meshes['Pelvis'],key=lambda v:v.z))
++                row['seat_gap']=row['pelvis_low'][2]-action.measurements['edge'][2]
++            row['right_wrist']=tuple(Vector([r[3] for r in pose.bone_world_matrices['hand.R'][:3]]))
++            row['palm_contact']=contacts.get('hand_R')
++    print(f"\033[32mCOMMIT {last} {stage} {state.mode.value} y={y:.3f} speed={state.horizontal_speed_mps:.3f} {support.value} {elapsed:.1f}s\033[0m",flush=True)
++    u=0.
++    if isinstance(action,old.WallTraverseAction):
++        u=min(1.,max(0.,(last-events[-1]["end"])/cfg.fps/2.25))
++        u=u*u*(3-2*u)
++    aim=z+.97+u*(pose.pelvis_position[2]-z-.81)
++    if isinstance(action,course.BarSwingAction): aim+=.16
++    cam.location=(x+6.65,y-.8+u*2.8,aim+.56+u*.62)
++    # Ease to three-quarter view around the measured obstacle so lateral leg clearance is visible.
++    box_y=sum(course.bounds("Surface_VaultBox")[1])*.5
++    orbit=course._smoothstep01(1-abs(y-box_y)/3.6)
++    cam.location.x-=1.25*orbit
++    cam.location.y+=4.8*orbit
++    focus.location=(x,y+.29,aim+.22*orbit)
++    for obj in (cam,focus): obj.keyframe_insert(data_path="location",frame=last)
++    if isinstance(action,revised.Supported):
++        vault=isinstance(action,revised.SpeedVaultAction)
++        camera=close['Vault' if vault else 'Wall']
++        hip=Vector(pose.pelvis_position)
++        look=hip+Vector((0,.08,.035))
++        if vault:
++            look.x-=.09
++            offset=Vector((2.86,-3.31,1.93))
++        else:
++            look.y+=.09
++            shift=course._smoothstep01((last-events[-1]['end']-action.pull)/action.transfer)
++            offset=Vector((4.30,-1.95+4.35*shift,1.42+shift*.44))
++        view=(-offset).to_track_quat('-Z','Y')
++        up=view@Vector((0,1,0))
++        extent=[(v-look).dot(up) for vs in meshes.values() for v in vs]
++        look+=up*((min(extent)+max(extent))*.5)
++        camera.location=look+offset
++        camera.rotation_euler=(-offset).to_track_quat('-Z','Y').to_euler()
++        for key in ('location','rotation_euler'): camera.keyframe_insert(data_path=key,frame=last)
++    milestones={"Surface_Ramp_Up":"uphill","Surface_Ramp_TopPlatform":"crest","Surface_Ramp_Down":"downhill"}
++    for mesh,label in milestones.items():
++        if stage.endswith("_ramp_run") and any(rec["surface"].startswith("mesh:"+mesh+":") for rec in contacts.values()) and not (out/(label+".blend")).exists():
++            save(label)
++    if last%12==0:
++        save(f"progress_{last:04d}")
++        report()
++    if elapsed>875: raise TimeoutError("Preserve committed prefix before the 15 minute deadline")
++
++
++# [2026-12-13T00:16:00+08:00] PARKOUR-04 place: resize a copied training asset to the configured corridor, preserving original mesh topology and materials.
++def place(obj,yr,zr,xr=(-1.55,1.55)):
++    old=[(min(v.co[i] for v in obj.data.vertices),max(v.co[i] for v in obj.data.vertices)) for i in range(3)]
++    obj.location=(0,0,0)
++    for v in obj.data.vertices:
++        for i,(low,high) in enumerate((xr,yr,zr)):
++            a,b=old[i]
++            v.co[i]=low+(v.co[i]-a)*(high-low)/(b-a)
++    obj.data.update()
++
++mon.use_tool_id(tool,"parkour06")
++mon.register_callback(tool,mon.events.PY_START,entered)
++mon.register_callback(tool,mon.events.PY_RETURN,returned)
++for code in codes:
++    mon.set_local_events(tool,code,mon.events.PY_START | (mon.events.PY_RETURN if code in entries|hit_codes|{bridge} else 0))
++try:
++    original=base/"dynamics_playground.blend"
++    assets=["Surface_Ramp_Up","Surface_Ramp_TopPlatform","Surface_Ramp_Down","Surface_LedgeBar_Crossbar",
++            "Surface_VaultBox","Surface_VerticalWall","Surface_FlatGround"]
++    with bpy.data.libraries.load(str(original),link=False) as (src,dst):
++        print("ORIGINAL",original,src.objects,flush=True)
++        if not set(assets).issubset(src.objects): raise ValueError("Training asset identity mismatch")
++    scene,_=builder.build_dynamics_playground()
++    surfaces=bpy.data.collections["Playground_Surfaces"]
++    originals={key:bpy.data.objects[key] for key in assets}
++    with bpy.data.libraries.load(str(original),link=False) as (src,dst):
++        dst.objects=list(assets)
++    for key,obj in zip(assets,dst.objects):
++        originals[key].data=obj.data
++        print("ASSET",key,obj.data.name,flush=True)
++    traversal.ensure_ramp_corridor_ground_surfaces(scene,surfaces)
++    for obj in list(surfaces.objects):
++        if obj.name.startswith("Support_LedgeBar_Post"):
++            surfaces.objects.unlink(obj)
++        elif obj.name.startswith("Surface_Stair") or obj.name=="Surface_DebugPlatform":
++            obj.location.x-=15
++    bpy.data.collections["Playground_Visuals"].hide_viewport=True
++    bpy.data.collections["Playground_Visuals"].hide_render=True
++    cut=next(s["tau_start"] for s in sprint.build_sprint_schedule(cfg,0.) if s["stance_side"]=="L"
++             and s["tau_start"]>cfg.sprint_prep_frames+cfg.sprint_accel_frames)
++    cfg.sprint_steady_frames=cut-cfg.sprint_prep_frames-cfg.sprint_accel_frames
++    disp,v,_,_=sprint.evaluate_sprint_root_kinematics(cut-1,cfg)
++    cfg.character_path_points[0]=(0.,-12.5-disp,0.)
++    origin=cfg.character_path_points[0][1]+disp
++    step=v/cfg.fps
++    length=layout["ramp_cycles"]*cfg.run_cycle_frames*step
++    near=origin+length+2*step
++    far=near+layout["gap"]
++    bar=near+layout["bar_fraction"]*layout["gap"]
++    a,b,c,d=(origin+length*t for t in (.105,.413,.585,.90))
++    peak=.065*length
++    place(originals["Surface_FlatGround"],(origin-disp-2,origin-.35),(-.3,0))
++    place(bpy.data.objects["Surface_Ramp_ApproachGround"],(origin-.35,a),(-.3,0))
++    place(originals["Surface_Ramp_Up"],(a,b),(0,peak))
++    place(originals["Surface_Ramp_TopPlatform"],(b,c),(0,peak))
++    place(originals["Surface_Ramp_Down"],(c,d),(0,peak))
++    place(bpy.data.objects["Surface_Ramp_ExitGround"],(d,near),(-.3,0))
++    rail=originals["Surface_LedgeBar_Crossbar"]
++    place(rail,(bar-.05,bar+.05),(layout["bar_height"]-.05,layout["bar_height"]+.05))
++    rail["allows_regular_support"]=False
++    box=far+3.9
++    place(originals["Surface_VaultBox"],(box,box+.55),(0,layout["vault_height"]))
++    roof=box+5.0
++    exit_y=roof+layout["roof_length"]
++    wall=exit_y+1.52+30*2/cfg.fps+1.36
++    place(originals["Surface_VerticalWall"],(wall,wall+layout["wall_depth"]),(0,layout["wall_height"]))
++    builder.create_box_mesh("Landing",(-1.55,far,-.3),(1.55,wall+1.,0),surfaces,bpy.data.materials["Mat_Ground"])
++    for side in (-1,1):
++        center=side*1.30
++        builder.create_box_mesh("Portal", (center-.05,roof,0),(center+.05,exit_y,layout["clearance"]),surfaces,bpy.data.materials["Mat_Stairs"])
++    ceiling=builder.create_box_mesh("Underpass",(-1.35,roof,layout["clearance"]),(1.35,exit_y,layout["clearance"]+.11),
++                                     surfaces,bpy.data.materials["Mat_Stairs"])
++    ceiling["allows_regular_support"]=False
++    # Narrow posts leave the side tracking shot unobstructed through most of the tunnel.
++    for obj in surfaces.objects:
++        if obj.name.startswith("Portal"):
++            place(obj,(roof,roof+.09),(0,layout["clearance"]),(obj.data.vertices[0].co.x,obj.data.vertices[1].co.x))
++    info=assembly.assemble_character_in_playground(cfg)
++    arm=info["armature"]
++    cam,focus=setup_pipeline_tracking_camera(scene,cfg)
++    cam.data.lens=43
++    close={}
++    for label in ('Vault','Wall'):
++        data=bpy.data.cameras.new(label+' detail')
++        data.lens=43
++        detail=bpy.data.objects.new('Close_'+label,data)
++        scene.collection.objects.link(detail)
++        close[label]=detail
++    for side in "LR":
++        bone=arm.data.bones["hand."+side]
++        l=bone.length
++        palm=builder.create_box_mesh("Palm."+side,(-.39*l,-.5*l,-.15*l),(.39*l,.5*l,.15*l),info["collection"],bpy.data.materials["Mat_Ramp"])
++        palm.parent=arm
++        palm.parent_type="BONE"
++        palm.parent_bone=bone.name
++        palm.location=(0,-l/2,0)
++    bpy.ops.object.select_all(action="DESELECT")
++    bpy.context.view_layer.update()
++    for screen in bpy.data.screens:
++        for area in screen.areas:
++            if area.type=="VIEW_3D":
++                view=area.spaces.active
++                view.region_3d.view_perspective="CAMERA"
++                view.region_3d.view_camera_zoom=10
++                view.overlay.show_overlays=False
++                view.shading.type="SOLID"
++                view.shading.color_type="MATERIAL"
++                view.shading.show_cavity=True
++                view.shading.show_shadows=True
++    env=create_mesh_backed_dynamics_query(scene,collection_names=(surfaces.name,))
++    initial=fw.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
++    planner=fw.MotionPlanner(cfg,armature_obj=arm,environment=env)
++    actions=[active.Launch(),active.Hills(),course.BarSwingAction(),active.Link(1),
++             revised.SpeedVaultAction(),active.Link(1),active.GroundSlide(),active.Link(1)]
++    if not variant: actions.extend((course.ApproachRoll(),revised.WallSupport()))
++    for act in actions: planner.add_action(act)
++    (out/"config.json").write_text(json.dumps(dict(course=layout,config=vars(cfg)),indent=2,default=str),encoding="utf8")
++    scene.frame_end=1
++    result=planner.execute(initial_state=initial)
++    scene.frame_set(1)
++    save(name)
++    for label,suffix in (('Vault','speed_vault'),('Wall','wall_traverse')):
++        ix=next(j for j,e in enumerate(events) if e['stage'].endswith(suffix))
++        first=events[ix-1]['end']+1
++        scene.camera=close[label]
++        scene.frame_start=first
++        scene.frame_end=events[ix]['end']
++        scene.frame_set(first)
++        for screen in bpy.data.screens:
++            for area in screen.areas:
++                if area.type=='VIEW_3D':
++                    area.spaces.active.camera=scene.camera
++        save(name+'_'+label+'_Close')
++except BaseException:
++    traceback.print_exc()
++    print("\033[31mSTOP last committed",last,"\033[0m",flush=True)
++    save("failure_scene")
++    if last:
++        scene=bpy.context.scene
++        scene.frame_end=last
++        scene.frame_set(1)
++        save(name+"_partial")
++    raise
++finally:
++    for code in codes: mon.set_local_events(tool,code,0)
++    mon.free_tool_id(tool)
++    report()
++
++
++
+diff --git a/output/parkour_06/run.ps1 b/output/parkour_06/run.ps1
+new file mode 100644
+index 0000000000000000000000000000000000000000..524ff27e4dee3b71f9eec9b14a573c7155cc8b5e
+--- /dev/null
++++ b/output/parkour_06/run.ps1
+@@ -0,0 +1,20 @@
++
++$env:PYTHONDONTWRITEBYTECODE='1'
++$env:OPENBLAS_NUM_THREADS='1'
++$env:PYTHONUNBUFFERED='1'
++$exe='C:\Program Files\Blender Foundation\Blender 5.1\blender.exe'
++$d='output/parkour_06'
++$arguments="--background --factory-startup --disable-autoexec --python-exit-code 1 --python $d/generate.py"
++
++if(Test-Path "$d/run.log"){throw 'Run already archived'}
++git rev-parse HEAD |Set-Content "$d/run_info.txt"
++"$exe $arguments" |Add-Content "$d/run_info.txt"
++$timer=[Diagnostics.Stopwatch]::StartNew()
++$process=Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput "$d/run.log" -RedirectStandardError "$d/stderr.log" -PassThru
++if(!$process.WaitForExit(895000)){ $process.Kill(); 'deadline'|Add-Content "$d/run_info.txt" }
++$process.WaitForExit()
++"exit=$($process.ExitCode) elapsed=$($timer.Elapsed)" |Add-Content "$d/run_info.txt"
++if((Get-Item "$d/stderr.log").Length){Get-Content "$d/stderr.log" |Add-Content "$d/run.log"}; Get-Content "$d/run.log" -Tail 6; Get-Content "$d/stderr.log" -Tail 13
++exit $process.ExitCode
++
++

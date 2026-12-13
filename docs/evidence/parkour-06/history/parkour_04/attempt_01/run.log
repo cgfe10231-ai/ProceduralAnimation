@@ -1,0 +1,189 @@
+5.1.1 Parkour_04
+ORIGINAL C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_04\dynamics_playground.blend ['WorldAxis_Z', 'WorldAxis_Y', 'WorldAxis_X', 'Surface_VerticalWall', 'Surface_VaultBox', 'Surface_Stair_TopPlatform', 'Surface_Stair_05', 'Surface_Stair_04', 'Surface_Stair_03', 'Surface_Stair_02', 'Surface_Stair_01', 'Surface_Ramp_Up', 'Surface_Ramp_TopPlatform', 'Surface_Ramp_Down', 'Surface_LedgeBar_Crossbar', 'Surface_FlatGround', 'Surface_DebugPlatform', 'Support_LedgeBar_Post_R', 'Support_LedgeBar_Post_L', 'Station_5_Label', 'Station_4_Label', 'Station_3_Label', 'Station_2_Label', 'Station_1_Label', 'PlaygroundSun', 'PlaygroundOverviewCam', 'PlaygroundFill', 'PlaygroundCloseUpCam', 'NormalArrow_vertical_wall_top', 'NormalArrow_vertical_wall_front', 'NormalArrow_vault_box_top', 'NormalArrow_vault_box_front', 'NormalArrow_telemetry_debug_platform', 'NormalArrow_stair_tread_05', 'NormalArrow_stair_tread_04', 'NormalArrow_stair_tread_03', 'NormalArrow_stair_tread_02', 'NormalArrow_stair_tread_01', 'NormalArrow_stair_top_platform', 'NormalArrow_stair_riser_05', 'NormalArrow_stair_riser_04', 'NormalArrow_stair_riser_03', 'NormalArrow_stair_riser_02', 'NormalArrow_stair_riser_01', 'NormalArrow_ramp_up', 'NormalArrow_ramp_top_platform', 'NormalArrow_ramp_down', 'NormalArrow_ledge_bar', 'NormalArrow_flat_ground', 'DynamicsInspectionCam', 'Dynamics_Trajectory_S5', 'Dynamics_Trajectory_S4', 'Dynamics_Trajectory_S3', 'Dynamics_Trajectory_S2', 'Dynamics_Trajectory_S1', 'Dynamics_TargetGhost_S5', 'Dynamics_TargetGhost_S4', 'Dynamics_TargetGhost_S3', 'Dynamics_TargetGhost_S2', 'Dynamics_TargetGhost_S1', 'Dynamics_ForceArrow_S5_eccentric_foot', 'Dynamics_ForceArrow_S4_foot_R', 'Dynamics_ForceArrow_S4_foot_L', 'Dynamics_ForceArrow_S3_foot_R', 'Dynamics_ForceArrow_S3_foot_L', 'Dynamics_ForceArrow_S1_foot_R', 'Dynamics_ForceArrow_S1_foot_L', 'Dynamics_ContactDisc_S5_eccentric_foot', 'Dynamics_ContactDisc_S4_foot_R', 'Dynamics_ContactDisc_S4_foot_L', 'Dynamics_ContactDisc_S3_foot_R', 'Dynamics_ContactDisc_S3_foot_L', 'Dynamics_ContactDisc_S1_foot_R', 'Dynamics_ContactDisc_S1_foot_L', 'Dynamics_CoM_S5', 'Dynamics_CoM_S4', 'Dynamics_CoM_S3', 'Dynamics_CoM_S2', 'Dynamics_CoM_S1', 'Dynamics_BodyProxy_S5', 'Dynamics_BodyProxy_S4', 'Dynamics_BodyProxy_S3', 'Dynamics_BodyProxy_S2', 'Dynamics_BodyProxy_S1', 'Dynamics_AngMomArrow_S5', 'Debug_1m_UnitCube', 'Cam_S5_Top', 'Cam_S5_Side', 'Cam_S5_Front', 'Cam_S4_Top', 'Cam_S4_Side', 'Cam_S4_Front', 'Cam_S3_Top', 'Cam_S3_Side', 'Cam_S3_Front', 'Cam_S2_Top', 'Cam_S2_Side', 'Cam_S2_Front', 'Cam_S1_Top', 'Cam_S1_Side', 'Cam_S1_Front']
+ASSET Surface_Ramp_Up Surface_Ramp_Up_Mesh.001
+ASSET Surface_Ramp_TopPlatform Surface_Ramp_TopPlatform_Mesh.001
+ASSET Surface_Ramp_Down Surface_Ramp_Down_Mesh.001
+ASSET Surface_LedgeBar_Crossbar Surface_LedgeBar_Crossbar_Mesh.001
+ASSET Surface_VaultBox Surface_VaultBox_Mesh.001
+ASSET Surface_VerticalWall Surface_VerticalWall_Mesh.001
+ASSET Surface_FlatGround Surface_FlatGround_Mesh.001
+[CHARACTER] Built placeholder at start waypoint (0.0, -15.29642857142857, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -15.296428680419922, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+ACTION 01_sprint_start
+[32mCOMMIT 1 01_sprint_start idle y=-15.296 speed=0.000 double_stance 1.3s[0m
+[32mCOMMIT 2 01_sprint_start idle y=-15.296 speed=0.000 double_stance 4.9s[0m
+[32mCOMMIT 3 01_sprint_start idle y=-15.296 speed=0.000 double_stance 8.4s[0m
+[32mCOMMIT 4 01_sprint_start idle y=-15.296 speed=0.000 double_stance 9.2s[0m
+[32mCOMMIT 5 01_sprint_start idle y=-15.296 speed=0.000 double_stance 10.0s[0m
+[32mCOMMIT 6 01_sprint_start idle y=-15.296 speed=0.000 double_stance 10.8s[0m
+[32mCOMMIT 7 01_sprint_start idle y=-15.296 speed=0.000 double_stance 14.8s[0m
+[32mCOMMIT 8 01_sprint_start idle y=-15.296 speed=0.000 single_stance_l 30.0s[0m
+[32mCOMMIT 9 01_sprint_start start y=-15.275 speed=0.304 single_stance_l 37.7s[0m
+[32mCOMMIT 10 01_sprint_start start y=-15.212 speed=0.879 single_stance_l 43.8s[0m
+[32mCOMMIT 11 01_sprint_start start y=-15.112 speed=1.406 flight 48.6s[0m
+[32mCOMMIT 12 01_sprint_start start y=-14.977 speed=1.885 flight 52.6s[0m
+00:55.281  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_de5b798c59f85544a141f0fa4acca8f0.png.png"
+Info: Saved copy as "progress_0012.blend"
+[36mSAVED progress_0012 [0m
+[32mCOMMIT 13 01_sprint_start start y=-14.811 speed=2.317 single_stance_r 76.6s[0m
+[32mCOMMIT 14 01_sprint_start accelerate y=-14.619 speed=2.700 single_stance_r 86.5s[0m
+[32mCOMMIT 15 01_sprint_start accelerate y=-14.402 speed=3.036 flight 93.5s[0m
+[32mCOMMIT 16 01_sprint_start accelerate y=-14.164 speed=3.323 flight 95.8s[0m
+[32mCOMMIT 17 01_sprint_start accelerate y=-13.910 speed=3.563 single_stance_l 101.9s[0m
+[32mCOMMIT 18 01_sprint_start accelerate y=-13.642 speed=3.754 single_stance_l 107.2s[0m
+[32mCOMMIT 19 01_sprint_start accelerate y=-13.363 speed=3.898 flight 113.0s[0m
+[32mCOMMIT 20 01_sprint_start accelerate y=-13.078 speed=3.994 single_stance_r 116.9s[0m
+[32mCOMMIT 21 01_sprint_start accelerate y=-12.789 speed=4.042 single_stance_r 119.1s[0m
+[32mCOMMIT 22 01_sprint_start sprint y=-12.500 speed=4.050 flight 120.9s[0m
+02:03.563  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_84804f31e53f33f8277c374012b0df6d.png.png"
+Info: Saved copy as "01_sprint_start.blend"
+[36mSAVED 01_sprint_start [0m
+ACTION 02_ramp_run
+FOOTHOLDS [(-0.10999999940395355, -12.066071510314941, 0.0), (0.10999999940395355, -11.19821435213089, 0.120880126953125), (-0.10999999940395355, -10.330357193946838, 0.3040313720703125), (0.10999999940395355, -9.462500035762787, 0.45128631591796875), (-0.10999999940395355, -8.594642877578735, 0.45128631591796875), (0.10999999940395355, -7.726785719394684, 0.3044395446777344), (-0.10999999940395355, -6.858928561210632, 0.12535858154296875), (0.10999999940395355, -5.9910712242126465, -3.814697265625e-06)]
+[32mCOMMIT 23 02_ramp_run run y=-12.197 speed=4.246 single_stance_l 133.4s[0m
+[32mCOMMIT 24 02_ramp_run run y=-11.897 speed=4.195 single_stance_l 135.6s[0m
+02:18.297  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_3bfe499794b8aa4c16c5ceb1b6725902.png.png"
+Info: Saved copy as "progress_0024.blend"
+[36mSAVED progress_0024 [0m
+[32mCOMMIT 25 02_ramp_run run y=-11.601 speed=4.148 flight 143.5s[0m
+[32mCOMMIT 26 02_ramp_run run y=-11.307 speed=4.106 single_stance_r 150.3s[0m
+02:32.922  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_899f2a88d2ab9a59554b98e0404a5af8.png.png"
+Info: Saved copy as "uphill.blend"
+[36mSAVED uphill [0m
+[32mCOMMIT 27 02_ramp_run run y=-11.017 speed=4.069 single_stance_r 156.1s[0m
+[32mCOMMIT 28 02_ramp_run run y=-10.728 speed=4.037 flight 160.9s[0m
+[32mCOMMIT 29 02_ramp_run run y=-10.442 speed=4.009 single_stance_l 170.3s[0m
+[32mCOMMIT 30 02_ramp_run run y=-10.157 speed=3.986 single_stance_l 179.2s[0m
+[32mCOMMIT 31 02_ramp_run run y=-9.874 speed=3.967 flight 182.7s[0m
+[32mCOMMIT 32 02_ramp_run run y=-9.592 speed=3.953 single_stance_r 185.2s[0m
+03:07.875  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_e7037fa5776cd9efbd3ff34dd4f8526f.png.png"
+Info: Saved copy as "crest.blend"
+[36mSAVED crest [0m
+[32mCOMMIT 33 02_ramp_run run y=-9.310 speed=3.944 single_stance_r 187.9s[0m
+[32mCOMMIT 34 02_ramp_run run y=-9.029 speed=3.939 flight 190.5s[0m
+[32mCOMMIT 35 02_ramp_run run y=-8.747 speed=3.939 single_stance_l 193.9s[0m
+[32mCOMMIT 36 02_ramp_run run y=-8.465 speed=3.944 single_stance_l 196.5s[0m
+03:19.125  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_610e87ae7785033f56b69b46b57af912.png.png"
+Info: Saved copy as "progress_0036.blend"
+[36mSAVED progress_0036 [0m
+[32mCOMMIT 37 02_ramp_run run y=-8.183 speed=3.953 flight 201.5s[0m
+[32mCOMMIT 38 02_ramp_run run y=-7.900 speed=3.967 single_stance_r 206.0s[0m
+03:28.656  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_0b9bdcf9e5fab787b8357e2f5cf3fcf0.png.png"
+Info: Saved copy as "downhill.blend"
+[36mSAVED downhill [0m
+[32mCOMMIT 39 02_ramp_run run y=-7.615 speed=3.986 single_stance_r 208.6s[0m
+[32mCOMMIT 40 02_ramp_run run y=-7.329 speed=4.009 flight 212.4s[0m
+[32mCOMMIT 41 02_ramp_run run y=-7.040 speed=4.037 single_stance_l 218.1s[0m
+[32mCOMMIT 42 02_ramp_run run y=-6.750 speed=4.069 single_stance_l 220.5s[0m
+[32mCOMMIT 43 02_ramp_run run y=-6.456 speed=4.106 flight 224.7s[0m
+[32mCOMMIT 44 02_ramp_run run y=-6.160 speed=4.148 single_stance_r 229.9s[0m
+[32mCOMMIT 45 02_ramp_run run y=-5.860 speed=4.195 single_stance_r 232.3s[0m
+[32mCOMMIT 46 02_ramp_run run y=-5.557 speed=4.246 flight 234.5s[0m
+03:57.141  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_65e84b2f8f4a952347225bd47285b298.png.png"
+Info: Saved copy as "02_ramp_run.blend"
+[36mSAVED 02_ramp_run [0m
+ACTION 03_bar_swing
+[32mCOMMIT 47 03_bar_swing jump y=-5.258 speed=4.192 single_stance_l 245.4s[0m
+[32mCOMMIT 48 03_bar_swing jump y=-4.966 speed=4.084 flight 246.2s[0m
+04:08.844  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_f796f0824c537a7d5c5ee20cb29cb8d7.png.png"
+Info: Saved copy as "progress_0048.blend"
+[36mSAVED progress_0048 [0m
+[32mCOMMIT 49 03_bar_swing jump y=-4.682 speed=3.976 flight 247.6s[0m
+[32mCOMMIT 50 03_bar_swing jump y=-4.406 speed=3.867 flight 252.7s[0m
+[32mCOMMIT 51 03_bar_swing jump y=-4.137 speed=3.759 flight 258.6s[0m
+[32mCOMMIT 52 03_bar_swing climb y=-3.877 speed=3.651 ledge_hang 262.2s[0m
+[32mCOMMIT 53 03_bar_swing climb y=-3.664 speed=2.968 ledge_hang 264.8s[0m
+[32mCOMMIT 54 03_bar_swing climb y=-3.444 speed=3.093 ledge_hang 269.2s[0m
+[32mCOMMIT 55 03_bar_swing climb y=-3.223 speed=3.093 ledge_hang 271.2s[0m
+[32mCOMMIT 56 03_bar_swing climb y=-3.011 speed=2.968 ledge_hang 276.4s[0m
+[32mCOMMIT 57 03_bar_swing jump y=-2.798 speed=2.983 flight 280.3s[0m
+[32mCOMMIT 58 03_bar_swing jump y=-2.582 speed=3.012 flight 281.5s[0m
+[32mCOMMIT 59 03_bar_swing jump y=-2.365 speed=3.041 flight 283.2s[0m
+[32mCOMMIT 60 03_bar_swing jump y=-2.146 speed=3.071 flight 287.1s[0m
+04:49.750  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_22fc10a25af7f10ba30f88a14732e9f4.png.png"
+Info: Saved copy as "progress_0060.blend"
+[36mSAVED progress_0060 [0m
+[32mCOMMIT 61 03_bar_swing jump y=-1.924 speed=3.100 flight 289.4s[0m
+[32mCOMMIT 62 03_bar_swing jump y=-1.701 speed=3.129 flight 291.1s[0m
+[32mCOMMIT 63 03_bar_swing run y=-1.475 speed=3.158 single_stance_r 313.4s[0m
+[32mCOMMIT 64 03_bar_swing run y=-1.172 speed=4.246 single_stance_r 315.0s[0m
+05:17.703  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_793bd228d5765a0626f301ec3dc9dfce.png.png"
+Info: Saved copy as "03_bar_swing.blend"
+[36mSAVED 03_bar_swing [0m
+ACTION 04_run
+[32mCOMMIT 65 04_run run y=-0.869 speed=4.246 single_stance_l 317.9s[0m
+[32mCOMMIT 66 04_run run y=-0.566 speed=4.246 single_stance_l 321.3s[0m
+[32mCOMMIT 67 04_run run y=-0.262 speed=4.246 flight 323.4s[0m
+[32mCOMMIT 68 04_run run y=0.041 speed=4.246 single_stance_r 325.7s[0m
+[32mCOMMIT 69 04_run run y=0.344 speed=4.246 single_stance_r 330.6s[0m
+[32mCOMMIT 70 04_run run y=0.648 speed=4.246 flight 333.2s[0m
+05:35.844  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_e5f0dd46aa0f6c25266312e09599e5f6.png.png"
+Info: Saved copy as "04_run.blend"
+[36mSAVED 04_run [0m
+ACTION 05_speed_vault
+[32mCOMMIT 71 05_speed_vault vault y=0.943 speed=4.135 single_stance_l 336.4s[0m
+[32mCOMMIT 72 05_speed_vault vault y=1.222 speed=3.913 flight 338.3s[0m
+05:40.969  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_a11397c7d413b4f3d331b9bab24584c7.png.png"
+Info: Saved copy as "progress_0072.blend"
+[36mSAVED progress_0072 [0m
+[32mCOMMIT 73 05_speed_vault vault y=1.486 speed=3.692 flight 340.5s[0m
+[32mCOMMIT 74 05_speed_vault vault y=1.734 speed=3.470 flight 344.9s[0m
+[32mCOMMIT 75 05_speed_vault vault y=1.966 speed=3.249 hand_support 350.3s[0m
+[32mCOMMIT 76 05_speed_vault vault y=2.025 speed=0.823 hand_support 365.7s[0m
+[32mCOMMIT 77 05_speed_vault vault y=2.084 speed=0.823 hand_support 368.0s[0m
+[31mSTOP last committed 77 [0m
+06:12.172  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_ba142ed7399d5a52676874b3911e7b60.png.png"
+Info: Saved copy as "failure_scene.blend"
+[36mSAVED failure_scene [0m
+06:12.188  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_34400_900efae7aa050e57d07c52357e7d6302.png.png"
+Info: Saved copy as "Parkour_04_partial.blend"
+[36mSAVED Parkour_04_partial [0m
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_04\generate.py", line 264, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 153, in execute
+    result = context.bridge_executor.execute_frame(plan, keyframe=True, dt=dt)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=2; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 0.0006828530429099513, 'foot_R_endpoint': 0.0186273747446129}
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_04\generate.py", line 264, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 153, in execute
+    result = context.bridge_executor.execute_frame(plan, keyframe=True, dt=dt)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=2; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 0.0006828530429099513, 'foot_R_endpoint': 0.0186273747446129}
+
+Error: script failed, file: 'output/parkour_04/generate.py', exiting.

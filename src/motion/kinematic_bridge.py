@@ -1538,6 +1538,8 @@ class KinematicBridgeExecutor:
             inertia_model=self.inertia_model, initial_pose=initial_pose,
             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
+            # [2026-12-12] ANIMATION-INTENT-AB: production kinematic intent only.
+            prefer_authored_motion=self.dynamics_config is None,
         )
         if motion_target is not None:
             coordination_evidence.update(

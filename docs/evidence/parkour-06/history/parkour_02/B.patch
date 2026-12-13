@@ -1,0 +1,76 @@
+diff --git a/src/motion/kinematic_bridge.py b/src/motion/kinematic_bridge.py
+index 39e9614..4bf2b68 100644
+--- a/src/motion/kinematic_bridge.py
++++ b/src/motion/kinematic_bridge.py
+@@ -1538,6 +1538,8 @@ class KinematicBridgeExecutor:
+             inertia_model=self.inertia_model, initial_pose=initial_pose,
+             actuator_pose=observed_pose, committed_actuator_pose=committed_actuator_pose,
+             native_hinge_limits=native_hinge_limits, active_limb_targets=active_limb_targets,
++            # [2026-12-12] ANIMATION-INTENT-AB: production kinematic intent only.
++            prefer_authored_motion=self.dynamics_config is None,
+         )
+         if motion_target is not None:
+             coordination_evidence.update(
+diff --git a/src/motion/whole_body_coordinator.py b/src/motion/whole_body_coordinator.py
+index adb5770..2ebd9fa 100644
+--- a/src/motion/whole_body_coordinator.py
++++ b/src/motion/whole_body_coordinator.py
+@@ -96,6 +96,8 @@ def coordinate_articulated_planned_pose(
+     committed_actuator_pose: Optional[BodyPoseSnapshot] = None,
+     native_hinge_limits: Optional[Mapping[str, Tuple[float, float]]] = None,
+     active_limb_targets: Optional[Mapping[str, Dict[str, Any]]] = None,
++    # [2026-12-12] ANIMATION-INTENT-AB: protect authored base motion in kinematic production only.
++    prefer_authored_motion: bool = False,
+ ) -> Tuple[KinematicPlannedPose, Dict[str, Any]]:
+     """Solve finite articulated candidates in the existing native control domain."""
+     import numpy as np
+@@ -110,6 +112,7 @@ def coordinate_articulated_planned_pose(
+     # REASON: Require actual source identity and elapsed time only for interval inputs.
+     initializing = initial_pose is not None
+     constrained_interval = motion_target is not None
++    prefer_authored_motion = prefer_authored_motion and not constrained_interval and not reference_only
+     if initializing:
+         if (source_body is not None or source_endpoint_state is not None
+                 or source_contacts is not None or source_constraints
+@@ -465,6 +468,10 @@ def coordinate_articulated_planned_pose(
+     # REASON: Preserve world contact anchors and apply ROOT_LOCAL targets in the source Root frame.
+     basis = np.column_stack(basis_columns)
+     reference = np.asarray(ref, dtype=float)
++    # [2026-12-12] ANIMATION-INTENT-AB: remove authored Root/pelvis coordinates from
++    # local recovery directions. These are per-frame intent values, not a world lock.
++    protected_indices = (set(range(9)) | {index for _, index in variable_axes["pelvis"]}
++                         if prefer_authored_motion else set())
+     # [INTRODUCED 2026-12-01T23:43:39+08:00]
+     # TASK: 全身统一架构收敛 / 初始化与连续帧统一求解生命周期
+     # FUNCTION: coordinate_articulated_planned_pose
+@@ -549,7 +556,10 @@ def coordinate_articulated_planned_pose(
+         # REASON: A pose-only actuator request keeps its anatomical degrees of freedom.
+         if limb in anchor_targets or (target is not None and target.world_xyz is not None):
+             specs.append((f"{limb}_anchor" if limb in anchor_targets else f"{limb}_endpoint", 1e-5, 1.0))
+-        if target is not None and target.rotation_deg is not None and (limb.startswith("hand") or limb not in anchor_targets):
++        # A free foot orientation is a local preference; preserve the foot lift/position target.
++        if target is not None and target.rotation_deg is not None and (
++            limb.startswith("hand") or (limb not in anchor_targets and not prefer_authored_motion)
++        ):
+             specs.append((f"{limb}_rotation", 1e-5, 1.0))
+         if target is not None and target.pole_hint_world_xyz is not None:
+             specs.append((f"{limb}_pole_plane", 1e-5, 1.0))
+@@ -738,7 +748,7 @@ def coordinate_articulated_planned_pose(
+                     # evaluate_candidate applies the world offset to the assembled neutral foot.
+                     goal = goal @ neutral_arm_rotation @ rest_absolute[endpoint].to_quaternion()
+                 rotation_error = relative_angular_velocity(matrices[endpoint].to_quaternion(), goal, 1.0, frame="world")
+-                if not is_hand and limb in anchor_targets:
++                if not is_hand and (limb in anchor_targets or prefer_authored_motion):
+                     anchored_preference.extend(inertia_scale * rotation_error)
+                 else:
+                     residual.append(tuple(rotation_error))
+@@ -904,6 +914,9 @@ def coordinate_articulated_planned_pose(
+                 current_head, authored_head, 1.0, frame="world",
+             )))
+         for index in range(len(u)):
++            if index in protected_indices:
++                directions[index] = 2
++                continue
+             shift = np.zeros(len(u))
+             shift[index] = 1e-4
+             # [UPDATED 2026-12-04T19:51:05+08:00] TASK: FIX-2-3

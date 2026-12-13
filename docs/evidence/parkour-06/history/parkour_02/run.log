@@ -1,0 +1,198 @@
+00:02.391  blend            | Read blend: "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_02\backup\Parkour_01_partial.blend"
+5.1.1
+RESUME 170 3.2499945163726807 1.9999980926513672 KinematicPlannedPose(frame=170, time_seconds=7.041666666666666, root_position=(0.0, 3.2499945163726807, 0.0), root_yaw_deg=0.0, speed_mps=0.0, accel_mps2=0.0, motion_mode=<MotionMode.ROLL: 'roll'>, dt=0.041666666666666664, pelvis_location=(0.0, -0.6833333373069763, 0.0), pelvis_rotation_deg=(80.3333313948075, -0.0, 0.0), spine_rotation_deg=(-46.66666303237057, -6.725290577404084e-22, 1.2721184735123897e-22), neck_rotation_deg=(-34.66666611353474, -1.1468216145923975e-22, 6.843614566084169e-22), head_rotation_deg=(-15.946666343924088, 5.431401274618792e-19, 1.9374809632675822e-22), foot_L=PlannedFootTarget(world_xyz=(-0.10999998450279236, 3.4993577003479004, 0.42230573296546936), is_locked=False, rotation_deg=(61.36528818284596, -0.0007655100535414164, -0.000224804426979288), clamp_reach=True, clamp_ground=True, contact_intent=False, surface_id='ground', contact_type=<ContactType.UNILATERAL: 'unilateral'>, normal_world=(0.0, 0.0, 1.0), pole_hint_world_xyz=None, contact_anchor_world_xyz=None, contact_anchor_reference_world_xyz=None), foot_R=PlannedFootTarget(world_xyz=(0.10999999195337296, 3.4685893058776855, 0.40572553873062134), is_locked=False, rotation_deg=(59.03525793995532, 0.00028736942772627177, 6.689670737519446e-05), clamp_reach=True, clamp_ground=True, contact_intent=False, surface_id='ground', contact_type=<ContactType.UNILATERAL: 'unilateral'>, normal_world=(0.0, 0.0, 1.0), pole_hint_world_xyz=None, contact_anchor_world_xyz=None, contact_anchor_reference_world_xyz=None), hand_L=PlannedHandTarget(world_xyz=None, rotation_deg=None, enabled=False, weight=1.0, contact_intent=False, is_locked=False, surface_id=None, contact_type=<ContactType.FREE: 'free'>, normal_world=(0.0, 0.0, 1.0), pole_hint_world_xyz=None, clamp_reach=True, position_space='WORLD'), hand_R=PlannedHandTarget(world_xyz=None, rotation_deg=None, enabled=False, weight=1.0, contact_intent=False, is_locked=False, surface_id=None, contact_type=<ContactType.FREE: 'free'>, normal_world=(0.0, 0.0, 1.0), pole_hint_world_xyz=None, clamp_reach=True, position_space='WORLD'), fk_joint_rotations_deg={'shoulder.L': (-1.0138568155902666e-06, -1.1952832675966311e-05, -2.6312070877735436e-23), 'upper_arm.L': (48.000004750816274, 8.022447928573923e-08, -11.000000021511672), 'forearm.L': (66.66666928074558, 6.403302346886954e-07, 1.0672170578144923e-07), 'hand.L': (4.2795404018361145e-05, 2.5613209387547816e-06, 3.841981408132173e-06), 'shoulder.R': (1.0138568155902666e-06, 1.1952832675966311e-05, -2.6312070877735436e-23), 'upper_arm.R': (44.67727139886139, -8.160253729590501e-08, 10.770405773882631), 'forearm.R': (66.66666928074558, 2.1344341156289847e-07, -1.0672170578144923e-07), 'hand.R': (2.81745303263026e-05, -3.4150945850063755e-06, -2.1344341156289847e-06), 'thigh.L': (113.66664895970737, 0.0004433937215724199, 0.0005588397183606711), 'shin.L': (-132.6666301362279, 2.605510395054913e-11, 5.211020790109826e-11), 'foot.L': (0.031937961223926316, -0.0013866379371695965, 0.0005135284856150528), 'thigh.R': (117.28019469104846, -0.000996642118845719, -0.0012489433828975556), 'shin.R': (-137.82070454429785, 1.3027551975274565e-10, -5.211020790109826e-11), 'foot.R': (-0.7575701649876998, 0.001837272945342161, -0.0002853130025918707)}, active_step_index=-1, gait_phase=0.0, is_flight=True, root_orientation_quat_world=None)
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+OVERLAP 169 (0.0, 3.166661262512207, 0.0) (0.0, 0.0, 0.0)
+OVERLAP 170 (0.0, 3.2499945163726807, 0.0) (0.0, 1.9999980926513956, 0.0)
+[32mCOMMIT 171 roll y=3.33333 vy=2.00000 hip=0.2497 elapsed=6.02[0m
+[32mCOMMIT 172 roll y=3.41666 vy=2.00000 hip=0.2923 elapsed=10.71[0m
+[32mCOMMIT 173 roll y=3.49999 vy=2.00000 hip=0.3350 elapsed=12.90[0m
+[32mCOMMIT 174 roll y=3.58333 vy=2.00000 hip=0.3975 elapsed=14.78[0m
+[32mCOMMIT 175 roll y=3.66666 vy=2.00000 hip=0.4600 elapsed=20.10[0m
+[32mCOMMIT 176 roll y=3.74999 vy=2.00000 hip=0.5100 elapsed=21.95[0m
+[32mCOMMIT 177 roll y=3.83333 vy=2.00000 hip=0.5600 elapsed=24.74[0m
+[32mCOMMIT 178 roll y=3.91666 vy=2.00000 hip=0.6225 elapsed=28.29[0m
+[32mCOMMIT 179 roll y=3.99999 vy=2.00000 hip=0.6850 elapsed=31.90[0m
+[32mCOMMIT 180 roll y=4.08333 vy=2.00000 hip=0.7400 elapsed=33.80[0m
+00:36.532  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_4ba86718ca462cdb6c366d394137b93b.png.png"
+Info: Saved copy as "progress_0180.blend"
+[36mSAVED progress_0180 [0m
+[32mCOMMIT 181 roll y=4.16666 vy=2.00000 hip=0.7950 elapsed=38.32[0m
+[32mCOMMIT 182 run y=4.24999 vy=2.00000 hip=0.8420 elapsed=40.19[0m
+00:42.891  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_bb4b949add7c2572c5e5583167d40560.png.png"
+Info: Saved copy as "progress_0182.blend"
+[36mSAVED progress_0182 [0m
+00:42.907  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_f93b6dbd6452482e7a0b6de100d1b9a2.png.png"
+Info: Saved copy as "01_recovery.blend"
+[36mSAVED 01_recovery [0m
+[32mCOMMIT 183 run y=4.33333 vy=2.00000 hip=0.8280 elapsed=45.26[0m
+[32mCOMMIT 184 run y=4.41666 vy=2.00000 hip=0.8139 elapsed=55.32[0m
+[32mCOMMIT 185 run y=4.49999 vy=2.00000 hip=0.8052 elapsed=60.65[0m
+[32mCOMMIT 186 run y=4.58333 vy=2.00000 hip=0.8052 elapsed=67.27[0m
+[32mCOMMIT 187 run y=4.66666 vy=2.00000 hip=0.8139 elapsed=71.46[0m
+[32mCOMMIT 188 run y=4.75000 vy=2.00000 hip=0.8280 elapsed=77.12[0m
+[32mCOMMIT 189 run y=4.83333 vy=2.00000 hip=0.8421 elapsed=81.88[0m
+[32mCOMMIT 190 run y=4.91666 vy=2.00000 hip=0.8508 elapsed=87.51[0m
+[32mCOMMIT 191 run y=5.00000 vy=2.00000 hip=0.8508 elapsed=92.35[0m
+[32mCOMMIT 192 run y=5.08333 vy=2.00000 hip=0.8421 elapsed=97.39[0m
+01:40.094  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_0488a2ff8579713a841e31e1ed750579.png.png"
+Info: Saved copy as "progress_0192.blend"
+[36mSAVED progress_0192 [0m
+[32mCOMMIT 193 run y=5.16666 vy=2.00000 hip=0.8280 elapsed=101.69[0m
+[32mCOMMIT 194 run y=5.25000 vy=2.00000 hip=0.8139 elapsed=104.52[0m
+01:47.219  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_249cbc4767759ba7fb9732449322c542.png.png"
+Info: Saved copy as "progress_0194.blend"
+[36mSAVED progress_0194 [0m
+[32mCOMMIT 195 run y=5.33333 vy=2.00000 hip=0.8052 elapsed=112.09[0m
+[32mCOMMIT 196 run y=5.41666 vy=2.00000 hip=0.8052 elapsed=117.94[0m
+[32mCOMMIT 197 run y=5.50000 vy=2.00000 hip=0.8139 elapsed=122.88[0m
+[32mCOMMIT 198 run y=5.58333 vy=2.00000 hip=0.8280 elapsed=127.05[0m
+[32mCOMMIT 199 run y=5.66666 vy=2.00000 hip=0.8421 elapsed=130.31[0m
+[32mCOMMIT 200 run y=5.75000 vy=2.00000 hip=0.8508 elapsed=134.48[0m
+[32mCOMMIT 201 run y=5.83333 vy=2.00000 hip=0.8508 elapsed=138.70[0m
+[32mCOMMIT 202 run y=5.91666 vy=2.00000 hip=0.8421 elapsed=143.21[0m
+02:25.907  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_40237974d46c98fd60b1692bc7e0e715.png.png"
+Info: Saved copy as "02_approach.blend"
+[36mSAVED 02_approach [0m
+[32mCOMMIT 203 jump y=5.99999 vy=1.99987 hip=0.8013 elapsed=149.75[0m
+[32mCOMMIT 204 jump y=6.08333 vy=2.00000 hip=0.7607 elapsed=153.81[0m
+02:36.500  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_ef790687802f355d86b6043c9d4d4211.png.png"
+Info: Saved copy as "progress_0204.blend"
+[36mSAVED progress_0204 [0m
+[32mCOMMIT 205 jump y=6.16666 vy=1.99999 hip=0.7200 elapsed=163.42[0m
+[32mCOMMIT 206 jump y=6.24999 vy=1.99999 hip=0.7750 elapsed=173.37[0m
+02:56.078  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_5cd209e0fd299cfa42838a21827d0653.png.png"
+Info: Saved copy as "progress_0206.blend"
+[36mSAVED progress_0206 [0m
+[32mCOMMIT 207 jump y=6.33332 vy=2.00000 hip=0.8300 elapsed=195.02[0m
+[32mCOMMIT 208 jump y=6.39221 vy=1.41332 hip=0.9250 elapsed=197.57[0m
+[32mCOMMIT 209 jump y=6.45110 vy=1.41333 hip=1.0200 elapsed=199.56[0m
+[32mCOMMIT 210 jump y=6.50999 vy=1.41332 hip=1.1150 elapsed=202.09[0m
+[32mCOMMIT 211 jump y=6.52999 vy=0.48000 hip=1.1588 elapsed=204.29[0m
+[32mCOMMIT 212 jump y=6.54999 vy=0.48000 hip=1.2025 elapsed=206.34[0m
+[32mCOMMIT 213 jump y=6.56999 vy=0.48000 hip=1.2462 elapsed=208.38[0m
+[32mCOMMIT 214 wall_run y=6.58999 vy=0.48000 hip=1.2900 elapsed=211.37[0m
+03:34.078  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_65ae749f4b29c4d7db381c77038ead19.png.png"
+Info: Saved copy as "03_wall_step.blend"
+[36mSAVED 03_wall_step [0m
+[32mCOMMIT 215 wall_run y=6.61799 vy=0.67200 hip=1.3240 elapsed=213.64[0m
+[32mCOMMIT 216 wall_run y=6.64599 vy=0.67201 hip=1.3580 elapsed=217.47[0m
+03:40.172  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_5de6c3428c71cb95097f397f6674d7bc.png.png"
+Info: Saved copy as "progress_0216.blend"
+[36mSAVED progress_0216 [0m
+[32mCOMMIT 217 wall_run y=6.67399 vy=0.67200 hip=1.3920 elapsed=221.98[0m
+[32mCOMMIT 218 wall_run y=6.70199 vy=0.67200 hip=1.4260 elapsed=225.83[0m
+03:48.532  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_13e3ffca6142268656ad6568c0fa76a4.png.png"
+Info: Saved copy as "progress_0218.blend"
+[36mSAVED progress_0218 [0m
+[32mCOMMIT 219 climb y=6.72999 vy=0.67200 hip=1.4600 elapsed=229.15[0m
+03:51.844  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_c0907393c77c434adbeaf2acd6d81436.png.png"
+Info: Saved copy as "04_grasp.blend"
+[36mSAVED 04_grasp [0m
+GRASP 219 [(-0.2399999350309372, 7.289990425109863, 2.1499998569488525), (0.2399999499320984, 7.289990425109863, 2.1500000953674316)]
+[32mCOMMIT 220 climb y=6.74249 vy=0.30001 hip=1.4975 elapsed=233.38[0m
+GRASP 220 [(-0.2399999499320984, 7.2899909019470215, 2.1500000953674316), (0.2399999350309372, 7.2899909019470215, 2.1499998569488525)]
+[32mCOMMIT 221 climb y=6.75499 vy=0.30000 hip=1.5350 elapsed=237.69[0m
+GRASP 221 [(-0.2399999499320984, 7.28999137878418, 2.1500000953674316), (0.2399999499320984, 7.28999137878418, 2.1500003337860107)]
+[32mCOMMIT 222 climb y=6.76749 vy=0.30001 hip=1.5725 elapsed=240.98[0m
+GRASP 222 [(-0.2399999350309372, 7.28999137878418, 2.1499998569488525), (0.2399999499320984, 7.28999137878418, 2.1499998569488525)]
+[32mCOMMIT 223 climb y=6.77999 vy=0.30000 hip=1.6100 elapsed=246.30[0m
+GRASP 223 [(-0.2399999499320984, 7.2899909019470215, 2.1500000953674316), (0.2399999499320984, 7.2899909019470215, 2.1500000953674316)]
+[32mCOMMIT 224 climb y=6.77999 vy=0.00000 hip=1.6500 elapsed=248.13[0m
+GRASP 224 [(-0.239999920129776, 7.2899909019470215, 2.1500003337860107), (0.239999920129776, 7.2899909019470215, 2.15000057220459)]
+[32mCOMMIT 225 climb y=6.77999 vy=0.00000 hip=1.6900 elapsed=250.31[0m
+GRASP 225 [(-0.239999920129776, 7.2899909019470215, 2.1500003337860107), (0.239999920129776, 7.2899909019470215, 2.1500003337860107)]
+[32mCOMMIT 226 climb y=6.77999 vy=0.00000 hip=1.7300 elapsed=252.45[0m
+GRASP 226 [(-0.2399999350309372, 7.2899909019470215, 2.1500003337860107), (0.2399999350309372, 7.2899909019470215, 2.1500003337860107)]
+[32mCOMMIT 227 climb y=6.78199 vy=0.04800 hip=1.7760 elapsed=259.49[0m
+GRASP 227 [(-0.23999996483325958, 7.2899909019470215, 2.1500000953674316), (0.23999996483325958, 7.2899909019470215, 2.1500000953674316)]
+[32mCOMMIT 228 climb y=6.78399 vy=0.04801 hip=1.8220 elapsed=261.27[0m
+04:23.969  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_94a3b1a219a64cf2d4d1cf8c4f53569d.png.png"
+Info: Saved copy as "progress_0228.blend"
+[36mSAVED progress_0228 [0m
+GRASP 228 [(-0.23999996483325958, 7.28999137878418, 2.15000057220459), (0.23999996483325958, 7.28999137878418, 2.15000057220459)]
+[32mCOMMIT 229 climb y=6.78599 vy=0.04800 hip=1.8680 elapsed=264.22[0m
+GRASP 229 [(-0.23999996483325958, 7.2899909019470215, 2.1500000953674316), (0.23999997973442078, 7.2899909019470215, 2.15000057220459)]
+[32mCOMMIT 230 climb y=6.78799 vy=0.04800 hip=1.9140 elapsed=266.86[0m
+04:29.563  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_0da934ad300077acebbacb674a1fad9d.png.png"
+Info: Saved copy as "progress_0230.blend"
+[36mSAVED progress_0230 [0m
+GRASP 230 [(-0.23999996483325958, 7.2899909019470215, 2.1500000953674316), (0.23999996483325958, 7.2899909019470215, 2.1500003337860107)]
+[32mCOMMIT 231 climb y=6.78999 vy=0.04801 hip=1.9600 elapsed=269.29[0m
+GRASP 231 [(-0.23999997973442078, 7.28999137878418, 2.1500003337860107), (0.23999996483325958, 7.28999137878418, 2.1500003337860107)]
+[32mCOMMIT 232 climb y=6.78999 vy=0.00000 hip=2.0150 elapsed=272.04[0m
+GRASP 232 [(-0.23999997973442078, 7.28999137878418, 2.1499998569488525), (0.23999997973442078, 7.28999137878418, 2.1499998569488525)]
+[32mCOMMIT 233 climb y=6.78999 vy=0.00000 hip=2.0700 elapsed=275.13[0m
+GRASP 233 [(-0.23999996483325958, 7.28999137878418, 2.1500000953674316), (0.2399999499320984, 7.28999137878418, 2.1500000953674316)]
+[32mCOMMIT 234 climb y=6.78999 vy=0.00000 hip=2.1250 elapsed=277.59[0m
+GRASP 234 [(-0.23999997973442078, 7.28999137878418, 2.1500000953674316), (0.23999997973442078, 7.28999137878418, 2.1500000953674316)]
+[32mCOMMIT 235 climb y=6.78999 vy=0.00000 hip=2.1800 elapsed=283.29[0m
+04:45.985  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_52c075fc23f909570f6d27a51d7a5b0d.png.png"
+Info: Saved copy as "05_pull.blend"
+[36mSAVED 05_pull [0m
+GRASP 235 [(-0.23999996483325958, 7.2899909019470215, 2.1500000953674316), (0.23999996483325958, 7.2899909019470215, 2.1500000953674316)]
+[32mCOMMIT 236 vault y=6.79999 vy=0.23999 hip=2.2500 elapsed=286.82[0m
+[32mCOMMIT 237 vault y=6.80999 vy=0.24001 hip=2.3200 elapsed=294.31[0m
+[32mCOMMIT 238 vault y=6.81999 vy=0.23999 hip=2.3900 elapsed=299.72[0m
+[32mCOMMIT 239 vault y=6.83666 vy=0.40001 hip=2.4567 elapsed=303.56[0m
+[32mCOMMIT 240 vault y=6.85332 vy=0.39999 hip=2.5233 elapsed=307.66[0m
+05:10.360  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_313b81e6f9dc8b574941b2de639c8f60.png.png"
+Info: Saved copy as "progress_0240.blend"
+[36mSAVED progress_0240 [0m
+[32mCOMMIT 241 vault y=6.86999 vy=0.40001 hip=2.5900 elapsed=310.68[0m
+[32mCOMMIT 242 vault y=6.89999 vy=0.71999 hip=2.6333 elapsed=315.97[0m
+05:18.672  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_c0a0099c01643a8edd91593e166fc3a2.png.png"
+Info: Saved copy as "progress_0242.blend"
+[36mSAVED progress_0242 [0m
+[32mCOMMIT 243 vault y=6.92999 vy=0.72001 hip=2.6767 elapsed=321.30[0m
+[32mCOMMIT 244 vault y=6.95999 vy=0.71999 hip=2.7200 elapsed=323.39[0m
+[32mCOMMIT 245 vault y=7.01749 vy=1.38001 hip=2.7250 elapsed=326.35[0m
+[32mCOMMIT 246 vault y=7.07499 vy=1.38000 hip=2.7300 elapsed=330.76[0m
+[32mCOMMIT 247 vault y=7.13249 vy=1.38000 hip=2.7350 elapsed=335.92[0m
+[32mCOMMIT 248 vault y=7.18999 vy=1.38000 hip=2.7400 elapsed=341.55[0m
+05:44.250  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_64475ab5fd5adc0beda1d7d3d1390025.png.png"
+Info: Saved copy as "06_clear.blend"
+[36mSAVED 06_clear [0m
+[32mCOMMIT 249 vault y=7.22999 vy=0.96000 hip=2.7000 elapsed=344.28[0m
+[32mCOMMIT 250 vault y=7.26999 vy=0.96001 hip=2.6600 elapsed=348.66[0m
+[32mCOMMIT 251 vault y=7.30999 vy=0.96000 hip=2.6200 elapsed=350.61[0m
+[32mCOMMIT 252 vault y=7.34999 vy=0.96000 hip=2.5800 elapsed=352.73[0m
+05:55.422  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_ef7d9892d6312cd5a9a21023ea8d9e40.png.png"
+Info: Saved copy as "progress_0252.blend"
+[36mSAVED progress_0252 [0m
+[32mCOMMIT 253 vault y=7.37332 vy=0.55999 hip=2.5200 elapsed=358.08[0m
+[32mCOMMIT 254 vault y=7.39666 vy=0.56001 hip=2.4600 elapsed=360.30[0m
+06:03.000  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_7d2fb5245b219a1a67fdec95323dd684.png.png"
+Info: Saved copy as "progress_0254.blend"
+[36mSAVED progress_0254 [0m
+[32mCOMMIT 255 stop y=7.41999 vy=0.55999 hip=2.4000 elapsed=363.14[0m
+[32mCOMMIT 256 stop y=7.42999 vy=0.24001 hip=2.3467 elapsed=366.82[0m
+[32mCOMMIT 257 stop y=7.43999 vy=0.23999 hip=2.2933 elapsed=369.13[0m
+[32mCOMMIT 258 stop y=7.44999 vy=0.24001 hip=2.2400 elapsed=372.29[0m
+[32mCOMMIT 259 stop y=7.45332 vy=0.07999 hip=2.2333 elapsed=377.36[0m
+[32mCOMMIT 260 stop y=7.45666 vy=0.08001 hip=2.2267 elapsed=381.52[0m
+[32mCOMMIT 261 stop y=7.45999 vy=0.07999 hip=2.2200 elapsed=386.45[0m
+[32mCOMMIT 262 stop y=7.45999 vy=0.00000 hip=2.2225 elapsed=389.11[0m
+[32mCOMMIT 263 stop y=7.45999 vy=0.00000 hip=2.2250 elapsed=391.27[0m
+[32mCOMMIT 264 stop y=7.45999 vy=0.00000 hip=2.2275 elapsed=395.70[0m
+06:38.407  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_58c152a14316545951229fa5fe2ca7c0.png.png"
+Info: Saved copy as "progress_0264.blend"
+[36mSAVED progress_0264 [0m
+[32mCOMMIT 265 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=401.31[0m
+[32mCOMMIT 266 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=406.81[0m
+06:49.500  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_259817d9afa7c59e404c30dd1c2cd78c.png.png"
+Info: Saved copy as "progress_0266.blend"
+[36mSAVED progress_0266 [0m
+[32mCOMMIT 267 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=412.95[0m
+[32mCOMMIT 268 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=418.75[0m
+[32mCOMMIT 269 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=424.71[0m
+[32mCOMMIT 270 stop y=7.45999 vy=0.00000 hip=2.2300 elapsed=430.56[0m
+07:13.266  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_9823801d061edf41ce1154295e950222.png.png"
+Info: Saved copy as "07_seated.blend"
+[36mSAVED 07_seated [0m
+07:13.328  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_27936_adb503884530ce3a2cc282ee2ceb5067.png.png"
+Info: Saved copy as "Parkour_02.blend"
+[36mSAVED Parkour_02 [0m
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

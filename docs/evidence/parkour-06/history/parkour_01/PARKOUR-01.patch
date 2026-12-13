@@ -1,0 +1,221 @@
+diff --git a/output/parkour_01/generate.py b/output/parkour_01/generate.py
+new file mode 100644
+index 0000000..90fe1ea
+--- /dev/null
++++ b/output/parkour_01/generate.py
+@@ -0,0 +1,215 @@
++"""PARKOUR-01 | run in Blender 5.1.1 from the B checkout."""
++import sys, math, traceback
++from pathlib import Path
++from dataclasses import replace
++import bpy
++import numpy as np
++
++out = Path(__file__).resolve().parent
++sys.path.insert(0, str(out.parents[1]))
++from run_unified_motion_pipeline import build_unified_scene, PipelineConfig, MotionPlanner
++from src.motion.framework import MotionAction, MotionMode, ActionExecutionResult
++from src.motion.sprint_start import SprintStartAction, build_sprint_schedule
++from src.motion.run_cycle import RunAction, compute_run_swing_point
++from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget, PlannedHandTarget
++from src.rig.ik import HIP_REST_Z, ANKLE_REST_Z, HIP_X_OFFSET, THIGH_LENGTH, SHIN_LENGTH
++
++
++print(bpy.app.version_string, flush=True)
++if bpy.app.version != (5,1,1):
++    raise RuntimeError(bpy.app.version_string)
++cfg = PipelineConfig()
++cfg.run_cycle_frames = 2 * cfg.sprint_step_frames_sprint
++cfg.run_stance_frames = cfg.sprint_stance_frames_sprint
++cfg.run_step_length = cfg.sprint_target_speed * cfg.run_half_step_frames / cfg.fps
++cfg.run_step_height = cfg.sprint_step_height_sprint
++cfg.run_pelvis_base_z = cfg.sprint_pelvis_base_z
++cfg.run_torso_lean_deg = cfg.sprint_lean_sprint_deg
++cfg.run_arm_swing_deg = cfg.sprint_arm_swing_deg
++# Leave sprint in the last flight sample before left stance.
++cut = next(s['tau_start'] for s in build_sprint_schedule(cfg,0)
++           if s['stance_side']=='L' and s['tau_start'] >= cfg.sprint_total_frames-12)
++cfg.sprint_steady_frames = cut - cfg.sprint_accel_frames - cfg.sprint_prep_frames
++
++class CarryRun(RunAction):
++    # [2026-12-12T21:36:04+08:00] PARKOUR-01 can_start_from: admit the two moving entries missing from the legacy run modes.
++    def can_start_from(self,state):
++        return state.mode in (MotionMode.SPRINT,MotionMode.ROLL) and state.velocity[1]>0
++
++    # [2026-12-12T21:36:04+08:00] PARKOUR-01 execute: advance run origin by the inherited interval because RunAction starts at zero displacement.
++    def execute(self,initial_state,context):
++        c = context.config
++        x,y,z = initial_state.position
++        v = initial_state.velocity[1]
++        local = replace(c,run_step_length=v*c.run_half_step_frames/c.fps)
++        result = super().execute(initial_state.clone_with(position=(x,y+v/c.fps,z)),replace(context,config=local))
++        result.initial_state = initial_state
++        return result
++
++class ForwardRollAction(MotionAction):
++    name = 'forward_roll'
++    # [2026-12-12T21:36:04+08:00] PARKOUR-01 estimate_duration_frames: schedule two stride periods for the complete roll and recovery.
++    def estimate_duration_frames(self,initial_state,config,environment=None):
++        return 2*config.run_cycle_frames
++
++    # [2026-12-12T21:36:04+08:00] PARKOUR-01 execute: author a moving tuck and asymmetric leg recovery absent from RunAction, through the same Bridge.
++    def execute(self,initial_state,context):
++        c = context.config
++        n = self.estimate_duration_frames(initial_state,c)
++        dt = 1/c.fps
++        x,y,_ = initial_state.position
++        v = initial_state.velocity[1]
++        ground = context.environment.ground_height_at
++        states, records = [], []
++        # Normalized phase, hip height, forward pitch, spine, chin, reach, elbow, hip flexion, knee flexion.
++        curve = np.array([
++            [0,.828,3.7,12,-7,0,65,30,50],
++            [.10,.71,13,23,4,28,44,54,85],
++            [.20,.53,41,39,25,76,23,91,110],
++            [.275,.61,69,46,39,103,30,101,115],
++            [.35,.83,107,54,44,124,59,110,125],
++            [.425,.88,144,56,45,104,86,115,132],
++            [.50,.69,185,56,45,75,98,116,136],
++            [.575,.36,222,54,44,54,90,116,136],
++            [.65,.18,265,49,39,43,74,116,135],
++            [.725,.26,309,42,26,58,52,115,134],
++            [.80,.46,349,33,14,65,40,108,131],
++            [.90,.68,358,21,0,28,58,58,84],
++            [1,.84,363,12,-7,-14,65,25,42]])
++        for i in range(n):
++            f = initial_state.frame+i
++            t = i/n
++            h,p,b,ch,a,e,hip,knee = (float(np.interp(t,curve[:,0],col)) for col in curve.T[1:])
++            y += v*dt
++            z = ground(x,y)
++            feet, fk = {}, {}
++            for side,sgn in [('L',-1),('R',1)]:
++                xx = x+sgn*HIP_X_OFFSET
++                # Approach/release follow the same alternating gait and stance centers as RunAction.
++                local = (i+(0 if side=='L' else c.run_half_step_frames))%c.run_cycle_frames
++                span = c.run_stance_frames-1
++                sy = y+(span/2-local)*v*dt
++                swing = max(0,local-span)/(c.run_cycle_frames-span)
++                gy,lift = compute_run_swing_point(sy,sy+2*c.run_step_length,swing,c.run_step_height)
++                locked = local<=span and (t<.15 or t>=.75)
++                tuck = max(0.,min(1., (t-.075)/.145, ((.75 if side=="R" else 1)-t)/(.085 if side=="R" else .20)))
++                tuck = tuck*tuck*(3-2*tuck)
++                if locked:
++                    tuck = 0.
++                alpha = hip+sgn*2*tuck
++                beta = knee+sgn*2*tuck
++                r1,r2 = math.radians(alpha-p),math.radians(alpha-p-beta)
++                ty = y+THIGH_LENGTH*math.sin(r1)+SHIN_LENGTH*math.sin(r2)
++                tz = z+h-THIGH_LENGTH*math.cos(r1)-SHIN_LENGTH*math.cos(r2)
++                yy = gy+(ty-gy)*tuck
++                floor = ground(xx,yy)
++                zz = floor+ANKLE_REST_Z+lift
++                zz += (tz-zz)*tuck
++                if tuck==1:
++                    fk['thigh.'+side]=(alpha,0.,0.)
++                    fk['shin.'+side]=(-beta,0.,0.)
++                pitch = -38*math.sin(math.pi*swing)*(1-tuck)+(alpha-p-beta+360*(t>.65))*tuck
++                feet[side]=PlannedFootTarget((xx,yy,zz),is_locked=locked,contact_intent=locked,
++                    contact_anchor_reference_world_xyz=(xx,yy,floor) if locked else None,
++                    rotation_deg=(pitch,0.,0.))
++                drive = math.sin(2*math.pi*i/c.run_cycle_frames)
++                fk['upper_arm.'+side]=(a*tuck-sgn*c.run_arm_swing_deg*drive*(1-tuck),0.,sgn*(5+6*tuck))
++                fk['forearm.'+side]=(e+c.run_elbow_swing_deg*max(0,-sgn*drive)*(1-tuck),0.,0.)
++            plan=KinematicPlannedPose(frame=f,time_seconds=(f-1)*dt,dt=dt,root_position=(x,y,z),
++                speed_mps=v,motion_mode=MotionMode.ROLL,gait_phase=t,
++                pelvis_location=(0.,h-HIP_REST_Z,0.),pelvis_rotation_deg=(-p,0.,0.),
++                spine_rotation_deg=(-b,0.,0.),neck_rotation_deg=(-ch,0.,0.),head_rotation_deg=(-.46*ch,0.,0.),
++                fk_joint_rotations_deg=fk,foot_L=feet['L'],foot_R=feet['R'],
++                hand_L=PlannedHandTarget(None,enabled=False,contact_intent=False),
++                hand_R=PlannedHandTarget(None,enabled=False,contact_intent=False),
++                is_flight=not any(foot.is_locked for foot in feet.values()))
++            plan,_ = context.compose_planned_pose(plan)
++            result = context.bridge_executor.execute_frame(plan,keyframe=True,dt=dt)
++            if not result.success or result.motion_state is None:
++                raise RuntimeError((f,result.unmet_constraints))
++            state=result.motion_state
++            states.append(state)
++            records.append(dict(frame=f,root_y=state.position[1],speed_mps=state.horizontal_speed_mps))
++        return ActionExecutionResult(self.name,initial_state,states[-1],states,records)
++
++
++arm,root=build_unified_scene(cfg)
++scene=bpy.context.scene
++scene.render.fps=cfg.fps
++scene.render.resolution_x,scene.render.resolution_y=1600,900
++scene.frame_start=1
++cam=scene.camera
++cam.data.lens=43
++focus=next(c.target for c in cam.constraints if c.type=='TRACK_TO')
++bpy.data.objects['GroundPlane'].color=(.135,.19,.23,1.)
++for screen in bpy.data.screens:
++    for area in screen.areas:
++        if area.type=='VIEW_3D':
++            view=area.spaces.active
++            view.region_3d.view_perspective='CAMERA'
++            view.region_3d.view_camera_zoom=10
++            view.overlay.show_overlays=False
++            view.shading.type='SOLID'
++            view.shading.color_type='MATERIAL'
++            view.shading.show_cavity=True
++            view.shading.show_shadows=True
++
++planner=MotionPlanner(cfg,armature_obj=arm)
++roll=ForwardRollAction()
++for action in (SprintStartAction(),CarryRun(2),roll,CarryRun(2)):
++    planner.add_action(action)
++stride=cfg.run_cycle_frames
++ends={cut:'01_sprint',cut+2*stride:'02_run',cut+4*stride:'03_roll_recovery',cut+6*stride:'04_run_out'}
++scene.frame_end=max(ends)
++for f,title in [(1,'Launch'),(cut+1,'Stride'),(cut+2*stride+1,'Lower'),(cut+2*stride+11,'Roll'),
++                (cut+2*stride+31,'Rise'),(cut+4*stride+1,'Run out')]:
++    scene.timeline_markers.new(title,frame=f)
++committed=[]
++
++# [2026-12-12T21:36:48+08:00] PARKOUR-01 save_copy: preserve scene time and active file while archiving committed animation.
++def save_copy(name):
++    path=out/(name+'.blend')
++    if path.exists() or 'FINISHED' not in bpy.ops.wm.save_as_mainfile(filepath=str(path),copy=True,relative_remap=False):
++        raise RuntimeError(str(path))
++    print('\033[36mSaved',name,'\033[0m',flush=True)
++
++# [2026-12-12T21:36:48+08:00] PARKOUR-01 on_commit: observe only successful Bridge returns for tracking and twelve-frame backups.
++def on_commit(code,offset,result):
++    if not result.success or result.motion_state is None:
++        return
++    s=result.motion_state
++    committed.append(s.frame)
++    x,y,z=s.position
++    print(f'\033[32mCOMMIT {s.frame} {s.mode.value} y={y:.6f} vy={s.velocity[1]:.6f}\033[0m',flush=True)
++    cam.location=(x+5.25,y-1.65,z+1.35)
++    focus.location=(x,y+.23,z+.92)
++    for obj in (cam,focus):
++        obj.keyframe_insert(data_path='location',frame=s.frame)
++    if len(committed)%12==0:
++        save_copy(f'progress_{s.frame:04d}')
++    if s.frame in ends:
++        save_copy(ends[s.frame])
++
++mon=sys.monitoring
++tool=mon.PROFILER_ID
++event=mon.events.PY_RETURN
++bridge_code=KinematicBridgeExecutor.execute_frame.__code__
++mon.use_tool_id(tool,'parkour_archive')
++mon.register_callback(tool,event,on_commit)
++mon.set_local_events(tool,bridge_code,event)
++try:
++    result=planner.execute()
++    scene.frame_set(1)
++    save_copy('Parkour_01')
++except BaseException:
++    traceback.print_exc()
++    print('\033[31mSTOP last committed',committed[-1:] ,'\033[0m',flush=True)
++    save_copy('failure_scene')
++    if committed:
++        scene.frame_end=committed[-1]
++        scene.frame_set(1)
++        save_copy('Parkour_01_partial')
++    raise
++finally:
++    mon.set_local_events(tool,bridge_code,0)
++    mon.free_tool_id(tool)

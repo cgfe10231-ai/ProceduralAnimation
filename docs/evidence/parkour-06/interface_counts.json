@@ -1,0 +1,340 @@
+{
+  "derived_from": "runtime_interface_usage.json: sum of interfaces.count grouped by file and function",
+  "counts": [
+    {
+      "file": "src/camera/controller.py",
+      "function": "setup_pipeline_tracking_camera",
+      "count": 1
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "GroundSlide.intent",
+      "count": 25
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "Link.execute",
+      "count": 3
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "RunningContext.compose_planned_pose",
+      "count": 74
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "force_sample",
+      "count": 118
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "geometry",
+      "count": 6
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "landing_leg",
+      "count": 3
+    },
+    {
+      "file": "src/motion/active_parkour.py",
+      "function": "parts_in_rest",
+      "count": 3
+    },
+    {
+      "file": "src/motion/body_inertia.py",
+      "function": "compute_whole_body_inertia_from_snapshots",
+      "count": 178509
+    },
+    {
+      "file": "src/motion/body_kinematics.py",
+      "function": "sample_body_pose_snapshot",
+      "count": 398
+    },
+    {
+      "file": "src/motion/closed_loop_dynamics.py",
+      "function": "compute_commanded_accelerations",
+      "count": 73
+    },
+    {
+      "file": "src/motion/closed_loop_dynamics.py",
+      "function": "step_closed_loop_dynamics",
+      "count": 73
+    },
+    {
+      "file": "src/motion/contact_dynamics.py",
+      "function": "SingleContactDynamics.linear_impulse",
+      "count": 59
+    },
+    {
+      "file": "src/motion/contact_dynamics.py",
+      "function": "SingleContactDynamics.torque_about_com",
+      "count": 59
+    },
+    {
+      "file": "src/motion/contact_force_solver.py",
+      "function": "ContactWrenchTarget.from_target_motion",
+      "count": 146
+    },
+    {
+      "file": "src/motion/contact_force_solver.py",
+      "function": "solve_contact_forces",
+      "count": 73
+    },
+    {
+      "file": "src/motion/contact_model.py",
+      "function": "compute_hand_target_from_surface",
+      "count": 8
+    },
+    {
+      "file": "src/motion/contact_model.py",
+      "function": "confirm_frame_contacts",
+      "count": 196
+    },
+    {
+      "file": "src/motion/contact_model.py",
+      "function": "prepare_frame_contacts",
+      "count": 196
+    },
+    {
+      "file": "src/motion/forward_dynamics.py",
+      "function": "integrate_forward_dynamics_single_step",
+      "count": 73
+    },
+    {
+      "file": "src/motion/framework.py",
+      "function": "MotionPlanner.add_action",
+      "count": 10
+    },
+    {
+      "file": "src/motion/framework.py",
+      "function": "MotionPlanner.execute",
+      "count": 1
+    },
+    {
+      "file": "src/motion/framework.py",
+      "function": "MotionRuntimeContext.compose_planned_pose",
+      "count": 196
+    },
+    {
+      "file": "src/motion/joint_limits.py",
+      "function": "compute_two_bone_reach_bounds",
+      "count": 1761
+    },
+    {
+      "file": "src/motion/kinematic_bridge.py",
+      "function": "KinematicBridgeExecutor.execute_frame",
+      "count": 196
+    },
+    {
+      "file": "src/motion/kinematic_bridge.py",
+      "function": "convert_body_motion_to_dynamics_state",
+      "count": 73
+    },
+    {
+      "file": "src/motion/kinematic_bridge.py",
+      "function": "convert_effective_contacts_to_force_constraints",
+      "count": 73
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "ForwardRollAction.intent",
+      "count": 20
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "WallTraverseAction.intent",
+      "count": 16
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "_ParkourAction.execute",
+      "count": 6
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "arm_tracks",
+      "count": 6
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "free_stride",
+      "count": 227
+    },
+    {
+      "file": "src/motion/parkour_actions.py",
+      "function": "stance",
+      "count": 42
+    },
+    {
+      "file": "src/motion/playground_actions.py",
+      "function": "ApproachRoll.execute",
+      "count": 1
+    },
+    {
+      "file": "src/motion/playground_actions.py",
+      "function": "BarSwingAction.intent",
+      "count": 19
+    },
+    {
+      "file": "src/motion/playground_actions.py",
+      "function": "RampRunAction.intent",
+      "count": 30
+    },
+    {
+      "file": "src/motion/playground_actions.py",
+      "function": "palm",
+      "count": 6
+    },
+    {
+      "file": "src/motion/run_cycle.py",
+      "function": "RunAction.execute",
+      "count": 3
+    },
+    {
+      "file": "src/motion/run_cycle.py",
+      "function": "compute_run_swing_point",
+      "count": 93
+    },
+    {
+      "file": "src/motion/sprint_brake.py",
+      "function": "evaluate_brake_root_kinematics",
+      "count": 57
+    },
+    {
+      "file": "src/motion/sprint_start.py",
+      "function": "SprintStartAction.execute",
+      "count": 1
+    },
+    {
+      "file": "src/motion/sprint_start.py",
+      "function": "build_sprint_schedule",
+      "count": 2
+    },
+    {
+      "file": "src/motion/sprint_start.py",
+      "function": "evaluate_sprint_root_kinematics",
+      "count": 105
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "SpeedVaultAction.intent",
+      "count": 12
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "SpeedVaultAction.prepare",
+      "count": 1
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "SupportContext.compose_planned_pose",
+      "count": 58
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "Supported.sweep",
+      "count": 82
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "WallSupport.intent",
+      "count": 46
+    },
+    {
+      "file": "src/motion/supported_parkour.py",
+      "function": "WallSupport.prepare",
+      "count": 1
+    },
+    {
+      "file": "src/motion/terrain_walk.py",
+      "function": "pitch_from_surface_normal",
+      "count": 111
+    },
+    {
+      "file": "src/motion/terrain_walk.py",
+      "function": "plan_terrain_footsteps",
+      "count": 1
+    },
+    {
+      "file": "src/motion/upper_limb_trajectory.py",
+      "function": "evaluate_upper_limb_sequence_at_time",
+      "count": 304
+    },
+    {
+      "file": "src/motion/upper_limb_trajectory.py",
+      "function": "validate_upper_limb_segment_sequence",
+      "count": 800
+    },
+    {
+      "file": "src/motion/whole_body_controller.py",
+      "function": "WholeBodyController.execute_frame",
+      "count": 196
+    },
+    {
+      "file": "src/motion/whole_body_coordinator.py",
+      "function": "coordinate_articulated_planned_pose",
+      "count": 196
+    },
+    {
+      "file": "src/scene/blender_mesh_query_adapter.py",
+      "function": "BlenderMeshEnvironmentAdapter.__init__",
+      "count": 1
+    },
+    {
+      "file": "src/scene/blender_mesh_query_adapter.py",
+      "function": "BlenderMeshEnvironmentAdapter.find_nearest",
+      "count": 73
+    },
+    {
+      "file": "src/scene/blender_mesh_query_adapter.py",
+      "function": "BlenderMeshEnvironmentAdapter.ray_cast",
+      "count": 775
+    },
+    {
+      "file": "src/scene/blender_mesh_query_adapter.py",
+      "function": "create_mesh_backed_dynamics_query",
+      "count": 1
+    },
+    {
+      "file": "src/scene/builder.py",
+      "function": "build_dynamics_playground",
+      "count": 1
+    },
+    {
+      "file": "src/scene/builder.py",
+      "function": "create_box_mesh",
+      "count": 24
+    },
+    {
+      "file": "src/scene/builder.py",
+      "function": "create_mesh_object",
+      "count": 47
+    },
+    {
+      "file": "src/scene/environment_query.py",
+      "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+      "count": 630
+    },
+    {
+      "file": "src/scene/environment_query.py",
+      "function": "DynamicsEnvironmentQuery.query_spatial_surface",
+      "count": 5
+    },
+    {
+      "file": "src/scene/environment_query.py",
+      "function": "DynamicsEnvironmentQuery.ray_ground_elevation",
+      "count": 1
+    },
+    {
+      "file": "src/scene/playground_character_assembly.py",
+      "function": "assemble_character_in_playground",
+      "count": 1
+    },
+    {
+      "file": "src/scene/playground_terrain_traversal.py",
+      "function": "ensure_ramp_corridor_ground_surfaces",
+      "count": 1
+    }
+  ]
+}
