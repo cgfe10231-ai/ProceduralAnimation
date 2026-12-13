@@ -1,0 +1,236 @@
+{
+  "source": "Existing local Blender files. Hashes and sizes collected at archival time.",
+  "files": [
+    {
+      "path": "output/parkour_06/01_sprint_start.blend",
+      "bytes": 168805,
+      "sha256": "e4c1b113884a0de4412880dcd5b089d7b094571ef5197d789c4ae574ce874142",
+      "modified_utc": "2026-12-13T09:19:47.662355+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/02_ramp_run.blend",
+      "bytes": 193188,
+      "sha256": "3855f9bc3aabb18d57bf00eaf17ea468e03c0296ce279f75f40aa5f7bb0700c5",
+      "modified_utc": "2026-12-13T09:22:12.432920+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/03_bar_swing.blend",
+      "bytes": 212418,
+      "sha256": "0f98194285eb70be48b94f96ba94b76d9c56ddc166caf701b2c5296d64e7a4dc",
+      "modified_utc": "2026-12-13T09:22:58.786788+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/04_run.blend",
+      "bytes": 217459,
+      "sha256": "573350aa830828c389bdbf346a7a709e50c808363eff9ced2fa91f6692a79887",
+      "modified_utc": "2026-12-13T09:23:15.773737+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/05_speed_vault.blend",
+      "bytes": 232030,
+      "sha256": "01bd13fbedeaf2071bd8aa0a7d2780b8a866105a1fe990163628f4adf39f3dec",
+      "modified_utc": "2026-12-13T09:24:04.981846+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/06_run.blend",
+      "bytes": 236872,
+      "sha256": "2c26cb4f9cf0acd05ffd78399d324174a913470f0a10ba9f3d130b59f2477184",
+      "modified_utc": "2026-12-13T09:24:21.841140+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/07_slide.blend",
+      "bytes": 260050,
+      "sha256": "3906fabf2886c504fe885d44b919cb63caab7680d09ca6911daef45374e71d96",
+      "modified_utc": "2026-12-13T09:25:08.328239+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/08_run.blend",
+      "bytes": 268813,
+      "sha256": "1aba779344e598aee61e92f75449df8f44c3e0a23ef272786159d00788346c27",
+      "modified_utc": "2026-12-13T09:26:15.467379+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/09_forward_roll.blend",
+      "bytes": 286654,
+      "sha256": "fc956c5dc21f9f16696c0db9f4c3a37b7e4ba3676de78121acf0c915a9a84aed",
+      "modified_utc": "2026-12-13T09:27:14.123133+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/10_wall_traverse.blend",
+      "bytes": 345788,
+      "sha256": "2b18d0aa21bf7499574da8f7abd48deb5f9c566c1004d92af1503dd059f96927",
+      "modified_utc": "2026-12-13T09:32:17.233015+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/crest.blend",
+      "bytes": 179437,
+      "sha256": "963b8338fa9f8c3da9b9416fe4a2c44e80bf08d5afaf7dcb9c6217ceb9490f92",
+      "modified_utc": "2026-12-13T09:20:52.334584+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/downhill.blend",
+      "bytes": 184255,
+      "sha256": "a785c6316d6034154fc2332a7397482bd94c49390ddb669da475fc9959b8d906",
+      "modified_utc": "2026-12-13T09:21:30.386981+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/dynamics_playground.blend",
+      "bytes": 234436,
+      "sha256": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632",
+      "modified_utc": "2026-10-25T07:25:13.443830+00:00",
+      "role": "input"
+    },
+    {
+      "path": "output/parkour_06/Parkour_06.blend",
+      "bytes": 345523,
+      "sha256": "7c59a4d237dba3c4e6d16195d063cb51279ef95faaf778af84ba21bd349c6075",
+      "modified_utc": "2026-12-13T09:32:17.293533+00:00",
+      "role": "animation"
+    },
+    {
+      "path": "output/parkour_06/Parkour_06_Vault_Close.blend",
+      "bytes": 345509,
+      "sha256": "3e7c1148569a588ac41094e195e89080f323ac9cbb4486bb5363f726510e714d",
+      "modified_utc": "2026-12-13T09:32:17.305636+00:00",
+      "role": "animation"
+    },
+    {
+      "path": "output/parkour_06/Parkour_06_Wall_Close.blend",
+      "bytes": 346528,
+      "sha256": "ed98f39fac6035a54273e8264578225a0f69bbc3b4fc61f1bc401bfcb17a61f0",
+      "modified_utc": "2026-12-13T09:32:17.318957+00:00",
+      "role": "animation"
+    },
+    {
+      "path": "output/parkour_06/progress_0012.blend",
+      "bytes": 159328,
+      "sha256": "2630b6fe1389c4a7ab0b561695daab94abe3af29e7e5e752a513f77c24b092b1",
+      "modified_utc": "2026-12-13T09:19:05.381128+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0024.blend",
+      "bytes": 170551,
+      "sha256": "76fcec1ba36880ba21c1cb262f65245f51fec4cd28862b42062dd415146e1d54",
+      "modified_utc": "2026-12-13T09:19:55.426344+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0036.blend",
+      "bytes": 180403,
+      "sha256": "83251e5bdc3c28cc740a6447c0601af3d8a1e47748eda9e45978b40bbe2af13a",
+      "modified_utc": "2026-12-13T09:20:54.344603+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0048.blend",
+      "bytes": 190335,
+      "sha256": "39c334a191e01ab733e439992353e175234eadc708c000c8f63ef8165b752972",
+      "modified_utc": "2026-12-13T09:21:57.467748+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0060.blend",
+      "bytes": 200296,
+      "sha256": "76d2a55f7da9ce59c5022b04783fede101a2b948bf50d63ca2b73d8917bf36a0",
+      "modified_utc": "2026-12-13T09:22:27.744375+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0072.blend",
+      "bytes": 214514,
+      "sha256": "0cd7084ea1399e12f9ebe45116fdf8d5c64f205489c131fefd961acdd8e438bf",
+      "modified_utc": "2026-12-13T09:23:00.974166+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0084.blend",
+      "bytes": 223671,
+      "sha256": "8a14ea92234a9cd61c0bc2349af70c555cab562346885d96e4eafef08304f7ff",
+      "modified_utc": "2026-12-13T09:23:31.881665+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0096.blend",
+      "bytes": 237838,
+      "sha256": "94515e98cb94f6220d160d8c475b76a17e2157a991141cb982f630db4ced6135",
+      "modified_utc": "2026-12-13T09:24:23.394720+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0108.blend",
+      "bytes": 248286,
+      "sha256": "0a7cb577f0b9945570dbc191f3d470c472675f57c5760d57b00532a6e5ebc95c",
+      "modified_utc": "2026-12-13T09:24:44.882098+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0120.blend",
+      "bytes": 260050,
+      "sha256": "3906fabf2886c504fe885d44b919cb63caab7680d09ca6911daef45374e71d96",
+      "modified_utc": "2026-12-13T09:25:08.285219+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0132.blend",
+      "bytes": 272892,
+      "sha256": "4fd3117b1e02de5e7fadcec3460aef965693dc125188c9b2972250ea26e463d0",
+      "modified_utc": "2026-12-13T09:26:25.331853+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0144.blend",
+      "bytes": 283931,
+      "sha256": "3e289e4a6b5225f855d04d6f3ec2a64c4efcef4f10def6692316139906064fc2",
+      "modified_utc": "2026-12-13T09:26:57.059063+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0156.blend",
+      "bytes": 296695,
+      "sha256": "cb188e4874630337de7f270b7e422644acdc3a6bfb3d43ca2dc57ffe9de5b383",
+      "modified_utc": "2026-12-13T09:27:34.650257+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0168.blend",
+      "bytes": 309821,
+      "sha256": "98ab9388b5eed9dd4bcd3c1ac365638ed6958fce50b1c949ce6e35ed14cb8560",
+      "modified_utc": "2026-12-13T09:28:21.859002+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0180.blend",
+      "bytes": 325595,
+      "sha256": "35994de8ff8b8ee8a7d9adccc43a337ec0d13b39adc4c92c62f14772784d8877",
+      "modified_utc": "2026-12-13T09:29:19.852292+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/progress_0192.blend",
+      "bytes": 340401,
+      "sha256": "9025312d64aaaa5892e8ac119a59c5e5a1148ba1b7de3a639ebc34778125c6f2",
+      "modified_utc": "2026-12-13T09:31:47.155156+00:00",
+      "role": "snapshot"
+    },
+    {
+      "path": "output/parkour_06/uphill.blend",
+      "bytes": 171820,
+      "sha256": "c17c5f3dee52e0b5089b8fd77f4a88bf2f7c7b001d2eb445a43acfe841269bdc",
+      "modified_utc": "2026-12-13T09:20:11.401354+00:00",
+      "role": "snapshot"
+    }
+  ]
+}

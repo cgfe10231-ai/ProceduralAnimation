@@ -1,0 +1,288 @@
+diff --git a/output/parkour_02/generate.py b/output/parkour_02/generate.py
+new file mode 100644
+index 0000000..616d9b7
+--- /dev/null
++++ b/output/parkour_02/generate.py
+@@ -0,0 +1,282 @@
++"""PARKOUR-02. Open the archived PARKOUR-01 partial with --background and run this file."""
++import bpy, sys, math, time, traceback, numpy as np
++from pathlib import Path
++from mathutils import Vector
++from math import radians as rad, degrees as deg, sin, cos
++from dataclasses import replace
++out=Path(__file__).resolve().parent
++sys.path.insert(0,str(out.parents[1]))
++from src.motion.framework import MotionRuntimeContext, MotionMode, ContactConstraintAdapter, BlenderPoseApplicator
++from src.motion.kinematic_bridge import KinematicBridgeExecutor, KinematicPlannedPose, PlannedFootTarget, PlannedHandTarget
++from src.motion.contact_model import ContactType
++from src.motion.run_cycle import RunAction
++from src.scene.environment_query import DynamicsEnvironmentQuery, OrientedSurface, SurfaceGeometryType as Geo
++from src.config import PipelineConfig
++from src.rig.ik import HIP_REST_Z, HIP_X_OFFSET, THIGH_LENGTH, SHIN_LENGTH
++
++start=time.monotonic()
++print(bpy.app.version_string,flush=True)
++if bpy.app.version!=(5,1,1): raise RuntimeError(bpy.app.version_string)
++scene=bpy.context.scene
++arm=bpy.data.objects['CharacterArmature']
++root=arm.parent
++cam=scene.camera
++focus=next(c.target for c in cam.constraints if c.type=='TRACK_TO')
++fps=scene.render.fps
++dt=1/fps
++end=scene.frame_end
++samples=[]
++# Read overlapping evaluated frames before starting the next interval. Never replace their keys.
++for f in range(end-1,end+1):
++    scene.frame_set(f)
++    rig=arm.evaluated_get(bpy.context.evaluated_depsgraph_get())
++    local={}
++    for bone in rig.pose.bones:
++        if not bone.parent: continue
++        rest=bone.parent.bone.matrix_local.inverted() @ bone.bone.matrix_local
++        mat=rest.inverted() @ bone.parent.matrix.inverted() @ bone.matrix
++        local[bone.name]=tuple(map(deg,mat.to_euler('XYZ')))
++        if bone.name=='pelvis': shift=tuple(mat.translation)
++    feet={}
++    for side in 'LR':
++        bone=rig.pose.bones['foot.'+side]
++        orient=(rig.matrix_world @ bone.matrix).to_quaternion() @ bone.bone.matrix_local.to_quaternion().inverted()
++        feet['foot_'+side]=PlannedFootTarget(tuple(rig.matrix_world @ bone.head),
++            rotation_deg=tuple(map(deg,orient.to_euler('XYZ'))),contact_intent=False)
++    samples.append(KinematicPlannedPose(frame=f,time_seconds=(f-1)*dt,dt=dt,root_position=tuple(root.matrix_world.translation),
++        motion_mode=MotionMode.ROLL,pelvis_location=shift,pelvis_rotation_deg=local.pop('pelvis'),
++        spine_rotation_deg=local.pop('spine'),neck_rotation_deg=local.pop('neck'),head_rotation_deg=local.pop('head'),
++        fk_joint_rotations_deg=local,hand_L=PlannedHandTarget(None),hand_R=PlannedHandTarget(None),is_flight=True,**feet))
++x,y0,z0=samples[-1].root_position
++speed=(y0-samples[0].root_position[1])*fps
++print('RESUME',end,y0,speed,samples[-1],flush=True)
++rise=12
++cfg=PipelineConfig(fps=fps,run_cycle_frames=20,run_stance_frames=4,run_step_length=10*speed*dt,
++    run_pelvis_base_z=-.062,run_step_height=.28,run_torso_lean_deg=13.,run_arm_swing_deg=48.)
++run_end=end+rise+cfg.run_cycle_frames
++wall=y0+(rise+cfg.run_cycle_frames+16)*speed*dt
++H=2.15
++depth=.44
++width=3.8
++env=DynamicsEnvironmentQuery(surfaces=[
++    OrientedSurface('cap',Geo.BOX_TOP,(x,wall+depth/2,H),(0,0,1),(1,0,0),(0,1,0),(width/2,depth/2)),
++    OrientedSurface('face',Geo.VERTICAL_WALL,(x,wall,H/2),(0,-1,0),(1,0,0),(0,0,1),(width/2,H/2),allows_regular_support=False)])
++# [2026-12-12T22:02:44+08:00] PARKOUR-02 block: give the contact planes visible solids and add missing palm geometry to the existing hand bones.
++def block(name,center,size,color):
++    bpy.ops.mesh.primitive_cube_add(size=1,location=center)
++    obj=bpy.context.object
++    obj.name=name
++    obj.scale=size
++    mat=bpy.data.materials.new(name)
++    mat.diffuse_color=(*color,1.)
++    obj.data.materials.append(mat)
++    return obj
++
++block('Wall',(x,wall+depth/2,(H-.06)/2),(width,depth,H-.06),(.115,.22,.31))
++block('Ledge',(x,wall+depth/2,H-.03),(width,depth,.06),(.97,.39,.075))
++for k in range(1,5):
++    block('Course',(x,wall-.001,k*.4),(width,.002,.009),(.22,.37,.46))
++for side in 'LR':
++    obj=block('Palm.'+side,(0,0,0),(.078,.10,.03),(.94,.45,.12))
++    obj.parent=arm
++    obj.parent_type='BONE'
++    obj.parent_bone='hand.'+side
++    obj.location=(0,-.05,0)
++bpy.ops.object.select_all(action='DESELECT')
++scene.frame_end=run_end+68
++stages={end+rise:'01_recovery',run_end:'02_approach',run_end+12:'03_wall_step',
++        run_end+17:'04_grasp',run_end+33:'05_pull',run_end+46:'06_clear',scene.frame_end:'07_seated'}
++for marker in list(scene.timeline_markers):
++    if marker.frame>end: scene.timeline_markers.remove(marker)
++for f,name in stages.items(): scene.timeline_markers.new(name,frame=f)
++last=end
++# [2026-12-12T22:02:44+08:00] PARKOUR-02 save: archive copies without changing execution time or rebinding the original blend.
++def save(name):
++    path=out/(name+'.blend')
++    if path.exists() or 'FINISHED' not in bpy.ops.wm.save_as_mainfile(filepath=str(path),copy=True,relative_remap=False):
++        raise RuntimeError(str(path))
++    print('\033[36mSAVED',name,'\033[0m',flush=True)
++
++# [2026-12-12T22:02:44+08:00] PARKOUR-02 track: use completed Bridge states for camera tracking, stage archives and the time budget.
++def track(code,offset,result):
++    global last
++    if not result.success or result.motion_state is None: return
++    s=result.motion_state
++    if s.frame<=end: return
++    last=s.frame
++    px,py,pz=s.position
++    hip=(arm.matrix_world @ arm.pose.bones['pelvis'].head).z
++    print(f'\033[32mCOMMIT {last} {s.mode.value} y={py:.5f} vy={s.velocity[1]:.5f} hip={hip:.4f} elapsed={time.monotonic()-start:.2f}\033[0m',flush=True)
++    u=min(1.,max(0.,(last-run_end+16)/24))
++    u=u*u*(3-2*u)
++    turn=min(1.,max(0.,(last-run_end-24)/34))
++    turn=turn*turn*(3-2*turn)
++    z=.92+u*(hip-.82)
++    cam.location=(px+5.25+u,py-1.65+u*(.85+3*turn),z+.43+.67*u)
++    focus.location=(px,py+.23,z)
++    for obj in (cam,focus): obj.keyframe_insert(data_path='location',frame=last)
++    if last%12==0 or (last-end)%12==0: save(f'progress_{last:04d}')
++    if last in stages: save(stages[last])
++    if time.monotonic()-start>850: raise TimeoutError('Reserve time to preserve partial output')
++
++
++# [2026-12-12T22:04:01+08:00] PARKOUR-02 sample: interpolate phase references for continuous hip, limb and reach intentions.
++def sample(rows,i):
++    a=np.asarray(rows,dtype=float)
++    return [float(np.interp(i,a[:,0],col)) for col in a.T[1:]]
++
++# [2026-12-12T22:04:01+08:00] PARKOUR-02 pose_intent: generate recovery, wall plant, ledge grasp, clearance and seated references for WBC.
++def pose_intent(state,i,recover):
++    f=state.frame+1
++    if recover:
++        y=state.position[1]+state.velocity[1]*dt
++        mode=MotionMode.RUN if i==rise else MotionMode.ROLL
++        # Height, pelvis pitch, spinal flexion, chin, left and right thigh/knee, arm and elbow.
++        h,p,b,ch,al,kl,ar,kr,a,e=sample([
++            [0,.207,-80,47,35,114,133,118,137,46,67],
++            [3,.335,-36,39,22,111,132,102,128,55,54],
++            [5,.46,-12,33,14,104,129,80,122,56,42],
++            [7,.56,-6,26,6,91,123,59,106,36,51],
++            [9,.685,-2,20,-1,77,105,26,69,8,62],
++            [11,.795,2,14,-5,50,67,25,76,0,68],
++            [12,.842,3.4,12,-7,34,44,39,100,0,65]],i)
++        drive=sin(2*math.pi*(i-rise-1)/20)*min(1.,i/10)
++        ax=[a+48*drive,a-48*drive]
++        elbows=[e+22*max(0,drive),e+22*max(0,-drive)]
++        lock=False
++    else:
++        mode=MotionMode.JUMP if i<12 else MotionMode.WALL_RUN if i<17 else MotionMode.CLIMB if i<34 else MotionMode.VAULT if i<53 else MotionMode.STOP
++        # Forward approach retains the measured stride. Drive upward before passing the cap.
++        dy,h,p,b,al,kl,ar,kr=sample([
++            [0,-16*speed*dt,.842,3.4,12,34,44,39,100],
++            [3,-13*speed*dt,.72,6,18,40,76,58,113],
++            [5,-11*speed*dt,.83,6,16,15,36,85,108],
++            [8,-.74,1.115,5,12,14,44,101,88],
++            [12,-.66,1.29,4,9,37,79,108,91],
++            [17,-.52,1.46,4,10,58,105,99,103],
++            [21,-.47,1.61,6,13,78,110,69,68],
++            [24,-.47,1.73,9,17,79,107,52,59],
++            [29,-.46,1.96,14,25,76,109,39,65],
++            [33,-.46,2.18,19,32,78,114,45,92],
++            [36,-.43,2.39,20,35,88,123,61,115],
++            [39,-.38,2.59,14,31,108,130,87,129],
++            [42,-.29,2.72,4,23,116,119,109,129],
++            [46,-.06,2.74,-9,12,114,94,116,113],
++            [50,.10,2.58,-14,8,101,65,106,77],
++            [53,.17,2.40,-10,8,91,69,96,74],
++            [56,.20,2.24,-6,13,83,83,87,86],
++            [59,.21,2.22,1,12,93,102,92,98],
++            [63,.21,2.23,-2,5,89,90,88,93],
++            [68,.21,2.23,-2,5,89,90,88,93]],i)
++        y=wall+dy
++        ch=-min(17.,(p+b)*.48)
++        left,right,el,er,wrist=sample([
++            [0,-15,15,65,72,0],[4,-39,-36,36,40,0],[8,32,45,62,54,0],
++            [12,74,78,73,69,-23],[16,88,88,87,87,-62],
++            [33,22,22,48,48,51],[37,6,7,39,41,28],
++            [42,10,29,50,51,4],[47,58,80,45,38,0],[52,76,52,25,42,0],
++            [56,24,8,28,32,0],[60,-11,-14,19,18,0],[65,0,0,13,13,0]],i)
++        ax=[left,right]
++        elbows=[el,er]
++        lock=17<=i<=33
++    fk={}
++    targets={}
++    for j,side in enumerate('LR'):
++        sign=2*j-1
++        xx=x+sign*HIP_X_OFFSET
++        alpha,knee=[(al,kl),(ar,kr)][j]
++        thigh=alpha-p
++        shin=thigh-knee
++        yy=y+THIGH_LENGTH*sin(rad(thigh))+SHIN_LENGTH*sin(rad(shin))
++        zz=h-THIGH_LENGTH*cos(rad(thigh))-SHIN_LENGTH*cos(rad(shin))
++        pitch=shin+min(21.,max(-34.,-shin))
++        anchor=None
++        if recover and side=='R' and 7<=i<=9:
++            anchor=(xx,y0+8*speed*dt,0.)
++        if not recover and side=='L' and i<=5:
++            anchor=(xx,wall-13.5*speed*dt,0.)
++        if anchor:
++            yy,zz,pitch=anchor[1],env.ground_height_at(xx,anchor[1])+.07,0.
++        elif not recover and side=='R' and 12<=i<=21:
++            # The toe meets the vertical face. No ground lock or fictitious reaction force.
++            yy,zz,pitch=wall-.15,.97,0.
++        else:
++            fk['thigh.'+side]=(alpha,0.,0.)
++            fk['shin.'+side]=(-knee,0.,0.)
++            fk['foot.'+side]=(pitch-shin,0.,0.)
++        targets['foot_'+side]=PlannedFootTarget((xx,yy,zz),is_locked=bool(anchor),contact_intent=bool(anchor),
++            contact_anchor_reference_world_xyz=anchor,rotation_deg=(pitch,0.,0.))
++        if lock:
++            # Both palms point along the cap. Their local anchors are 50 mm ahead and 15 mm below the wrist.
++            grip=(x+sign*.24,wall-.01,H+.015)
++            sy=y+.18*sin(rad(p))+.47*sin(rad(p+b))
++            sz=h+.18*cos(rad(p))+.47*cos(rad(p+b))
++            reach=math.hypot(grip[1]-sy,grip[2]-sz)
++            elbow=math.acos((reach**2-.3**2-.26**2)/(2*.3*.26))
++            upper=math.atan2(grip[1]-sy,sz-grip[2])-math.atan2(.26*sin(elbow),.3+.26*cos(elbow))
++            ax[j]=deg(upper)+p+b
++            elbows[j]=deg(elbow)
++            wrist=90-deg(upper+elbow)
++            targets['hand_'+side]=PlannedHandTarget(grip,rotation_deg=(0.,0.,0.),enabled=False,
++                contact_intent=True,is_locked=True,surface_id='cap',contact_type=ContactType.GRASP)
++        else:
++            targets['hand_'+side]=PlannedHandTarget(None)
++        fk['upper_arm.'+side]=(ax[j],0.,sign*5*max(0.,1-i/10) if not recover else sign*5.)
++        fk['forearm.'+side]=(elbows[j],0.,0.)
++        fk['hand.'+side]=(0. if recover else wrist,0.,0.)
++    v=(y-state.position[1])*fps
++    return KinematicPlannedPose(frame=f,time_seconds=(f-1)*dt,dt=dt,root_position=(x,y,z0),
++        speed_mps=v,accel_mps2=(v-state.velocity[1])*fps,motion_mode=mode,
++        pelvis_location=(0.,h-HIP_REST_Z,0.),pelvis_rotation_deg=(-p,0.,0.),
++        spine_rotation_deg=(-b,0.,0.),neck_rotation_deg=(-ch,0.,0.),head_rotation_deg=(-.46*ch,0.,0.),
++        fk_joint_rotations_deg=fk,is_flight=not any(t.is_locked for t in targets.values()),**targets)
++
++
++mon=sys.monitoring
++event=mon.events.PY_RETURN
++tool=mon.PROFILER_ID
++code=KinematicBridgeExecutor.execute_frame.__code__
++mon.use_tool_id(tool,'parkour02')
++mon.register_callback(tool,event,track)
++mon.set_local_events(tool,code,event)
++try:
++    bridge=KinematicBridgeExecutor(arm,root,environment=env,default_fps=fps)
++    ctx=MotionRuntimeContext(cfg,arm,root,scene,env,ContactConstraintAdapter(arm,env),
++        BlenderPoseApplicator(arm,root,cfg),bridge_executor=bridge,sequence_start_frame=1)
++    scene.frame_set(end-1)
++    for pose in samples:
++        res=bridge.execute_frame(replace(pose,speed_mps=speed),keyframe=False,dt=dt)
++        if not res.success: raise RuntimeError(res.unmet_constraints)
++        state=res.motion_state
++        print('OVERLAP',state.frame,state.position,state.velocity,flush=True)
++    for recovery,count in [(True,rise),(False,68)]:
++        if not recovery:
++            # Advance by one measured interval because RunAction samples tau=0 at its entry.
++            run_cfg=replace(cfg,run_step_length=state.velocity[1]*10*dt)
++            entry=state.clone_with(frame=state.frame+1,time_sec=state.frame*dt,
++                position=(x,state.position[1]+state.velocity[1]*dt,z0))
++            run=RunAction(cycles=1).execute(entry,replace(ctx,config=run_cfg))
++            if not run.success: raise RuntimeError(run.failure_reason)
++            state=run.final_state
++        for i in range(1,count+1):
++            plan,_=ctx.compose_planned_pose(pose_intent(state,i,recovery))
++            res=bridge.execute_frame(plan,keyframe=True,dt=dt)
++            if not res.success or res.motion_state is None: raise RuntimeError(res.unmet_constraints)
++            state=res.motion_state
++            if plan.hand_L.is_locked:
++                print('GRASP',last,[(arm.matrix_world @ arm.pose.bones['hand.'+s].matrix @ Vector((0,.05,-.015)))[:] for s in 'LR'],flush=True)
++    scene.frame_set(1)
++    save('Parkour_02')
++except BaseException:
++    traceback.print_exc()
++    print('\033[31mSTOP at',last,'\033[0m',flush=True)
++    save('failure_scene')
++    scene.frame_end=last
++    scene.frame_set(1)
++    save('Parkour_02_partial')
++    raise
++finally:
++    mon.set_local_events(code,event,0)
++    mon.free_tool_id(tool)
++
++

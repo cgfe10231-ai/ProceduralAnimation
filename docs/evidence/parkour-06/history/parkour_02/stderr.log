@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_02\generate.py", line 279, in <module>
+    mon.set_local_events(code,event,0)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+TypeError: 'code' object cannot be interpreted as an integer
+
+Error: script failed, file: 'output/parkour_02/generate.py', exiting.

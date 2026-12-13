@@ -1,0 +1,209 @@
+5.1.1 Parkour_04_Variant
+ORIGINAL C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_04\dynamics_playground.blend ['WorldAxis_Z', 'WorldAxis_Y', 'WorldAxis_X', 'Surface_VerticalWall', 'Surface_VaultBox', 'Surface_Stair_TopPlatform', 'Surface_Stair_05', 'Surface_Stair_04', 'Surface_Stair_03', 'Surface_Stair_02', 'Surface_Stair_01', 'Surface_Ramp_Up', 'Surface_Ramp_TopPlatform', 'Surface_Ramp_Down', 'Surface_LedgeBar_Crossbar', 'Surface_FlatGround', 'Surface_DebugPlatform', 'Support_LedgeBar_Post_R', 'Support_LedgeBar_Post_L', 'Station_5_Label', 'Station_4_Label', 'Station_3_Label', 'Station_2_Label', 'Station_1_Label', 'PlaygroundSun', 'PlaygroundOverviewCam', 'PlaygroundFill', 'PlaygroundCloseUpCam', 'NormalArrow_vertical_wall_top', 'NormalArrow_vertical_wall_front', 'NormalArrow_vault_box_top', 'NormalArrow_vault_box_front', 'NormalArrow_telemetry_debug_platform', 'NormalArrow_stair_tread_05', 'NormalArrow_stair_tread_04', 'NormalArrow_stair_tread_03', 'NormalArrow_stair_tread_02', 'NormalArrow_stair_tread_01', 'NormalArrow_stair_top_platform', 'NormalArrow_stair_riser_05', 'NormalArrow_stair_riser_04', 'NormalArrow_stair_riser_03', 'NormalArrow_stair_riser_02', 'NormalArrow_stair_riser_01', 'NormalArrow_ramp_up', 'NormalArrow_ramp_top_platform', 'NormalArrow_ramp_down', 'NormalArrow_ledge_bar', 'NormalArrow_flat_ground', 'DynamicsInspectionCam', 'Dynamics_Trajectory_S5', 'Dynamics_Trajectory_S4', 'Dynamics_Trajectory_S3', 'Dynamics_Trajectory_S2', 'Dynamics_Trajectory_S1', 'Dynamics_TargetGhost_S5', 'Dynamics_TargetGhost_S4', 'Dynamics_TargetGhost_S3', 'Dynamics_TargetGhost_S2', 'Dynamics_TargetGhost_S1', 'Dynamics_ForceArrow_S5_eccentric_foot', 'Dynamics_ForceArrow_S4_foot_R', 'Dynamics_ForceArrow_S4_foot_L', 'Dynamics_ForceArrow_S3_foot_R', 'Dynamics_ForceArrow_S3_foot_L', 'Dynamics_ForceArrow_S1_foot_R', 'Dynamics_ForceArrow_S1_foot_L', 'Dynamics_ContactDisc_S5_eccentric_foot', 'Dynamics_ContactDisc_S4_foot_R', 'Dynamics_ContactDisc_S4_foot_L', 'Dynamics_ContactDisc_S3_foot_R', 'Dynamics_ContactDisc_S3_foot_L', 'Dynamics_ContactDisc_S1_foot_R', 'Dynamics_ContactDisc_S1_foot_L', 'Dynamics_CoM_S5', 'Dynamics_CoM_S4', 'Dynamics_CoM_S3', 'Dynamics_CoM_S2', 'Dynamics_CoM_S1', 'Dynamics_BodyProxy_S5', 'Dynamics_BodyProxy_S4', 'Dynamics_BodyProxy_S3', 'Dynamics_BodyProxy_S2', 'Dynamics_BodyProxy_S1', 'Dynamics_AngMomArrow_S5', 'Debug_1m_UnitCube', 'Cam_S5_Top', 'Cam_S5_Side', 'Cam_S5_Front', 'Cam_S4_Top', 'Cam_S4_Side', 'Cam_S4_Front', 'Cam_S3_Top', 'Cam_S3_Side', 'Cam_S3_Front', 'Cam_S2_Top', 'Cam_S2_Side', 'Cam_S2_Front', 'Cam_S1_Top', 'Cam_S1_Side', 'Cam_S1_Front']
+ASSET Surface_Ramp_Up Surface_Ramp_Up_Mesh.001
+ASSET Surface_Ramp_TopPlatform Surface_Ramp_TopPlatform_Mesh.001
+ASSET Surface_Ramp_Down Surface_Ramp_Down_Mesh.001
+ASSET Surface_LedgeBar_Crossbar Surface_LedgeBar_Crossbar_Mesh.001
+ASSET Surface_VaultBox Surface_VaultBox_Mesh.001
+ASSET Surface_VerticalWall Surface_VerticalWall_Mesh.001
+ASSET Surface_FlatGround Surface_FlatGround_Mesh.001
+[CHARACTER] Built placeholder at start waypoint (0.0, -15.29642857142857, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -15.296428680419922, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+ACTION 01_sprint_start
+[32mCOMMIT 1 01_sprint_start idle y=-15.296 speed=0.000 double_stance 0.7s[0m
+[32mCOMMIT 2 01_sprint_start idle y=-15.296 speed=0.000 double_stance 3.3s[0m
+[32mCOMMIT 3 01_sprint_start idle y=-15.296 speed=0.000 double_stance 6.0s[0m
+[32mCOMMIT 4 01_sprint_start idle y=-15.296 speed=0.000 double_stance 6.6s[0m
+[32mCOMMIT 5 01_sprint_start idle y=-15.296 speed=0.000 double_stance 7.3s[0m
+[32mCOMMIT 6 01_sprint_start idle y=-15.296 speed=0.000 double_stance 7.9s[0m
+[32mCOMMIT 7 01_sprint_start idle y=-15.296 speed=0.000 double_stance 11.2s[0m
+[32mCOMMIT 8 01_sprint_start idle y=-15.296 speed=0.000 single_stance_l 23.6s[0m
+[32mCOMMIT 9 01_sprint_start start y=-15.275 speed=0.304 single_stance_l 29.6s[0m
+[32mCOMMIT 10 01_sprint_start start y=-15.212 speed=0.879 single_stance_l 35.2s[0m
+[32mCOMMIT 11 01_sprint_start start y=-15.112 speed=1.406 flight 39.2s[0m
+[32mCOMMIT 12 01_sprint_start start y=-14.977 speed=1.885 flight 42.8s[0m
+00:44.609  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_17a4a72c989ef709e3a84a067d4dc422.png.png"
+Info: Saved copy as "progress_0012.blend"
+[36mSAVED progress_0012 [0m
+[32mCOMMIT 13 01_sprint_start start y=-14.811 speed=2.317 single_stance_r 63.6s[0m
+[32mCOMMIT 14 01_sprint_start accelerate y=-14.619 speed=2.700 single_stance_r 70.8s[0m
+[32mCOMMIT 15 01_sprint_start accelerate y=-14.402 speed=3.036 flight 75.9s[0m
+[32mCOMMIT 16 01_sprint_start accelerate y=-14.164 speed=3.323 flight 77.8s[0m
+[32mCOMMIT 17 01_sprint_start accelerate y=-13.910 speed=3.563 single_stance_l 83.1s[0m
+[32mCOMMIT 18 01_sprint_start accelerate y=-13.642 speed=3.754 single_stance_l 87.8s[0m
+[32mCOMMIT 19 01_sprint_start accelerate y=-13.363 speed=3.898 flight 93.7s[0m
+[32mCOMMIT 20 01_sprint_start accelerate y=-13.078 speed=3.994 single_stance_r 97.7s[0m
+[32mCOMMIT 21 01_sprint_start accelerate y=-12.789 speed=4.042 single_stance_r 100.0s[0m
+[32mCOMMIT 22 01_sprint_start sprint y=-12.500 speed=4.050 flight 102.3s[0m
+01:44.093  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_0bc3f8b69412c37f16aadc11ea37bbc5.png.png"
+Info: Saved copy as "01_sprint_start.blend"
+[36mSAVED 01_sprint_start [0m
+ACTION 02_ramp_run
+FOOTHOLDS [(-0.10999999940395355, -12.066071510314941, -3.814697265625e-06), (0.10999999940395355, -11.198214371999105, 0.15934371948242188), (-0.10999999940395355, -10.25035723368327, 0.33846282958984375), (0.10999999940395355, -9.382500095367433, 0.3237457275390625), (-0.10999999940395355, -8.514642957051597, 0.14466476440429688), (0.10999999940395355, -7.726785659790039, 0.0)]
+[32mCOMMIT 23 02_ramp_run run y=-12.197 speed=4.237 single_stance_l 112.8s[0m
+[32mCOMMIT 24 02_ramp_run run y=-11.899 speed=4.171 single_stance_l 117.2s[0m
+01:58.968  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_7045c479f29b191f4cb44cb0285450c7.png.png"
+Info: Saved copy as "progress_0024.blend"
+[36mSAVED progress_0024 [0m
+[32mCOMMIT 25 02_ramp_run run y=-11.606 speed=4.113 flight 126.7s[0m
+[32mCOMMIT 26 02_ramp_run run y=-11.315 speed=4.064 single_stance_r 131.5s[0m
+02:13.281  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_5d5c1e239f095c31e6a3c4ff8c6ed40f.png.png"
+Info: Saved copy as "uphill.blend"
+[36mSAVED uphill [0m
+[32mCOMMIT 27 02_ramp_run run y=-11.028 speed=4.022 single_stance_r 140.5s[0m
+[32mCOMMIT 28 02_ramp_run run y=-10.743 speed=3.990 flight 143.1s[0m
+[32mCOMMIT 29 02_ramp_run run y=-10.460 speed=3.965 single_stance_l 146.3s[0m
+02:28.093  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_4456a68043fdcf9f320c3cea738b91c7.png.png"
+Info: Saved copy as "crest.blend"
+[36mSAVED crest [0m
+[32mCOMMIT 30 02_ramp_run run y=-10.178 speed=3.948 single_stance_l 149.1s[0m
+[32mCOMMIT 31 02_ramp_run run y=-9.896 speed=3.940 flight 152.9s[0m
+[32mCOMMIT 32 02_ramp_run run y=-9.615 speed=3.940 single_stance_r 158.7s[0m
+02:40.468  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_9959711beec3d1ef6862f8f429f14faf.png.png"
+Info: Saved copy as "downhill.blend"
+[36mSAVED downhill [0m
+[32mCOMMIT 33 02_ramp_run run y=-9.333 speed=3.948 single_stance_r 169.8s[0m
+[32mCOMMIT 34 02_ramp_run run y=-9.050 speed=3.965 flight 171.6s[0m
+[32mCOMMIT 35 02_ramp_run run y=-8.765 speed=3.989 single_stance_l 187.0s[0m
+[32mCOMMIT 36 02_ramp_run run y=-8.477 speed=4.023 single_stance_l 213.8s[0m
+03:35.562  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_391ec662944b21ddc20b3c7266e746c8.png.png"
+Info: Saved copy as "progress_0036.blend"
+[36mSAVED progress_0036 [0m
+[32mCOMMIT 37 02_ramp_run run y=-8.187 speed=4.064 flight 215.1s[0m
+[32mCOMMIT 38 02_ramp_run run y=-7.893 speed=4.113 single_stance_r 228.7s[0m
+[32mCOMMIT 39 02_ramp_run run y=-7.595 speed=4.171 single_stance_r 232.7s[0m
+[32mCOMMIT 40 02_ramp_run run y=-7.293 speed=4.237 flight 237.8s[0m
+03:59.593  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_8e2a2e3f5ab3b4228c6512623ce2d52c.png.png"
+Info: Saved copy as "02_ramp_run.blend"
+[36mSAVED 02_ramp_run [0m
+ACTION 03_bar_swing
+[32mCOMMIT 41 03_bar_swing jump y=-6.993 speed=4.202 single_stance_l 243.1s[0m
+[32mCOMMIT 42 03_bar_swing jump y=-6.697 speed=4.133 flight 244.8s[0m
+[32mCOMMIT 43 03_bar_swing jump y=-6.407 speed=4.064 flight 249.0s[0m
+[32mCOMMIT 44 03_bar_swing jump y=-6.122 speed=3.995 flight 250.2s[0m
+[32mCOMMIT 45 03_bar_swing jump y=-5.841 speed=3.926 flight 251.4s[0m
+[32mCOMMIT 46 03_bar_swing jump y=-5.566 speed=3.857 flight 253.0s[0m
+[32mCOMMIT 47 03_bar_swing climb y=-5.295 speed=3.788 ledge_hang 256.0s[0m
+[32mCOMMIT 48 03_bar_swing climb y=-5.083 speed=2.968 ledge_hang 260.2s[0m
+04:22.031  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_b9611d0853974ca4d6f42485d18b8332.png.png"
+Info: Saved copy as "progress_0048.blend"
+[36mSAVED progress_0048 [0m
+[32mCOMMIT 49 03_bar_swing climb y=-4.862 speed=3.093 ledge_hang 263.1s[0m
+[32mCOMMIT 50 03_bar_swing climb y=-4.641 speed=3.093 ledge_hang 267.1s[0m
+[32mCOMMIT 51 03_bar_swing climb y=-4.429 speed=2.968 ledge_hang 271.9s[0m
+[32mCOMMIT 52 03_bar_swing jump y=-4.219 speed=2.940 flight 273.6s[0m
+[32mCOMMIT 53 03_bar_swing jump y=-4.013 speed=2.884 flight 278.0s[0m
+[32mCOMMIT 54 03_bar_swing jump y=-3.811 speed=2.828 flight 279.7s[0m
+[32mCOMMIT 55 03_bar_swing jump y=-3.613 speed=2.772 flight 280.9s[0m
+[32mCOMMIT 56 03_bar_swing jump y=-3.419 speed=2.715 flight 282.7s[0m
+[32mCOMMIT 57 03_bar_swing jump y=-3.229 speed=2.659 flight 283.9s[0m
+[32mCOMMIT 58 03_bar_swing jump y=-3.044 speed=2.603 flight 285.6s[0m
+[32mCOMMIT 59 03_bar_swing run y=-2.862 speed=2.547 single_stance_r 311.4s[0m
+[32mCOMMIT 60 03_bar_swing run y=-2.559 speed=4.237 single_stance_r 313.7s[0m
+05:15.437  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_10cd568d8d4f9c1a2f825b686888e464.png.png"
+Info: Saved copy as "progress_0060.blend"
+[36mSAVED progress_0060 [0m
+05:15.468  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_0800cc3b9b2c95d269fd86ee3e6798d5.png.png"
+Info: Saved copy as "03_bar_swing.blend"
+[36mSAVED 03_bar_swing [0m
+ACTION 04_run
+[32mCOMMIT 61 04_run run y=-2.256 speed=4.237 single_stance_l 316.6s[0m
+[32mCOMMIT 62 04_run run y=-1.954 speed=4.237 single_stance_l 320.5s[0m
+[32mCOMMIT 63 04_run run y=-1.651 speed=4.237 flight 322.6s[0m
+[32mCOMMIT 64 04_run run y=-1.348 speed=4.237 single_stance_r 324.7s[0m
+[32mCOMMIT 65 04_run run y=-1.046 speed=4.237 single_stance_r 328.7s[0m
+[32mCOMMIT 66 04_run run y=-0.743 speed=4.237 flight 331.2s[0m
+05:33.047  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_26ce88cf3a303dd25cdd3bafa16f93ca.png.png"
+Info: Saved copy as "04_run.blend"
+[36mSAVED 04_run [0m
+ACTION 05_speed_vault
+[32mCOMMIT 67 05_speed_vault vault y=-0.448 speed=4.131 single_stance_l 334.6s[0m
+[32mCOMMIT 68 05_speed_vault vault y=-0.168 speed=3.918 flight 335.9s[0m
+[32mCOMMIT 69 05_speed_vault vault y=0.096 speed=3.706 flight 339.6s[0m
+[32mCOMMIT 70 05_speed_vault vault y=0.346 speed=3.493 flight 342.2s[0m
+[32mCOMMIT 71 05_speed_vault vault y=0.580 speed=3.281 hand_support 344.5s[0m
+[32mCOMMIT 72 05_speed_vault vault y=0.639 speed=0.823 hand_support 346.7s[0m
+05:48.500  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_c31da73805aa68a461b9b22b286b0163.png.png"
+Info: Saved copy as "progress_0072.blend"
+[36mSAVED progress_0072 [0m
+[32mCOMMIT 73 05_speed_vault vault y=0.698 speed=0.823 hand_support 349.3s[0m
+[32mCOMMIT 74 05_speed_vault vault y=0.805 speed=1.501 flight 350.2s[0m
+[32mCOMMIT 75 05_speed_vault vault y=0.991 speed=2.600 flight 351.2s[0m
+[32mCOMMIT 76 05_speed_vault vault y=1.225 speed=3.281 flight 353.1s[0m
+[32mCOMMIT 77 05_speed_vault vault y=1.498 speed=3.821 flight 355.8s[0m
+[32mCOMMIT 78 05_speed_vault vault y=1.804 speed=4.280 flight 357.2s[0m
+[32mCOMMIT 79 05_speed_vault run y=2.139 speed=4.685 single_stance_r 362.8s[0m
+[32mCOMMIT 80 05_speed_vault run y=2.441 speed=4.237 single_stance_r 372.6s[0m
+06:14.390  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_a063cb24a45cd9c45526eef9871015be.png.png"
+Info: Saved copy as "05_speed_vault.blend"
+[36mSAVED 05_speed_vault [0m
+ACTION 06_run
+[32mCOMMIT 81 06_run run y=2.744 speed=4.237 single_stance_l 375.5s[0m
+[32mCOMMIT 82 06_run run y=3.046 speed=4.237 single_stance_l 380.3s[0m
+[32mCOMMIT 83 06_run run y=3.349 speed=4.237 flight 382.5s[0m
+[32mCOMMIT 84 06_run run y=3.652 speed=4.237 single_stance_r 384.8s[0m
+06:26.593  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_ef9972244474054b3dbf25f667a79894.png.png"
+Info: Saved copy as "progress_0084.blend"
+[36mSAVED progress_0084 [0m
+[32mCOMMIT 85 06_run run y=3.954 speed=4.237 single_stance_r 388.6s[0m
+[32mCOMMIT 86 06_run run y=4.257 speed=4.237 flight 391.3s[0m
+06:33.062  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_7e1d651ceab324d39ecd597695752db5.png.png"
+Info: Saved copy as "06_run.blend"
+[36mSAVED 06_run [0m
+ACTION 07_slide
+[32mCOMMIT 87 07_slide slide y=4.558 speed=4.217 flight 393.0s[0m
+[32mCOMMIT 88 07_slide slide y=4.855 speed=4.160 flight 394.4s[0m
+[32mCOMMIT 89 07_slide slide y=5.147 speed=4.079 flight 396.4s[0m
+[32mCOMMIT 90 07_slide slide y=5.431 speed=3.978 flight 399.2s[0m
+[32mCOMMIT 91 07_slide slide y=5.706 speed=3.857 flight 401.5s[0m
+[32mCOMMIT 92 07_slide slide y=5.972 speed=3.719 flight 406.0s[0m
+[32mCOMMIT 93 07_slide slide y=6.227 speed=3.569 flight 410.6s[0m
+[32mCOMMIT 94 07_slide slide y=6.470 speed=3.408 flight 415.2s[0m
+[32mCOMMIT 95 07_slide slide y=6.702 speed=3.241 flight 419.8s[0m
+[32mCOMMIT 96 07_slide slide y=6.921 speed=3.070 flight 424.6s[0m
+07:06.343  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_8fa2a6ca9f3598e0d562dade5f07e64b.png.png"
+Info: Saved copy as "progress_0096.blend"
+[36mSAVED progress_0096 [0m
+[32mCOMMIT 97 07_slide slide y=7.128 speed=2.902 flight 430.0s[0m
+[32mCOMMIT 98 07_slide slide y=7.324 speed=2.737 flight 434.6s[0m
+[32mCOMMIT 99 07_slide slide y=7.508 speed=2.582 flight 436.0s[0m
+[32mCOMMIT 100 07_slide slide y=7.682 speed=2.438 flight 438.4s[0m
+[32mCOMMIT 101 07_slide slide y=7.847 speed=2.310 flight 441.2s[0m
+[32mCOMMIT 102 07_slide slide y=8.005 speed=2.199 flight 442.7s[0m
+[32mCOMMIT 103 07_slide slide y=8.155 speed=2.110 flight 445.1s[0m
+[32mCOMMIT 104 07_slide slide y=8.301 speed=2.042 flight 450.2s[0m
+[32mCOMMIT 105 07_slide slide y=8.444 speed=1.999 flight 455.4s[0m
+[32mCOMMIT 106 07_slide slide y=8.585 speed=1.981 flight 456.9s[0m
+[32mCOMMIT 107 07_slide slide y=8.727 speed=1.988 flight 458.4s[0m
+[32mCOMMIT 108 07_slide run y=8.870 speed=2.000 flight 459.9s[0m
+07:41.703  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_c54505057c9bdd1dddf86445617ce6ee.png.png"
+Info: Saved copy as "progress_0108.blend"
+[36mSAVED progress_0108 [0m
+07:41.750  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_b7cedb2bac09a0792c4d3e1aeeb43c20.png.png"
+Info: Saved copy as "07_slide.blend"
+[36mSAVED 07_slide [0m
+ACTION 08_run
+[32mCOMMIT 109 08_run run y=9.013 speed=2.000 single_stance_l 463.2s[0m
+[32mCOMMIT 110 08_run run y=9.156 speed=2.000 single_stance_l 471.0s[0m
+[32mCOMMIT 111 08_run run y=9.299 speed=2.000 single_stance_l 480.6s[0m
+[32mCOMMIT 112 08_run run y=9.442 speed=2.000 flight 487.0s[0m
+[32mCOMMIT 113 08_run run y=9.584 speed=2.000 flight 495.4s[0m
+[32mCOMMIT 114 08_run run y=9.727 speed=2.000 single_stance_r 507.6s[0m
+[32mCOMMIT 115 08_run run y=9.870 speed=2.000 single_stance_r 517.8s[0m
+[32mCOMMIT 116 08_run run y=10.013 speed=2.000 single_stance_r 528.0s[0m
+[32mCOMMIT 117 08_run run y=10.156 speed=2.000 flight 534.0s[0m
+[32mCOMMIT 118 08_run run y=10.299 speed=2.000 flight 540.8s[0m
+09:02.656  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_b988ff21897a11e407c345e8c16e8b00.png.png"
+Info: Saved copy as "08_run.blend"
+[36mSAVED 08_run [0m
+09:02.687  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_32136_87f5dadcc807f41effdff7e8908e1153.png.png"
+[MOTION_PLANNER] Executed 8 action(s) (['sprint_start', 'ramp_run', 'bar_swing', 'run', 'speed_vault', 'run', 'slide', 'run']): frames 1..118 (@ 14 FPS), root Y -15.2964m -> 10.2988m (disp=25.5952m, peak_speed=4.6853m/s, unreachable=0)
+Info: Saved copy as "Parkour_04_Variant.blend"
+[36mSAVED Parkour_04_Variant [0m
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

@@ -1,0 +1,66 @@
+{
+  "derived_from": "runtime_interface_usage.json: actions, frames",
+  "fps": 14,
+  "stages": [
+    {
+      "stage": "01_sprint_start",
+      "first": 1,
+      "last": 22,
+      "frames": 22
+    },
+    {
+      "stage": "02_ramp_run",
+      "first": 23,
+      "last": 52,
+      "frames": 30
+    },
+    {
+      "stage": "03_bar_swing",
+      "first": 53,
+      "last": 71,
+      "frames": 19
+    },
+    {
+      "stage": "04_run",
+      "first": 72,
+      "last": 77,
+      "frames": 6
+    },
+    {
+      "stage": "05_speed_vault",
+      "first": 78,
+      "last": 89,
+      "frames": 12
+    },
+    {
+      "stage": "06_run",
+      "first": 90,
+      "last": 95,
+      "frames": 6
+    },
+    {
+      "stage": "07_slide",
+      "first": 96,
+      "last": 120,
+      "frames": 25
+    },
+    {
+      "stage": "08_run",
+      "first": 121,
+      "last": 130,
+      "frames": 10
+    },
+    {
+      "stage": "09_forward_roll",
+      "first": 131,
+      "last": 150,
+      "frames": 20
+    },
+    {
+      "stage": "10_wall_traverse",
+      "first": 151,
+      "last": 196,
+      "frames": 46
+    }
+  ]
+}

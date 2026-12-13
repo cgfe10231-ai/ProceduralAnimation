@@ -1,0 +1,9408 @@
+{
+ "animation": "Parkour_05",
+ "layout": {
+  "gap": 3.2,
+  "bar_fraction": 0.5,
+  "bar_height": 2.2,
+  "vault_height": 0.9,
+  "clearance": 1.12,
+  "roof_length": 1.6,
+  "wall_height": 2.15,
+  "wall_depth": 0.44,
+  "ramp_cycles": 4
+ },
+ "interfaces": [
+  {
+   "file": "src/scene/builder.py",
+   "function": "build_dynamics_playground",
+   "caller": "output/parkour_05/generate.py",
+   "line": 212,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 350,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_mesh_object",
+   "caller": "src/scene/builder.py",
+   "line": 115,
+   "phase": "scene",
+   "count": 24
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 367,
+   "phase": "scene",
+   "count": 5
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 376,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_mesh_object",
+   "caller": "src/scene/builder.py",
+   "line": 399,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 402,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_mesh_object",
+   "caller": "src/scene/builder.py",
+   "line": 425,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 428,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 438,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 450,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 458,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 466,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 475,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 483,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 492,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 493,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "src/scene/builder.py",
+   "line": 494,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_mesh_object",
+   "caller": "src/scene/builder.py",
+   "line": 209,
+   "phase": "scene",
+   "count": 21
+  },
+  {
+   "file": "src/scene/playground_terrain_traversal.py",
+   "function": "ensure_ramp_corridor_ground_surfaces",
+   "caller": "output/parkour_05/generate.py",
+   "line": 220,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "build_sprint_schedule",
+   "caller": "output/parkour_05/generate.py",
+   "line": 228,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "src/motion/sprint_start.py",
+   "line": 84,
+   "phase": "scene",
+   "count": 24
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "src/motion/sprint_start.py",
+   "line": 90,
+   "phase": "scene",
+   "count": 23
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "output/parkour_05/generate.py",
+   "line": 231,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "output/parkour_05/generate.py",
+   "line": 256,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "output/parkour_05/generate.py",
+   "line": 259,
+   "phase": "scene",
+   "count": 2
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "output/parkour_05/generate.py",
+   "line": 260,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/playground_character_assembly.py",
+   "function": "assemble_character_in_playground",
+   "caller": "output/parkour_05/generate.py",
+   "line": 267,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/camera/controller.py",
+   "function": "setup_pipeline_tracking_camera",
+   "caller": "output/parkour_05/generate.py",
+   "line": 269,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/builder.py",
+   "function": "create_box_mesh",
+   "caller": "output/parkour_05/generate.py",
+   "line": 274,
+   "phase": "scene",
+   "count": 2
+  },
+  {
+   "file": "src/scene/blender_mesh_query_adapter.py",
+   "function": "create_mesh_backed_dynamics_query",
+   "caller": "output/parkour_05/generate.py",
+   "line": 292,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/scene/blender_mesh_query_adapter.py",
+   "function": "BlenderMeshEnvironmentAdapter.__init__",
+   "caller": "src/scene/blender_mesh_query_adapter.py",
+   "line": 949,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 1725,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 1728,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/framework.py",
+   "function": "MotionPlanner.add_action",
+   "caller": "output/parkour_05/generate.py",
+   "line": 298,
+   "phase": "scene",
+   "count": 10
+  },
+  {
+   "file": "src/motion/framework.py",
+   "function": "MotionPlanner.execute",
+   "caller": "output/parkour_05/generate.py",
+   "line": 301,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 1837,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 1840,
+   "phase": "scene",
+   "count": 1
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "SprintStartAction.execute",
+   "caller": "src/motion/active_parkour.py",
+   "line": 129,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "build_sprint_schedule",
+   "caller": "src/motion/sprint_start.py",
+   "line": 164,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "src/motion/sprint_start.py",
+   "line": 84,
+   "phase": "01_sprint_start",
+   "count": 18
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "src/motion/sprint_start.py",
+   "line": 90,
+   "phase": "01_sprint_start",
+   "count": 17
+  },
+  {
+   "file": "src/motion/sprint_start.py",
+   "function": "evaluate_sprint_root_kinematics",
+   "caller": "src/motion/sprint_start.py",
+   "line": 182,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/scene/blender_mesh_query_adapter.py",
+   "function": "BlenderMeshEnvironmentAdapter.ray_cast",
+   "caller": "src/scene/blender_mesh_query_adapter.py",
+   "line": 868,
+   "phase": "01_sprint_start",
+   "count": 66
+  },
+  {
+   "file": "src/motion/active_parkour.py",
+   "function": "RunningContext.compose_planned_pose",
+   "caller": "src/motion/sprint_start.py",
+   "line": 351,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/framework.py",
+   "function": "MotionRuntimeContext.compose_planned_pose",
+   "caller": "src/motion/active_parkour.py",
+   "line": 35,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 784,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 787,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 790,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/upper_limb_trajectory.py",
+   "function": "validate_upper_limb_segment_sequence",
+   "caller": "src/motion/framework.py",
+   "line": 793,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/kinematic_bridge.py",
+   "function": "KinematicBridgeExecutor.execute_frame",
+   "caller": "src/motion/sprint_start.py",
+   "line": 352,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/body_kinematics.py",
+   "function": "sample_body_pose_snapshot",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1443,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/contact_model.py",
+   "function": "prepare_frame_contacts",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1452,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/contact_model.py",
+   "line": 957,
+   "phase": "01_sprint_start",
+   "count": 23
+  },
+  {
+   "file": "src/scene/blender_mesh_query_adapter.py",
+   "function": "BlenderMeshEnvironmentAdapter.ray_cast",
+   "caller": "src/scene/environment_query.py",
+   "line": 509,
+   "phase": "01_sprint_start",
+   "count": 92
+  },
+  {
+   "file": "src/motion/body_inertia.py",
+   "function": "compute_whole_body_inertia_from_snapshots",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1471,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/whole_body_coordinator.py",
+   "function": "coordinate_articulated_planned_pose",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1532,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/motion/whole_body_coordinator.py",
+   "line": 821,
+   "phase": "01_sprint_start",
+   "count": 44
+  },
+  {
+   "file": "src/motion/body_inertia.py",
+   "function": "compute_whole_body_inertia_from_snapshots",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1552,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/whole_body_controller.py",
+   "function": "WholeBodyController.execute_frame",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1679,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/rig/foot_contact.py",
+   "line": 480,
+   "phase": "01_sprint_start",
+   "count": 87
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/motion/whole_body_controller.py",
+   "line": 1404,
+   "phase": "01_sprint_start",
+   "count": 44
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/motion/whole_body_controller.py",
+   "line": 1477,
+   "phase": "01_sprint_start",
+   "count": 44
+  },
+  {
+   "file": "src/motion/contact_model.py",
+   "function": "confirm_frame_contacts",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1765,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/body_kinematics.py",
+   "function": "sample_body_pose_snapshot",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1796,
+   "phase": "01_sprint_start",
+   "count": 1
+  },
+  {
+   "file": "src/motion/body_inertia.py",
+   "function": "compute_whole_body_inertia_from_snapshots",
+   "caller": "src/motion/kinematic_bridge.py",
+   "line": 1827,
+   "phase": "01_sprint_start",
+   "count": 22
+  },
+  {
+   "file": "src/motion/kinematic_bridge.py",
+   "function": "convert_body_motion_to_dynamics_state",
+   "caller": "src/motion/active_parkour.py",
+   "line": 37,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/kinematic_bridge.py",
+   "function": "convert_effective_contacts_to_force_constraints",
+   "caller": "src/motion/active_parkour.py",
+   "line": 39,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/contact_force_solver.py",
+   "function": "ContactWrenchTarget.from_target_motion",
+   "caller": "src/motion/active_parkour.py",
+   "line": 63,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/active_parkour.py",
+   "function": "force_sample",
+   "caller": "src/motion/active_parkour.py",
+   "line": 68,
+   "phase": "01_sprint_start",
+   "count": 23
+  },
+  {
+   "file": "src/motion/contact_dynamics.py",
+   "function": "SingleContactDynamics.torque_about_com",
+   "caller": "src/motion/active_parkour.py",
+   "line": 68,
+   "phase": "01_sprint_start",
+   "count": 23
+  },
+  {
+   "file": "src/motion/closed_loop_dynamics.py",
+   "function": "step_closed_loop_dynamics",
+   "caller": "src/motion/active_parkour.py",
+   "line": 70,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/closed_loop_dynamics.py",
+   "function": "compute_commanded_accelerations",
+   "caller": "src/motion/closed_loop_dynamics.py",
+   "line": 921,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/contact_force_solver.py",
+   "function": "ContactWrenchTarget.from_target_motion",
+   "caller": "src/motion/closed_loop_dynamics.py",
+   "line": 926,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/contact_force_solver.py",
+   "function": "solve_contact_forces",
+   "caller": "src/motion/closed_loop_dynamics.py",
+   "line": 940,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/forward_dynamics.py",
+   "function": "integrate_forward_dynamics_single_step",
+   "caller": "src/motion/closed_loop_dynamics.py",
+   "line": 1062,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/active_parkour.py",
+   "function": "force_sample",
+   "caller": "src/motion/active_parkour.py",
+   "line": 72,
+   "phase": "01_sprint_start",
+   "count": 23
+  },
+  {
+   "file": "src/motion/contact_dynamics.py",
+   "function": "SingleContactDynamics.linear_impulse",
+   "caller": "src/motion/active_parkour.py",
+   "line": 72,
+   "phase": "01_sprint_start",
+   "count": 23
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/active_parkour.py",
+   "line": 80,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/framework.py",
+   "function": "MotionRuntimeContext.compose_planned_pose",
+   "caller": "src/motion/active_parkour.py",
+   "line": 121,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/body_inertia.py",
+   "function": "compute_whole_body_inertia_from_snapshots",
+   "caller": "src/motion/whole_body_coordinator.py",
+   "line": 707,
+   "phase": "01_sprint_start",
+   "count": 19772
+  },
+  {
+   "file": "src/motion/body_kinematics.py",
+   "function": "sample_body_pose_snapshot",
+   "caller": "src/motion/body_kinematics.py",
+   "line": 1372,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/run_cycle.py",
+   "function": "compute_run_swing_point",
+   "caller": "src/motion/sprint_start.py",
+   "line": 308,
+   "phase": "01_sprint_start",
+   "count": 15
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/active_parkour.py",
+   "line": 107,
+   "phase": "01_sprint_start",
+   "count": 42
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/rig/ik.py",
+   "line": 1036,
+   "phase": "01_sprint_start",
+   "count": 21
+  },
+  {
+   "file": "src/motion/run_cycle.py",
+   "function": "compute_run_swing_point",
+   "caller": "src/motion/sprint_start.py",
+   "line": 292,
+   "phase": "01_sprint_start",
+   "count": 6
+  },
+  {
+   "file": "src/motion/parkour_actions.py",
+   "function": "stance",
+   "caller": "src/motion/active_parkour.py",
+   "line": 96,
+   "phase": "01_sprint_start",
+   "count": 3
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/parkour_actions.py",
+   "line": 98,
+   "phase": "01_sprint_start",
+   "count": 3
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/active_parkour.py",
+   "line": 97,
+   "phase": "01_sprint_start",
+   "count": 3
+  },
+  {
+   "file": "src/motion/terrain_walk.py",
+   "function": "pitch_from_surface_normal",
+   "caller": "src/motion/active_parkour.py",
+   "line": 98,
+   "phase": "01_sprint_start",
+   "count": 3
+  },
+  {
+   "file": "src/motion/parkour_actions.py",
+   "function": "_ParkourAction.execute",
+   "caller": "src/motion/active_parkour.py",
+   "line": 129,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/motion/body_kinematics.py",
+   "function": "sample_body_pose_snapshot",
+   "caller": "src/motion/parkour_actions.py",
+   "line": 117,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/motion/parkour_actions.py",
+   "line": 124,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/motion/joint_limits.py",
+   "function": "compute_two_bone_reach_bounds",
+   "caller": "src/motion/parkour_actions.py",
+   "line": 125,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/motion/terrain_walk.py",
+   "function": "plan_terrain_footsteps",
+   "caller": "src/motion/playground_actions.py",
+   "line": 73,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 547,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/scene/blender_mesh_query_adapter.py",
+   "function": "BlenderMeshEnvironmentAdapter.ray_cast",
+   "caller": "src/scene/environment_query.py",
+   "line": 509,
+   "phase": "02_ramp_run",
+   "count": 19
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 548,
+   "phase": "02_ramp_run",
+   "count": 1
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 263,
+   "phase": "02_ramp_run",
+   "count": 3
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 264,
+   "phase": "02_ramp_run",
+   "count": 3
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 265,
+   "phase": "02_ramp_run",
+   "count": 3
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 624,
+   "phase": "02_ramp_run",
+   "count": 2
+  },
+  {
+   "file": "src/scene/environment_query.py",
+   "function": "DynamicsEnvironmentQuery.query_ground_support_at",
+   "caller": "src/motion/terrain_walk.py",
+   "line": 280,
+   "phase": "02_ramp_run",
+   "count": 6
+  }
+ ],
+ "queries": [
+  [
+   "01_sprint_start",
+   1,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   1,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   2,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   3,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   4,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   5,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   6,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   7,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.266023635864258,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.266023635864258,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.266023635864258,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.266023635864258,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   8,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.27474594116211,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.201935768127441,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.206003189086914,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.206003189086914,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.13122844696045,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.13122844696045,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.201935768127441,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.201935768127441,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   9,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.211981773376465,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.076173782348633,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.115228652954102,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.115228652954102,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.973880767822266,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.973880767822266,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.076173782348633,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -15.076173782348633,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   10,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -15.111559867858887,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.12904167175293,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.938468933105469,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.9941987991333,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.9941987991333,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.012632369995117,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.012632369995117,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.12904167175293,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -15.12904167175293,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.81169319152832,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.81169319152832,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.938468933105469,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   11,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.938468933105469,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.97690200805664,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.914216041564941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.81270694732666,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.8731689453125,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.8731689453125,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.807073593139648,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.807073593139648,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.914216041564941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.914216041564941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.700043678283691,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.700043678283691,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.81270694732666,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   12,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.81270694732666,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.811432838439941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.71821403503418,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.666561126708984,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.7521390914917,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.7521390914917,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.599388122558594,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.599388122558594,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.666561126708984,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.666561126708984,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   13,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.618576049804688,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.71821403503418,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.40718936920166,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.60257625579834,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.60257625579834,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.376982688903809,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.376982688903809,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.40718936920166,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.40718936920166,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   14,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.69162368774414,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.401754379272461,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.483073234558105,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.159534454345703,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.422835350036621,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.422835350036621,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.161051750183105,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.161051750183105,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.159534454345703,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.159534454345703,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.510723114013672,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.510723114013672,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.483073234558105,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   15,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.483073234558105,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.16439151763916,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.175472259521484,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.944708824157715,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.243094444274902,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.243094444274902,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.005667686462402,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -14.005667686462402,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.944708824157715,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.944708824157715,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.255069732666016,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.255069732666016,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.175472259521484,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   16,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -14.175472259521484,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.909911155700684,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.777321815490723,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.826035499572754,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.063353538513184,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -14.063353538513184,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.972702980041504,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.972702980041504,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.826035499572754,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.826035499572754,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   17,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.64173698425293,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.777321815490723,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.476598739624023,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.857332229614258,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.857332229614258,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.676905632019043,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.676905632019043,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.476598739624023,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.476598739624023,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   18,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.973483085632324,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.363292694091797,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.497666358947754,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.168997764587402,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.621822357177734,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.621822357177734,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.770417213439941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.770417213439941,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.497666358947754,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.497666358947754,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.406964302062988,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.406964302062988,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.168997764587402,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   19,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.168997764587402,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.078001022338867,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -12.933856964111328,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.125469207763672,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.386312484741211,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.386312484741211,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.438804626464844,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.438804626464844,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.125469207763672,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.125469207763672,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   20,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.0,
+    -12.789285659790039,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -12.933856964111328,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.717924118041992,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.126136779785156,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.0,
+    -13.126136779785156,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.046431541442871,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    -0.10999999940395355,
+    -13.046431541442871,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.717924118041992,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.717924118041992,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   21,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.26855754852295,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.0,
+    -12.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.10999999940395355,
+    -12.650215148925781,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.34572696685791,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.0,
+    -12.840928077697754,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.0,
+    -12.840928077697754,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.666882514953613,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.666882514953613,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.34572696685791,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.34572696685791,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.010395050048828,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_FlatGround:1",
+   [
+    0.10999999940395355,
+    -13.010395050048828,
+    -3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.10999999940395355,
+    -12.650215148925781,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "01_sprint_start",
+   22,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.10999999940395355,
+    -12.650215148925781,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.385181427001953,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    -0.10999999940395355,
+    -12.385181427001953,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.10999999940395355,
+    -12.385181427001953,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_ApproachGround:1",
+   [
+    0.10999999940395355,
+    -12.385181427001953,
+    3.814697265625e-06
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.543688774108887,
+    0.04796600341796875
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.543688774108887,
+    0.04796600341796875
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.323689460754395,
+    0.09439849853515625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.323689460754395,
+    0.09439849853515625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.473689079284668,
+    0.06274032592773438
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.473689079284668,
+    0.06274032592773438
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.473689079284668,
+    0.06274032592773438
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -11.473689079284668,
+    0.06274032592773438
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.632196426391602,
+    0.24033355712890625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.632196426391602,
+    0.24033355712890625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.412196159362793,
+    0.2867622375488281
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.412196159362793,
+    0.2867622375488281
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.562196731567383,
+    0.25510406494140625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.562196731567383,
+    0.25510406494140625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.562196731567383,
+    0.25510406494140625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    -0.10999999940395355,
+    -10.562196731567383,
+    0.25510406494140625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.720704078674316,
+    0.4326934814453125
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.720704078674316,
+    0.4326934814453125
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.500703811645508,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.500703811645508,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.650704383850098,
+    0.4474639892578125
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.650704383850098,
+    0.4474639892578125
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.730704307556152,
+    0.43058013916015625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.730704307556152,
+    0.43058013916015625
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.700704574584961,
+    0.43691253662109375
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.700704574584961,
+    0.43691253662109375
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.680704116821289,
+    0.441131591796875
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_Up:2",
+   [
+    0.10999999940395355,
+    -9.680704116821289,
+    0.441131591796875
+   ],
+   [
+    0.0,
+    -0.20649082958698273,
+    0.9784485101699829
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.620704650878906,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.620704650878906,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.600704193115234,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.600704193115234,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "ray_cast",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.570704460144043,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ],
+  [
+   "02_ramp_run",
+   23,
+   "query_ground_support_at",
+   true,
+   "mesh:Surface_Ramp_TopPlatform:1",
+   [
+    0.10999999940395355,
+    -9.570704460144043,
+    0.4512825012207031
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   true
+  ]
+ ],
+ "actions": [
+  {
+   "stage": "01_sprint_start",
+   "end": 22,
+   "measurements": {}
+  }
+ ],
+ "frames": [
+  {
+   "frame": 1,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -4.544854169657303e-10,
+    -15.294301318168639,
+    1.0479830299429596
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.8899961709976196
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {
+    "foot_L": [
+     -0.10999999940395355,
+     -15.296428680419922,
+     -3.814697265625e-06
+    ],
+    "foot_R": [
+     0.10999999940395355,
+     -15.296428680419922,
+     -3.814697265625e-06
+    ]
+   },
+   "elapsed": 1.7043882000000394,
+   "com_velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "joint_deg": {
+    "pelvis": [
+     0.0,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     0.0,
+     5.08654034263523e-19,
+     -5.603591979946491e-34
+    ],
+    "upper_arm.L": [
+     6.361109362927034e-14,
+     5.0888868836989644e-14,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     1.2722218725854067e-14,
+     -2.0355549961366507e-13,
+     -1.2846158055036092e-42
+    ],
+    "upper_arm.R": [
+     6.361109362927034e-14,
+     5.0888868836989644e-14,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     1.2722218725854067e-14,
+     2.0355549961366507e-13,
+     1.2846158055036092e-42
+    ],
+    "thigh.L": [
+     0.017878243601079855,
+     -6.146945364895503e-06,
+     2.7066758880855638e-09
+    ],
+    "shin.L": [
+     -0.036786998663292,
+     -8.142219984546603e-13,
+     -2.7830629965413552e-14
+    ],
+    "foot.L": [
+     0.020208820539248575,
+     1.3113069711772258e-06,
+     -6.004002586401799e-06
+    ],
+    "thigh.R": [
+     0.017878243601079855,
+     -6.146945364895503e-06,
+     2.7066758880855638e-09
+    ],
+    "shin.R": [
+     -0.036786998663292,
+     -8.142219984546603e-13,
+     -2.7830629965413552e-14
+    ],
+    "foot.R": [
+     0.020208820539248575,
+     1.3113069711772258e-06,
+     -6.004002586401799e-06
+    ]
+   },
+   "prediction": null
+  },
+  {
+   "frame": 2,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -2.2294372320131375e-07,
+    -15.281790103912353,
+    1.0415317025184632
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.8829154372215271
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 3.5609768000001623,
+   "com_velocity": [
+    -3.1148493289808726e-06,
+    0.17515699958799757,
+    -0.09031858394294945
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -0.14854670266935288,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -1.237889291186242,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     0.8912800292531322,
+     -4.8026371714405754e-09,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     1.2874046408525437,
+     3.04132271972777e-09,
+     2.928593684041722e-08
+    ],
+    "upper_arm.R": [
+     -0.8912800826139851,
+     4.8026371714405754e-09,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     1.287404534130838,
+     6.963837197283096e-09,
+     2.843132943083921e-07
+    ],
+    "thigh.L": [
+     7.7907109890288275,
+     -6.46428676034921e-06,
+     2.957590164961689e-08
+    ],
+    "shin.L": [
+     -14.247784853930353,
+     1.6284439969093206e-12,
+     -2.5444437451708134e-14
+    ],
+    "foot.L": [
+     -1.475220862484437,
+     1.881141661684217e-06,
+     -6.142308370614303e-06
+    ],
+    "thigh.R": [
+     7.7907109890288275,
+     -1.4671648575882178e-05,
+     9.584262103794701e-07
+    ],
+    "shin.R": [
+     -14.247784853930353,
+     8.142219984546603e-13,
+     1.1449996853268662e-13
+    ],
+    "foot.R": [
+     -1.475220862484437,
+     3.7580326774255016e-06,
+     -1.4185991208907923e-05
+    ]
+   },
+   "prediction": {
+    "source": 1,
+    "source_com_v": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.00042577544749180553,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "predicted_com": [
+     -4.544854169657303e-10,
+     -15.294301318168639,
+     1.0479830299429596
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 3,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -3.211006522178122e-06,
+    -15.262714134216308,
+    1.0238742201961577
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.8630756735801697
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 5.504342900000211,
+   "com_velocity": [
+    -4.183287918567532e-05,
+    0.2670635757446327,
+    -0.24720475251227647
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -0.5647652905799055,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -4.706377279203606,
+     -8.886367688917753e-23,
+     1.8088688016714993e-23
+    ],
+    "upper_arm.L": [
+     3.388591530036022,
+     -4.802841124509524e-09,
+     -4.99999985454646
+    ],
+    "forearm.L": [
+     4.894633087541613,
+     1.9716589248079213e-08,
+     1.1339181239278982e-07
+    ],
+    "upper_arm.R": [
+     -3.388591103149199,
+     4.802841124509524e-09,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     4.894632233767966,
+     -1.9716794393856167e-08,
+     -4.935879401280776e-07
+    ],
+    "thigh.L": [
+     15.464417422480752,
+     -1.3112867784716641e-05,
+     -6.868334554640604e-07
+    ],
+    "shin.L": [
+     -28.92124075731424,
+     2.442665995363981e-12,
+     1.0177774980683254e-13
+    ],
+    "foot.L": [
+     4.913478433235324,
+     5.794809413670833e-06,
+     -1.3897385336223678e-05
+    ],
+    "thigh.R": [
+     15.464417422480752,
+     -2.9796395409464405e-05,
+     -1.0841323162768883e-06
+    ],
+    "shin.R": [
+     -28.92124075731424,
+     1.6284439969093206e-12,
+     -4.0711099922733015e-13
+    ],
+    "foot.R": [
+     4.913478433235324,
+     1.3373347172686269e-05,
+     -2.8760659430998165e-05
+    ]
+   },
+   "prediction": {
+    "source": 2,
+    "source_com_v": [
+     -3.1148493289808726e-06,
+     0.17515699958799757,
+     -0.09031858394294945
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.1649049172908606,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     -3.1148493289808726e-06,
+     0.17515699958799757,
+     -0.09031858394294945
+    ],
+    "predicted_com": [
+     -4.454329609856618e-07,
+     -15.269278889656068,
+     1.0350803750939668
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 4,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -1.361571624875239e-05,
+    -15.239546733856201,
+    0.997143492700532
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.8344064354896545
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 5.971074000000044,
+   "com_velocity": [
+    -0.00014566593617203975,
+    0.32434360504149495,
+    -0.37423018493875926
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -1.1662185153997116,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -9.718489193582615,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     6.997311519285092,
+     -4.802841124509524e-09,
+     -4.99999985454646
+    ],
+    "forearm.L": [
+     10.107226848872951,
+     -6.963837197283096e-09,
+     1.4007223883815213e-07
+    ],
+    "upper_arm.R": [
+     -6.997312799945561,
+     4.802841124509524e-09,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     10.107227702646597,
+     -4.639701569344152e-08,
+     1.3340213222681154e-07
+    ],
+    "thigh.L": [
+     22.526032184593753,
+     -1.8956175924614428e-05,
+     -6.885964496462143e-07
+    ],
+    "shin.L": [
+     -42.025539246063154,
+     -2.442665995363981e-12,
+     -8.142219984546603e-13
+    ],
+    "foot.L": [
+     10.956158744776653,
+     1.1000499899467776e-05,
+     -1.6553489857818567e-05
+    ],
+    "thigh.R": [
+     22.526032184593753,
+     -3.924054008510004e-05,
+     -2.9865355025623774e-07
+    ],
+    "shin.R": [
+     -42.025539246063154,
+     -5.699553989182622e-12,
+     -2.0355549961366507e-13
+    ],
+    "foot.R": [
+     10.956158744776653,
+     2.1380414447709382e-05,
+     -3.3993322241826916e-05
+    ]
+   },
+   "prediction": {
+    "source": 3,
+    "source_com_v": [
+     -4.183287918567532e-05,
+     0.2670635757446327,
+     -0.24720475251227647
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.3347365828392852,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     -4.183287918567532e-05,
+     0.2670635757446327,
+     -0.24720475251227647
+    ],
+    "predicted_com": [
+     -6.1990693211549304e-06,
+     -15.243638164520263,
+     1.0062167378738522
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 5,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -3.328187391161931e-05,
+    -15.216012958526612,
+    0.965795094795525
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.8025858998298645
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 6.443333600000187,
+   "com_velocity": [
+    -0.00027532620728013685,
+    0.32947285461425224,
+    -0.4388775706700978
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -1.8337813546394826,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -15.281510079149689,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     11.002686847176426,
+     -1.1152433062824041e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     15.89277102873081,
+     -6.032469008800771e-08,
+     1.7342277189485502e-07
+    ],
+    "upper_arm.R": [
+     -11.002688554723719,
+     1.1152433062824041e-07,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     15.89277102873081,
+     1.1368554297873233e-07,
+     2.668042644536231e-07
+    ],
+    "thigh.L": [
+     28.630252500556896,
+     -2.4239431233539156e-05,
+     -4.903015874756899e-07
+    ],
+    "shin.L": [
+     -53.018011545335824,
+     -2.442665995363981e-12,
+     8.142219984546603e-13
+    ],
+    "foot.L": [
+     15.84442011959629,
+     1.5822823320845323e-05,
+     -1.8445406322763833e-05
+    ],
+    "thigh.R": [
+     28.630252500556896,
+     -4.872675398295183e-05,
+     -2.278162211240198e-06
+    ],
+    "shin.R": [
+     -53.018011545335824,
+     -8.142219984546603e-13,
+     4.885331990727962e-12
+    ],
+    "foot.R": [
+     15.84442011959629,
+     3.193819009195942e-05,
+     -3.694433634281808e-05
+    ]
+   },
+   "prediction": {
+    "source": 4,
+    "source_com_v": [
+     -0.00014566593617203975,
+     0.32434360504149495,
+     -0.37423018493875926
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.4864067042368421,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     -0.00014566593617203975,
+     0.32434360504149495,
+     -0.37423018493875926
+    ],
+    "predicted_com": [
+     -2.4020425975326658e-05,
+     -15.216379333496095,
+     0.9704127652049064
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 6,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -5.784514918923383e-05,
+    -15.196077102661132,
+    0.936073385734111
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.7739166617393494
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 6.917824800000062,
+   "com_velocity": [
+    -0.0003438858538866032,
+    0.279101982116721,
+    -0.41610392685979625
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.4352347929027,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -20.29362242041552,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     14.611405342321614,
+     -4.8026371714405754e-09,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     21.105368205156733,
+     -1.1368554297873233e-07,
+     -2.668042644536231e-08
+    ],
+    "upper_arm.R": [
+     -14.611412172510786,
+     4.8026371714405754e-09,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     21.105368205156733,
+     1.1368554297873233e-07,
+     8.537736462515939e-07
+    ],
+    "thigh.L": [
+     33.365426284188096,
+     -3.2938940579596064e-05,
+     -8.176640201753776e-07
+    ],
+    "shin.L": [
+     -61.35214689888286,
+     8.142219984546603e-13,
+     1.2213329976819904e-12
+    ],
+    "foot.L": [
+     19.44337827441753,
+     2.312290489149825e-05,
+     -2.2631863888670212e-05
+    ],
+    "thigh.R": [
+     33.365426284188096,
+     -5.535409439804558e-05,
+     -3.408549868582797e-06
+    ],
+    "shin.R": [
+     -61.35214689888286,
+     8.142219984546603e-13,
+     2.442665995363981e-12
+    ],
+    "foot.R": [
+     19.443379981964824,
+     3.9609903752479015e-05,
+     -3.7993598177122656e-05
+    ]
+   },
+   "prediction": {
+    "source": 5,
+    "source_com_v": [
+     -0.00027532620728013685,
+     0.32947285461425224,
+     -0.4388775706700978
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.6136343928858313,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     -0.00027532620728013685,
+     0.32947285461425224,
+     -0.4388775706700978
+    ],
+    "predicted_com": [
+     -5.2948031574486226e-05,
+     -15.192479183197023,
+     0.9344466968905181
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 7,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.296428680419922,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "speed": 0.0,
+   "com": [
+    -7.807988300919599e-05,
+    -15.18291150188446,
+    0.9147069047708064
+   ],
+   "hip": [
+    0.0,
+    -15.296428680419922,
+    0.7540768980979919
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    },
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "double_stance",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 9.244244700000081,
+   "com_velocity": [
+    -0.0002832862734794704,
+    0.1843184108734058,
+    -0.29913073348626484
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.85145328743176,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -23.76211030171118,
+     1.870686679024593e-16,
+     -3.903300621296685e-17
+    ],
+    "upper_arm.L": [
+     17.108718870816915,
+     -3.249677040244827e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     24.712594303968274,
+     9.975808486188448e-08,
+     2.4012386345269823e-07
+    ],
+    "upper_arm.R": [
+     -17.108718870816915,
+     3.249677040244827e-07,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     24.71259771906286,
+     -2.0647957436561536e-07,
+     1.0672170578144923e-07
+    ],
+    "thigh.L": [
+     36.359391895539,
+     0.00044634065804964287,
+     4.82400283567156e-05
+    ],
+    "shin.L": [
+     -66.57339621743989,
+     4.803909790882496e-11,
+     4.885331990727962e-12
+    ],
+    "foot.L": [
+     21.842997899666845,
+     -0.0004409995701806119,
+     0.00024196648101474757
+    ],
+    "thigh.R": [
+     36.359391895539,
+     0.00042459173323920887,
+     4.485037658071694e-05
+    ],
+    "shin.R": [
+     -66.57339621743989,
+     2.442665995363981e-12,
+     9.770663981455924e-12
+    ],
+    "foot.R": [
+     21.842997899666845,
+     -0.00042439611151874813,
+     0.0002276267679494194
+    ]
+   },
+   "prediction": {
+    "source": 6,
+    "source_com_v": [
+     -0.0003438858538866032,
+     0.279101982116721,
+     -0.41610392685979625
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 0.0,
+    "intent_accel": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "load": 0.7100942928111442,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0,
+      0.0,
+      343.35
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      0.0,
+      0.0,
+      343.35
+     ]
+    },
+    "forward_impulse_Ns": 0.0,
+    "predicted_com_v": [
+     -0.0003438858538866032,
+     0.279101982116721,
+     -0.41610392685979625
+    ],
+    "predicted_com": [
+     -8.240842446684834e-05,
+     -15.176141246795652,
+     0.906351676672697
+    ],
+    "reference_speed": 0.0
+   }
+  },
+  {
+   "frame": 8,
+   "phase": "01_sprint_start",
+   "mode": "idle",
+   "position": [
+    0.0,
+    -15.266023635864258,
+    3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.4256706237792967,
+    0.00010681152343749996
+   ],
+   "speed": 0.4256706237792967,
+   "com": [
+    -6.694719195332223e-08,
+    -15.150407530784607,
+    0.9356164868101478
+   ],
+   "hip": [
+    0.0,
+    -15.266023635864258,
+    0.7805999517440796
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_l",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 18.15155270000014,
+   "com_velocity": [
+    0.001092181101441397,
+    0.4550555953979439,
+    0.29273414855077873
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -3.000000296926017,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -25.00000695669512,
+     -6.32441044990284e-18,
+     1.3922603686177174e-18
+    ],
+    "upper_arm.L": [
+     -9.461312546473052e-07,
+     -3.249679330244198e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     3.058913986004383e-07,
+     -1.0672170578144923e-07
+    ],
+    "upper_arm.R": [
+     -9.461312546473052e-07,
+     3.249679330244198e-07,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     -3.058913986004383e-07,
+     1.0672170578144923e-07
+    ],
+    "thigh.L": [
+     30.344211633143434,
+     -0.001045657397279155,
+     -0.0002462462142243529
+    ],
+    "shin.L": [
+     -59.61404134003303,
+     1.70172397677024e-10,
+     -3.9082655925823694e-11
+    ],
+    "foot.L": [
+     24.253590223817785,
+     0.0015717160950452743,
+     0.0023012470203128328
+    ],
+    "thigh.R": [
+     32.140093762182396,
+     0.00018236875275362012,
+     1.3628003244922948e-05
+    ],
+    "shin.R": [
+     -59.89010392590661,
+     3.256887993818641e-12,
+     -7.073553611574861e-12
+    ],
+    "foot.R": [
+     24.687766566335277,
+     -0.0004118722568130456,
+     7.269345341588862e-05
+    ]
+   },
+   "prediction": {
+    "source": 7,
+    "source_com_v": [
+     -0.0002832862734794704,
+     0.1843184108734058,
+     -0.29913073348626484
+    ],
+    "source_support": [
+     "foot_L",
+     "foot_R"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.959408804831998,
+     5.049261006039997
+    ],
+    "load": 0.7705254191833322,
+    "releasing": true,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      -4.66845996219831e-06,
+      208.57656924628844,
+      520.0540206841126
+     ],
+     "mesh:Surface_FlatGround:1_foot_R": [
+      -4.66845996219831e-06,
+      208.57847041650837,
+      520.0540220539791
+     ]
+    },
+    "forward_impulse_Ns": 29.79678854734263,
+    "predicted_com_v": [
+     -0.000283295800948781,
+     0.6099868186925862,
+     0.061489718287297934
+    ],
+    "predicted_com": [
+     -9.831495709591926e-05,
+     -15.15454345797139,
+     0.9062197256565576
+    ],
+    "reference_speed": 0.42566840781918036
+   }
+  },
+  {
+   "frame": 9,
+   "phase": "01_sprint_start",
+   "mode": "start",
+   "position": [
+    0.0,
+    -15.206003189086914,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    0.8402862548828128,
+    -0.00010681152343750005
+   ],
+   "speed": 0.8402862548828128,
+   "com": [
+    -0.00026182171114487603,
+    -15.08053794813156,
+    0.9072842891868204
+   ],
+   "hip": [
+    -1.9173367036273703e-05,
+    -15.206003189086914,
+    0.7365339994430542
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_l",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 21.396816600000193,
+   "com_velocity": [
+    -0.00366456669534092,
+    0.9781741571426505,
+    -0.39665076672658367
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.985952091907182,
+     0.010271446414438784,
+     0.00410857848239918
+    ],
+    "spine": [
+     -24.867866701917468,
+     -0.013010497346432693,
+     -0.0024651467559341778
+    ],
+    "upper_arm.L": [
+     18.099287545765524,
+     -2.8147803972647634e-08,
+     -4.999999000772815
+    ],
+    "forearm.L": [
+     77.00000100435535,
+     1.5311872147489075e-07,
+     -5.336085289072462e-08
+    ],
+    "upper_arm.R": [
+     -18.099285838218233,
+     1.873967551655833e-07,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     67.99999050862378,
+     -3.132012801470646e-07,
+     3.201651173443477e-07
+    ],
+    "thigh.L": [
+     30.861086198584147,
+     0.0029465077144322986,
+     0.003298111337085042
+    ],
+    "shin.L": [
+     -69.66321670360276,
+     1.7530199626728836e-09,
+     -4.689918711098844e-10
+    ],
+    "foot.L": [
+     24.9959566545173,
+     0.004164461469352319,
+     0.0008845946455963617
+    ],
+    "thigh.R": [
+     55.075735806396395,
+     0.011466484392773047,
+     0.002950252979294566
+    ],
+    "shin.R": [
+     -91.99643947811622,
+     -1.8727105964457186e-11,
+     0.0
+    ],
+    "foot.R": [
+     21.594498542188855,
+     0.0019265952611462651,
+     -0.000655565956723779
+    ]
+   },
+   "prediction": {
+    "source": 8,
+    "source_com_v": [
+     0.001092181101441397,
+     0.4550555953979439,
+     0.29273414855077873
+    ],
+    "source_support": [
+     "foot_L"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.804756474222956,
+     3.255945592778695
+    ],
+    "load": 0.6899773303244564,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      4.464064281379729e-06,
+      406.3294979165404,
+      914.615752177956
+     ]
+    },
+    "forward_impulse_Ns": 29.02353556546717,
+    "predicted_com_v": [
+     0.0010921856566090311,
+     0.8696775320474748,
+     0.5253012426099174
+    ],
+    "predicted_com": [
+     7.794615130984767e-05,
+     -15.103095633375842,
+     0.9648320364944584
+    ],
+    "reference_speed": 0.8402925604288276
+   }
+  },
+  {
+   "frame": 10,
+   "phase": "01_sprint_start",
+   "mode": "start",
+   "position": [
+    0.0,
+    -15.115228652954102,
+    3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    1.2708435058593737,
+    0.00010681152343749988
+   ],
+   "speed": 1.2708435058593737,
+   "com": [
+    -0.0006088202197861393,
+    -14.991500219345092,
+    0.9208217139244079
+   ],
+   "hip": [
+    -0.00013247312745079398,
+    -15.115228652954102,
+    0.7381507158279419
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -15.296428680419922,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_l",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 28.37650550000012,
+   "com_velocity": [
+    -0.00485797912097768,
+    1.2465282030105613,
+    0.1895239463262257
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.9315906163030503,
+     0.07096774654969522,
+     0.02838709995389941
+    ],
+    "spine": [
+     -24.490015514390485,
+     -0.08989247318218822,
+     -0.017032257304297003
+    ],
+    "upper_arm.L": [
+     33.3006931663293,
+     2.9368463328848094e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     83.58845611926301,
+     -3.364406326770047e-08,
+     1.0672171850366796e-07
+    ],
+    "upper_arm.R": [
+     -33.30068975123472,
+     -8.3576262309034e-08,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     -2.0647957436561536e-07,
+     4.2688682312579694e-07
+    ],
+    "thigh.L": [
+     21.663447594312842,
+     0.03324859381736177,
+     0.026921902647486017
+    ],
+    "shin.L": [
+     -65.25414517925194,
+     -2.1031354220083876e-09,
+     -2.5012899792527164e-09
+    ],
+    "foot.L": [
+     24.997076805541184,
+     0.028215711564521014,
+     -0.0042759668922190885
+    ],
+    "thigh.R": [
+     70.8472436566028,
+     0.05776190929480613,
+     0.011465147036397474
+    ],
+    "shin.R": [
+     -106.22717276478363,
+     1.9639030627033054e-09,
+     1.667526255265809e-09
+    ],
+    "foot.R": [
+     17.597512821032414,
+     0.020637821786170164,
+     -0.0017543495546274801
+    ]
+   },
+   "prediction": {
+    "source": 9,
+    "source_com_v": [
+     -0.00366456669534092,
+     0.9781741571426505,
+     -0.39665076672658367
+    ],
+    "source_support": [
+     "foot_L"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     6.028071482302284,
+     3.535089352877854
+    ],
+    "load": 0.8062872303657727,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.0004050261991995138,
+      421.94849289230046,
+      934.1590989344613
+     ]
+    },
+    "forward_impulse_Ns": 30.139178063735745,
+    "predicted_com_v": [
+     -0.0036641534033009203,
+     1.4087338437674468,
+     -0.14414148209958239
+    ],
+    "predicted_com": [
+     -0.0005235617146677989,
+     -14.995291233813342,
+     0.8879702803001716
+    ],
+    "reference_speed": 1.2708459415076092
+   }
+  },
+  {
+   "frame": 11,
+   "phase": "01_sprint_start",
+   "mode": "start",
+   "position": [
+    0.0,
+    -14.9941987991333,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    1.6944179534912116,
+    -0.00010681152343750005
+   ],
+   "speed": 1.6944179534912116,
+   "com": [
+    -0.0010149342946824621,
+    -14.858802821159362,
+    0.9749784121997653
+   ],
+   "hip": [
+    -0.00034260438405908644,
+    -14.9941987991333,
+    0.7869657874107361
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 31.758820800000194,
+   "com_velocity": [
+    -0.005685597048548522,
+    1.857763574600221,
+    0.758193775855004
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.834829674209007,
+     0.1835380552720191,
+     0.07341523544902086
+    ],
+    "spine": [
+     -23.892768405438936,
+     -0.23248155001810408,
+     -0.04404914393745516
+    ],
+    "upper_arm.L": [
+     40.669555450518864,
+     -1.248645565731403e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     85.99999783970858,
+     9.975786858416614e-08,
+     1.0672170578144923e-07
+    ],
+    "upper_arm.R": [
+     -40.669562280708035,
+     4.8026121245724585e-09,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     1.1368554297873233e-07,
+     4.2688682312579694e-07
+    ],
+    "thigh.L": [
+     38.148870722231074,
+     0.06056586203165504,
+     0.04952180299444813
+    ],
+    "shin.L": [
+     -76.01848916024618,
+     6.966481828500733e-09,
+     5.0025787657974274e-09
+    ],
+    "foot.L": [
+     24.996964107419878,
+     0.07007165107699467,
+     -0.01926276596802908
+    ],
+    "thigh.R": [
+     68.69804950217743,
+     0.14498896118435636,
+     0.029511663253304902
+    ],
+    "shin.R": [
+     -96.05046410903144,
+     5.295700673087781e-09,
+     8.33763425809906e-10
+    ],
+    "foot.R": [
+     14.188240118519829,
+     0.059011013489805274,
+     -0.0077642075338520775
+    ]
+   },
+   "prediction": {
+    "source": 10,
+    "source_com_v": [
+     -0.00485797912097768,
+     1.2465282030105613,
+     0.1895239463262257
+    ],
+    "source_support": [
+     "foot_L"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.930092115094488,
+     5.012615143868109
+    ],
+    "load": 0.7552563099450456,
+    "releasing": true,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      -5.692461970812409e-05,
+      415.1060719931928,
+      1037.582016096515
+     ]
+    },
+    "forward_impulse_Ns": 29.650433713799487,
+    "predicted_com_v": [
+     -0.004858037207324321,
+     1.670105827493411,
+     0.547566819894098
+    ],
+    "predicted_com": [
+     -0.0009558208029397822,
+     -14.887334718255664,
+     0.9471463841465624
+    ],
+    "reference_speed": 1.6944211303422234
+   }
+  },
+  {
+   "frame": 12,
+   "phase": "01_sprint_start",
+   "mode": "start",
+   "position": [
+    0.0,
+    -14.8731689453125,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    1.6944179534912116,
+    0.0
+   ],
+   "speed": 1.6944179534912116,
+   "com": [
+    -0.0010290642917389053,
+    -14.733135356903077,
+    0.9499027532041072
+   ],
+   "hip": [
+    -0.00042792814201675355,
+    -14.8731689453125,
+    0.7593504190444946
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 34.86597720000009,
+   "com_velocity": [
+    -0.00019781995879020412,
+    1.75934449958799,
+    -0.35105922593921374
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.7667548862987825,
+     0.22924721532226505,
+     0.0916988914649913
+    ],
+    "spine": [
+     -23.056290505713108,
+     -0.2903797829518328,
+     -0.055019338214048086
+    ],
+    "upper_arm.L": [
+     28.757708953111212,
+     -2.716071055781326e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     80.72792508353747,
+     -6.963837197283096e-09,
+     4.2688682312579694e-07
+    ],
+    "upper_arm.R": [
+     -28.757712368205798,
+     2.9161742541215436e-07,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     6.963837197283096e-09,
+     -2.1344341156289847e-07
+    ],
+    "thigh.L": [
+     57.16056225808358,
+     0.10061973884094282,
+     0.03509000681450126
+    ],
+    "shin.L": [
+     -97.81423751878216,
+     -1.6382148199185106e-08,
+     6.670107406479248e-09
+    ],
+    "foot.L": [
+     21.865844882440538,
+     0.10042850688439568,
+     -0.026948419656319403
+    ],
+    "thigh.R": [
+     60.06254571188192,
+     0.18063956044406104,
+     0.04457344099753298
+    ],
+    "shin.R": [
+     -84.15687129218064,
+     6.964854179642493e-09,
+     8.337632469037052e-09
+    ],
+    "foot.R": [
+     12.879214727293022,
+     0.07403538194110364,
+     -0.008693227486549531
+    ]
+   },
+   "prediction": {
+    "source": 11,
+    "source_com_v": [
+     -0.005685597048548522,
+     1.857763574600221,
+     0.758193775855004
+    ],
+    "source_support": [],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "load": 0.0,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {},
+    "forward_impulse_Ns": 0,
+    "predicted_com_v": [
+     -0.005685597048548522,
+     1.857763574600221,
+     0.05747949014071829
+    ],
+    "predicted_com": [
+     -0.001421048369578785,
+     -14.726105422973632,
+     1.004109600271041
+    ],
+    "reference_speed": 1.6944179534912116
+   }
+  },
+  {
+   "frame": 13,
+   "phase": "01_sprint_start",
+   "mode": "start",
+   "position": [
+    0.0,
+    -14.7521390914917,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    1.6944179534912116,
+    0.0
+   ],
+   "speed": 1.6944179534912116,
+   "com": [
+    7.103815674781891e-05,
+    -14.61984223794937,
+    0.9478111100159585
+   ],
+   "hip": [
+    -1.0842021724855044e-19,
+    -14.7521390914917,
+    0.763776421546936
+   ],
+   "contacts": {
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -14.69162368774414,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_r",
+   "ledge_hang": false,
+   "landings": {
+    "foot_R": [
+     0.10999999940395355,
+     -14.69162368774414,
+     -3.814697265625e-06
+    ]
+   },
+   "elapsed": 42.8139000000001,
+   "com_velocity": [
+    0.015401434278814146,
+    1.5861036653518858,
+    -0.029283004634081747
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.731871402660235,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -22.028734648861587,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     -9.458405773938569e-07,
+     -1.1484676349293466e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     9.326037703649796e-08,
+     5.869693817979707e-07
+    ],
+    "upper_arm.R": [
+     -9.464219319007536e-07,
+     1.0820199954129598e-07,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     -9.326037703649796e-08,
+     -5.869693817979707e-07
+    ],
+    "thigh.L": [
+     69.85650422692494,
+     0.05786433545192988,
+     0.021216683653382053
+    ],
+    "shin.L": [
+     -102.96596234177764,
+     2.947483385925036e-10,
+     1.6675264540504766e-09
+    ],
+    "foot.L": [
+     12.428036336384073,
+     -0.012559112055486769,
+     0.008806489231863399
+    ],
+    "thigh.R": [
+     39.478694893254215,
+     0.14536566212533844,
+     0.014867954451262435
+    ],
+    "shin.R": [
+     -63.068532456172036,
+     1.1549739048079356e-08,
+     -7.920751600966935e-09
+    ],
+    "foot.R": [
+     15.293531212088912,
+     0.03547722651360941,
+     0.01834503100195469
+    ]
+   },
+   "prediction": {
+    "source": 12,
+    "source_com_v": [
+     -0.00019781995879020412,
+     1.75934449958799,
+     -0.35105922593921374
+    ],
+    "source_support": [],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "load": 0.0,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {},
+    "forward_impulse_Ns": 0,
+    "predicted_com_v": [
+     -0.00019781995879020412,
+     1.75934449958799,
+     -1.0517735116534994
+    ],
+    "predicted_com": [
+     -0.0010431942887953484,
+     -14.607467892646792,
+     0.8998015840043675
+    ],
+    "reference_speed": 1.6944179534912116
+   },
+   "step_length_m": 0.6048049926757812,
+   "step_hz": 1.1666666666666667,
+   "stride_length_m": 0.6048049926757812,
+   "stride_hz": 1.1666666666666667
+  },
+  {
+   "frame": 14,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -14.60257625579834,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    2.093879699707029,
+    0.0
+   ],
+   "speed": 2.093879699707029,
+   "com": [
+    0.002010684944689272,
+    -14.4788682346344,
+    0.9463864775747061
+   ],
+   "hip": [
+    0.0009453176753595471,
+    -14.60257625579834,
+    0.7560758590698242
+   ],
+   "contacts": {
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -14.69162368774414,
+      -3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_r",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 48.61328470000012,
+   "com_velocity": [
+    0.027155055031180313,
+    1.9736360464095966,
+    -0.019944854177534423
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.5250897734156257,
+     -0.5064201071423642,
+     -0.2025680695373721
+    ],
+    "spine": [
+     -21.042419474218605,
+     0.6414655401947985,
+     0.12154088174306293
+    ],
+    "upper_arm.L": [
+     -30.236257078216795,
+     1.419395297694206e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -3.271289545416308e-07,
+     3.201651173443477e-07
+    ],
+    "upper_arm.R": [
+     30.236250248027627,
+     -8.53737209817163e-09,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     80.72792508353747,
+     -9.975786858416614e-08,
+     2.8014447767630425e-07
+    ],
+    "thigh.L": [
+     76.0629673521213,
+     -0.14479698217586878,
+     0.0771460928810081
+    ],
+    "shin.L": [
+     -99.98767201457193,
+     -7.974488344532134e-08,
+     -1.000515737256712e-07
+    ],
+    "foot.L": [
+     9.454643254813252,
+     -0.18793977868676176,
+     0.07599566624321713
+    ],
+    "thigh.R": [
+     28.7401280461876,
+     -0.07204774353177704,
+     -0.1759696854033293
+    ],
+    "shin.R": [
+     -64.57902196093119,
+     -1.8882622366162026e-08,
+     2.1677846486856877e-08
+    ],
+    "foot.R": [
+     17.15734640261282,
+     -0.17542644524047526,
+     0.1212753047782258
+    ]
+   },
+   "prediction": {
+    "source": 13,
+    "source_com_v": [
+     0.015401434278814146,
+     1.5861036653518858,
+     -0.029283004634081747
+    ],
+    "source_support": [
+     "foot_R"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.88152294347049,
+     3.3519036793381125
+    ],
+    "load": 0.7299598663908802,
+    "releasing": false,
+    "solver": "approximate",
+    "status": "SUCCESS_APPROXIMATE",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Admitted physically valid approximate solution (F_res=21.25N, tau_res=22.21N*m)",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_R": [
+      -6.435044214815843,
+      391.4663286039297,
+      922.1188285632448
+     ]
+    },
+    "forward_impulse_Ns": 27.961880614566404,
+    "predicted_com_v": [
+     0.008835062631042879,
+     1.9855591027028345,
+     0.21094028981820884
+    ],
+    "predicted_com": [
+     0.0009366273320998555,
+     -14.492282853375988,
+     0.9542988702011059
+    ],
+    "reference_speed": 2.0938733908421603
+   }
+  },
+  {
+   "frame": 15,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -14.422835350036621,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    2.516372680664064,
+    0.0
+   ],
+   "speed": 2.516372680664064,
+   "com": [
+    0.0034886347178835425,
+    -14.302535407066346,
+    0.999817666657269
+   ],
+   "hip": [
+    0.0017979862168431282,
+    -14.422835350036621,
+    0.8094764351844788
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 51.60488550000014,
+   "com_velocity": [
+    0.020691296824719794,
+    2.468659585952751,
+    0.7480366471558816
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.2407970230355967,
+     -0.9632069371335382,
+     -0.3852827801895006
+    ],
+    "spine": [
+     -20.08601028285652,
+     1.2200620705656857,
+     0.23116964676935917
+    ],
+    "upper_arm.L": [
+     -44.97212042004709,
+     -3.1483060833817537e-08,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -4.872115132138047e-07,
+     1.0672170578144923e-07
+    ],
+    "upper_arm.R": [
+     44.97211358985792,
+     8.48437006273785e-08,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     85.99999783970858,
+     6.963837197283096e-09,
+     -5.336085289072462e-07
+    ],
+    "thigh.L": [
+     64.3166060930193,
+     -0.42377625892823795,
+     0.01913518517134732
+    ],
+    "shin.L": [
+     -78.21018758187655,
+     6.964040752782709e-09,
+     8.004127933608693e-08
+    ],
+    "foot.L": [
+     6.591677256648613,
+     -0.4094145855790961,
+     0.15534751668984928
+    ],
+    "thigh.R": [
+     33.13500985253772,
+     -0.313756558953451,
+     -0.3220746621454687
+    ],
+    "shin.R": [
+     -79.84092256697377,
+     -3.639246962348418e-08,
+     -4.002064602915283e-08
+    ],
+    "foot.R": [
+     17.88659716255862,
+     -0.3952882869520552,
+     0.19491502933535795
+    ]
+   },
+   "prediction": {
+    "source": 14,
+    "source_com_v": [
+     0.027155055031180313,
+     1.9736360464095966,
+     -0.019944854177534423
+    ],
+    "source_support": [
+     "foot_R"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.915089376909582,
+     4.993861721136978
+    ],
+    "load": 0.747442383807074,
+    "releasing": true,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_R": [
+      -0.00030055942840475497,
+      414.04189600183327,
+      1036.2723845862276
+     ]
+    },
+    "forward_impulse_Ns": 29.57442114298809,
+    "predicted_com_v": [
+     0.02715474833788602,
+     2.396127777023712,
+     0.33676166070637126
+    ],
+    "predicted_com": [
+     0.003950320779298784,
+     -14.322805240940353,
+     0.9577013635221645
+    ],
+    "reference_speed": 2.5163714303211444
+   }
+  },
+  {
+   "frame": 16,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -14.243094444274902,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    2.516372680664064,
+    0.0
+   ],
+   "speed": 2.516372680664064,
+   "com": [
+    0.003087489843601361,
+    -14.119045659065247,
+    0.9799099084176123
+   ],
+   "hip": [
+    0.001637719920836389,
+    -14.243094444274902,
+    0.7865172028541565
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 56.117124900000135,
+   "com_velocity": [
+    -0.0056160282399505415,
+    2.5688564720153884,
+    -0.2787086153551944
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.268513290357274,
+     -0.877349965162597,
+     -0.3509400020732946
+    ],
+    "spine": [
+     -18.904278273417592,
+     1.1113099843317444,
+     0.2105640199202753
+    ],
+    "upper_arm.L": [
+     -31.80009377548833,
+     -5.8163484098625166e-08,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     2.0647957436561536e-07,
+     -4.2688682312579694e-07
+    ],
+    "upper_arm.R": [
+     31.80009377548833,
+     3.1483038569934765e-08,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     80.72792508353747,
+     -9.975786858416614e-08,
+     3.201651173443477e-07
+    ],
+    "thigh.L": [
+     54.805608654911566,
+     -0.49211091419204034,
+     -0.08320336343711193
+    ],
+    "shin.L": [
+     -66.66214086532587,
+     -4.6396812137941904e-08,
+     5.336085289072462e-08
+    ],
+    "foot.L": [
+     5.080298973523716,
+     -0.457580839482188,
+     0.163836414631757
+    ],
+    "thigh.R": [
+     53.485199899659285,
+     -0.29220128234568415,
+     -0.18038186754523852
+    ],
+    "shin.R": [
+     -108.80130030823219,
+     6.963227325922925e-09,
+     -1.2006193172634912e-07
+    ],
+    "foot.R": [
+     17.87208642566693,
+     -0.43707074189999173,
+     0.20044504130404853
+    ]
+   },
+   "prediction": {
+    "source": 15,
+    "source_com_v": [
+     0.020691296824719794,
+     2.468659585952751,
+     0.7480366471558816
+    ],
+    "source_support": [],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "load": 0.0,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {},
+    "forward_impulse_Ns": 0,
+    "predicted_com_v": [
+     0.020691296824719794,
+     2.468659585952751,
+     0.04732236144159585
+    ],
+    "predicted_com": [
+     0.004966584491077813,
+     -14.126202579498292,
+     1.0282233455357503
+    ],
+    "reference_speed": 2.516372680664064
+   }
+  },
+  {
+   "frame": 17,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -14.063353538513184,
+    3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    2.516372680664064,
+    0.00010681152343750005
+   ],
+   "speed": 2.516372680664064,
+   "com": [
+    -0.0002088615819811825,
+    -13.945354105949402,
+    0.9778604927770793
+   ],
+   "hip": [
+    0.0,
+    -14.063353538513184,
+    0.7877734899520874
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -13.973483085632324,
+      3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_l",
+   "ledge_hang": false,
+   "landings": {
+    "foot_L": [
+     -0.10999999940395355,
+     -13.973483085632324,
+     3.814697265625e-06
+    ]
+   },
+   "elapsed": 58.07749850000005,
+   "com_velocity": [
+    -0.04614891995815563,
+    2.431681743621824,
+    -0.028691818967461438
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.4005739307424125,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -17.737600000909374,
+     -0.0,
+     0.0
+    ],
+    "upper_arm.L": [
+     -9.449686474112617e-07,
+     -2.3153555159074828e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -1.2099542452535867e-07,
+     3.735259702350723e-07
+    ],
+    "upper_arm.R": [
+     -9.472940654388483e-07,
+     2.0495649578419358e-07,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     1.2099542452535867e-07,
+     -3.735259702350723e-07
+    ],
+    "thigh.L": [
+     37.45996076707066,
+     -0.3842330654914342,
+     -0.028981603221114892
+    ],
+    "shin.L": [
+     -55.38975716858232,
+     -2.3886019727220596e-08,
+     -2.4179139646664275e-08
+    ],
+    "foot.L": [
+     10.119460571450091,
+     -0.4172266411227246,
+     0.08599314886751835
+    ],
+    "thigh.R": [
+     69.75206380432628,
+     -0.16882742862539837,
+     -0.04306869496149429
+    ],
+    "shin.R": [
+     -115.28818367999258,
+     -3.0403045446603665e-09,
+     -6.6701058162019066e-09
+    ],
+    "foot.R": [
+     14.192967463199123,
+     0.07247915935729193,
+     0.005883000263787669
+    ]
+   },
+   "prediction": {
+    "source": 16,
+    "source_com_v": [
+     -0.0056160282399505415,
+     2.5688564720153884,
+     -0.2787086153551944
+    ],
+    "source_support": [],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "load": 0.0,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {},
+    "forward_impulse_Ns": 0,
+    "predicted_com_v": [
+     -0.0056160282399505415,
+     2.5688564720153884,
+     -0.9794229010694802
+    ],
+    "predicted_com": [
+     0.00268634496931918,
+     -13.935555911064148,
+     0.9349766399738739
+    ],
+    "reference_speed": 2.516372680664064
+   },
+   "step_length_m": 0.7181406021118164,
+   "step_hz": 3.5,
+   "stride_length_m": 1.3229455947875977,
+   "stride_hz": 0.875
+  },
+  {
+   "frame": 18,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -13.857332229614258,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    2.8842983245849623,
+    -0.00010681152343750005
+   ],
+   "speed": 2.8842983245849623,
+   "com": [
+    -0.004682479768991471,
+    -13.750795471668242,
+    0.9686939652771689
+   ],
+   "hip": [
+    -0.0024748737923800945,
+    -13.857332229614258,
+    0.7749818563461304
+   ],
+   "contacts": {
+    "foot_L": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_L",
+     "type": "unilateral",
+     "world": [
+      -0.10999999940395355,
+      -13.973483085632324,
+      3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_l",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 63.61755200000016,
+   "com_velocity": [
+    -0.06263065461814407,
+    2.723820879936239,
+    -0.12833138499874602
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.0558041241301517,
+     1.325825201985806,
+     0.5303300914664929
+    ],
+    "spine": [
+     -17.131707580015885,
+     -1.6793786318707031,
+     -0.3181981295850898
+    ],
+    "upper_arm.L": [
+     33.161924212962155,
+     2.0864077399388855e-07,
+     -4.999999427659637
+    ],
+    "forearm.L": [
+     80.72792508353747,
+     -1.1368554297873233e-07,
+     2.668042644536231e-07
+    ],
+    "upper_arm.R": [
+     -33.161917382772984,
+     -2.1877585320852784e-08,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     68.00000416900211,
+     6.963837197283096e-09,
+     -1.0672170578144923e-07
+    ],
+    "thigh.L": [
+     23.80088016298746,
+     0.29326559123701607,
+     0.5011288449697199
+    ],
+    "shin.L": [
+     -58.49555688230842,
+     2.404153803725824e-07,
+     1.0005162302426876e-08
+    ],
+    "foot.L": [
+     11.61264408439972,
+     0.21357279829094525,
+     -0.24625358594280344
+    ],
+    "thigh.R": [
+     73.78484654692275,
+     0.4200816601957899,
+     -0.11179174052811515
+    ],
+    "shin.R": [
+     -105.25928031787946,
+     6.032732358728397e-08,
+     -5.336084016850589e-08
+    ],
+    "foot.R": [
+     14.750987088199995,
+     0.5527887139528469,
+     -0.13904150726350167
+    ]
+   },
+   "prediction": {
+    "source": 17,
+    "source_com_v": [
+     -0.04614891995815563,
+     2.431681743621824,
+     -0.028691818967461438
+    ],
+    "source_support": [
+     "foot_L"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.710883492635162,
+     3.1386043657939533
+    ],
+    "load": 0.6410851524141472,
+    "releasing": false,
+    "solver": "approximate",
+    "status": "SUCCESS_APPROXIMATE",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Admitted physically valid approximate solution (F_res=40.62N, tau_res=41.27N*m)",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      10.666495343740069,
+      360.5637406396329,
+      906.3313529079066
+     ]
+    },
+    "forward_impulse_Ns": 25.75455290283092,
+    "predicted_com_v": [
+     -0.03526474103597189,
+     2.79960392794798,
+     0.19542180644876977
+    ],
+    "predicted_com": [
+     -0.003116492331771451,
+     -13.758522474821909,
+     0.983815135187126
+    ],
+    "reference_speed": 2.88429486499022
+   }
+  },
+  {
+   "frame": 19,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -13.621822357177734,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    3.2971382141113192,
+    0.0
+   ],
+   "speed": 3.2971382141113192,
+   "com": [
+    -0.007400491571053862,
+    -13.521792472839355,
+    1.0178467697426676
+   ],
+   "hip": [
+    -0.004152843728661537,
+    -13.621822357177734,
+    0.8286021947860718
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 69.15262080000002,
+   "com_velocity": [
+    -0.03805216522887337,
+    3.206041983604417,
+    0.6881392625169805
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -1.6258956893485645,
+     2.2247375407496044,
+     0.8898950483163535
+    ],
+    "spine": [
+     -16.812078632521384,
+     -2.818001368754565,
+     -0.5339370183176415
+    ],
+    "upper_arm.L": [
+     49.05905631747802,
+     -1.6488517079674631e-07,
+     -4.999999000772815
+    ],
+    "forearm.L": [
+     85.99999783970858,
+     -4.872115132138047e-07,
+     -3.735259702350723e-07
+    ],
+    "upper_arm.R": [
+     -49.05906656276177,
+     3.7832858235964475e-07,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     1.1368554297873233e-07,
+     1.0672170578144923e-07
+    ],
+    "thigh.L": [
+     28.499729293065243,
+     0.8025591269466928,
+     0.8613401618306458
+    ],
+    "shin.L": [
+     -83.46105943086393,
+     1.5302486648679546e-08,
+     -2.001031665346705e-08
+    ],
+    "foot.L": [
+     12.508227026108255,
+     0.7408914300039104,
+     -0.39212204070450474
+    ],
+    "thigh.R": [
+     53.433515858209795,
+     0.8728162670184423,
+     0.09202197808903143
+    ],
+    "shin.R": [
+     -69.17877870653042,
+     -1.5311769097517397e-07,
+     -2.13443386118461e-07
+    ],
+    "foot.R": [
+     14.84439675528909,
+     1.0131407426082089,
+     -0.3339965438983144
+    ]
+   },
+   "prediction": {
+    "source": 18,
+    "source_com_v": [
+     -0.06263065461814407,
+     2.723820879936239,
+     -0.12833138499874602
+    ],
+    "source_support": [
+     "foot_L"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.779901264051299,
+     4.824876580064123
+    ],
+    "load": 0.6770319083600512,
+    "releasing": true,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_L": [
+      0.00033135656111648454,
+      404.5770050334443,
+      1024.443903829588
+     ]
+    },
+    "forward_impulse_Ns": 28.89835750238888,
+    "predicted_com_v": [
+     -0.06263031649920416,
+     3.136654558541794,
+     0.21630525156205793
+    ],
+    "predicted_com": [
+     -0.009156085880325337,
+     -13.541492777436885,
+     0.9718358890830014
+    ],
+    "reference_speed": 3.2971320031905176
+   }
+  },
+  {
+   "frame": 20,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -13.386312484741211,
+    -3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    3.2971382141113295,
+    0.0
+   ],
+   "speed": 3.2971382141113295,
+   "com": [
+    0.00020884966850280722,
+    -13.283286191463471,
+    0.9822648809216916
+   ],
+   "hip": [
+    -8.673617379884035e-19,
+    -13.386312484741211,
+    0.7982406616210938
+   ],
+   "contacts": {
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -13.26855754852295,
+      3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_r",
+   "ledge_hang": false,
+   "landings": {
+    "foot_R": [
+     0.10999999940395355,
+     -13.26855754852295,
+     3.814697265625e-06
+    ]
+   },
+   "elapsed": 72.59491230000003,
+   "com_velocity": [
+    0.10653077735379342,
+    3.3390879392623716,
+    -0.49814644349366444
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -2.3502813268929046,
+     -0.0,
+     0.0
+    ],
+    "spine": [
+     -15.785272388931272,
+     -7.951386703658792e-16,
+     9.93923337957349e-17
+    ],
+    "upper_arm.L": [
+     -9.472939636610985e-07,
+     8.486762316941513e-09,
+     -4.99999985454646
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -1.2018313630415032e-07,
+     1.6008255867217385e-07
+    ],
+    "upper_arm.R": [
+     -9.449685456335119e-07,
+     1.8092087548697566e-08,
+     4.99999985454646
+    ],
+    "forearm.R": [
+     67.99999733881295,
+     1.2018313630415032e-07,
+     -1.6008255867217385e-07
+    ],
+    "thigh.L": [
+     51.65525220213488,
+     0.19128878585546297,
+     -0.0157679702791238
+    ],
+    "shin.L": [
+     -117.3279513737252,
+     -3.972752292915447e-08,
+     5.6695912557504267e-08
+    ],
+    "foot.L": [
+     15.160118834578345,
+     0.1711963836894821,
+     -0.4903020346398977
+    ],
+    "thigh.R": [
+     36.83752904310199,
+     0.3332156344966851,
+     0.02832147277495043
+    ],
+    "shin.R": [
+     -51.706017583141005,
+     3.030941389247473e-08,
+     1.6675266528351443e-09
+    ],
+    "foot.R": [
+     15.866394545703512,
+     0.4598888564522705,
+     -0.014366919387991669
+    ]
+   },
+   "prediction": {
+    "source": 19,
+    "source_com_v": [
+     -0.03805216522887337,
+     3.206041983604417,
+     0.6881392625169805
+    ],
+    "source_support": [],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     0.0,
+     -9.81
+    ],
+    "load": 0.0,
+    "releasing": false,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {},
+    "forward_impulse_Ns": 0,
+    "predicted_com_v": [
+     -0.03805216522887337,
+     3.206041983604417,
+     -0.01257502319730519
+    ],
+    "predicted_com": [
+     -0.010118503373116245,
+     -13.292789474010467,
+     1.0419740640040844
+    ],
+    "reference_speed": 3.2971382141113192
+   },
+   "step_length_m": 0.704925537109375,
+   "step_hz": 4.666666666666667,
+   "stride_length_m": 1.4230661392211914,
+   "stride_hz": 2.0
+  },
+  {
+   "frame": 21,
+   "phase": "01_sprint_start",
+   "mode": "accelerate",
+   "position": [
+    0.0,
+    -13.126136779785156,
+    3.814697265625e-06
+   ],
+   "velocity": [
+    0.0,
+    3.6424598693847674,
+    0.00010681152343750005
+   ],
+   "speed": 3.6424598693847674,
+   "com": [
+    0.007654205777682364,
+    -13.029912726402284,
+    0.9733190658604726
+   ],
+   "hip": [
+    0.00392063707113266,
+    -13.126136779785156,
+    0.7778883576393127
+   ],
+   "contacts": {
+    "foot_R": {
+     "surface": "mesh:Surface_FlatGround:1",
+     "id": "mesh:Surface_FlatGround:1_foot_R",
+     "type": "unilateral",
+     "world": [
+      0.10999999940395355,
+      -13.26855754852295,
+      3.814697265625e-06
+     ],
+     "lifecycle": "established"
+    }
+   },
+   "support": "single_stance_r",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 77.50529700000016,
+   "com_velocity": [
+    0.10423498552851383,
+    3.5472285108566286,
+    -0.1252414108570668
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -1.9200001131930229,
+     -2.100341226386866,
+     -0.8401365866042816
+    ],
+    "spine": [
+     -15.999999876058132,
+     2.660432533140367,
+     0.5040818879295454
+    ],
+    "upper_arm.L": [
+     -35.96819964101569,
+     1.0191903004578314e-07,
+     -4.99999985454646
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -1.1368554297873233e-07,
+     -2.1344341156289847e-07
+    ],
+    "upper_arm.R": [
+     35.968196225921105,
+     -2.6200180499567534e-07,
+     4.999999000772815
+    ],
+    "forearm.R": [
+     80.72792508353747,
+     1.1368554297873233e-07,
+     -2.9348469089898537e-07
+    ],
+    "thigh.L": [
+     70.23652912215528,
+     -0.0667585490921823,
+     0.11178585749408396
+    ],
+    "shin.L": [
+     -120.17329889892578,
+     1.6704738820251756e-07,
+     4.0020634579155974e-07
+    ],
+    "foot.L": [
+     16.94885317065089,
+     -0.1545616180484747,
+     -0.3901703941904529
+    ],
+    "thigh.R": [
+     20.85576918722237,
+     0.04810728015548774,
+     -0.940192721446886
+    ],
+    "shin.R": [
+     -57.07108677995641,
+     -2.464991708117233e-07,
+     5.336084652961525e-08
+    ],
+    "foot.R": [
+     15.176104892330759,
+     0.05278199435856604,
+     0.07270585627069157
+    ]
+   },
+   "prediction": {
+    "source": 20,
+    "source_com_v": [
+     0.10653077735379342,
+     3.3390879392623716,
+     -0.49814644349366444
+    ],
+    "source_support": [
+     "foot_R"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     5.629022612958689,
+     3.0362782661983614
+    ],
+    "load": 0.5984492775826505,
+    "releasing": false,
+    "solver": "approximate",
+    "status": "SUCCESS_APPROXIMATE",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Admitted physically valid approximate solution (F_res=57.27N, tau_res=57.94N*m)",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_R": [
+      -13.464208898398494,
+      338.4168472082253,
+      896.8997156909146
+     ]
+    },
+    "forward_impulse_Ns": 24.172631943444664,
+    "predicted_com_v": [
+     0.09279178868195823,
+     3.6844112527401522,
+     -0.2836569376866088
+    ],
+    "predicted_com": [
+     0.007327512741208222,
+     -13.032446934606238,
+     0.9543433315938248
+    ],
+    "reference_speed": 3.64246152758911
+   }
+  },
+  {
+   "frame": 22,
+   "phase": "01_sprint_start",
+   "mode": "sprint",
+   "position": [
+    0.0,
+    -12.840928077697754,
+    0.0
+   ],
+   "velocity": [
+    0.0,
+    3.9929218292236346,
+    -5.340576171875003e-05
+   ],
+   "speed": 3.9929218292236346,
+   "com": [
+    0.01188841484952718,
+    -12.744583944320679,
+    1.0243681815341115
+   ],
+   "hip": [
+    0.006268300581723452,
+    -12.840928077697754,
+    0.8314056992530823
+   ],
+   "contacts": {},
+   "support": "flight",
+   "ledge_hang": false,
+   "landings": {},
+   "elapsed": 79.12471040000014,
+   "com_velocity": [
+    0.059278927005827445,
+    3.9946029491424664,
+    0.7146876194309449
+   ],
+   "joint_deg": {
+    "pelvis": [
+     -1.3827170492340155,
+     -3.3580183226505755,
+     -1.3432072863715478
+    ],
+    "spine": [
+     -16.4477341440781,
+     4.253489633454863,
+     0.8059243824950993
+    ],
+    "upper_arm.L": [
+     -49.319699751300284,
+     -1.083747291049369e-07,
+     -4.931969035979018
+    ],
+    "forearm.L": [
+     67.99999733881295,
+     -2.2040724876018157e-07,
+     1.0672170578144923e-07
+    ],
+    "upper_arm.R": [
+     52.701247862198144,
+     -4.855803721065255e-08,
+     4.999999427659637
+    ],
+    "forearm.R": [
+     85.9999910095194,
+     1.6704639586945696e-07,
+     -1.3340213222681154e-07
+    ],
+    "thigh.L": [
+     56.558371799720234,
+     -0.07815523332055765,
+     0.1963436060889484
+    ],
+    "shin.L": [
+     -81.44269754999014,
+     6.963227325922925e-09,
+     -2.668042898980605e-07
+    ],
+    "foot.L": [
+     16.948735349887706,
+     -0.15453816595362924,
+     -0.39018768310678953
+    ],
+    "thigh.R": [
+     26.58472183471209,
+     -0.005148290104956821,
+     -1.6702835946605965
+    ],
+    "shin.R": [
+     -83.72620737444383,
+     -2.46497516923289e-07,
+     -1.0672168033701178e-07
+    ],
+    "foot.R": [
+     15.176121967803684,
+     0.0527913858686748,
+     0.07269705840007121
+    ]
+   },
+   "prediction": {
+    "source": 21,
+    "source_com_v": [
+     0.10423498552851383,
+     3.5472285108566286,
+     -0.1252414108570668
+    ],
+    "source_support": [
+     "foot_R"
+    ],
+    "intent_speed": 4.05,
+    "intent_accel": [
+     0.0,
+     4.9067831726073985,
+     4.785307966109901
+    ],
+    "load": 0.6605449858791252,
+    "releasing": true,
+    "solver": "solved",
+    "status": "SUCCESS_EXACT",
+    "valid": true,
+    "control_feasible": true,
+    "message": "Solved contact forces exactly satisfied physical wrench target",
+    "predicted_forces_N": {
+     "mesh:Surface_FlatGround:1_foot_R": [
+      -0.00038763866953404197,
+      343.4571221163682,
+      1021.6747498278654
+     ]
+    },
+    "forward_impulse_Ns": 24.532651579740588,
+    "predicted_com_v": [
+     0.10423458997885104,
+     3.89769496199578,
+     0.21656955835504066
+    ],
+    "predicted_com": [
+     0.01509954776008825,
+     -12.76402260237184,
+     0.9765807854139716
+    ],
+    "reference_speed": 3.9929263205239187
+   }
+  }
+ ],
+ "contact_limits": "Kinematic grasp only. No bar force, vertical foot load, sliding friction or shoulder contact model."
+}

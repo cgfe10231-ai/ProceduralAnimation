@@ -1,0 +1,111 @@
+5.1.1 Parkour_05
+ORIGINAL C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_05\dynamics_playground.blend ['WorldAxis_Z', 'WorldAxis_Y', 'WorldAxis_X', 'Surface_VerticalWall', 'Surface_VaultBox', 'Surface_Stair_TopPlatform', 'Surface_Stair_05', 'Surface_Stair_04', 'Surface_Stair_03', 'Surface_Stair_02', 'Surface_Stair_01', 'Surface_Ramp_Up', 'Surface_Ramp_TopPlatform', 'Surface_Ramp_Down', 'Surface_LedgeBar_Crossbar', 'Surface_FlatGround', 'Surface_DebugPlatform', 'Support_LedgeBar_Post_R', 'Support_LedgeBar_Post_L', 'Station_5_Label', 'Station_4_Label', 'Station_3_Label', 'Station_2_Label', 'Station_1_Label', 'PlaygroundSun', 'PlaygroundOverviewCam', 'PlaygroundFill', 'PlaygroundCloseUpCam', 'NormalArrow_vertical_wall_top', 'NormalArrow_vertical_wall_front', 'NormalArrow_vault_box_top', 'NormalArrow_vault_box_front', 'NormalArrow_telemetry_debug_platform', 'NormalArrow_stair_tread_05', 'NormalArrow_stair_tread_04', 'NormalArrow_stair_tread_03', 'NormalArrow_stair_tread_02', 'NormalArrow_stair_tread_01', 'NormalArrow_stair_top_platform', 'NormalArrow_stair_riser_05', 'NormalArrow_stair_riser_04', 'NormalArrow_stair_riser_03', 'NormalArrow_stair_riser_02', 'NormalArrow_stair_riser_01', 'NormalArrow_ramp_up', 'NormalArrow_ramp_top_platform', 'NormalArrow_ramp_down', 'NormalArrow_ledge_bar', 'NormalArrow_flat_ground', 'DynamicsInspectionCam', 'Dynamics_Trajectory_S5', 'Dynamics_Trajectory_S4', 'Dynamics_Trajectory_S3', 'Dynamics_Trajectory_S2', 'Dynamics_Trajectory_S1', 'Dynamics_TargetGhost_S5', 'Dynamics_TargetGhost_S4', 'Dynamics_TargetGhost_S3', 'Dynamics_TargetGhost_S2', 'Dynamics_TargetGhost_S1', 'Dynamics_ForceArrow_S5_eccentric_foot', 'Dynamics_ForceArrow_S4_foot_R', 'Dynamics_ForceArrow_S4_foot_L', 'Dynamics_ForceArrow_S3_foot_R', 'Dynamics_ForceArrow_S3_foot_L', 'Dynamics_ForceArrow_S1_foot_R', 'Dynamics_ForceArrow_S1_foot_L', 'Dynamics_ContactDisc_S5_eccentric_foot', 'Dynamics_ContactDisc_S4_foot_R', 'Dynamics_ContactDisc_S4_foot_L', 'Dynamics_ContactDisc_S3_foot_R', 'Dynamics_ContactDisc_S3_foot_L', 'Dynamics_ContactDisc_S1_foot_R', 'Dynamics_ContactDisc_S1_foot_L', 'Dynamics_CoM_S5', 'Dynamics_CoM_S4', 'Dynamics_CoM_S3', 'Dynamics_CoM_S2', 'Dynamics_CoM_S1', 'Dynamics_BodyProxy_S5', 'Dynamics_BodyProxy_S4', 'Dynamics_BodyProxy_S3', 'Dynamics_BodyProxy_S2', 'Dynamics_BodyProxy_S1', 'Dynamics_AngMomArrow_S5', 'Debug_1m_UnitCube', 'Cam_S5_Top', 'Cam_S5_Side', 'Cam_S5_Front', 'Cam_S4_Top', 'Cam_S4_Side', 'Cam_S4_Front', 'Cam_S3_Top', 'Cam_S3_Side', 'Cam_S3_Front', 'Cam_S2_Top', 'Cam_S2_Side', 'Cam_S2_Front', 'Cam_S1_Top', 'Cam_S1_Side', 'Cam_S1_Front']
+ASSET Surface_Ramp_Up Surface_Ramp_Up_Mesh.001
+ASSET Surface_Ramp_TopPlatform Surface_Ramp_TopPlatform_Mesh.001
+ASSET Surface_Ramp_Down Surface_Ramp_Down_Mesh.001
+ASSET Surface_LedgeBar_Crossbar Surface_LedgeBar_Crossbar_Mesh.001
+ASSET Surface_VaultBox Surface_VaultBox_Mesh.001
+ASSET Surface_VerticalWall Surface_VerticalWall_Mesh.001
+ASSET Surface_FlatGround Surface_FlatGround_Mesh.001
+[CHARACTER] Built placeholder at start waypoint (0.0, -15.29642857142857, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -15.296428680419922, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+ACTION 01_sprint_start
+[32mCOMMIT 1 01_sprint_start idle y=-15.296 speed=0.000 double_stance 1.7s[0m
+[32mCOMMIT 2 01_sprint_start idle y=-15.296 speed=0.000 double_stance 3.6s[0m
+[32mCOMMIT 3 01_sprint_start idle y=-15.296 speed=0.000 double_stance 5.5s[0m
+[32mCOMMIT 4 01_sprint_start idle y=-15.296 speed=0.000 double_stance 6.0s[0m
+[32mCOMMIT 5 01_sprint_start idle y=-15.296 speed=0.000 double_stance 6.4s[0m
+[32mCOMMIT 6 01_sprint_start idle y=-15.296 speed=0.000 double_stance 6.9s[0m
+[32mCOMMIT 7 01_sprint_start idle y=-15.296 speed=0.000 double_stance 9.2s[0m
+[32mCOMMIT 8 01_sprint_start idle y=-15.266 speed=0.426 single_stance_l 18.2s[0m
+[32mCOMMIT 9 01_sprint_start start y=-15.206 speed=0.840 single_stance_l 21.4s[0m
+[32mCOMMIT 10 01_sprint_start start y=-15.115 speed=1.271 single_stance_l 28.4s[0m
+[32mCOMMIT 11 01_sprint_start start y=-14.994 speed=1.694 flight 31.8s[0m
+[32mCOMMIT 12 01_sprint_start start y=-14.873 speed=1.694 flight 34.9s[0m
+00:36.250  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_36960_4c77cf61a0e4db1bb812cfde08e3b752.png.png"
+Info: Saved copy as "progress_0012.blend"
+[36mSAVED progress_0012 [0m
+[32mCOMMIT 13 01_sprint_start start y=-14.752 speed=1.694 single_stance_r 42.8s[0m
+[32mCOMMIT 14 01_sprint_start accelerate y=-14.603 speed=2.094 single_stance_r 48.6s[0m
+[32mCOMMIT 15 01_sprint_start accelerate y=-14.423 speed=2.516 flight 51.6s[0m
+[32mCOMMIT 16 01_sprint_start accelerate y=-14.243 speed=2.516 flight 56.1s[0m
+[32mCOMMIT 17 01_sprint_start accelerate y=-14.063 speed=2.516 single_stance_l 58.1s[0m
+[32mCOMMIT 18 01_sprint_start accelerate y=-13.857 speed=2.884 single_stance_l 63.6s[0m
+[32mCOMMIT 19 01_sprint_start accelerate y=-13.622 speed=3.297 flight 69.2s[0m
+[32mCOMMIT 20 01_sprint_start accelerate y=-13.386 speed=3.297 single_stance_r 72.6s[0m
+[32mCOMMIT 21 01_sprint_start accelerate y=-13.126 speed=3.642 single_stance_r 77.5s[0m
+[32mCOMMIT 22 01_sprint_start sprint y=-12.841 speed=3.993 flight 79.1s[0m
+01:20.484  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_36960_8a263fd751d43607cad4ae95430c9bae.png.png"
+Info: Saved copy as "01_sprint_start.blend"
+[36mSAVED 01_sprint_start [0m
+ACTION 02_ramp_run
+[31mSTOP last committed 22 [0m
+01:20.531  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_36960_b658749870283c503d85bdf13d600207.png.png"
+Info: Saved copy as "failure_scene.blend"
+[36mSAVED failure_scene [0m
+01:20.531  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_36960_5db7cd4323bcbe3952e8ea5c90be04a3.png.png"
+Info: Saved copy as "Parkour_05_partial.blend"
+[36mSAVED Parkour_05_partial [0m
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_05\generate.py", line 301, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 129, in execute
+    return super().execute(initial_state,RunningContext(**vars(context),action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 128, in execute
+    setup, keys = self.prepare(context, pose, state, forward, leg, reach)
+                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 139, in prepare
+    setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\playground_actions.py", line 73, in prepare
+    steps,_=plan_terrain_footsteps(route,ctx.environment,state.frame)
+            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 620, in plan_terrain_footsteps
+    adj_y = _adjust_footfall_for_seams_and_edges(
+        environment, sw_x, cand_land_y, y0, y_tgt,
+        sw_start_xyz=sw_start, max_step_length_m=max_reach
+    )
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 285, in _adjust_footfall_for_seams_and_edges
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Footstep at (0.11, -9.65) requires vertical reach 0.385m, exceeding physical stepping limit (0.35m)
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_05\generate.py", line 301, in <module>
+    result=planner.execute(initial_state=initial)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 129, in execute
+    return super().execute(initial_state,RunningContext(**vars(context),action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\parkour_actions.py", line 128, in execute
+    setup, keys = self.prepare(context, pose, state, forward, leg, reach)
+                  ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\active_parkour.py", line 139, in prepare
+    setup,keys=super().prepare(ctx,pose,state,forward,leg,reach)
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\playground_actions.py", line 73, in prepare
+    steps,_=plan_terrain_footsteps(route,ctx.environment,state.frame)
+            ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 620, in plan_terrain_footsteps
+    adj_y = _adjust_footfall_for_seams_and_edges(
+        environment, sw_x, cand_land_y, y0, y_tgt,
+        sw_start_xyz=sw_start, max_step_length_m=max_reach
+    )
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\terrain_walk.py", line 285, in _adjust_footfall_for_seams_and_edges
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Footstep at (0.11, -9.65) requires vertical reach 0.385m, exceeding physical stepping limit (0.35m)
+
+Error: script failed, file: 'output/parkour_05/generate.py', exiting.

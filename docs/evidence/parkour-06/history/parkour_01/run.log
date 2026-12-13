@@ -1,0 +1,277 @@
+5.1.1
+[CHARACTER] Built placeholder at start waypoint (0.0, -8.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -8.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[32mCOMMIT 1 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 2 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 3 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 4 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 5 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 6 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 7 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 8 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 9 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 10 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 11 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 12 idle y=-8.000000 vy=0.000000[0m
+00:10.796  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_abf0054f83bc664029c1a6030bbc18d3.png.png"
+Info: Saved copy as "progress_0012.blend"
+[36mSaved progress_0012 [0m
+[32mCOMMIT 13 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 14 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 15 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 16 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 17 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 18 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 19 idle y=-8.000000 vy=0.000000[0m
+[32mCOMMIT 20 start y=-7.998276 vy=0.041382[0m
+[32mCOMMIT 21 start y=-7.993152 vy=0.122967[0m
+[32mCOMMIT 22 start y=-7.984701 vy=0.202835[0m
+[32mCOMMIT 23 start y=-7.972994 vy=0.280964[0m
+[32mCOMMIT 24 start y=-7.958104 vy=0.357353[0m
+00:54.218  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_78841d8a41527d346197dea104f3180a.png.png"
+Info: Saved copy as "progress_0024.blend"
+[36mSaved progress_0024 [0m
+[32mCOMMIT 25 start y=-7.940104 vy=0.432003[0m
+[32mCOMMIT 26 start y=-7.919066 vy=0.504913[0m
+[32mCOMMIT 27 start y=-7.895061 vy=0.576107[0m
+[32mCOMMIT 28 start y=-7.868164 vy=0.645538[0m
+[32mCOMMIT 29 start y=-7.838445 vy=0.713253[0m
+[32mCOMMIT 30 start y=-7.805977 vy=0.779228[0m
+[32mCOMMIT 31 accelerate y=-7.770833 vy=0.843452[0m
+[32mCOMMIT 32 accelerate y=-7.733085 vy=0.905960[0m
+[32mCOMMIT 33 accelerate y=-7.692805 vy=0.966728[0m
+[32mCOMMIT 34 accelerate y=-7.650065 vy=1.025757[0m
+[32mCOMMIT 35 accelerate y=-7.604939 vy=1.083035[0m
+[32mCOMMIT 36 accelerate y=-7.557497 vy=1.138607[0m
+01:46.796  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_19be44a874bd8f6eea57f889ad0efebe.png.png"
+Info: Saved copy as "progress_0036.blend"
+[36mSaved progress_0036 [0m
+[32mCOMMIT 37 accelerate y=-7.507812 vy=1.192417[0m
+[32mCOMMIT 38 accelerate y=-7.455958 vy=1.244499[0m
+[32mCOMMIT 39 accelerate y=-7.402006 vy=1.294853[0m
+[32mCOMMIT 40 accelerate y=-7.346029 vy=1.343456[0m
+[32mCOMMIT 41 accelerate y=-7.288098 vy=1.390343[0m
+[32mCOMMIT 42 accelerate y=-7.228287 vy=1.435467[0m
+[32mCOMMIT 43 accelerate y=-7.166667 vy=1.478886[0m
+[32mCOMMIT 44 accelerate y=-7.103311 vy=1.520542[0m
+[32mCOMMIT 45 accelerate y=-7.038291 vy=1.560471[0m
+[32mCOMMIT 46 accelerate y=-6.971680 vy=1.598671[0m
+[32mCOMMIT 47 accelerate y=-6.903549 vy=1.635132[0m
+[32mCOMMIT 48 accelerate y=-6.833972 vy=1.669842[0m
+02:36.546  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_a917608e1e0dac43a01d2453c5e1bd85.png.png"
+Info: Saved copy as "progress_0048.blend"
+[36mSaved progress_0048 [0m
+[32mCOMMIT 49 accelerate y=-6.763021 vy=1.702835[0m
+[32mCOMMIT 50 accelerate y=-6.690767 vy=1.734089[0m
+[32mCOMMIT 51 accelerate y=-6.617284 vy=1.763603[0m
+[32mCOMMIT 52 accelerate y=-6.542643 vy=1.791378[0m
+[32mCOMMIT 53 accelerate y=-6.466918 vy=1.817413[0m
+[32mCOMMIT 54 accelerate y=-6.390179 vy=1.841732[0m
+[32mCOMMIT 55 accelerate y=-6.312500 vy=1.864288[0m
+[32mCOMMIT 56 accelerate y=-6.233953 vy=1.885128[0m
+[32mCOMMIT 57 accelerate y=-6.154610 vy=1.904228[0m
+[32mCOMMIT 58 accelerate y=-6.074544 vy=1.921577[0m
+[32mCOMMIT 59 accelerate y=-5.993827 vy=1.937210[0m
+[32mCOMMIT 60 accelerate y=-5.912531 vy=1.951103[0m
+03:22.093  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_534a80a9e4a28c5d2fc052d93fefac89.png.png"
+Info: Saved copy as "progress_0060.blend"
+[36mSaved progress_0060 [0m
+[32mCOMMIT 61 accelerate y=-5.830729 vy=1.963257[0m
+[32mCOMMIT 62 accelerate y=-5.748493 vy=1.973660[0m
+[32mCOMMIT 63 accelerate y=-5.665895 vy=1.982357[0m
+[32mCOMMIT 64 accelerate y=-5.583008 vy=1.989292[0m
+[32mCOMMIT 65 accelerate y=-5.499904 vy=1.994499[0m
+[32mCOMMIT 66 accelerate y=-5.416655 vy=1.997978[0m
+[32mCOMMIT 67 accelerate y=-5.333333 vy=1.999706[0m
+[32mCOMMIT 68 sprint y=-5.250000 vy=2.000004[0m
+[32mCOMMIT 69 sprint y=-5.166667 vy=2.000004[0m
+[32mCOMMIT 70 sprint y=-5.083333 vy=1.999992[0m
+[32mCOMMIT 71 sprint y=-5.000000 vy=2.000004[0m
+[32mCOMMIT 72 sprint y=-4.916667 vy=2.000004[0m
+04:06.125  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_bc9bf17b594895b0f629a526ac53bc03.png.png"
+Info: Saved copy as "progress_0072.blend"
+[36mSaved progress_0072 [0m
+[32mCOMMIT 73 sprint y=-4.833333 vy=1.999992[0m
+[32mCOMMIT 74 sprint y=-4.750000 vy=2.000004[0m
+[32mCOMMIT 75 sprint y=-4.666667 vy=2.000004[0m
+[32mCOMMIT 76 sprint y=-4.583333 vy=1.999992[0m
+[32mCOMMIT 77 sprint y=-4.500000 vy=2.000004[0m
+[32mCOMMIT 78 sprint y=-4.416667 vy=2.000004[0m
+[32mCOMMIT 79 sprint y=-4.333333 vy=1.999992[0m
+[32mCOMMIT 80 sprint y=-4.250000 vy=2.000004[0m
+[32mCOMMIT 81 sprint y=-4.166667 vy=2.000004[0m
+[32mCOMMIT 82 sprint y=-4.083333 vy=1.999992[0m
+[32mCOMMIT 83 sprint y=-4.000000 vy=2.000004[0m
+[32mCOMMIT 84 sprint y=-3.916667 vy=1.999998[0m
+04:50.093  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_9b69d211f67c1644f23947749d7ef092.png.png"
+Info: Saved copy as "progress_0084.blend"
+[36mSaved progress_0084 [0m
+[32mCOMMIT 85 sprint y=-3.833333 vy=2.000004[0m
+[32mCOMMIT 86 sprint y=-3.750000 vy=1.999998[0m
+[32mCOMMIT 87 sprint y=-3.666667 vy=1.999998[0m
+[32mCOMMIT 88 sprint y=-3.583333 vy=2.000004[0m
+[32mCOMMIT 89 sprint y=-3.500000 vy=1.999998[0m
+[32mCOMMIT 90 sprint y=-3.416667 vy=1.999998[0m
+[32mCOMMIT 91 sprint y=-3.333333 vy=2.000004[0m
+[32mCOMMIT 92 sprint y=-3.250000 vy=1.999998[0m
+[32mCOMMIT 93 sprint y=-3.166667 vy=1.999998[0m
+[32mCOMMIT 94 sprint y=-3.083333 vy=2.000004[0m
+[32mCOMMIT 95 sprint y=-3.000000 vy=1.999998[0m
+[32mCOMMIT 96 sprint y=-2.916667 vy=1.999998[0m
+05:30.359  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_8743dc96f3da1a0ac8c559b5b02a316d.png.png"
+Info: Saved copy as "progress_0096.blend"
+[36mSaved progress_0096 [0m
+[32mCOMMIT 97 sprint y=-2.833333 vy=2.000004[0m
+[32mCOMMIT 98 sprint y=-2.750000 vy=1.999998[0m
+[32mCOMMIT 99 sprint y=-2.666667 vy=1.999998[0m
+[32mCOMMIT 100 sprint y=-2.583333 vy=2.000004[0m
+[32mCOMMIT 101 sprint y=-2.500000 vy=1.999998[0m
+[32mCOMMIT 102 sprint y=-2.416667 vy=1.999998[0m
+05:57.546  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_9622cf266c0063ceac34ea87371b5553.png.png"
+Info: Saved copy as "01_sprint.blend"
+[36mSaved 01_sprint [0m
+[32mCOMMIT 103 run y=-2.333333 vy=1.999998[0m
+[32mCOMMIT 104 run y=-2.250000 vy=1.999998[0m
+[32mCOMMIT 105 run y=-2.166667 vy=1.999998[0m
+[32mCOMMIT 106 run y=-2.083334 vy=1.999998[0m
+[32mCOMMIT 107 run y=-2.000000 vy=1.999998[0m
+[32mCOMMIT 108 run y=-1.916667 vy=1.999998[0m
+06:39.000  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_547f623bf9681bf080d7a7ae9bbd1648.png.png"
+Info: Saved copy as "progress_0108.blend"
+[36mSaved progress_0108 [0m
+[32mCOMMIT 109 run y=-1.833334 vy=1.999998[0m
+[32mCOMMIT 110 run y=-1.750001 vy=1.999998[0m
+[32mCOMMIT 111 run y=-1.666667 vy=1.999998[0m
+[32mCOMMIT 112 run y=-1.583334 vy=1.999998[0m
+[32mCOMMIT 113 run y=-1.500001 vy=1.999998[0m
+[32mCOMMIT 114 run y=-1.416668 vy=1.999998[0m
+[32mCOMMIT 115 run y=-1.333334 vy=1.999998[0m
+[32mCOMMIT 116 run y=-1.250001 vy=1.999998[0m
+[32mCOMMIT 117 run y=-1.166668 vy=1.999998[0m
+[32mCOMMIT 118 run y=-1.083335 vy=1.999998[0m
+[32mCOMMIT 119 run y=-1.000001 vy=1.999998[0m
+[32mCOMMIT 120 run y=-0.916668 vy=1.999998[0m
+07:42.234  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_ee0e87c399f31e4dd0ea1c6a4819b3c3.png.png"
+Info: Saved copy as "progress_0120.blend"
+[36mSaved progress_0120 [0m
+[32mCOMMIT 121 run y=-0.833335 vy=1.999998[0m
+[32mCOMMIT 122 run y=-0.750002 vy=1.999998[0m
+[32mCOMMIT 123 run y=-0.666668 vy=1.999998[0m
+[32mCOMMIT 124 run y=-0.583335 vy=1.999998[0m
+[32mCOMMIT 125 run y=-0.500002 vy=1.999998[0m
+[32mCOMMIT 126 run y=-0.416669 vy=1.999998[0m
+[32mCOMMIT 127 run y=-0.333335 vy=1.999998[0m
+[32mCOMMIT 128 run y=-0.250002 vy=1.999998[0m
+[32mCOMMIT 129 run y=-0.166669 vy=1.999998[0m
+[32mCOMMIT 130 run y=-0.083336 vy=1.999998[0m
+[32mCOMMIT 131 run y=-0.000002 vy=1.999998[0m
+[32mCOMMIT 132 run y=0.083331 vy=1.999998[0m
+08:50.468  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_6f22e35d0880a9bdc7a4eecf99bc2214.png.png"
+Info: Saved copy as "progress_0132.blend"
+[36mSaved progress_0132 [0m
+[32mCOMMIT 133 run y=0.166664 vy=1.999998[0m
+[32mCOMMIT 134 run y=0.249997 vy=1.999998[0m
+[32mCOMMIT 135 run y=0.333331 vy=1.999998[0m
+[32mCOMMIT 136 run y=0.416664 vy=1.999998[0m
+[32mCOMMIT 137 run y=0.499997 vy=1.999998[0m
+[32mCOMMIT 138 run y=0.583330 vy=1.999998[0m
+[32mCOMMIT 139 run y=0.666664 vy=1.999998[0m
+[32mCOMMIT 140 run y=0.749997 vy=1.999998[0m
+[32mCOMMIT 141 run y=0.833330 vy=1.999998[0m
+[32mCOMMIT 142 run y=0.916663 vy=1.999998[0m
+09:51.453  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_3fa4c9ec044b74ec3697d5132f0c8a10.png.png"
+Info: Saved copy as "02_run.blend"
+[36mSaved 02_run [0m
+[32mCOMMIT 143 roll y=0.999997 vy=1.999998[0m
+[32mCOMMIT 144 roll y=1.083330 vy=1.999998[0m
+10:10.234  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_43439acb9e4004884f4a27874dfbc958.png.png"
+Info: Saved copy as "progress_0144.blend"
+[36mSaved progress_0144 [0m
+[32mCOMMIT 145 roll y=1.166663 vy=1.999998[0m
+[32mCOMMIT 146 roll y=1.249996 vy=1.999998[0m
+[32mCOMMIT 147 roll y=1.333330 vy=1.999998[0m
+[32mCOMMIT 148 roll y=1.416663 vy=1.999998[0m
+[32mCOMMIT 149 roll y=1.499996 vy=1.999998[0m
+[32mCOMMIT 150 roll y=1.583329 vy=1.999998[0m
+[32mCOMMIT 151 roll y=1.666663 vy=1.999998[0m
+[32mCOMMIT 152 roll y=1.749996 vy=1.999998[0m
+[32mCOMMIT 153 roll y=1.833329 vy=1.999998[0m
+[32mCOMMIT 154 roll y=1.916662 vy=1.999998[0m
+[32mCOMMIT 155 roll y=1.999996 vy=1.999998[0m
+[32mCOMMIT 156 roll y=2.083329 vy=1.999998[0m
+10:52.890  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_d020572438c52f9d85abc16ed6953adc.png.png"
+Info: Saved copy as "progress_0156.blend"
+[36mSaved progress_0156 [0m
+[32mCOMMIT 157 roll y=2.166662 vy=1.999998[0m
+[32mCOMMIT 158 roll y=2.249995 vy=1.999998[0m
+[32mCOMMIT 159 roll y=2.333329 vy=1.999998[0m
+[32mCOMMIT 160 roll y=2.416662 vy=1.999998[0m
+[32mCOMMIT 161 roll y=2.499995 vy=1.999998[0m
+[32mCOMMIT 162 roll y=2.583328 vy=1.999998[0m
+[32mCOMMIT 163 roll y=2.666662 vy=1.999998[0m
+[32mCOMMIT 164 roll y=2.749995 vy=1.999998[0m
+[32mCOMMIT 165 roll y=2.833328 vy=1.999998[0m
+[32mCOMMIT 166 roll y=2.916662 vy=1.999998[0m
+[32mCOMMIT 167 roll y=2.999995 vy=1.999998[0m
+[32mCOMMIT 168 roll y=3.083328 vy=1.999998[0m
+11:42.906  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_2b26cd5a483c5daf340c75e83f111411.png.png"
+Info: Saved copy as "progress_0168.blend"
+[36mSaved progress_0168 [0m
+[32mCOMMIT 169 roll y=3.166661 vy=1.999998[0m
+[32mCOMMIT 170 roll y=3.249995 vy=1.999998[0m
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_01\generate.py", line 201, in <module>
+    result=planner.execute()
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_01\generate.py", line 127, in execute
+    result = context.bridge_executor.execute_frame(plan,keyframe=True,dt=dt)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+[31mSTOP last committed [170] [0m
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=7; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 3.0719530773294423e-08, 'foot_R_endpoint': 0.015209111006478057}
+11:54.062  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_5bd07202408a6cf8f3a0d90fbc66f8f5.png.png"
+Info: Saved copy as "failure_scene.blend"
+[36mSaved failure_scene [0m
+11:54.078  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\64701\.thumbnails\large\blender_10276_54a3cc9cf5b38fecf55fcb14683ead99.png.png"
+Info: Saved copy as "Parkour_01_partial.blend"
+[36mSaved Parkour_01_partial [0m
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_01\generate.py", line 201, in <module>
+    result=planner.execute()
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\output\parkour_01\generate.py", line 127, in execute
+    result = context.bridge_executor.execute_frame(plan,keyframe=True,dt=dt)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-intent-ab-20261212_203159_317\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=7; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_endpoint': 3.0719530773294423e-08, 'foot_R_endpoint': 0.015209111006478057}
+
+Error: script failed, file: 'output/parkour_01/generate.py', exiting.
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

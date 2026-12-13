@@ -1,0 +1,365 @@
+{
+  "baseline": "ca4393786846d4beefb278fe1f3e87c80d2636c1",
+  "source_archive_sha256": "5b6ff96eb5776b01df8d64e4b08b7419611ec321987e7d2867d7efb3f36dc34a",
+  "entry": "output/parkour_06/generate.py",
+  "sources_and_input": {
+    "src/motion/active_parkour.py": "ba03851dc1abe5f596c717838cdbad8d34f36d6e7c770c1d4363cb071b9d96a3",
+    "src/motion/supported_parkour.py": "178ce34b3198fd67ae1de26affe65ff51b9abe79248b2cc5b33ae7c8946068bb",
+    "src/motion/parkour_actions.py": "e0471683fbbefe0fdce972b4c07a655a168ca4e9d39b600d99ad25d241d9001c",
+    "src/motion/playground_actions.py": "93e2019ec20486e11d5604950e45f55a3d78fbc1a95f31a146d0e114064a26fa",
+    "src/motion/whole_body_coordinator.py": "f47e056b33a6171c5558311bd09186affa12eb64267af81f0358823489d1a846",
+    "src/motion/kinematic_bridge.py": "438373f1d4da631d9c507f0aebdc05706f68312021bd94e3f9b629321a9aabf7",
+    "output/parkour_06/generate.py": "5d35061f236a8ffd4960608b4408f34dc84aac5991278bc3b344f3ad69dc3400",
+    "output/parkour_06/run.ps1": "975aa6478cf6deae9a1fb4b08e244f537bbae5866bfce258b45dd6a63ec87e13",
+    "output/parkour_06/dynamics_playground.blend": "c6d7a1f4c3b3535a177bf8d2544ba594e6a08bb2f69aeee9b3226d4dd11ae632"
+  },
+  "records": [
+    {
+      "path": "history/parkour_01/run.log",
+      "original": "output/parkour_01/run.log",
+      "sha256": "62968db1bef20a5436ec3d0077c1c3b324a61fd6d44c1f77d96e1bdaf26ab0c6"
+    },
+    {
+      "path": "history/parkour_01/run_info.txt",
+      "original": "output/parkour_01/run_info.txt",
+      "sha256": "81e54730d22fbb1ec009733948393ccb4a8cc2ce27b16f24663b4b96df90df20"
+    },
+    {
+      "path": "history/parkour_01/PARKOUR-01.patch",
+      "original": "output/parkour_01/PARKOUR-01.patch",
+      "sha256": "384704985ff05393350b7947fc3c673facbe5b7c00ff4e69161fec364c986f3f"
+    },
+    {
+      "path": "history/parkour_01/B.patch",
+      "original": "output/parkour_01/B.patch",
+      "sha256": "45ad691571ac7c9386c8cea71521fad3aaae9665f07d99a9dd20fa4b55d66047"
+    },
+    {
+      "path": "history/parkour_02/run.log",
+      "original": "output/parkour_02/run.log",
+      "sha256": "accbb1767579f3b816d8f496ce119b69fea2e772a331953e150a1a248535c7ea"
+    },
+    {
+      "path": "history/parkour_02/run_info.txt",
+      "original": "output/parkour_02/run_info.txt",
+      "sha256": "1ab9927fdd7dc111553e91a7b6c9e3a1674f80b4c13c8ee5c87ee954a512c7ba"
+    },
+    {
+      "path": "history/parkour_02/stderr.log",
+      "original": "output/parkour_02/stderr.log",
+      "sha256": "78afc14a2467c566104a697155296c42c8ff86e60585b5b9a75bc5679ea920ec"
+    },
+    {
+      "path": "history/parkour_02/PARKOUR-02.patch",
+      "original": "output/parkour_02/PARKOUR-02.patch",
+      "sha256": "148b4d3b104ce26bb3b37bd2fc1e75a2fae2d1185bd8d3401681e411d499db85"
+    },
+    {
+      "path": "history/parkour_02/B.patch",
+      "original": "output/parkour_02/B.patch",
+      "sha256": "45ad691571ac7c9386c8cea71521fad3aaae9665f07d99a9dd20fa4b55d66047"
+    },
+    {
+      "path": "history/parkour_03a/run.log",
+      "original": "output/parkour_03a/run.log",
+      "sha256": "c81876fbc76f7c9ff6f997392ee0e2cdd351d5c78c4d864cc24a0add3dbf7b26"
+    },
+    {
+      "path": "history/parkour_03a/run_info.txt",
+      "original": "output/parkour_03a/run_info.txt",
+      "sha256": "27a03058c1c41ea0e44f8856c4d72c6b59c929141cf2c970aab53ff24f059e55"
+    },
+    {
+      "path": "history/parkour_03a/stderr.log",
+      "original": "output/parkour_03a/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "history/parkour_03a/reused_interfaces.txt",
+      "original": "output/parkour_03a/reused_interfaces.txt",
+      "sha256": "aa3f8c6c91f8fdc7a99af76abdb2cf1cca1dc754400f280ec6bc737bc6221302"
+    },
+    {
+      "path": "history/parkour_03a/source_diff.txt",
+      "original": "output/parkour_03a/source_diff.txt",
+      "sha256": "685d373e765b8550fa091a7c6dcebc7ad4b0d05e12581f5e661221b52c1380e8"
+    },
+    {
+      "path": "history/parkour_04/run.log",
+      "original": "output/parkour_04/run.log",
+      "sha256": "ebdfbf59fdf6e97284fcf9c9c7759c5b7af64a274b165298f82a24a8cc4cda3d"
+    },
+    {
+      "path": "history/parkour_04/run_info.txt",
+      "original": "output/parkour_04/run_info.txt",
+      "sha256": "9dabea35e76cb5bd331965b83b93431fdc6de5aa38496db3fe83a7c2aad411d3"
+    },
+    {
+      "path": "history/parkour_04/stderr.log",
+      "original": "output/parkour_04/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "history/parkour_04/config.json",
+      "original": "output/parkour_04/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_04/source_diff.txt",
+      "original": "output/parkour_04/source_diff.txt",
+      "sha256": "bd418d34e54687a47fd427ca41fd25d9fe03aa7c083fbefe8ea33bf49a1101a2"
+    },
+    {
+      "path": "history/parkour_04/runtime_interface_usage.json",
+      "original": "output/parkour_04/runtime_interface_usage.json",
+      "sha256": "7e3c1e6416a58aab9e1ba1a7946f1ddc90864328ef4e6be74e5873efa3298a55"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/run.log",
+      "original": "output/parkour_04/attempt_01/run.log",
+      "sha256": "8b16e063d139d138d0a99ea8bca77e3282e817d9b435c3d21ae5b59402d5cb99"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/run_info.txt",
+      "original": "output/parkour_04/attempt_01/run_info.txt",
+      "sha256": "0e7a972eadec48f09b469f7a461d770e97fb7c0d4f34b34cf5cd4515e5a83f3f"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/stderr.log",
+      "original": "output/parkour_04/attempt_01/stderr.log",
+      "sha256": "9170c7a491d07124023395d7254f72d5481c840cd65d2cbcdbc13db4d50cd2c2"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/config.json",
+      "original": "output/parkour_04/attempt_01/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/runtime_interface_usage.json",
+      "original": "output/parkour_04/attempt_01/runtime_interface_usage.json",
+      "sha256": "58320bb37bc329989af1e129eaa92636330cf35fddddc016b40738c1b48285fb"
+    },
+    {
+      "path": "history/parkour_04/attempt_01/source_diff.txt",
+      "original": "output/parkour_04/attempt_01/source_diff.txt",
+      "sha256": "b1989eee07a6c4be4a0f2b2b31007324163bb03aebca9cc79ca500f17e29b507"
+    },
+    {
+      "path": "history/parkour_04/variant/run.log",
+      "original": "output/parkour_04/variant/run.log",
+      "sha256": "46415c5bb751e9da029e55d189c426a093179e10e0a679ad2c72752f61698f58"
+    },
+    {
+      "path": "history/parkour_04/variant/run_info.txt",
+      "original": "output/parkour_04/variant/run_info.txt",
+      "sha256": "75c053c6e1266be17e751b985da9f6399d25a7bf8b82be194f71ec35f1af270d"
+    },
+    {
+      "path": "history/parkour_04/variant/config.json",
+      "original": "output/parkour_04/variant/config.json",
+      "sha256": "f0ddd05c2efc6057eff6a1aeb5beaec09d803fcb9b4ec10cb68ee0405aefb391"
+    },
+    {
+      "path": "history/parkour_04/variant/runtime_interface_usage.json",
+      "original": "output/parkour_04/variant/runtime_interface_usage.json",
+      "sha256": "36e39c95a603a8d4b67745d6f1993f3be0138f038926714eddebb9d4000aa248"
+    },
+    {
+      "path": "history/parkour_05/run.log",
+      "original": "output/parkour_05/run.log",
+      "sha256": "ab87a06740c01c1658916435ba70d9f21e10c6e76f2b900dc7c46fcf86ccfd78"
+    },
+    {
+      "path": "history/parkour_05/run_info.txt",
+      "original": "output/parkour_05/run_info.txt",
+      "sha256": "c399107f19bf70cfbb169425b6b89d1bc044a589ae28bd21d2e8d51b20611199"
+    },
+    {
+      "path": "history/parkour_05/stderr.log",
+      "original": "output/parkour_05/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "history/parkour_05/config.json",
+      "original": "output/parkour_05/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_05/source_diff.txt",
+      "original": "output/parkour_05/source_diff.txt",
+      "sha256": "3153454c1f1495e44b3f3e2050e88bd534f1647e2806bdd2d43e0f2cadd9c018"
+    },
+    {
+      "path": "history/parkour_05/runtime_interface_usage.json",
+      "original": "output/parkour_05/runtime_interface_usage.json",
+      "sha256": "eae7db40f9bd28e9c56e7b4c1c168b592eaa0cbd0cd6bc40e724a11ba37c3589"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/run.log",
+      "original": "output/parkour_05/attempt_01/run.log",
+      "sha256": "f1db865dedc74048b748d06c88269242e324251995b2966bdba8e48699eb05a1"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/run_info.txt",
+      "original": "output/parkour_05/attempt_01/run_info.txt",
+      "sha256": "cac96fc6a96efa34c542fee418f1f4d135999a5d1ae61ab6429b77c024b45429"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/stderr.log",
+      "original": "output/parkour_05/attempt_01/stderr.log",
+      "sha256": "e3a4f231e3fa01b8ce3316af9e50be0c0d4ad52452f8e9a753bbcd80775a41be"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/config.json",
+      "original": "output/parkour_05/attempt_01/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/runtime_interface_usage.json",
+      "original": "output/parkour_05/attempt_01/runtime_interface_usage.json",
+      "sha256": "110841092b71894bb5f21f7506405d4928f79e14c5e91c84908b39605b28c39b"
+    },
+    {
+      "path": "history/parkour_05/attempt_01/source_diff.txt",
+      "original": "output/parkour_05/attempt_01/source_diff.txt",
+      "sha256": "6271175f185ebc40ce9121bbbc56d366d75cdbbc8e466650818668e89ff51e73"
+    },
+    {
+      "path": "history/parkour_05/attempt_02/run.log",
+      "original": "output/parkour_05/attempt_02/run.log",
+      "sha256": "f878d16e83f4bc222a85191a8b5259077b855ab7d39eed41fbba75d277fe6c96"
+    },
+    {
+      "path": "history/parkour_05/attempt_02/run_info.txt",
+      "original": "output/parkour_05/attempt_02/run_info.txt",
+      "sha256": "04d1bc308c3c2b722708cbe5593777e175a386cfd8138283af38c6316f9db39f"
+    },
+    {
+      "path": "history/parkour_05/attempt_02/config.json",
+      "original": "output/parkour_05/attempt_02/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_05/attempt_02/runtime_interface_usage.json",
+      "original": "output/parkour_05/attempt_02/runtime_interface_usage.json",
+      "sha256": "6bd75a92ebd16a3d20a84d3e0b252f15f79019ef8710cfbf040825090f81c216"
+    },
+    {
+      "path": "history/parkour_05/attempt_02/source_diff.txt",
+      "original": "output/parkour_05/attempt_02/source_diff.txt",
+      "sha256": "667b71b77bd6e499b246173f4941370f4b30352f39f9cb08714ecee070e2c0db"
+    },
+    {
+      "path": "history/parkour_05/attempt_03/run.log",
+      "original": "output/parkour_05/attempt_03/run.log",
+      "sha256": "7b34a6fa30c1f2ea1485b402f4ad4d9150d2afc5dbcc6f555090e0106f370abd"
+    },
+    {
+      "path": "history/parkour_05/attempt_03/run_info.txt",
+      "original": "output/parkour_05/attempt_03/run_info.txt",
+      "sha256": "39c5371ed36f1e6de50ad2cfa8ceb5cf1be7922ae28000efc5ceb34ff087ba52"
+    },
+    {
+      "path": "history/parkour_05/attempt_03/config.json",
+      "original": "output/parkour_05/attempt_03/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_05/attempt_03/runtime_interface_usage.json",
+      "original": "output/parkour_05/attempt_03/runtime_interface_usage.json",
+      "sha256": "2396830255bc07f8829c3e863b8ac8d66939b4b0bb71c79d2794c206ae7780b5"
+    },
+    {
+      "path": "history/parkour_05/attempt_03/source_diff.txt",
+      "original": "output/parkour_05/attempt_03/source_diff.txt",
+      "sha256": "6f8e69b223639d54f91f7efdb6bb51bbebba66df80cf45c635feaca6f67596b3"
+    },
+    {
+      "path": "run.log",
+      "original": "output/parkour_06/run.log",
+      "sha256": "6b14022027440db2c43203bc019faa2ea6fcfa8952816eebd2cbbe7f6f3591f6"
+    },
+    {
+      "path": "run_info.txt",
+      "original": "output/parkour_06/run_info.txt",
+      "sha256": "b80d87e7d34876b4c78093c58c95f9b5b987661712653d1782bc9b567d42cef9"
+    },
+    {
+      "path": "stderr.log",
+      "original": "output/parkour_06/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "config.json",
+      "original": "output/parkour_06/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "source_diff.txt",
+      "original": "output/parkour_06/source_diff.txt",
+      "sha256": "b3d389bb068208a6cc9453dd4919d5f1b33577424c7952d9fb9b224db774c174"
+    },
+    {
+      "path": "runtime_interface_usage.json",
+      "original": "output/parkour_06/runtime_interface_usage.json",
+      "sha256": "48c35f244f68ba896793e50e5841a6315cc8fdc1480fa363b3371b080264a079"
+    },
+    {
+      "path": "history/parkour_06/attempt_01/run.log",
+      "original": "output/parkour_06/attempt_01/run.log",
+      "sha256": "132ec387cf577aa78a8e03af02ad34a7d7d8cf52274481b7855712c5ad932c85"
+    },
+    {
+      "path": "history/parkour_06/attempt_01/run_info.txt",
+      "original": "output/parkour_06/attempt_01/run_info.txt",
+      "sha256": "634cd3db737f634bb600d67d83ecd07ee6df15f30ffbf59915e5f647753cf754"
+    },
+    {
+      "path": "history/parkour_06/attempt_01/config.json",
+      "original": "output/parkour_06/attempt_01/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_06/attempt_01/runtime_interface_usage.json",
+      "original": "output/parkour_06/attempt_01/runtime_interface_usage.json",
+      "sha256": "9201e47821f3291e17920ff330fddc0e46f2c87b3b6dc67febcb63395afc8db9"
+    },
+    {
+      "path": "history/parkour_06/attempt_01/source_diff.txt",
+      "original": "output/parkour_06/attempt_01/source_diff.txt",
+      "sha256": "7e1df6f92abdfbf0ac034d024d21d1cbc22a52a902934e61cefef1c0b0864d98"
+    },
+    {
+      "path": "history/parkour_06/attempt_02/run.log",
+      "original": "output/parkour_06/attempt_02/run.log",
+      "sha256": "9a8ec2eadc95bc6ccc6c6f6ae7b4d72b2fb14a2b7d067c88e90d90abe5da9dc6"
+    },
+    {
+      "path": "history/parkour_06/attempt_02/run_info.txt",
+      "original": "output/parkour_06/attempt_02/run_info.txt",
+      "sha256": "04b33afe6439ed7fd830bc2f99c26351772d4b8f95b9f2e7700f602336387d1b"
+    },
+    {
+      "path": "history/parkour_06/attempt_02/config.json",
+      "original": "output/parkour_06/attempt_02/config.json",
+      "sha256": "01f89774320f000baa96f7c6dd6836cfe408ad9cfd6bdd05c11d45ca508dd556"
+    },
+    {
+      "path": "history/parkour_06/attempt_02/runtime_interface_usage.json",
+      "original": "output/parkour_06/attempt_02/runtime_interface_usage.json",
+      "sha256": "a57dd1e74e8e54a4c562ce6f109d6084f29beacae5ae926090d5c6296cdcebab"
+    },
+    {
+      "path": "history/parkour_06/attempt_02/source_diff.txt",
+      "original": "output/parkour_06/attempt_02/source_diff.txt",
+      "sha256": "71bd33bef2f3d361077f6150fd65876803e405f71014b3b197765351846ace73"
+    }
+  ],
+  "views": "views/*.json contain unmodified array items extracted from the adjacent runtime_interface_usage.json for web viewing.",
+  "limits": "Kinematic grasp only. No bar force, vertical foot load, sliding friction or shoulder contact model.",
+  "notes": [
+    "No original PARKOUR-06 reused_interfaces.txt. See runtime_interface_usage.json for recorded calls.",
+    "The original run_info.txt reports exit=1 for both PARKOUR-01 and PARKOUR-02. PARKOUR-02 run.log also records a saved animation.",
+    "After the hand release the contact system labels the seated position as flight. The seat gap is geometric, not a measured force."
+  ]
+}
