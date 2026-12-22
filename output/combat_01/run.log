@@ -1,0 +1,33 @@
+2026-12-22T23:45:08.8638487+08:00 C:/Program Files/Blender Foundation/Blender 5.1/blender.exe -b --factory-startup --disable-autoexec --python-exit-code 1 --python generate.py
+5.1.1
+[CHARACTER] Built placeholder at start waypoint (0.0, -4.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -4.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+FBX version: 7400
+FBX extent -0.36576569080352783 1.4094958305358887 160
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+Info: Saved copy as "failure_scene.blend"
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_01\generate.py", line 98, in <module>
+    planner.execute(initial_state=initial)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\combat_actions.py", line 21, in execute
+    return super().execute(initial_state, VaultContext(**vars(context), action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\parkour_actions.py", line 117, in execute
+    pose = sample_body_pose_snapshot(context.armature_obj, context.root_obj,
+        time_sec=state.time_sec-dt, frame=state.frame-1, include_joint_space=True,
+        joint_model=context.bridge_executor.controller.joint_model)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\body_kinematics.py", line 455, in sample_body_pose_snapshot
+    raise ValueError("joint-space time_sec must be finite and non-negative")
+ValueError: joint-space time_sec must be finite and non-negative
+
+Error: script failed, file: 'generate.py', exiting.
+EXIT 1 2026-12-22T23:45:17.3775466+08:00

@@ -1,0 +1,4 @@
+Kay Lousberg / KayKit Adventurers 1.0 / CC0 1.0 (see LICENSE.txt)
+https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/fbx/sword_1handed.fbx
+SHA256 311C0A8FBC7EBF038E3A20C0A2CDC3ED35C3E2B8A1BF50417BA49019B79AB02F
+Static mesh only. Local grip alignment, uniform sizing and new viewport materials.

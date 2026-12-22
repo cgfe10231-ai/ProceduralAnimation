@@ -1,0 +1,27 @@
+{
+  "source": "Post-run transcription from run.log, generate.py and combat_actions.py",
+  "base": "99ba9bcb77d2e30fad54d86e35f16c2313f17f13",
+  "working_directory": "output/combat_01",
+  "invocation": "2026-12-22T23:45:08.8638487+08:00 C:/Program Files/Blender Foundation/Blender 5.1/blender.exe -b --factory-startup --disable-autoexec --python-exit-code 1 --python generate.py",
+  "blender": "Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)",
+  "pipeline_config": "src/config.py PipelineConfig defaults with the following overrides",
+  "fps": 30,
+  "character_path_points_0": [
+    0,
+    -4,
+    0
+  ],
+  "initial_root_orientation_quat_world": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "action": "LightAttackAction",
+  "duration_seconds": 1.0,
+  "entry_fraction": 0.15,
+  "timeout_seconds": 890,
+  "exit_record": "EXIT 1 2026-12-22T23:45:17.3775466+08:00",
+  "last_committed_frame": null,
+  "committed_frames": 0
+}
