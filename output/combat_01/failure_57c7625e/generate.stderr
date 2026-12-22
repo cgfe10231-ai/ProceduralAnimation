@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_01\generate.py", line 122, in <module>
+    planner.execute(initial_state=initial)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\combat_actions.py", line 122, in execute
+    result = bridge.execute_frame(composed, keyframe=True, dt=1/fps)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=0; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 0.0018703495137561517, 'foot_R_anchor': 0.0018703495137561517}
+
+Error: script failed, file: 'generate.py', exiting.

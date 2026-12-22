@@ -1,5 +1,7 @@
 """Run in Blender with factory settings."""
 import json
+import linecache
+from types import CodeType
 import sys
 from collections import Counter
 from pathlib import Path
@@ -74,6 +76,12 @@ watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, at
          coordinate_articulated_planned_pose, WholeBodyController.execute_frame, _write_frame_keyframes]
 mon = sys.monitoring
 tool = mon.PROFILER_ID
+# [2026-12-23T00:21:29.8305168+08:00] COMBAT-01 observe nested solver calls without replacing any implementation.
+nested = {c.co_name:c for c in coordinate_articulated_planned_pose.__code__.co_consts if isinstance(c, CodeType)}
+seed_code = nested["analytic_seed"]
+candidate_code = nested["evaluate_candidate"]
+chart_code = nested["chart_coordinates"]
+norm_code = nested["residual_norms"]
 
 # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 entered counts actual calls because imports alone do not demonstrate execution.
 def entered(code, offset):
@@ -90,7 +98,7 @@ def entered(code, offset):
                               sole_local=tuple(local), ankle_target=target.world_xyz,
                               anchor_reference=target.contact_anchor_reference_world_xyz,
                               anchor_target=target.contact_anchor_world_xyz or target.contact_anchor_reference_world_xyz,
-                              locked=target.is_locked, surface=target.surface_id)
+                              locked=target.is_locked, surface=target.surface_id, pole_world=target.pole_hint_world_xyz)
         inputs.append(dict(frame=plan.frame, time_sec=plan.time_seconds, observed_frame=pose.frame,
                            observed_time_sec=pose.time_sec, observed_source=pose.source,
                            actual_root=pose.root_position, actual_root_quat=pose.root_orientation_quat,
@@ -98,11 +106,59 @@ def entered(code, offset):
                            actual_bones_world=pose.bone_world_matrices, actual_joints_rad=pose.joint_rotations_rad,
                            root_target=plan.root_position, root_target_quat=plan.root_orientation_quat_world,
                            pelvis_target_local=plan.pelvis_location, pelvis_target_deg=plan.pelvis_rotation_deg,
-                           feet=feet))
+                           feet=feet, analytic_seed=dict(legs={})))
+    # [2026-12-23T00:21:29.8305168+08:00] COMBAT-01 entered captures both legs while the solver still holds each analytic solution.
+    if code is chart_code:
+        frame = sys._getframe(1)
+        if frame.f_back.f_code is seed_code:
+            leg = frame.f_back.f_locals
+            row = inputs[-1]["analytic_seed"]["legs"].setdefault(leg["limb"], dict(
+                hip=tuple(leg["hip"]), knee=tuple(leg["knee"]), ankle_goal=tuple(leg["goal"]),
+                bend_hint=tuple(leg["bend_hint"]), bend_direction=tuple(leg["bend"]),
+                hinge_angle_rad=-leg["theta"], local_eulers_rad={}))
+            row["local_eulers_rad"][frame.f_locals["bone"]] = tuple(frame.f_locals["local_euler"])
+        return
+    if code is norm_code:
+        entry = inputs[-1]["analytic_seed"]
+        if "selected" not in entry:
+            owner = sys._getframe(1).f_back.f_locals
+            entry["selected"] = owner["u"] is owner["seed"]
+            if not entry["selected"] and owner["seeded"] is not None:
+                entry["decision"] = "valid seed did not strictly improve scaled residual"
+        return
     calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
 
 # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 returned captures measured support and mass motion unavailable in the exported clip.
 def returned(code, offset, result):
+    # [2026-12-23T00:21:29.8305168+08:00] COMBAT-01 returned distinguishes failed ROM validation from a feasible seed losing selection.
+    if code is seed_code:
+        inputs[-1]["analytic_seed"]["trial"] = result.tolist()
+        return
+    if code is candidate_code:
+        frame = sys._getframe(1)
+        owner = frame.f_back.f_locals
+        if "seed" not in owner or owner["seed"] is not frame.f_locals["values"]:
+            return
+        data = frame.f_locals
+        entry = inputs[-1]["analytic_seed"]
+        entry["validated_eulers_rad"] = dict(data["eulers"])
+        entry["candidate_valid"] = result is not None
+        if result is None:
+            line = frame.f_lineno
+            entry.update(selected=False, rejection_line=line, bone=data.get("bone"),
+                         euler_rad=data.get("euler"), native_intersect_x_rad=[data.get("lower"),data.get("upper")],
+                         rejection_context=linecache.getlines(code.co_filename)[max(0,line-9):line])
+            spec = data.get("spec")
+            if spec is not None:
+                entry.update(min_rad=spec.min_rad, max_rad=spec.max_rad)
+            if data.get("violation") is not None:
+                entry["violation"] = repr(data["violation"])
+        else:
+            entry["residual"] = result[0].tolist()
+            entry["scales"] = owner["scales"].tolist()
+            if owner["evaluated"] is not None:
+                entry["reference_residual"] = owner["evaluated"][0].tolist()
+        return
     if result.success:
         pose = result.body_motion_state.pose
         frames.append(dict(frame=result.motion_state.frame, com=tuple(pose.com_world),
@@ -115,13 +171,17 @@ def returned(code, offset, result):
 mon.use_tool_id(tool, "COMBAT-01")
 mon.register_callback(tool,mon.events.PY_START,entered)
 mon.register_callback(tool,mon.events.PY_RETURN,returned)
+for code in (chart_code, norm_code):
+    mon.set_local_events(tool, code, mon.events.PY_START)
+for code in (seed_code, candidate_code):
+    mon.set_local_events(tool, code, mon.events.PY_RETURN)
 for f in watch:
     mon.set_local_events(tool,f.__code__,mon.events.PY_START | (mon.events.PY_RETURN if f is bridge else 0))
 try:
     planner.add_action(attack)
     planner.execute(initial_state=initial)
 except BaseException:
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_stance.blend"),copy=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_pole.blend"),copy=True)
     raise
 finally:
     mon.free_tool_id(tool)

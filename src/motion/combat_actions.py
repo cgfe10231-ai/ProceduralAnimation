@@ -1,6 +1,7 @@
 """Independent standing sword attack for the common motion planner."""
 from math import degrees
 from mathutils import Matrix, Quaternion, Vector
+from src.rig.ik import get_leg_ik_state
 from .contact_model import DEFAULT_LIMB_LOCAL_ANCHORS, LIMB_TO_BONE_NAME
 from .body_kinematics import sample_body_pose_snapshot
 from .framework import ActionExecutionResult, MotionAction, MotionMode, MotionRuntimeContext
@@ -45,10 +46,12 @@ class LightAttackAction(MotionAction):
                 raise ValueError(hit.error_reason)
             neutral = Matrix(pose.root_to_armature_matrix) @ ctx.armature_obj.data.bones[bone].matrix_local
             rotation = foot.to_quaternion() @ neutral.to_quaternion().inverted()
+            # [2026-12-23T00:21:29.8043662+08:00] COMBAT-01 prepare reads the native pole to disambiguate flexion near full extension.
+            pole = get_leg_ik_state(ctx.armature_obj, limb[-1], update_scene=False)["pole_world"]
             feet.append(PlannedFootTarget(
                 tuple(foot.translation), is_locked=True, surface_id=hit.surface_id,
                 rotation_deg=tuple(map(degrees, rotation.to_euler("XYZ"))),
-                normal_world=tuple(hit.surface_normal_world),
+                normal_world=tuple(hit.surface_normal_world), pole_hint_world_xyz=tuple(pole),
                 contact_anchor_reference_world_xyz=tuple(hit.contact_point_world)))
 
         guard = ((12, 36, 0, 12), (21, 55, -14, -12))
