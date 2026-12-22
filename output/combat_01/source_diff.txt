@@ -1,210 +1,148 @@
 diff --git a/output/combat_01/generate.py b/output/combat_01/generate.py
-index 4f48cca..e08d1ba 100644
+index e08d1ba..ee4cbdc 100644
 --- a/output/combat_01/generate.py
 +++ b/output/combat_01/generate.py
-@@ -12,7 +12,7 @@ sys.path.insert(0, str(out.parents[1]))
- from src.config import PipelineConfig
- from src.scene import builder, playground_character_assembly
- from src.scene.blender_mesh_query_adapter import create_mesh_backed_dynamics_query
--from src.motion import framework, kinematic_bridge, parkour_actions, upper_limb_trajectory
-+from src.motion import framework, kinematic_bridge, body_kinematics, body_inertia, contact_model, upper_limb_trajectory
- from src.motion.whole_body_controller import WholeBodyController
- from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
- from src.motion.combat_actions import LightAttackAction
-@@ -67,8 +67,9 @@ attack = LightAttackAction()
- calls, frames = Counter(), []
+@@ -64,7 +64,7 @@ env = create_mesh_backed_dynamics_query(scene,collection_names=(surfaces.name,))
+ initial = framework.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
+ planner = framework.MotionPlanner(cfg,armature_obj=arm,environment=env)
+ attack = LightAttackAction()
+-calls, frames = Counter(), []
++calls, frames, inputs = Counter(), [], []
  bridge = kinematic_bridge.KinematicBridgeExecutor.execute_frame
  watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, attack.intent,
--         framework.MotionRuntimeContext.compose_planned_pose, parkour_actions.arm_tracks,
--         parkour_actions.stance, upper_limb_trajectory.validate_upper_limb_segment_sequence,
-+         framework.MotionRuntimeContext.compose_planned_pose, attack.prepare, attack.execute,
-+         body_kinematics.sample_body_pose_snapshot, body_inertia.compute_whole_body_inertia_from_snapshots,
-+         contact_model.prepare_frame_contacts, contact_model.confirm_frame_contacts, upper_limb_trajectory.validate_upper_limb_segment_sequence,
-          upper_limb_trajectory.evaluate_upper_limb_sequence_at_time, bridge,
-          coordinate_articulated_planned_pose, WholeBodyController.execute_frame, _write_frame_keyframes]
- mon = sys.monitoring
-@@ -86,7 +87,8 @@ def returned(code, offset, result):
-                            root=tuple(result.motion_state.position),
-                            supports={k:tuple(v.world_position) for k,v in result.multi_contact.contacts.items()
-                                      if v.is_effective_support}))
--        print("\033[32mCOMMIT", frames[-1], "\033[0m", flush=True)
-+        frames[-1]["joints_rad"] = {k:tuple(v) for k,v in pose.joint_rotations_rad.items()}
-+        print("\033[32mCOMMIT", frames[-1]["frame"], frames[-1]["supports"], "\033[0m", flush=True)
+          framework.MotionRuntimeContext.compose_planned_pose, attack.prepare, attack.execute,
+@@ -77,6 +77,28 @@ tool = mon.PROFILER_ID
  
- mon.use_tool_id(tool, "COMBAT-01")
- mon.register_callback(tool,mon.events.PY_START,entered)
-@@ -97,7 +99,7 @@ try:
+ # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 entered counts actual calls because imports alone do not demonstrate execution.
+ def entered(code, offset):
++    # [2026-12-23T00:08:20.7984532+08:00] COMBAT-01 entered records the actual coordinator input before any failed candidate is rolled back.
++    if code is coordinate_articulated_planned_pose.__code__:
++        args = sys._getframe(1).f_locals
++        plan, pose = args["planned"], args["actuator_pose"]
++        feet = {}
++        for limb in ("foot_L", "foot_R"):
++            target = getattr(plan, limb)
++            foot = Matrix(pose.bone_world_matrices[contact_model.LIMB_TO_BONE_NAME[limb]])
++            local = Vector(contact_model.DEFAULT_LIMB_LOCAL_ANCHORS[limb])
++            feet[limb] = dict(ankle_world=tuple(foot.translation), sole_world=tuple(foot @ local),
++                              sole_local=tuple(local), ankle_target=target.world_xyz,
++                              anchor_reference=target.contact_anchor_reference_world_xyz,
++                              anchor_target=target.contact_anchor_world_xyz or target.contact_anchor_reference_world_xyz,
++                              locked=target.is_locked, surface=target.surface_id)
++        inputs.append(dict(frame=plan.frame, time_sec=plan.time_seconds, observed_frame=pose.frame,
++                           observed_time_sec=pose.time_sec, observed_source=pose.source,
++                           actual_root=pose.root_position, actual_root_quat=pose.root_orientation_quat,
++                           actual_pelvis=pose.pelvis_position, actual_pelvis_quat=pose.pelvis_orientation_quat,
++                           actual_bones_world=pose.bone_world_matrices, actual_joints_rad=pose.joint_rotations_rad,
++                           root_target=plan.root_position, root_target_quat=plan.root_orientation_quat_world,
++                           pelvis_target_local=plan.pelvis_location, pelvis_target_deg=plan.pelvis_rotation_deg,
++                           feet=feet))
+     calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
+ 
+ # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 returned captures measured support and mass motion unavailable in the exported clip.
+@@ -99,11 +121,11 @@ try:
      planner.add_action(attack)
      planner.execute(initial_state=initial)
  except BaseException:
--    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_scene.blend"),copy=True)
-+    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_independent.blend"),copy=True)
+-    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_independent.blend"),copy=True)
++    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_stance.blend"),copy=True)
      raise
  finally:
      mon.free_tool_id(tool)
-diff --git a/output/combat_01/playback.py b/output/combat_01/playback.py
-index de22b9c..cc92ac6 100644
---- a/output/combat_01/playback.py
-+++ b/output/combat_01/playback.py
-@@ -34,7 +34,7 @@ seen = []
- 
- # [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 observe records actual timeline changes to distinguish playback from manual sampling.
- def observe(current, graph):
--    if bpy.context.screen and bpy.context.screen.is_animation_playing:
-+    if any(w.screen.is_animation_playing for w in bpy.context.window_manager.windows):
-         seen.append(current.frame_current)
- 
- # [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 playback starts the timeline once the UI is ready and detaches the observer after a loop.
-@@ -42,7 +42,9 @@ def playback():
-     if observe not in bpy.app.handlers.frame_change_post:
-         bpy.app.handlers.frame_change_post.append(observe)
-         scene.sync_mode = 'NONE'
--        bpy.ops.screen.animation_play()
-+        window = bpy.context.window_manager.windows[0]
-+        with bpy.context.temp_override(window=window):
-+            bpy.ops.screen.animation_play()
-         return .1
-     if scene.frame_end not in seen:
-         return .1
+-    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(calls=calls,frames=frames),indent=2))
++    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(calls=calls,frames=frames,coordination_inputs=inputs),indent=2))
+ scene.render.fps = cfg.fps
+ scene.frame_start = scene.frame_end-round(attack.duration*cfg.fps)
+ scene.frame_set(scene.frame_start)
 diff --git a/src/motion/combat_actions.py b/src/motion/combat_actions.py
-index 0b6d9c7..e17d7a5 100644
+index e17d7a5..76845c5 100644
 --- a/src/motion/combat_actions.py
 +++ b/src/motion/combat_actions.py
-@@ -1,13 +1,18 @@
--"""COMBAT-01. Guard, load, diagonal cut, follow-through and recovery."""
--from mathutils import Vector
--from .active_parkour import VaultContext
--from .framework import MotionMode
--from .parkour_actions import UP, _ParkourAction, phase_value, stance
--from .terrain_walk import _smoothstep01
-+"""Independent standing sword attack for the common motion planner."""
-+from math import degrees
-+from mathutils import Quaternion, Vector
-+from src.rig.ik import ANKLE_REST_Z
-+from .body_kinematics import sample_body_pose_snapshot
-+from .framework import ActionExecutionResult, MotionAction, MotionMode, MotionRuntimeContext
-+from .joint_limits import compute_two_bone_reach_bounds
-+from .kinematic_bridge import KinematicPlannedPose, PlannedFootTarget
-+from .upper_limb_trajectory import (
-+    UpperLimbSegment, _evaluate_upper_limb_progress, validate_upper_limb_segment_sequence,
-+)
+@@ -1,7 +1,7 @@
+ """Independent standing sword attack for the common motion planner."""
+ from math import degrees
+-from mathutils import Quaternion, Vector
+-from src.rig.ik import ANKLE_REST_Z
++from mathutils import Matrix, Quaternion, Vector
++from .contact_model import DEFAULT_LIMB_LOCAL_ANCHORS, LIMB_TO_BONE_NAME
+ from .body_kinematics import sample_body_pose_snapshot
+ from .framework import ActionExecutionResult, MotionAction, MotionMode, MotionRuntimeContext
+ from .joint_limits import compute_two_bone_reach_bounds
+@@ -30,16 +30,26 @@ class LightAttackAction(MotionAction):
+         lengths = pose.bone_rest_lengths
+         model = ctx.bridge_executor.controller.joint_model
+         _, leg = compute_two_bone_reach_bounds(lengths["thigh.L"], lengths["shin.L"], model.get_spec("shin.L"))
+-        offset = (.18 * right - .085 * forward) * leg
++        # [2026-12-23T00:08:20.7596583+08:00] COMBAT-01 prepare preserves the evaluated support footprint instead of imposing a stagger.
++        world = pose.bone_world_matrices
++        pelvis_base = Matrix(world[pose.bone_parent_names["pelvis"]]) @ Matrix(pose.bone_rest_parent_matrices["pelvis"])
++        pelvis_local = pelvis_base.inverted() @ Matrix(world["pelvis"])
+         feet = []
+-        for site in (origin-offset, origin+offset):
++        for limb in ("foot_L", "foot_R"):
++            bone = LIMB_TO_BONE_NAME[limb]
++            foot = Matrix(world[bone])
++            local = Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb])
++            site = foot @ local
+             hit = ctx.environment.query_ground_support_at(site.x, site.y)
+             if not hit.success:
+                 raise ValueError(hit.error_reason)
+-            sole = Vector(hit.contact_point_world)
+-            ankle = sole + Vector(hit.surface_normal_world) * ANKLE_REST_Z
+-            feet.append(PlannedFootTarget(tuple(ankle), is_locked=True, surface_id=hit.surface_id,
+-                                          contact_anchor_reference_world_xyz=tuple(sole)))
++            neutral = Matrix(pose.root_to_armature_matrix) @ ctx.armature_obj.data.bones[bone].matrix_local
++            rotation = foot.to_quaternion() @ neutral.to_quaternion().inverted()
++            feet.append(PlannedFootTarget(
++                tuple(foot.translation), is_locked=True, surface_id=hit.surface_id,
++                rotation_deg=tuple(map(degrees, rotation.to_euler("XYZ"))),
++                normal_world=tuple(hit.surface_normal_world),
++                contact_anchor_reference_world_xyz=tuple(hit.contact_point_world)))
  
- 
--# [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 LightAttackAction supplies sword intent absent from the locomotion library.
--class LightAttackAction(_ParkourAction):
-+# [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 LightAttackAction owns sword phases directly so a stationary attack can open a sequence.
-+class LightAttackAction(MotionAction):
-     name = "light_attack"
-     duration = 1.0
-     entry = .15  # let the production rig settle into guard before the visible clip
-@@ -16,15 +21,26 @@ class LightAttackAction(_ParkourAction):
-     def estimate_duration_frames(self, initial_state, config, environment=None):
-         return round(config.fps * self.duration / (1 - self.entry)) + 1
- 
--    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 execute reuses the existing pelvic turn composer because the base intent only exposes pitch.
--    def execute(self, initial_state, context):
--        return super().execute(initial_state, VaultContext(**vars(context), action=self))
--
--    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 prepare fixes both support sites and defines arm phases to avoid per-frame pose writing.
--    def prepare(self, ctx, pose, state, forward, leg, reach):
--        origin = Vector(state.position)
--        right = forward.cross(UP)
-+    # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 prepare anchors the stance and builds arm segments from the initialized joints to avoid a pose jump.
-+    def prepare(self, ctx, pose, duration):
-+        origin = Vector(pose.root_position)
-+        basis = Quaternion(pose.root_orientation_quat)
-+        forward = basis @ Vector((0, 1, 0))
-+        right = basis @ Vector((1, 0, 0))
-+        lengths = pose.bone_rest_lengths
-+        model = ctx.bridge_executor.controller.joint_model
-+        _, leg = compute_two_bone_reach_bounds(lengths["thigh.L"], lengths["shin.L"], model.get_spec("shin.L"))
-         offset = (.18 * right - .085 * forward) * leg
-+        feet = []
-+        for site in (origin-offset, origin+offset):
-+            hit = ctx.environment.query_ground_support_at(site.x, site.y)
-+            if not hit.success:
-+                raise ValueError(hit.error_reason)
-+            sole = Vector(hit.contact_point_world)
-+            ankle = sole + Vector(hit.surface_normal_world) * ANKLE_REST_Z
-+            feet.append(PlannedFootTarget(tuple(ankle), is_locked=True, surface_id=hit.surface_id,
-+                                          contact_anchor_reference_world_xyz=tuple(sole)))
-+
          guard = ((12, 36, 0, 12), (21, 55, -14, -12))
          keys = [(self.entry, *guard), (.23, *guard),
-                 (.44, (38, 52, -6, 18), (77, 52, -13, -38)),
-@@ -33,21 +49,63 @@ class LightAttackAction(_ParkourAction):
-                 (.71, (-16, 32, 4, 28), (28, 27, -32, 25)),
-                 (.84, (2, 40, 0, 17), (20, 45, -25, 5)),
-                 (1., *guard)]
--        return (origin, right, (origin-offset, origin+offset)), keys
-+        tracks = []
-+        for index, side in enumerate(("L", "R"), start=1):
-+            start = tuple(tuple(map(degrees, pose.joint_rotations_rad[f"{bone}.{side}"]))
-+                          for bone in ("upper_arm", "forearm", "hand"))
-+            segments = []
-+            begin = 0.
-+            for key in keys:
-+                end = key[0] * duration
-+                swing, flex, wrist, spread = key[index]
-+                goal = ((swing, 0., spread), (flex, 0., 0.), (wrist, 0., 0.))
-+                segments.append(UpperLimbSegment("FK", begin, end-begin, fk_start_deg=start, fk_end_deg=goal))
-+                start, begin = goal, end
-+            tracks.append(validate_upper_limb_segment_sequence(tuple(segments), side, max_time_sec=duration))
-+        return (origin, right, forward, leg, feet, pose.root_orientation_quat), tracks
+@@ -62,28 +72,36 @@ class LightAttackAction(MotionAction):
+                 segments.append(UpperLimbSegment("FK", begin, end-begin, fk_start_deg=start, fk_end_deg=goal))
+                 start, begin = goal, end
+             tracks.append(validate_upper_limb_segment_sequence(tuple(segments), side, max_time_sec=duration))
+-        return (origin, right, forward, leg, feet, pose.root_orientation_quat), tracks
++        return (origin, right, forward, leg, feet, pose, pelvis_local.translation), tracks
  
--    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 intent transfers weight between planted feet and leads the cut with the hips for balance.
--    def intent(self, ctx, setup, state, pose, forward, yaw, leg, clearance, t, i):
--        origin, right, anchors = setup
-+    # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 intent coordinates weight transfer and torso rotation with the cut while keeping support sites fixed.
-+    def intent(self, setup, state, frame, seconds, dt, t):
-+        origin, right, forward, leg, feet, orientation = setup
+     # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 intent coordinates weight transfer and torso rotation with the cut while keeping support sites fixed.
+     def intent(self, setup, state, frame, seconds, dt, t):
+-        origin, right, forward, leg, feet, orientation = setup
++        origin, right, forward, leg, feet, initial, pelvis_start = setup
          phases = (0., .21, .41, .59, .70, 1.)
--        u = phase_value(t, tuple(zip(phases, range(len(phases)))))
--        k = min(int(u), len(phases)-2)
--        u = k + _smoothstep01(u-k)
--        self.turn, side, advance, drop, pitch, lean = (
--            phase_value(u, tuple(enumerate(values))) for values in (
-+        k = next(i for i, end in enumerate(phases[1:]) if t <= end)
-+        _, blend = _evaluate_upper_limb_progress(t, phases[k], phases[k+1]-phases[k])
-+        turn, side, advance, drop, pitch, lean = (
-+            values[k] + blend * (values[k+1]-values[k]) for values in (
-                 (0, 0, -11, 13, 10, 0), (0, 0, .032, -.028, -.033, 0),
-                 (0, 0, -.022, .038, .031, 0), (.047, .047, .068, .079, .071, .047),
+         k = next(i for i, end in enumerate(phases[1:]) if t <= end)
+         _, blend = _evaluate_upper_limb_progress(t, phases[k], phases[k+1]-phases[k])
+         turn, side, advance, drop, pitch, lean = (
+             values[k] + blend * (values[k+1]-values[k]) for values in (
+-                (0, 0, -11, 13, 10, 0), (0, 0, .032, -.028, -.033, 0),
+-                (0, 0, -.022, .038, .031, 0), (.047, .047, .068, .079, .071, .047),
++                (0, 0, -8, 10, 7, 0), (0, 0, .018, -.016, -.018, 0),
++                (0, 0, -.012, .022, .018, 0), (.024, .024, .038, .043, .038, .024),
                  (2, 2, 1, 6, 5, 2), (2, 2, -3, 6, 7, 2)))
++        # [2026-12-23T00:08:20.7596583+08:00] COMBAT-01 intent eases all axial references from the actual sequence seed into guard.
++        _, ready = _evaluate_upper_limb_progress(t, 0., self.entry)
++        axial = {}
++        for bone, target in (("pelvis", (-pitch, turn, 0.)), ("spine", (-lean, .48*turn, 0.)),
++                             ("neck", (.6*(pitch+lean), -.7*turn, 0.)), ("head", (.25*(pitch+lean), -.35*turn, 0.))):
++            start = Vector(tuple(map(degrees, initial.joint_rotations_rad[bone])))
++            axial[bone] = tuple(start.lerp(Vector(target), ready))
++        pelvis = pelvis_start.lerp(Vector((0., -leg*drop, 0.)), ready)
          root = origin + leg * (side*right + advance*forward)
--        hip = root + UP * (clearance + leg*(1-drop))
--        feet = [stance(ctx.environment, p, clearance) for p in anchors]
--        return root, hip, 0., pitch, lean, -.6*(pitch+lean), MotionMode.IDLE, feet, {}, {}
-+        speed = (root-Vector(state.position)).dot(forward)/dt
-+        return KinematicPlannedPose(
-+            frame=frame, time_seconds=seconds, dt=dt, motion_mode=MotionMode.IDLE,
-+            root_position=tuple(root), root_orientation_quat_world=orientation, root_yaw_deg=state.yaw_deg,
-+            speed_mps=speed, accel_mps2=(speed-state.horizontal_speed_mps)/dt,
-+            pelvis_location=(0., -leg*drop, 0.), pelvis_rotation_deg=(-pitch, turn, 0.),
-+            spine_rotation_deg=(-lean, .48*turn, 0.), neck_rotation_deg=(.6*(pitch+lean), -.7*turn, 0.),
-+            head_rotation_deg=(.25*(pitch+lean), -.35*turn, 0.), foot_L=feet[0], foot_R=feet[1])
-+
-+    # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 execute samples the real sequence entry and feeds back committed results without assuming a predecessor.
-+    def execute(self, initial_state, context: MotionRuntimeContext):
-+        bridge = context.bridge_executor
-+        fps = context.config.fps
-+        count = self.estimate_duration_frames(initial_state, context.config)
-+        pose = sample_body_pose_snapshot(
-+            context.armature_obj, context.root_obj, frame=initial_state.frame, time_sec=initial_state.time_sec,
-+            include_joint_space=True, joint_model=bridge.controller.joint_model)
-+        setup, tracks = self.prepare(context, pose, (count-1)/fps)
-+        state = initial_state
-+        states, records = [], []
-+        for index in range(count):
-+            elapsed = index/fps
-+            plan = self.intent(setup, state, initial_state.frame+index, initial_state.time_sec+elapsed,
-+                               1/fps, index/(count-1))
-+            composed, _ = context.compose_planned_pose(plan, *tracks, action_time_sec=elapsed)
-+            result = bridge.execute_frame(composed, keyframe=True, dt=1/fps)
-+            if not result.success or result.motion_state is None or result.body_motion_state is None:
-+                raise RuntimeError((plan.frame, result.unmet_constraints))
-+            state = result.motion_state
-+            states.append(state)
-+            records.append(dict(frame=state.frame, root_y=state.position[1], speed_mps=state.horizontal_speed_mps,
-+                                com_world=result.body_motion_state.pose.com_world, mode=state.mode.value))
-+        return ActionExecutionResult(self.name, initial_state, state, states, records)
+         speed = (root-Vector(state.position)).dot(forward)/dt
+         return KinematicPlannedPose(
+             frame=frame, time_seconds=seconds, dt=dt, motion_mode=MotionMode.IDLE,
+-            root_position=tuple(root), root_orientation_quat_world=orientation, root_yaw_deg=state.yaw_deg,
++            root_position=tuple(root), root_orientation_quat_world=initial.root_orientation_quat, root_yaw_deg=state.yaw_deg,
+             speed_mps=speed, accel_mps2=(speed-state.horizontal_speed_mps)/dt,
+-            pelvis_location=(0., -leg*drop, 0.), pelvis_rotation_deg=(-pitch, turn, 0.),
+-            spine_rotation_deg=(-lean, .48*turn, 0.), neck_rotation_deg=(.6*(pitch+lean), -.7*turn, 0.),
+-            head_rotation_deg=(.25*(pitch+lean), -.35*turn, 0.), foot_L=feet[0], foot_R=feet[1])
++            pelvis_location=tuple(pelvis), pelvis_rotation_deg=axial["pelvis"],
++            spine_rotation_deg=axial["spine"], neck_rotation_deg=axial["neck"],
++            head_rotation_deg=axial["head"], foot_L=feet[0], foot_R=feet[1])
+ 
+     # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 execute samples the real sequence entry and feeds back committed results without assuming a predecessor.
+     def execute(self, initial_state, context: MotionRuntimeContext):

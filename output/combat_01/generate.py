@@ -64,7 +64,7 @@ env = create_mesh_backed_dynamics_query(scene,collection_names=(surfaces.name,))
 initial = framework.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
 planner = framework.MotionPlanner(cfg,armature_obj=arm,environment=env)
 attack = LightAttackAction()
-calls, frames = Counter(), []
+calls, frames, inputs = Counter(), [], []
 bridge = kinematic_bridge.KinematicBridgeExecutor.execute_frame
 watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, attack.intent,
          framework.MotionRuntimeContext.compose_planned_pose, attack.prepare, attack.execute,
@@ -77,6 +77,28 @@ tool = mon.PROFILER_ID
 
 # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 entered counts actual calls because imports alone do not demonstrate execution.
 def entered(code, offset):
+    # [2026-12-23T00:08:20.7984532+08:00] COMBAT-01 entered records the actual coordinator input before any failed candidate is rolled back.
+    if code is coordinate_articulated_planned_pose.__code__:
+        args = sys._getframe(1).f_locals
+        plan, pose = args["planned"], args["actuator_pose"]
+        feet = {}
+        for limb in ("foot_L", "foot_R"):
+            target = getattr(plan, limb)
+            foot = Matrix(pose.bone_world_matrices[contact_model.LIMB_TO_BONE_NAME[limb]])
+            local = Vector(contact_model.DEFAULT_LIMB_LOCAL_ANCHORS[limb])
+            feet[limb] = dict(ankle_world=tuple(foot.translation), sole_world=tuple(foot @ local),
+                              sole_local=tuple(local), ankle_target=target.world_xyz,
+                              anchor_reference=target.contact_anchor_reference_world_xyz,
+                              anchor_target=target.contact_anchor_world_xyz or target.contact_anchor_reference_world_xyz,
+                              locked=target.is_locked, surface=target.surface_id)
+        inputs.append(dict(frame=plan.frame, time_sec=plan.time_seconds, observed_frame=pose.frame,
+                           observed_time_sec=pose.time_sec, observed_source=pose.source,
+                           actual_root=pose.root_position, actual_root_quat=pose.root_orientation_quat,
+                           actual_pelvis=pose.pelvis_position, actual_pelvis_quat=pose.pelvis_orientation_quat,
+                           actual_bones_world=pose.bone_world_matrices, actual_joints_rad=pose.joint_rotations_rad,
+                           root_target=plan.root_position, root_target_quat=plan.root_orientation_quat_world,
+                           pelvis_target_local=plan.pelvis_location, pelvis_target_deg=plan.pelvis_rotation_deg,
+                           feet=feet))
     calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
 
 # [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 returned captures measured support and mass motion unavailable in the exported clip.
@@ -99,11 +121,11 @@ try:
     planner.add_action(attack)
     planner.execute(initial_state=initial)
 except BaseException:
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_independent.blend"),copy=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_stance.blend"),copy=True)
     raise
 finally:
     mon.free_tool_id(tool)
-    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(calls=calls,frames=frames),indent=2))
+    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(calls=calls,frames=frames,coordination_inputs=inputs),indent=2))
 scene.render.fps = cfg.fps
 scene.frame_start = scene.frame_end-round(attack.duration*cfg.fps)
 scene.frame_set(scene.frame_start)

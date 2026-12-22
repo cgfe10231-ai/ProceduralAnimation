@@ -1,7 +1,7 @@
 """Independent standing sword attack for the common motion planner."""
 from math import degrees
-from mathutils import Quaternion, Vector
-from src.rig.ik import ANKLE_REST_Z
+from mathutils import Matrix, Quaternion, Vector
+from .contact_model import DEFAULT_LIMB_LOCAL_ANCHORS, LIMB_TO_BONE_NAME
 from .body_kinematics import sample_body_pose_snapshot
 from .framework import ActionExecutionResult, MotionAction, MotionMode, MotionRuntimeContext
 from .joint_limits import compute_two_bone_reach_bounds
@@ -30,16 +30,26 @@ class LightAttackAction(MotionAction):
         lengths = pose.bone_rest_lengths
         model = ctx.bridge_executor.controller.joint_model
         _, leg = compute_two_bone_reach_bounds(lengths["thigh.L"], lengths["shin.L"], model.get_spec("shin.L"))
-        offset = (.18 * right - .085 * forward) * leg
+        # [2026-12-23T00:08:20.7596583+08:00] COMBAT-01 prepare preserves the evaluated support footprint instead of imposing a stagger.
+        world = pose.bone_world_matrices
+        pelvis_base = Matrix(world[pose.bone_parent_names["pelvis"]]) @ Matrix(pose.bone_rest_parent_matrices["pelvis"])
+        pelvis_local = pelvis_base.inverted() @ Matrix(world["pelvis"])
         feet = []
-        for site in (origin-offset, origin+offset):
+        for limb in ("foot_L", "foot_R"):
+            bone = LIMB_TO_BONE_NAME[limb]
+            foot = Matrix(world[bone])
+            local = Vector(DEFAULT_LIMB_LOCAL_ANCHORS[limb])
+            site = foot @ local
             hit = ctx.environment.query_ground_support_at(site.x, site.y)
             if not hit.success:
                 raise ValueError(hit.error_reason)
-            sole = Vector(hit.contact_point_world)
-            ankle = sole + Vector(hit.surface_normal_world) * ANKLE_REST_Z
-            feet.append(PlannedFootTarget(tuple(ankle), is_locked=True, surface_id=hit.surface_id,
-                                          contact_anchor_reference_world_xyz=tuple(sole)))
+            neutral = Matrix(pose.root_to_armature_matrix) @ ctx.armature_obj.data.bones[bone].matrix_local
+            rotation = foot.to_quaternion() @ neutral.to_quaternion().inverted()
+            feet.append(PlannedFootTarget(
+                tuple(foot.translation), is_locked=True, surface_id=hit.surface_id,
+                rotation_deg=tuple(map(degrees, rotation.to_euler("XYZ"))),
+                normal_world=tuple(hit.surface_normal_world),
+                contact_anchor_reference_world_xyz=tuple(hit.contact_point_world)))
 
         guard = ((12, 36, 0, 12), (21, 55, -14, -12))
         keys = [(self.entry, *guard), (.23, *guard),
@@ -62,28 +72,36 @@ class LightAttackAction(MotionAction):
                 segments.append(UpperLimbSegment("FK", begin, end-begin, fk_start_deg=start, fk_end_deg=goal))
                 start, begin = goal, end
             tracks.append(validate_upper_limb_segment_sequence(tuple(segments), side, max_time_sec=duration))
-        return (origin, right, forward, leg, feet, pose.root_orientation_quat), tracks
+        return (origin, right, forward, leg, feet, pose, pelvis_local.translation), tracks
 
     # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 intent coordinates weight transfer and torso rotation with the cut while keeping support sites fixed.
     def intent(self, setup, state, frame, seconds, dt, t):
-        origin, right, forward, leg, feet, orientation = setup
+        origin, right, forward, leg, feet, initial, pelvis_start = setup
         phases = (0., .21, .41, .59, .70, 1.)
         k = next(i for i, end in enumerate(phases[1:]) if t <= end)
         _, blend = _evaluate_upper_limb_progress(t, phases[k], phases[k+1]-phases[k])
         turn, side, advance, drop, pitch, lean = (
             values[k] + blend * (values[k+1]-values[k]) for values in (
-                (0, 0, -11, 13, 10, 0), (0, 0, .032, -.028, -.033, 0),
-                (0, 0, -.022, .038, .031, 0), (.047, .047, .068, .079, .071, .047),
+                (0, 0, -8, 10, 7, 0), (0, 0, .018, -.016, -.018, 0),
+                (0, 0, -.012, .022, .018, 0), (.024, .024, .038, .043, .038, .024),
                 (2, 2, 1, 6, 5, 2), (2, 2, -3, 6, 7, 2)))
+        # [2026-12-23T00:08:20.7596583+08:00] COMBAT-01 intent eases all axial references from the actual sequence seed into guard.
+        _, ready = _evaluate_upper_limb_progress(t, 0., self.entry)
+        axial = {}
+        for bone, target in (("pelvis", (-pitch, turn, 0.)), ("spine", (-lean, .48*turn, 0.)),
+                             ("neck", (.6*(pitch+lean), -.7*turn, 0.)), ("head", (.25*(pitch+lean), -.35*turn, 0.))):
+            start = Vector(tuple(map(degrees, initial.joint_rotations_rad[bone])))
+            axial[bone] = tuple(start.lerp(Vector(target), ready))
+        pelvis = pelvis_start.lerp(Vector((0., -leg*drop, 0.)), ready)
         root = origin + leg * (side*right + advance*forward)
         speed = (root-Vector(state.position)).dot(forward)/dt
         return KinematicPlannedPose(
             frame=frame, time_seconds=seconds, dt=dt, motion_mode=MotionMode.IDLE,
-            root_position=tuple(root), root_orientation_quat_world=orientation, root_yaw_deg=state.yaw_deg,
+            root_position=tuple(root), root_orientation_quat_world=initial.root_orientation_quat, root_yaw_deg=state.yaw_deg,
             speed_mps=speed, accel_mps2=(speed-state.horizontal_speed_mps)/dt,
-            pelvis_location=(0., -leg*drop, 0.), pelvis_rotation_deg=(-pitch, turn, 0.),
-            spine_rotation_deg=(-lean, .48*turn, 0.), neck_rotation_deg=(.6*(pitch+lean), -.7*turn, 0.),
-            head_rotation_deg=(.25*(pitch+lean), -.35*turn, 0.), foot_L=feet[0], foot_R=feet[1])
+            pelvis_location=tuple(pelvis), pelvis_rotation_deg=axial["pelvis"],
+            spine_rotation_deg=axial["spine"], neck_rotation_deg=axial["neck"],
+            head_rotation_deg=axial["head"], foot_L=feet[0], foot_R=feet[1])
 
     # [2026-12-23T00:00:05.4911704+08:00] COMBAT-01 execute samples the real sequence entry and feeds back committed results without assuming a predecessor.
     def execute(self, initial_state, context: MotionRuntimeContext):
