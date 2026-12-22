@@ -1,0 +1,508 @@
+diff --git a/output/combat_01_revision/revise.py b/output/combat_01_revision/revise.py
+new file mode 100644
+index 0000000..e27817e
+--- /dev/null
++++ b/output/combat_01_revision/revise.py
+@@ -0,0 +1,50 @@
++"""Open the preserved COMBAT-01 source. Realign the static mesh once in grip space."""
++from pathlib import Path
++from math import atan2, degrees, radians
++import bpy
++import json
++from mathutils import Matrix, Vector
++
++out = Path(__file__).resolve().parent
++scene = bpy.context.scene
++sword = bpy.data.objects["Sword.R"]
++sword.data = sword.data.copy()
++# Original FBX: tip +Y, edge across X, face normals +/-Z. Original grip rings straddle Y=0.
++basis = Matrix.Rotation(radians(54), 3, 'X')
++axis = basis @ Vector((0,1,0))
++edge = basis @ Vector((1,0,0))
++face = basis @ Vector((0,0,1))
++vertices = [v.co.copy() for v in sword.data.vertices]
++span = max(v.dot(axis) for v in vertices)-min(v.dot(axis) for v in vertices)
++# Opposite handle bands (FBX y = +/-0.041 and +/-0.050) surround the original grip origin.
++band = [v.dot(axis) for v in vertices if abs(v.dot(axis)) < .04*span]
++center = axis*((min(band)+max(band))*.5)
++blade = [v-center for v in vertices if (v-center).dot(axis) > .29*span]
++transforms = {}
++for f in range(scene.frame_start,scene.frame_end+1):
++    scene.frame_set(f)
++    transforms[f] = sword.matrix_world.copy()
++# Measure tangential motion at the outer part of the blade during the authored strike.
++point = center + axis*(.67*span)
++cuts = []
++for f in range(17,23):
++    velocity = (transforms[f+1] @ point - transforms[f-1] @ point)*(scene.render.fps/2)
++    local = transforms[f].to_3x3().inverted() @ velocity
++    cuts.append((f,local-axis*local.dot(axis)))
++mean = sum((v for _,v in cuts),Vector((0,0,0)))
++angle = atan2(-mean.dot(face),mean.dot(edge))
++roll = Matrix.Rotation(angle,4,axis)
++sword.data.transform(roll @ Matrix.Translation(-center))
++new_edge = roll.to_3x3() @ edge
++report = dict(source="combat_01/LightAttack_01_Source.blend", playback_fps=scene.render.fps,
++              bone=sword.parent_bone, length_m=span, original_grip_local=tuple(center),
++              blade_width_m=2*max(abs(v.dot(edge)) for v in blade),
++              thickness_m=2*max(abs(v.dot(face)) for v in blade),
++              axis=tuple(axis), original_edge=tuple(edge), corrected_edge=tuple(new_edge),
++              corrected_face=tuple(roll.to_3x3() @ face), roll_deg=degrees(angle),
++              strike=[dict(frame=f,transverse_speed=v.length,before=abs(v.normalized().dot(edge)),
++                           after=abs(v.normalized().dot(new_edge))) for f,v in cuts])
++print(report,flush=True)
++(out/"runtime_interface_usage.json").write_text(json.dumps(report,indent=2))
++scene.frame_set(scene.frame_start)
++bpy.ops.wm.save_as_mainfile(filepath=str(out/"Source.blend"))
+diff --git a/output/combat_02/bake.py b/output/combat_02/bake.py
+new file mode 100644
+index 0000000..f095612
+--- /dev/null
++++ b/output/combat_02/bake.py
+@@ -0,0 +1,47 @@
++"""Open the saved source in a separate process. Only save the baked copy."""
++import sys
++import bpy
++import json
++from pathlib import Path
++
++out = Path(bpy.data.filepath).parent
++scene = bpy.context.scene
++sword = bpy.data.objects.get("Sword.R")
++arm = bpy.data.objects["CharacterArmature"]
++root = bpy.data.objects["CharacterRoot"]
++objects = (root, arm, sword) if sword else (root, arm)
++usage = out/"runtime_interface_usage.json"
++records = json.loads(usage.read_text())
++samples = {}
++for f in range(scene.frame_start,scene.frame_end+1):
++    scene.frame_set(f)
++    transforms = {o.name:o.matrix_world for o in objects}
++    transforms.update({b.name:arm.matrix_world @ b.matrix for b in arm.pose.bones})
++    samples[f] = {k:[list(row) for row in m] for k,m in transforms.items()}
++records["source_world"] = samples
++usage.write_text(json.dumps(records,indent=2))
++scene.frame_set(scene.frame_start)
++clip = sys.argv[-1]
++for obj,types,name in [(arm,{'POSE','OBJECT'},clip),(root,{'OBJECT'},clip+'_Root')]:
++    bpy.ops.object.select_all(action='DESELECT')
++    obj.hide_select = False
++    obj.hide_set(False)
++    obj.select_set(True)
++    bpy.context.view_layer.objects.active = obj
++    old = obj.animation_data.action
++    old.use_fake_user = True
++    result = bpy.ops.nla.bake(frame_start=scene.frame_start,frame_end=scene.frame_end,step=1,
++        only_selected=False,visual_keying=True,clear_constraints=True,clear_parents=False,
++        use_current_action=False,clean_curves=False,bake_types=types)
++    if 'FINISHED' not in result or obj.animation_data.action == old:
++        raise RuntimeError((obj.name,result))
++    obj.animation_data.action.name = name
++    for driver in list(obj.animation_data.drivers):
++        print("Baked driver",driver.data_path)
++        obj.animation_data.drivers.remove(driver)
++    for track in obj.animation_data.nla_tracks:
++        track.mute = True
++    print("\033[36mVisual bake",old.name,"->",obj.animation_data.action.name,"\033[0m")
++bpy.ops.object.select_all(action='DESELECT')
++scene.frame_set(scene.frame_start)
++bpy.ops.wm.save_as_mainfile(filepath=str(out/"Baked.blend"))
+diff --git a/output/combat_02/generate.py b/output/combat_02/generate.py
+new file mode 100644
+index 0000000..47412a3
+--- /dev/null
++++ b/output/combat_02/generate.py
+@@ -0,0 +1,205 @@
++"""Run in Blender with factory settings."""
++import json
++import linecache
++from types import CodeType
++import sys
++from collections import Counter
++from pathlib import Path
++from math import radians
++import bpy
++from mathutils import Vector, Matrix
++
++repo = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(repo))
++name = sys.argv[-1]
++out = repo/"output"/("combat_03" if name == "Sweep_01" else "combat_02/"+name)
++from src.config import PipelineConfig
++from src.scene import builder, playground_character_assembly
++from src.scene.blender_mesh_query_adapter import create_mesh_backed_dynamics_query
++from src.motion import framework, kinematic_bridge, body_kinematics, body_inertia, contact_model, upper_limb_trajectory
++from src.motion.whole_body_controller import WholeBodyController
++from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
++from src.motion.unarmed_actions import HighGuardAction, LowGuardAction, SweepAction
++from src.animation.frame.writer import _write_frame_keyframes
++
++print(bpy.app.version_string, flush=True)
++if bpy.app.version != (5, 1, 1):
++    raise RuntimeError(bpy.app.version_string)
++cfg = PipelineConfig(fps=30)
++cfg.character_path_points[0] = (0., -4., 0.)
++scene, _ = builder.build_dynamics_playground()
++surfaces = bpy.data.collections["Playground_Surfaces"]
++bpy.data.collections["Playground_Visuals"].hide_viewport = True
++info = playground_character_assembly.assemble_character_in_playground(cfg)
++arm, root = info["armature"], info["root"]
++for side in "LR":
++    bone = arm.data.bones["hand."+side]
++    h = bone.length
++    palm = builder.create_box_mesh("Palm."+side, (-.39*h,-.5*h,-.31*h), (.39*h,.5*h,.31*h),
++                                   info["collection"], bpy.data.materials["Mat_Ramp"])
++    palm.parent, palm.parent_type, palm.parent_bone = arm, "BONE", bone.name
++    palm.location = (0, -.5*h, 0)
++
++bpy.ops.object.select_all(action="DESELECT")
++bpy.context.view_layer.update()
++env = create_mesh_backed_dynamics_query(scene,collection_names=(surfaces.name,))
++initial = framework.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
++planner = framework.MotionPlanner(cfg,armature_obj=arm,environment=env)
++attack = {"HighGuard_01":HighGuardAction, "LowGuard_01":LowGuardAction, "Sweep_01":SweepAction}[name]()
++calls, frames, inputs = Counter(), [], []
++bridge = kinematic_bridge.KinematicBridgeExecutor.execute_frame
++watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, attack.intent,
++         framework.MotionRuntimeContext.compose_planned_pose, attack.prepare, attack.execute,
++         body_kinematics.sample_body_pose_snapshot, body_inertia.compute_whole_body_inertia_from_snapshots,
++         contact_model.prepare_frame_contacts, contact_model.confirm_frame_contacts, upper_limb_trajectory.validate_upper_limb_segment_sequence,
++         upper_limb_trajectory.evaluate_upper_limb_sequence_at_time, bridge,
++         coordinate_articulated_planned_pose, WholeBodyController.execute_frame, _write_frame_keyframes]
++mon = sys.monitoring
++tool = mon.PROFILER_ID
++# [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 observe nested solver calls without replacing any implementation.
++nested = {c.co_name:c for c in coordinate_articulated_planned_pose.__code__.co_consts if isinstance(c, CodeType)}
++seed_code = nested["analytic_seed"]
++candidate_code = nested["evaluate_candidate"]
++chart_code = nested["chart_coordinates"]
++norm_code = nested["residual_norms"]
++
++# [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 entered counts actual calls because imports alone do not demonstrate execution.
++def entered(code, offset):
++    # [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 entered records the actual coordinator input before any failed candidate is rolled back.
++    if code is coordinate_articulated_planned_pose.__code__:
++        args = sys._getframe(1).f_locals
++        plan, pose = args["planned"], args["actuator_pose"]
++        feet = {}
++        for limb in ("foot_L", "foot_R"):
++            target = getattr(plan, limb)
++            foot = Matrix(pose.bone_world_matrices[contact_model.LIMB_TO_BONE_NAME[limb]])
++            local = Vector(contact_model.DEFAULT_LIMB_LOCAL_ANCHORS[limb])
++            feet[limb] = dict(ankle_world=tuple(foot.translation), sole_world=tuple(foot @ local),
++                              sole_local=tuple(local), ankle_target=target.world_xyz,
++                              anchor_reference=target.contact_anchor_reference_world_xyz,
++                              anchor_target=target.contact_anchor_world_xyz or target.contact_anchor_reference_world_xyz,
++                              locked=target.is_locked, surface=target.surface_id, pole_world=target.pole_hint_world_xyz)
++        inputs.append(dict(frame=plan.frame, time_sec=plan.time_seconds, observed_frame=pose.frame,
++                           observed_time_sec=pose.time_sec, observed_source=pose.source,
++                           actual_root=pose.root_position, actual_root_quat=pose.root_orientation_quat,
++                           actual_pelvis=pose.pelvis_position, actual_pelvis_quat=pose.pelvis_orientation_quat,
++                           actual_bones_world=pose.bone_world_matrices, actual_joints_rad=pose.joint_rotations_rad,
++                           root_target=plan.root_position, root_target_quat=plan.root_orientation_quat_world,
++                           pelvis_target_local=plan.pelvis_location, pelvis_target_deg=plan.pelvis_rotation_deg,
++                           feet=feet, analytic_seed=dict(legs={})))
++    # [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 entered captures both legs while the solver still holds each analytic solution.
++    if code is chart_code:
++        frame = sys._getframe(1)
++        if frame.f_back.f_code is seed_code:
++            leg = frame.f_back.f_locals
++            row = inputs[-1]["analytic_seed"]["legs"].setdefault(leg["limb"], dict(
++                hip=tuple(leg["hip"]), knee=tuple(leg["knee"]), ankle_goal=tuple(leg["goal"]),
++                bend_hint=tuple(leg["bend_hint"]), bend_direction=tuple(leg["bend"]),
++                hinge_angle_rad=-leg["theta"], local_eulers_rad={}))
++            row["local_eulers_rad"][frame.f_locals["bone"]] = tuple(frame.f_locals["local_euler"])
++        return
++    if code is norm_code:
++        entry = inputs[-1]["analytic_seed"]
++        if "selected" not in entry:
++            owner = sys._getframe(1).f_back.f_locals
++            entry["selected"] = owner["u"] is owner["seed"]
++            if not entry["selected"] and owner["seeded"] is not None:
++                entry["decision"] = "valid seed did not strictly improve scaled residual"
++        return
++    calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
++
++# [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 returned captures measured support and mass motion unavailable in the exported clip.
++def returned(code, offset, result):
++    # [2026-12-23T00:36:36.0620178+08:00] COMBAT-02/03 returned distinguishes failed ROM validation from a feasible seed losing selection.
++    if code is seed_code:
++        inputs[-1]["analytic_seed"]["trial"] = result.tolist()
++        return
++    if code is candidate_code:
++        frame = sys._getframe(1)
++        owner = frame.f_back.f_locals
++        if "seed" not in owner or owner["seed"] is not frame.f_locals["values"]:
++            return
++        data = frame.f_locals
++        entry = inputs[-1]["analytic_seed"]
++        entry["validated_eulers_rad"] = dict(data["eulers"])
++        entry["candidate_valid"] = result is not None
++        if result is None:
++            line = frame.f_lineno
++            entry.update(selected=False, rejection_line=line, bone=data.get("bone"),
++                         euler_rad=data.get("euler"), native_intersect_x_rad=[data.get("lower"),data.get("upper")],
++                         rejection_context=linecache.getlines(code.co_filename)[max(0,line-9):line])
++            spec = data.get("spec")
++            if spec is not None:
++                entry.update(min_rad=spec.min_rad, max_rad=spec.max_rad)
++            if data.get("violation") is not None:
++                entry["violation"] = repr(data["violation"])
++        else:
++            entry["residual"] = result[0].tolist()
++            entry["scales"] = owner["scales"].tolist()
++            if owner["evaluated"] is not None:
++                entry["reference_residual"] = owner["evaluated"][0].tolist()
++        return
++    if result.success:
++        pose = result.body_motion_state.pose
++        frames.append(dict(frame=result.motion_state.frame, com=tuple(pose.com_world),
++                           root=tuple(result.motion_state.position),
++                           supports={k:tuple(v.world_position) for k,v in result.multi_contact.contacts.items()
++                                     if v.is_effective_support}))
++        frames[-1]["joints_rad"] = {k:tuple(v) for k,v in pose.joint_rotations_rad.items()}
++        print("\033[32mCOMMIT", frames[-1]["frame"], frames[-1]["supports"], "\033[0m", flush=True)
++
++mon.use_tool_id(tool, "COMBAT-01")
++mon.register_callback(tool,mon.events.PY_START,entered)
++mon.register_callback(tool,mon.events.PY_RETURN,returned)
++for code in (chart_code, norm_code):
++    mon.set_local_events(tool, code, mon.events.PY_START)
++for code in (seed_code, candidate_code):
++    mon.set_local_events(tool, code, mon.events.PY_RETURN)
++for f in watch:
++    mon.set_local_events(tool,f.__code__,mon.events.PY_START | (mon.events.PY_RETURN if f is bridge else 0))
++try:
++    planner.add_action(attack)
++    planner.execute(initial_state=initial)
++except BaseException:
++    bpy.ops.wm.save_as_mainfile(filepath=str(out/"Failure.blend"),copy=True)
++    raise
++finally:
++    mon.free_tool_id(tool)
++    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(action=name,calls=calls,frames=frames,coordination_inputs=inputs),indent=2))
++scene.render.fps = cfg.fps
++scene.frame_start = scene.frame_end-round(attack.duration*cfg.fps)
++scene.frame_set(scene.frame_start)
++for obj in (arm,root):
++    obj.animation_data.action.name = "Procedural_" + obj.name
++data = bpy.data.cameras.new("Three quarter")
++camera = bpy.data.objects.new("Attack view", data)
++scene.collection.objects.link(camera)
++scene.camera = camera
++data.type = 'ORTHO'
++scene.render.resolution_x, scene.render.resolution_y = 1440, 1080
++offset = Vector((3.1,5,2.15) if name == "Sweep_01" else (3.6,5,1.25))
++camera.rotation_euler = (-offset).to_track_quat('-Z','Y').to_euler()
++rot = camera.rotation_euler.to_matrix()
++points = []
++for frame in range(scene.frame_start,scene.frame_end+1):
++    scene.frame_set(frame)
++    points.extend(rot.transposed() @ (arm.matrix_world @ b.head) for b in arm.pose.bones if b.name in
++                  ('head','hand.L','hand.R','foot.L','foot.R','upper_arm.R','upper_arm.L'))
++    points.extend(rot.transposed() @ (arm.matrix_world @ b.tail) for b in arm.pose.bones)
++lo, hi = [Vector([fn(p[i] for p in points) for i in range(3)]) for fn in (min,max)]
++camera.location = rot @ ((lo+hi)/2 + Vector((0,.065,0))) + offset
++data.ortho_scale = max(hi.x-lo.x+.55,(hi.y-lo.y+.65)*4/3)
++for screen in bpy.data.screens:
++    for area in screen.areas:
++        if area.type == 'VIEW_3D':
++            view = area.spaces.active
++            view.camera = camera
++            view.region_3d.view_perspective = "CAMERA"
++            view.region_3d.view_camera_zoom = 6
++            view.overlay.show_overlays = False
++            view.shading.type = 'SOLID'
++            view.shading.color_type = 'MATERIAL'
++            view.shading.show_cavity = True
++            view.shading.show_shadows = True
++scene.frame_set(scene.frame_start)
++bpy.ops.wm.save_as_mainfile(filepath=str(out/"Source.blend"))
+diff --git a/output/combat_02/playback.py b/output/combat_02/playback.py
+new file mode 100644
+index 0000000..031b387
+--- /dev/null
++++ b/output/combat_02/playback.py
+@@ -0,0 +1,60 @@
++"""Playback observer only. Open the baked file with automatic execution disabled."""
++import bpy
++import json
++from pathlib import Path
++from mathutils import Matrix
++
++out = Path(bpy.data.filepath).parent
++usage = out/"runtime_interface_usage.json"
++records = json.loads(usage.read_text())
++scene = bpy.context.scene
++sword = bpy.data.objects.get("Sword.R")
++arm = bpy.data.objects["CharacterArmature"]
++root = bpy.data.objects["CharacterRoot"]
++objects = (root, arm, sword) if sword else (root, arm)
++evidence = dict(actions=[o.animation_data.action.name for o in (arm,root)],
++                constraints=[c.name for item in [arm,root,*arm.pose.bones] for c in item.constraints],
++                drivers=[d.data_path for o in (arm,root) for d in o.animation_data.drivers],
++                parent=[sword.parent.name,sword.parent_type,sword.parent_bone] if sword else None)
++errors = {}
++relative = []
++for f,source in records["source_world"].items():
++    scene.frame_set(int(f))
++    transforms = {o.name:o.matrix_world for o in objects}
++    transforms.update({b.name:arm.matrix_world @ b.matrix for b in arm.pose.bones})
++    if sword:
++        relative.append(transforms['hand.R'].inverted() @ sword.matrix_world)
++    for k,m in transforms.items():
++        errors[k] = max(errors.get(k,0.),max(abs(x) for row in (m-Matrix(source[k])) for x in row))
++evidence["max_abs_world_matrix_delta"] = errors
++evidence["grip_delta"] = max(abs(x) for m in relative for row in (m-relative[0]) for x in row) if sword else None
++records["reopened"] = evidence
++print(evidence,flush=True)
++usage.write_text(json.dumps(records,indent=2))
++scene.frame_set(scene.frame_start)
++seen = []
++
++# [2026-12-23T00:36:36.0663197+08:00] COMBAT-01/02/03 observe records actual timeline changes to distinguish playback from manual sampling.
++def observe(current, graph):
++    if any(w.screen.is_animation_playing for w in bpy.context.window_manager.windows):
++        seen.append(current.frame_current)
++
++# [2026-12-23T00:36:36.0663197+08:00] COMBAT-01/02/03 playback starts the timeline once the UI is ready and detaches the observer after a loop.
++def playback():
++    if observe not in bpy.app.handlers.frame_change_post:
++        bpy.app.handlers.frame_change_post.append(observe)
++        scene.sync_mode = 'NONE'
++        window = bpy.context.window_manager.windows[0]
++        with bpy.context.temp_override(window=window):
++            bpy.ops.screen.animation_play()
++        return .1
++    if len(set(seen)) < scene.frame_end-scene.frame_start+1:
++        return .1
++    bpy.app.handlers.frame_change_post.remove(observe)
++    evidence["timeline"] = seen
++    usage.write_text(json.dumps(records,indent=2))
++    print("PLAYBACK", seen, flush=True)
++    bpy.ops.wm.quit_blender()
++    return None
++
++bpy.app.timers.register(playback,first_interval=.7)
+diff --git a/src/motion/unarmed_actions.py b/src/motion/unarmed_actions.py
+new file mode 100644
+index 0000000..cf112ef
+--- /dev/null
++++ b/src/motion/unarmed_actions.py
+@@ -0,0 +1,116 @@
++"""Unarmed combat intentions. The inherited combat loop owns sequence timing and feedback."""
++from dataclasses import replace
++from math import atan2, cos, degrees, radians, sin
++
++from mathutils import Vector
++from .combat_actions import LightAttackAction
++from .kinematic_bridge import KinematicPlannedPose, PlannedFootTarget
++from .framework import MotionMode
++from .upper_limb_trajectory import (UpperLimbSegment, _evaluate_upper_limb_progress,
++                                    validate_upper_limb_segment_sequence)
++
++
++# [2026-12-23T00:36:36.0424582+08:00] COMBAT-02/03 _UnarmedAction reuses the combat entry and frame dispatch while replacing sword style with empty-hand intent.
++class _UnarmedAction(LightAttackAction):
++    entry = .20
++    guard = ((27, 103, -8, -9), (18, 113, -9, 11))
++    # Hip yaw, lateral and forward travel, squat depth, pelvic and spinal lean.
++    ready = (0, 0, 0, .028, 3, 4)
++
++    # [2026-12-23T00:36:36.0424582+08:00] COMBAT-02/03 prepare retains measured feet and poles but supplies separate bilateral guard segments.
++    def prepare(self, ctx, pose, duration):
++        setup, _ = super().prepare(ctx, pose, duration)
++        tracks = []
++        for index, side in enumerate("LR", 1):
++            start = tuple(tuple(map(degrees, pose.joint_rotations_rad[part+"."+side]))
++                          for part in ("upper_arm", "forearm", "hand"))
++            segments = []
++            previous = 0.
++            for row in ((self.entry, *self.guard), *self.arms, (1., *self.guard)):
++                shoulder, elbow, wrist, spread = row[index]
++                target = ((shoulder, 0., spread), (elbow, 0., 0.), (wrist, 0., 0.))
++                end = row[0]*duration
++                segments.append(UpperLimbSegment("FK", previous, end-previous,
++                                                 fk_start_deg=start, fk_end_deg=target))
++                start, previous = target, end
++            tracks.append(validate_upper_limb_segment_sequence(tuple(segments), side, max_time_sec=duration))
++        return setup, tracks
++
++    # [2026-12-23T00:36:36.0424582+08:00] COMBAT-02/03 intent shares the observed entry pose and times the stance change with forearm interception.
++    def intent(self, setup, state, frame, seconds, dt, t):
++        origin, right, forward, leg, feet, initial, pelvis_start = setup
++        _, ready = _evaluate_upper_limb_progress(t, 0., self.entry)
++        phases = ((0., self.ready), *self.body, (1., self.ready))
++        for (begin, a), (end, b) in zip(phases, phases[1:]):
++            if t <= end:
++                _, u = _evaluate_upper_limb_progress(t, begin, end-begin)
++                turn, side, travel, depth, pitch, lean = (x+(y-x)*u for x,y in zip(a,b))
++                break
++        root = origin + leg*(side*right + travel*forward)
++        speed = (root-Vector(state.position)).dot(forward)/dt
++        rotations = {}
++        for bone, goal in (("pelvis", (-pitch, turn, 0.)), ("spine", (-lean, .56*turn, 0.)),
++                           ("neck", (.52*(pitch+lean), -.7*turn, 0.)), ("head", (.23*(pitch+lean), -.33*turn, 0.))):
++            start = Vector(tuple(map(degrees, initial.joint_rotations_rad[bone])))
++            rotations[bone+"_rotation_deg"] = tuple(start.lerp(Vector(goal), ready))
++        return KinematicPlannedPose(frame=frame, time_seconds=seconds, dt=dt, motion_mode=MotionMode.IDLE,
++                       root_orientation_quat_world=initial.root_orientation_quat, root_yaw_deg=state.yaw_deg,
++                       foot_L=feet[0], foot_R=feet[1], root_position=tuple(root), speed_mps=speed,
++                       accel_mps2=(speed-state.horizontal_speed_mps)/dt,
++                       pelvis_location=tuple(pelvis_start.lerp(Vector((0., -leg*depth, 0.)), ready)), **rotations)
++
++
++# [2026-12-23T00:36:36.0424582+08:00] COMBAT-02 HighGuardAction raises one forearm above the brow while the other shields the cheek.
++class HighGuardAction(_UnarmedAction):
++    name = "high_guard"
++    duration = .72
++    raised = ((89, 79, -12, -20), (55, 106, -5, 15))
++    arms = ((.30, *_UnarmedAction.guard), (.48, *raised), (.66, (84, 80, -10, -19), (51, 108, -8, 14)))
++    body = ((.28, _UnarmedAction.ready), (.48, (-8, .016, -.019, .037, 2, -2)),
++            (.68, (-6, .012, -.01, .033, 3, 1)))
++
++
++# [2026-12-23T00:36:36.0424582+08:00] COMBAT-02 LowGuardAction lowers the center of mass behind a descending forearm with a high checking hand.
++class LowGuardAction(_UnarmedAction):
++    name = "low_guard"
++    duration = .84
++    arms = ((.28, *_UnarmedAction.guard), (.39, (32, 98, -5, -13), (41, 66, -8, 22)),
++            (.51, (28, 110, -6, -14), (22, 23, 7, -12)),
++            (.67, (26, 108, -4, -12), (19, 29, 5, -15)))
++    body = ((.27, _UnarmedAction.ready), (.51, (10, .035, .025, .071, 9, 15)),
++            (.67, (8, .03, .02, .064, 8, 13)))
++
++
++# [2026-12-23T00:36:36.0424582+08:00] COMBAT-03 SweepAction transfers support left so the right ankle can trace a low arc before replanting.
++class SweepAction(_UnarmedAction):
++    name = "sweep"
++    duration = 1.36
++    entry = .14
++    arms = ((.22, *_UnarmedAction.guard), (.39, (48, 72, -4, -9), (-16, 46, -5, -36)),
++            (.61, (-13, 42, 5, 43), (50, 64, -9, 16)), (.73, (-6, 50, 3, 36), (40, 72, -6, 12)))
++    body = ((.21, _UnarmedAction.ready), (.34, (-6, -.099, -.008, .043, 5, 9)),
++            (.43, (-9, -.114, -.012, .047, 4, 10)), (.65, (9, -.117, -.009, .044, 5, 11)),
++            (.76, (7, -.11, -.006, .044, 5, 9)), (.88, (0, -.081, 0, .037, 4, 6)))
++
++    # [2026-12-23T00:36:36.0424582+08:00] COMBAT-03 intent releases only the sweeping foot and uses measured reach and the original ground site for return.
++    def intent(self, setup, state, frame, seconds, dt, t):
++        plan = super().intent(setup, state, frame, seconds, dt, t)
++        if t <= .34 or t >= .88:
++            return plan
++        origin, right, forward, leg, feet, initial, _ = setup
++        _, extend = _evaluate_upper_limb_progress(t, .34, .15)
++        _, cross = _evaluate_upper_limb_progress(t, .43, .25)
++        _, retract = _evaluate_upper_limb_progress(t, .69, .19)
++        weight = extend*(1-retract)
++        angle = radians(18+99*cross)
++        lateral = .46*weight*cos(angle)
++        reach = .46*weight*sin(angle)
++        up = right.cross(forward)
++        travel = leg*(lateral*right + reach*forward + (.143*weight)*up)
++        start = Vector(feet[1].world_xyz)
++        ankle = start + travel + weight*(Vector(plan.root_position)-origin)
++        pole = Vector(feet[1].pole_hint_world_xyz) + .5*(ankle-start)
++        tilt = -degrees(atan2(lateral, .82))
++        swing = PlannedFootTarget(tuple(ankle), contact_intent=False, is_locked=False,
++                                  rotation_deg=(0., tilt, 0.), pole_hint_world_xyz=tuple(pole))
++        return replace(plan, foot_R=swing)

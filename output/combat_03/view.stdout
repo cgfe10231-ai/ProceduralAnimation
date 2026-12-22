@@ -1,0 +1,22 @@
+00:01.172  blend            | Read blend: "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_03\Baked.blend"
+00:01.172  render           | Rendering single frame
+00:01.172  render           | Rendering frame 23
+00:01.187  render           | Start rendering: DynamicsPlaygroundScene, ViewLayer
+00:01.187  render           | Engine: Workbench
+00:02.000  render           | Saved: 'C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_03\view_0023.png'
+00:02.000  render           | Time: 00:00.81 (Saving: 00:00.19)
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+00:02.000  render           | Rendering single frame
+00:02.000  render           | Rendering frame 29
+00:02.000  render           | Start rendering: DynamicsPlaygroundScene, ViewLayer
+00:02.000  render           | Engine: Workbench
+00:02.140  render           | Saved: 'C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_03\view_0029.png'
+00:02.140  render           | Time: 00:00.14 (Saving: 00:00.10)
+00:02.140  render           | Rendering single frame
+00:02.140  render           | Rendering frame 33
+00:02.140  render           | Start rendering: DynamicsPlaygroundScene, ViewLayer
+00:02.140  render           | Engine: Workbench
+00:02.281  render           | Saved: 'C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_03\view_0033.png'
+00:02.281  render           | Time: 00:00.13 (Saving: 00:00.10)
+
+Blender quit

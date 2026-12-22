@@ -1,0 +1,10 @@
+00:01.109  blend            | Read blend: "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_02\LowGuard_01\Baked.blend"
+00:01.125  render           | Rendering single frame
+00:01.125  render           | Rendering frame 18
+00:01.125  render           | Start rendering: DynamicsPlaygroundScene, ViewLayer
+00:01.125  render           | Engine: Workbench
+00:01.875  render           | Saved: 'C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_02\LowGuard_01\view_0018.png'
+00:01.875  render           | Time: 00:00.75 (Saving: 00:00.18)
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit
