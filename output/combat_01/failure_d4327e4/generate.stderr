@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\output\combat_01\generate.py", line 98, in <module>
+    planner.execute(initial_state=initial)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\framework.py", line 2019, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\combat_actions.py", line 21, in execute
+    return super().execute(initial_state, VaultContext(**vars(context), action=self))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\parkour_actions.py", line 117, in execute
+    pose = sample_body_pose_snapshot(context.armature_obj, context.root_obj,
+        time_sec=state.time_sec-dt, frame=state.frame-1, include_joint_space=True,
+        joint_model=context.bridge_executor.controller.joint_model)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-combat-01\src\motion\body_kinematics.py", line 455, in sample_body_pose_snapshot
+    raise ValueError("joint-space time_sec must be finite and non-negative")
+ValueError: joint-space time_sec must be finite and non-negative
+
+Error: script failed, file: 'generate.py', exiting.

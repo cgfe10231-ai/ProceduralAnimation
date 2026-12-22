@@ -1,0 +1,370 @@
+diff --git a/output/combat_01/LICENSE.txt b/output/combat_01/LICENSE.txt
+new file mode 100644
+index 0000000..877e447
+--- /dev/null
++++ b/output/combat_01/LICENSE.txt
+@@ -0,0 +1,33 @@
++
++	KayKit : Adventurers Character Pack (1.0)
++
++	Created/distributed by Kay Lousberg (www.kaylousberg.com)
++	Creation date: 13/03/2023 09:00
++
++			------------------------------
++
++	License: (Creative Commons Zero, CC0)
++	http://creativecommons.org/publicdomain/zero/1.0/
++
++	This content is free to use in personal, educational and commercial projects.
++
++	Support me by using a brand resource provided in this pack or by crediting Kay Lousberg, www.kaylousberg.com (this is not mandatory)
++
++			------------------------------
++
++    This asset pack is here thanks to all the wonderful people who support KayKit on Patreon and those who buy our EXTRA or SOURCE packs on itch.io.
++
++	And a big, special thank you to my Super Supporters:
++
++	- Brian McBarron
++	- Silva
++
++
++
++			------------------------------
++
++
++	Patreon:  http://patreon.com/kaylousberg
++
++	Follow on Twitter for updates:
++	http://twitter.com/KayLousberg
+\ No newline at end of file
+diff --git a/output/combat_01/asset_source.txt b/output/combat_01/asset_source.txt
+new file mode 100644
+index 0000000..285e17c
+--- /dev/null
++++ b/output/combat_01/asset_source.txt
+@@ -0,0 +1,4 @@
++Kay Lousberg / KayKit Adventurers 1.0 / CC0 1.0 (see LICENSE.txt)
++https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/fbx/sword_1handed.fbx
++SHA256 311C0A8FBC7EBF038E3A20C0A2CDC3ED35C3E2B8A1BF50417BA49019B79AB02F
++Static mesh only. Local grip alignment, uniform sizing and new viewport materials.
+diff --git a/output/combat_01/bake.py b/output/combat_01/bake.py
+new file mode 100644
+index 0000000..654185b
+--- /dev/null
++++ b/output/combat_01/bake.py
+@@ -0,0 +1,44 @@
++"""Open the saved source in a separate process. Only save the baked copy."""
++import bpy
++import json
++from pathlib import Path
++
++out = Path(__file__).resolve().parent
++scene = bpy.context.scene
++sword = bpy.data.objects["Sword.R"]
++arm = sword.parent
++root = bpy.data.objects["CharacterRoot"]
++usage = out/"runtime_interface_usage.json"
++records = json.loads(usage.read_text())
++samples = {}
++for f in range(scene.frame_start,scene.frame_end+1):
++    scene.frame_set(f)
++    transforms = {o.name:o.matrix_world for o in (root,arm,sword)}
++    transforms.update({b.name:arm.matrix_world @ b.matrix for b in arm.pose.bones})
++    samples[f] = {k:[list(row) for row in m] for k,m in transforms.items()}
++records["source_world"] = samples
++usage.write_text(json.dumps(records,indent=2))
++scene.frame_set(scene.frame_start)
++for obj,types,name in [(arm,{'POSE','OBJECT'},'LightAttack_01'),(root,{'OBJECT'},'LightAttack_01_Root')]:
++    bpy.ops.object.select_all(action='DESELECT')
++    obj.hide_select = False
++    obj.hide_set(False)
++    obj.select_set(True)
++    bpy.context.view_layer.objects.active = obj
++    old = obj.animation_data.action
++    old.use_fake_user = True
++    result = bpy.ops.nla.bake(frame_start=scene.frame_start,frame_end=scene.frame_end,step=1,
++        only_selected=False,visual_keying=True,clear_constraints=True,clear_parents=False,
++        use_current_action=False,clean_curves=False,bake_types=types)
++    if 'FINISHED' not in result or obj.animation_data.action == old:
++        raise RuntimeError((obj.name,result))
++    obj.animation_data.action.name = name
++    for driver in list(obj.animation_data.drivers):
++        print("Baked driver",driver.data_path)
++        obj.animation_data.drivers.remove(driver)
++    for track in obj.animation_data.nla_tracks:
++        track.mute = True
++    print("\033[36mVisual bake",old.name,"->",obj.animation_data.action.name,"\033[0m")
++bpy.ops.object.select_all(action='DESELECT')
++scene.frame_set(scene.frame_start)
++bpy.ops.wm.save_as_mainfile(filepath=str(out/"LightAttack_01_Baked.blend"))
+diff --git a/output/combat_01/generate.py b/output/combat_01/generate.py
+new file mode 100644
+index 0000000..4f48cca
+--- /dev/null
++++ b/output/combat_01/generate.py
+@@ -0,0 +1,141 @@
++"""Run in Blender with factory settings."""
++import json
++import sys
++from collections import Counter
++from pathlib import Path
++from math import radians
++import bpy
++from mathutils import Vector, Matrix
++
++out = Path(__file__).resolve().parent
++sys.path.insert(0, str(out.parents[1]))
++from src.config import PipelineConfig
++from src.scene import builder, playground_character_assembly
++from src.scene.blender_mesh_query_adapter import create_mesh_backed_dynamics_query
++from src.motion import framework, kinematic_bridge, parkour_actions, upper_limb_trajectory
++from src.motion.whole_body_controller import WholeBodyController
++from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
++from src.motion.combat_actions import LightAttackAction
++from src.animation.frame.writer import _write_frame_keyframes
++
++print(bpy.app.version_string, flush=True)
++if bpy.app.version != (5, 1, 1):
++    raise RuntimeError(bpy.app.version_string)
++cfg = PipelineConfig(fps=30)
++cfg.character_path_points[0] = (0., -4., 0.)
++scene, _ = builder.build_dynamics_playground()
++surfaces = bpy.data.collections["Playground_Surfaces"]
++bpy.data.collections["Playground_Visuals"].hide_viewport = True
++info = playground_character_assembly.assemble_character_in_playground(cfg)
++arm, root = info["armature"], info["root"]
++for side in "LR":
++    bone = arm.data.bones["hand."+side]
++    h = bone.length
++    palm = builder.create_box_mesh("Palm."+side, (-.39*h,-.5*h,-.31*h), (.39*h,.5*h,.31*h),
++                                   info["collection"], bpy.data.materials["Mat_Ramp"])
++    palm.parent, palm.parent_type, palm.parent_bone = arm, "BONE", bone.name
++    palm.location = (0, -.5*h, 0)
++
++bpy.ops.object.select_all(action="DESELECT")
++bpy.ops.import_scene.fbx(filepath=str(out/"sword_1handed.fbx"), use_anim=False, use_image_search=False)
++sword, = [o for o in bpy.context.selected_objects if o.type == 'MESH']
++sword.name = "Sword.R"
++mesh = sword.data
++# The FBX mesh has its tip along +Y and its grip centered at Y=0.
++low = min(v.co.y for v in mesh.vertices)
++high = max(v.co.y for v in mesh.vertices)
++print("FBX extent", low, high, len(mesh.vertices))
++mesh.materials.clear()
++for name, color in (("Steel",(.64,.84,1)), ("Brass",(.94,.46,.065)), ("Grip",(.085,.032,.014))):
++    mat = bpy.data.materials.new(name)
++    mat.diffuse_color = (*color,1)
++    mesh.materials.append(mat)
++for face in mesh.polygons:
++    y = (face.center.y-low)/(high-low)
++    face.material_index = 0 if y > .355 else 2 if .118 < y < .28 else 1
++mesh.transform(Matrix.Rotation(radians(54),4,'X') @ Matrix.Scale(8.8*h/(high-low),4)
++               @ Matrix.Translation((0,-(low+.206*(high-low)),0)))
++sword.parent, sword.parent_type, sword.parent_bone = arm, 'BONE', 'hand.R'
++sword.matrix_parent_inverse = Matrix.Identity(4)
++sword.matrix_basis = Matrix.Translation((0,-.5*h,0))
++bpy.ops.object.select_all(action="DESELECT")
++bpy.context.view_layer.update()
++env = create_mesh_backed_dynamics_query(scene,collection_names=(surfaces.name,))
++initial = framework.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
++planner = framework.MotionPlanner(cfg,armature_obj=arm,environment=env)
++attack = LightAttackAction()
++calls, frames = Counter(), []
++bridge = kinematic_bridge.KinematicBridgeExecutor.execute_frame
++watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, attack.intent,
++         framework.MotionRuntimeContext.compose_planned_pose, parkour_actions.arm_tracks,
++         parkour_actions.stance, upper_limb_trajectory.validate_upper_limb_segment_sequence,
++         upper_limb_trajectory.evaluate_upper_limb_sequence_at_time, bridge,
++         coordinate_articulated_planned_pose, WholeBodyController.execute_frame, _write_frame_keyframes]
++mon = sys.monitoring
++tool = mon.PROFILER_ID
++
++# [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 entered counts actual calls because imports alone do not demonstrate execution.
++def entered(code, offset):
++    calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
++
++# [2026-12-22T23:44:00.6015864+08:00] COMBAT-01 returned captures measured support and mass motion unavailable in the exported clip.
++def returned(code, offset, result):
++    if result.success:
++        pose = result.body_motion_state.pose
++        frames.append(dict(frame=result.motion_state.frame, com=tuple(pose.com_world),
++                           root=tuple(result.motion_state.position),
++                           supports={k:tuple(v.world_position) for k,v in result.multi_contact.contacts.items()
++                                     if v.is_effective_support}))
++        print("\033[32mCOMMIT", frames[-1], "\033[0m", flush=True)
++
++mon.use_tool_id(tool, "COMBAT-01")
++mon.register_callback(tool,mon.events.PY_START,entered)
++mon.register_callback(tool,mon.events.PY_RETURN,returned)
++for f in watch:
++    mon.set_local_events(tool,f.__code__,mon.events.PY_START | (mon.events.PY_RETURN if f is bridge else 0))
++try:
++    planner.add_action(attack)
++    planner.execute(initial_state=initial)
++except BaseException:
++    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_scene.blend"),copy=True)
++    raise
++finally:
++    mon.free_tool_id(tool)
++    (out/"runtime_interface_usage.json").write_text(json.dumps(dict(calls=calls,frames=frames),indent=2))
++scene.render.fps = cfg.fps
++scene.frame_start = scene.frame_end-round(attack.duration*cfg.fps)
++scene.frame_set(scene.frame_start)
++for obj in (arm,root):
++    obj.animation_data.action.name = "Procedural_" + obj.name
++data = bpy.data.cameras.new("Three quarter")
++camera = bpy.data.objects.new("Attack view", data)
++scene.collection.objects.link(camera)
++scene.camera = camera
++data.type = 'ORTHO'
++scene.render.resolution_x, scene.render.resolution_y = 1440, 1080
++offset = Vector((4,5,1.7))
++camera.rotation_euler = (-offset).to_track_quat('-Z','Y').to_euler()
++rot = camera.rotation_euler.to_matrix()
++points = []
++for frame in range(scene.frame_start,scene.frame_end+1):
++    scene.frame_set(frame)
++    points.extend(rot.transposed() @ (arm.matrix_world @ b.head) for b in arm.pose.bones if b.name in
++                  ('head','hand.L','hand.R','foot.L','foot.R','upper_arm.R','upper_arm.L'))
++    points.extend(rot.transposed() @ (sword.matrix_world @ v.co) for v in mesh.vertices)
++lo, hi = [Vector([fn(p[i] for p in points) for i in range(3)]) for fn in (min,max)]
++camera.location = rot @ ((lo+hi)/2 + Vector((0,.065,0))) + offset
++data.ortho_scale = max(hi.x-lo.x+.55,(hi.y-lo.y+.65)*4/3)
++for screen in bpy.data.screens:
++    for area in screen.areas:
++        if area.type == 'VIEW_3D':
++            view = area.spaces.active
++            view.camera = camera
++            view.region_3d.view_perspective = "CAMERA"
++            view.region_3d.view_camera_zoom = 6
++            view.overlay.show_overlays = False
++            view.shading.type = 'SOLID'
++            view.shading.color_type = 'MATERIAL'
++            view.shading.show_cavity = True
++            view.shading.show_shadows = True
++scene.frame_set(scene.frame_start)
++bpy.ops.wm.save_as_mainfile(filepath=str(out/"LightAttack_01_Source.blend"))
+diff --git a/output/combat_01/playback.py b/output/combat_01/playback.py
+new file mode 100644
+index 0000000..de22b9c
+--- /dev/null
++++ b/output/combat_01/playback.py
+@@ -0,0 +1,54 @@
++"""Playback observer only. Open the baked file with automatic execution disabled."""
++import bpy
++import json
++from pathlib import Path
++from mathutils import Matrix
++
++out = Path(__file__).resolve().parent
++usage = out/"runtime_interface_usage.json"
++records = json.loads(usage.read_text())
++scene = bpy.context.scene
++sword = bpy.data.objects["Sword.R"]
++arm = sword.parent
++root = bpy.data.objects["CharacterRoot"]
++evidence = dict(actions=[o.animation_data.action.name for o in (arm,root)],
++                constraints=[c.name for item in [arm,root,*arm.pose.bones] for c in item.constraints],
++                drivers=[d.data_path for o in (arm,root) for d in o.animation_data.drivers],
++                parent=[sword.parent.name,sword.parent_type,sword.parent_bone])
++errors = {}
++relative = []
++for f,source in records["source_world"].items():
++    scene.frame_set(int(f))
++    transforms = {o.name:o.matrix_world for o in (root,arm,sword)}
++    transforms.update({b.name:arm.matrix_world @ b.matrix for b in arm.pose.bones})
++    relative.append(transforms['hand.R'].inverted() @ sword.matrix_world)
++    for k,m in transforms.items():
++        errors[k] = max(errors.get(k,0.),max(abs(x) for row in (m-Matrix(source[k])) for x in row))
++evidence["max_abs_world_matrix_delta"] = errors
++evidence["grip_delta"] = max(abs(x) for m in relative for row in (m-relative[0]) for x in row)
++records["reopened"] = evidence
++print(evidence,flush=True)
++usage.write_text(json.dumps(records,indent=2))
++scene.frame_set(scene.frame_start)
++seen = []
++
++# [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 observe records actual timeline changes to distinguish playback from manual sampling.
++def observe(current, graph):
++    if bpy.context.screen and bpy.context.screen.is_animation_playing:
++        seen.append(current.frame_current)
++
++# [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 playback starts the timeline once the UI is ready and detaches the observer after a loop.
++def playback():
++    if observe not in bpy.app.handlers.frame_change_post:
++        bpy.app.handlers.frame_change_post.append(observe)
++        scene.sync_mode = 'NONE'
++        bpy.ops.screen.animation_play()
++        return .1
++    if scene.frame_end not in seen:
++        return .1
++    bpy.app.handlers.frame_change_post.remove(observe)
++    evidence["timeline"] = seen
++    usage.write_text(json.dumps(records,indent=2))
++    return None
++
++bpy.app.timers.register(playback,first_interval=.7)
+diff --git a/output/combat_01/sword_1handed.fbx b/output/combat_01/sword_1handed.fbx
+new file mode 100644
+index 0000000..a9c79df
+Binary files /dev/null and b/output/combat_01/sword_1handed.fbx differ
+diff --git a/src/motion/combat_actions.py b/src/motion/combat_actions.py
+new file mode 100644
+index 0000000..0b6d9c7
+--- /dev/null
++++ b/src/motion/combat_actions.py
+@@ -0,0 +1,53 @@
++"""COMBAT-01. Guard, load, diagonal cut, follow-through and recovery."""
++from mathutils import Vector
++from .active_parkour import VaultContext
++from .framework import MotionMode
++from .parkour_actions import UP, _ParkourAction, phase_value, stance
++from .terrain_walk import _smoothstep01
++
++
++# [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 LightAttackAction supplies sword intent absent from the locomotion library.
++class LightAttackAction(_ParkourAction):
++    name = "light_attack"
++    duration = 1.0
++    entry = .15  # let the production rig settle into guard before the visible clip
++
++    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 estimate_duration_frames includes entry so the planner allocates the complete clip.
++    def estimate_duration_frames(self, initial_state, config, environment=None):
++        return round(config.fps * self.duration / (1 - self.entry)) + 1
++
++    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 execute reuses the existing pelvic turn composer because the base intent only exposes pitch.
++    def execute(self, initial_state, context):
++        return super().execute(initial_state, VaultContext(**vars(context), action=self))
++
++    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 prepare fixes both support sites and defines arm phases to avoid per-frame pose writing.
++    def prepare(self, ctx, pose, state, forward, leg, reach):
++        origin = Vector(state.position)
++        right = forward.cross(UP)
++        offset = (.18 * right - .085 * forward) * leg
++        guard = ((12, 36, 0, 12), (21, 55, -14, -12))
++        keys = [(self.entry, *guard), (.23, *guard),
++                (.44, (38, 52, -6, 18), (77, 52, -13, -38)),
++                (.51, (24, 59, 0, 26), (74, 28, -17, -17)),
++                (.62, (-10, 37, 6, 32), (39, 18, -34, 21)),
++                (.71, (-16, 32, 4, 28), (28, 27, -32, 25)),
++                (.84, (2, 40, 0, 17), (20, 45, -25, 5)),
++                (1., *guard)]
++        return (origin, right, (origin-offset, origin+offset)), keys
++
++    # [2026-12-22T23:42:21.7550785+08:00] COMBAT-01 intent transfers weight between planted feet and leads the cut with the hips for balance.
++    def intent(self, ctx, setup, state, pose, forward, yaw, leg, clearance, t, i):
++        origin, right, anchors = setup
++        phases = (0., .21, .41, .59, .70, 1.)
++        u = phase_value(t, tuple(zip(phases, range(len(phases)))))
++        k = min(int(u), len(phases)-2)
++        u = k + _smoothstep01(u-k)
++        self.turn, side, advance, drop, pitch, lean = (
++            phase_value(u, tuple(enumerate(values))) for values in (
++                (0, 0, -11, 13, 10, 0), (0, 0, .032, -.028, -.033, 0),
++                (0, 0, -.022, .038, .031, 0), (.047, .047, .068, .079, .071, .047),
++                (2, 2, 1, 6, 5, 2), (2, 2, -3, 6, 7, 2)))
++        root = origin + leg * (side*right + advance*forward)
++        hip = root + UP * (clearance + leg*(1-drop))
++        feet = [stance(ctx.environment, p, clearance) for p in anchors]
++        return root, hip, 0., pitch, lean, -.6*(pitch+lean), MotionMode.IDLE, feet, {}, {}

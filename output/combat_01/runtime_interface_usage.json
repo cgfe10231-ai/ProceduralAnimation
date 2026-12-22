@@ -2,7 +2,17 @@
   "calls": {
     "framework.py.MotionPlanner.add_action": 1,
     "framework.py.MotionPlanner.execute": 1,
-    "upper_limb_trajectory.py.validate_upper_limb_segment_sequence": 2
+    "upper_limb_trajectory.py.validate_upper_limb_segment_sequence": 8,
+    "combat_actions.py.LightAttackAction.execute": 1,
+    "body_kinematics.py.sample_body_pose_snapshot": 2,
+    "combat_actions.py.LightAttackAction.prepare": 1,
+    "combat_actions.py.LightAttackAction.intent": 1,
+    "framework.py.MotionRuntimeContext.compose_planned_pose": 1,
+    "upper_limb_trajectory.py.evaluate_upper_limb_sequence_at_time": 2,
+    "kinematic_bridge.py.KinematicBridgeExecutor.execute_frame": 1,
+    "contact_model.py.prepare_frame_contacts": 1,
+    "body_inertia.py.compute_whole_body_inertia_from_snapshots": 1,
+    "whole_body_coordinator.py.coordinate_articulated_planned_pose": 1
   },
   "frames": []
 }

@@ -12,7 +12,7 @@ sys.path.insert(0, str(out.parents[1]))
 from src.config import PipelineConfig
 from src.scene import builder, playground_character_assembly
 from src.scene.blender_mesh_query_adapter import create_mesh_backed_dynamics_query
-from src.motion import framework, kinematic_bridge, parkour_actions, upper_limb_trajectory
+from src.motion import framework, kinematic_bridge, body_kinematics, body_inertia, contact_model, upper_limb_trajectory
 from src.motion.whole_body_controller import WholeBodyController
 from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
 from src.motion.combat_actions import LightAttackAction
@@ -67,8 +67,9 @@ attack = LightAttackAction()
 calls, frames = Counter(), []
 bridge = kinematic_bridge.KinematicBridgeExecutor.execute_frame
 watch = [framework.MotionPlanner.add_action, framework.MotionPlanner.execute, attack.intent,
-         framework.MotionRuntimeContext.compose_planned_pose, parkour_actions.arm_tracks,
-         parkour_actions.stance, upper_limb_trajectory.validate_upper_limb_segment_sequence,
+         framework.MotionRuntimeContext.compose_planned_pose, attack.prepare, attack.execute,
+         body_kinematics.sample_body_pose_snapshot, body_inertia.compute_whole_body_inertia_from_snapshots,
+         contact_model.prepare_frame_contacts, contact_model.confirm_frame_contacts, upper_limb_trajectory.validate_upper_limb_segment_sequence,
          upper_limb_trajectory.evaluate_upper_limb_sequence_at_time, bridge,
          coordinate_articulated_planned_pose, WholeBodyController.execute_frame, _write_frame_keyframes]
 mon = sys.monitoring
@@ -86,7 +87,8 @@ def returned(code, offset, result):
                            root=tuple(result.motion_state.position),
                            supports={k:tuple(v.world_position) for k,v in result.multi_contact.contacts.items()
                                      if v.is_effective_support}))
-        print("\033[32mCOMMIT", frames[-1], "\033[0m", flush=True)
+        frames[-1]["joints_rad"] = {k:tuple(v) for k,v in pose.joint_rotations_rad.items()}
+        print("\033[32mCOMMIT", frames[-1]["frame"], frames[-1]["supports"], "\033[0m", flush=True)
 
 mon.use_tool_id(tool, "COMBAT-01")
 mon.register_callback(tool,mon.events.PY_START,entered)
@@ -97,7 +99,7 @@ try:
     planner.add_action(attack)
     planner.execute(initial_state=initial)
 except BaseException:
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_scene.blend"),copy=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/"failure_independent.blend"),copy=True)
     raise
 finally:
     mon.free_tool_id(tool)

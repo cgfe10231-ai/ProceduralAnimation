@@ -34,7 +34,7 @@ seen = []
 
 # [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 observe records actual timeline changes to distinguish playback from manual sampling.
 def observe(current, graph):
-    if bpy.context.screen and bpy.context.screen.is_animation_playing:
+    if any(w.screen.is_animation_playing for w in bpy.context.window_manager.windows):
         seen.append(current.frame_current)
 
 # [2026-12-22T23:44:00.6147811+08:00] COMBAT-01 playback starts the timeline once the UI is ready and detaches the observer after a loop.
@@ -42,7 +42,9 @@ def playback():
     if observe not in bpy.app.handlers.frame_change_post:
         bpy.app.handlers.frame_change_post.append(observe)
         scene.sync_mode = 'NONE'
-        bpy.ops.screen.animation_play()
+        window = bpy.context.window_manager.windows[0]
+        with bpy.context.temp_override(window=window):
+            bpy.ops.screen.animation_play()
         return .1
     if scene.frame_end not in seen:
         return .1
