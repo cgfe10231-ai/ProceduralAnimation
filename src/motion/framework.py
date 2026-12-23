@@ -684,6 +684,7 @@ class MotionRuntimeContext:
         action_upper_limb_L: Optional[Tuple[UpperLimbSegment, ...]] = None,
         action_upper_limb_R: Optional[Tuple[UpperLimbSegment, ...]] = None,
         action_time_sec: Optional[float] = None,
+        *, compensation_request: Optional[Any] = None,
     ) -> Tuple[Any, Dict[str, Any]]:
         """Compose a KinematicPlannedPose with independent left/right upper-limb targets cleanly."""
         from src.motion.kinematic_bridge import KinematicPlannedPose
@@ -934,6 +935,12 @@ class MotionRuntimeContext:
             "L": side_diag["L"],
             "R": side_diag["R"],
         }
+        # [2026-12-23T15:19:13.0133624+08:00] WBCP-01 compose_planned_pose combines explicit references after arm selection, before Bridge.
+        if compensation_request is not None:
+            from .whole_body_compensation import compensation_reference
+            changes, diagnostics["wbcp"] = compensation_reference(composed_pose, compensation_request)
+            if changes:
+                composed_pose = replace(composed_pose, **changes)
         return composed_pose, diagnostics
 
 

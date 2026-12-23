@@ -1,0 +1,6 @@
+00:02.828  blend            | Read blend: "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-01\output\wbcp_01\Sweep\B\Baked.blend"
+{'actions': ['Sweep_WBCP_01', 'Sweep_WBCP_01_Root'], 'constraints': [], 'drivers': [], 'parent': None, 'max_abs_world_matrix_delta': {'CharacterRoot': 0.0, 'CharacterArmature': 0.0, 'root': 0.0, 'pelvis': 5.960464477539063e-08, 'spine': 1.7881393432617188e-07, 'neck': 2.384185791015625e-07, 'head': 3.5762786865234375e-07, 'shoulder.L': 2.384185791015625e-07, 'upper_arm.L': 3.5762786865234375e-07, 'forearm.L': 4.76837158203125e-07, 'hand.L': 4.172325134277344e-07, 'shoulder.R': 3.5762786865234375e-07, 'upper_arm.R': 3.5762786865234375e-07, 'forearm.R': 3.5762786865234375e-07, 'hand.R': 5.364418029785156e-07, 'thigh.L': 2.682209014892578e-07, 'shin.L': 3.8743019104003906e-07, 'foot.L': 4.172325134277344e-07, 'thigh.R': 3.8743019104003906e-07, 'shin.R': 3.8743019104003906e-07, 'foot.R': 4.76837158203125e-07}, 'grip_delta': None}
+PLAYBACK [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 7]
+00:05.063  blend            | Saved session recovery to "C:\Users\64701\AppData\Local\Temp\quit.blend"
+
+Blender quit

@@ -1,0 +1,7 @@
+00:02.688  blend            | Read blend: "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-01\output\wbcp_01\LightAttack\B\Source.blend"
+[36mVisual bake LightAttack_B_Procedural_CharacterArmature -> LightAttack_WBCP_01 [0m
+[36mVisual bake LightAttack_B_Procedural_CharacterRoot -> LightAttack_WBCP_01_Root [0m
+Info: Saved as "Baked.blend"
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

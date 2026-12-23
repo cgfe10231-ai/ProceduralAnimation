@@ -1,0 +1,397 @@
+diff --git a/output/wbcp_01/generate.py b/output/wbcp_01/generate.py
+new file mode 100644
+index 0000000..6938cd4
+--- /dev/null
++++ b/output/wbcp_01/generate.py
+@@ -0,0 +1,181 @@
++"""WBCP-01 application comparison. Open the corresponding A/Source.blend before running."""
++import json
++import sys
++import traceback
++from collections import Counter
++from pathlib import Path
++
++import bpy
++from mathutils import Vector
++
++base = Path(__file__).resolve().parent
++sys.path.insert(0, str(base.parents[1]))
++from src.config import PipelineConfig
++from src.scene import builder, playground_character_assembly
++from src.scene.blender_mesh_query_adapter import create_mesh_backed_dynamics_query
++from src.motion import body_kinematics as kin, body_inertia as inertia, contact_model, framework
++from src.motion.combat_actions import LightAttackAction
++from src.motion.unarmed_actions import SweepAction
++from src.motion.whole_body_compensation import CompensationRequest, compensation_reference
++from src.motion.kinematic_bridge import KinematicBridgeExecutor
++from src.motion.whole_body_controller import WholeBodyController
++from src.motion.whole_body_coordinator import coordinate_articulated_planned_pose
++from src.animation.frame.writer import _write_frame_keyframes
++
++original = Path(bpy.data.filepath)
++case = original.parent.parent.name
++out = base/case/"B"
++action = {"LightAttack":LightAttackAction, "Sweep":SweepAction}[case]()
++camera_matrix = bpy.context.scene.camera.matrix_world.copy()
++camera_scale = bpy.context.scene.camera.data.ortho_scale
++width = bpy.context.scene.render.resolution_x
++height = bpy.context.scene.render.resolution_y
++start = bpy.context.scene.frame_start
++if case == "LightAttack":
++    weapon = bpy.data.objects["Sword.R"]
++    mesh_name = weapon.data.name
++    grip = weapon.matrix_basis.copy()
++    parent_inverse = weapon.matrix_parent_inverse.copy()
++    primary = frozenset(("upper_arm.R", "forearm.R", "hand.R"))
++    allowed = frozenset(("shoulder.L", "shoulder.R", "spine", "pelvis", "upper_arm.L", "shin.L", "shin.R"))
++    window = (.23, 1.)
++else:
++    primary = frozenset(("thigh.R", "shin.R", "foot.R"))
++    allowed = frozenset(("shoulder.L", "shoulder.R", "spine", "pelvis", "upper_arm.L", "upper_arm.R", "shin.L"))
++    window = (.34, .88)
++print(bpy.app.version_string, original, flush=True)
++cfg = PipelineConfig(fps=30)
++cfg.character_path_points[0] = (0., -4., 0.)
++scene, _ = builder.build_dynamics_playground()
++surfaces = bpy.data.collections["Playground_Surfaces"]
++bpy.data.collections["Playground_Visuals"].hide_viewport = True
++info = playground_character_assembly.assemble_character_in_playground(cfg)
++arm, root = info["armature"], info["root"]
++for side in "LR":
++    bone = arm.data.bones["hand."+side]
++    h = bone.length
++    palm = builder.create_box_mesh("Palm."+side, (-.39*h,-.5*h,-.31*h), (.39*h,.5*h,.31*h),
++                                   info["collection"], bpy.data.materials["Mat_Ramp"])
++    palm.parent, palm.parent_type, palm.parent_bone = arm, "BONE", bone.name
++    palm.location = (0, -.5*h, 0)
++if case == "LightAttack":
++    with bpy.data.libraries.load(str(original), link=False) as (src, dst):
++        dst.meshes = [mesh_name]
++    sword = bpy.data.objects.new("Sword.R", dst.meshes[0])
++    info["collection"].objects.link(sword)
++    sword.parent, sword.parent_type, sword.parent_bone = arm, "BONE", "hand.R"
++    sword.matrix_parent_inverse = parent_inverse
++    sword.matrix_basis = grip
++
++data = bpy.data.cameras.new("Comparison")
++camera = bpy.data.objects.new("Comparison", data)
++scene.collection.objects.link(camera)
++scene.camera = camera
++data.type = "ORTHO"
++data.ortho_scale = camera_scale
++camera.matrix_world = camera_matrix
++scene.render.resolution_x, scene.render.resolution_y = width, height
++for screen in bpy.data.screens:
++    for area in screen.areas:
++        if area.type == 'VIEW_3D':
++            view = area.spaces.active
++            view.camera = camera
++            view.region_3d.view_perspective = "CAMERA"
++            view.region_3d.view_camera_zoom = 6
++            view.overlay.show_overlays = False
++            view.shading.type = 'SOLID'
++            view.shading.color_type = 'MATERIAL'
++            view.shading.show_cavity = True
++            view.shading.show_shadows = True
++bpy.ops.object.select_all(action="DESELECT")
++bpy.context.view_layer.update()
++env = create_mesh_backed_dynamics_query(scene, collection_names=(surfaces.name,))
++initial = framework.create_initial_motion_state(cfg).clone_with(root_orientation_quat_world=(1.,0.,0.,0.))
++planner = framework.MotionPlanner(cfg, armature_obj=arm, environment=env)
++calls, frames, requests = Counter(), [], []
++records = dict(case=case, primary=sorted(primary), allowed=sorted(allowed), window=window,
++               calls=calls, frames=frames, requests=requests, fps=cfg.fps, original=str(original))
++
++
++# [2026-12-23T15:20:39.9623621+08:00] WBCP-01 Comparison keeps all application choices outside the public module and original actions.
++class Comparison(framework.MotionAction):
++    name = action.name
++
++    # [2026-12-23T15:20:39.9623621+08:00] WBCP-01 estimate_duration_frames delegates timing so both clips retain the same entry and cadence.
++    def estimate_duration_frames(self, initial_state, config, environment=None):
++        return action.estimate_duration_frames(initial_state, config, environment)
++
++    # [2026-12-23T15:20:39.9623621+08:00] WBCP-01 execute supplies the last committed observation and explicit permissions at the single planning boundary.
++    def execute(self, initial_state, context):
++        bridge = context.bridge_executor
++        model = bridge.controller.joint_model
++        fps = context.config.fps
++        count = self.estimate_duration_frames(initial_state, context.config)
++        pose = kin.sample_body_pose_snapshot(context.armature_obj, context.root_obj, frame=initial_state.frame,
++            time_sec=initial_state.time_sec, include_joint_space=True, joint_model=model)
++        setup, tracks = action.prepare(context, pose, (count-1)/fps)
++        source = pose
++        mass = inertia.compute_whole_body_inertia_from_snapshots(pose)
++        contacts = None
++        state, states = initial_state, []
++        for index in range(count):
++            t = index/(count-1)
++            elapsed = index/fps
++            plan = action.intent(setup, state, initial_state.frame+index, initial_state.time_sec+elapsed,
++                                 1/fps, t)
++            phase = min(1., max(0., (t-window[0])/(window[1]-window[0])))
++            request = CompensationRequest(source, mass, contacts, model, primary, allowed, phase)
++            row = dict(frame=plan.frame, observed_frame=source.frame, root=plan.root_position,
++                       pelvis=plan.pelvis_location, feet={s:vars(getattr(plan,"foot_"+s)) for s in "LR"})
++            requests.append(row)
++            composed, diagnostic = context.compose_planned_pose(
++                plan, *tracks, action_time_sec=elapsed, compensation_request=request)
++            row["reference"] = diagnostic["wbcp"]
++            # Keep the original contact schedule and stance. Record support advice without commanding a step.
++            row["support_policy"] = "retain authored foot placements and knee poles"
++            result = bridge.execute_frame(composed, keyframe=True, dt=1/fps)
++            if not result.success or result.motion_state is None or result.body_motion_state is None:
++                raise RuntimeError((plan.frame, result.unmet_constraints))
++            state = result.motion_state
++            source, mass, contacts = result.body_motion_state, result.inertia_state, result.multi_contact
++            states.append(state)
++            frames.append(dict(frame=state.frame, root_y=state.position[1], speed_mps=state.horizontal_speed_mps,
++                               root=state.position, com=source.pose.com_world, joints_rad=source.pose.joint_rotations_rad,
++                               supports={k:v.world_position for k,v in contacts.effective_contacts.items()}))
++            print("\033[32mCOMMIT", state.frame, frames[-1]["supports"], "\033[0m", flush=True)
++        return framework.ActionExecutionResult(self.name, initial_state, state, states, frames)
++
++
++# [2026-12-23T15:20:39.9623621+08:00] WBCP-01 entered counts production calls independently of stored reference values.
++def entered(code, offset):
++    calls[Path(code.co_filename).name+"."+code.co_qualname] += 1
++
++
++mon = sys.monitoring
++tool = mon.PROFILER_ID
++mon.use_tool_id(tool, "WBCP-01")
++mon.register_callback(tool, mon.events.PY_START, entered)
++for fn in (framework.MotionPlanner.execute, framework.MotionRuntimeContext.compose_planned_pose,
++           action.prepare, action.intent, compensation_reference, kin.sample_body_pose_snapshot,
++           kin.compute_body_geometric_jacobians, inertia.compute_body_centroidal_momentum_matrix,
++           inertia.map_velocity_to_columns, inertia.compute_whole_body_inertia_from_snapshots,
++           KinematicBridgeExecutor.execute_frame, contact_model.prepare_frame_contacts,
++           coordinate_articulated_planned_pose, WholeBodyController.execute_frame,
++           contact_model.confirm_frame_contacts, _write_frame_keyframes):
++    mon.set_local_events(tool, fn.__code__, mon.events.PY_START)
++try:
++    planner.add_action(Comparison())
++    planner.execute(initial_state=initial)
++    scene.frame_start = start
++    scene.frame_set(start)
++    for obj in (arm, root):
++        obj.animation_data.action.name = case+"_B_Procedural_"+obj.name
++    bpy.ops.wm.save_as_mainfile(filepath=str(out/"Source.blend"))
++except BaseException:
++    records["exception"] = traceback.format_exc()
++    print("\033[31mSTOP", records["exception"], "\033[0m", flush=True)
++    bpy.ops.wm.save_as_mainfile(filepath=str(out/"Failure.blend"), copy=True)
++    raise
++finally:
++    mon.free_tool_id(tool)
++    (out/"runtime_interface_usage.json").write_text(json.dumps(records, indent=2, default=str), encoding="utf8")
+diff --git a/src/motion/framework.py b/src/motion/framework.py
+index bc05cc0..b64e567 100644
+--- a/src/motion/framework.py
++++ b/src/motion/framework.py
+@@ -684,6 +684,7 @@ class MotionRuntimeContext:
+         action_upper_limb_L: Optional[Tuple[UpperLimbSegment, ...]] = None,
+         action_upper_limb_R: Optional[Tuple[UpperLimbSegment, ...]] = None,
+         action_time_sec: Optional[float] = None,
++        *, compensation_request: Optional[Any] = None,
+     ) -> Tuple[Any, Dict[str, Any]]:
+         """Compose a KinematicPlannedPose with independent left/right upper-limb targets cleanly."""
+         from src.motion.kinematic_bridge import KinematicPlannedPose
+@@ -934,6 +935,12 @@ class MotionRuntimeContext:
+             "L": side_diag["L"],
+             "R": side_diag["R"],
+         }
++        # [2026-12-23T15:19:13.0133624+08:00] WBCP-01 compose_planned_pose combines explicit references after arm selection, before Bridge.
++        if compensation_request is not None:
++            from .whole_body_compensation import compensation_reference
++            changes, diagnostics["wbcp"] = compensation_reference(composed_pose, compensation_request)
++            if changes:
++                composed_pose = replace(composed_pose, **changes)
+         return composed_pose, diagnostics
+ 
+ 
+diff --git a/src/motion/whole_body_compensation.py b/src/motion/whole_body_compensation.py
+new file mode 100644
+index 0000000..cd160d8
+--- /dev/null
++++ b/src/motion/whole_body_compensation.py
+@@ -0,0 +1,179 @@
++"""Whole Body Compensation (WBCP). Stateless planning references in the supplied body frame."""
++from __future__ import annotations
++
++from dataclasses import dataclass
++from math import degrees, isclose, isfinite, pi, radians, sin, tanh
++from typing import TYPE_CHECKING
++
++from mathutils import Euler, Matrix, Quaternion, Vector
++
++from .body_inertia import (WholeBodyInertiaState, compute_body_centroidal_momentum_matrix,
++                           map_velocity_to_columns)
++from .body_kinematics import (BodyMotionState, BodyPoseSnapshot, compute_body_geometric_jacobians,
++                              linear_velocity, relative_angular_velocity)
++from .contact_model import LIMB_TO_BONE_NAME, MultiContactState
++from .joint_limits import JointModel, ROM_CANDIDATE_TOLERANCE_RAD
++
++if TYPE_CHECKING:
++    from .kinematic_bridge import KinematicPlannedPose
++
++
++# [2026-12-23T15:19:12.9874492+08:00] WBCP-01 CompensationRequest binds intent and permissions to one caller-supplied observation without owning history.
++@dataclass(frozen=True)
++class CompensationRequest:
++    source: BodyPoseSnapshot | BodyMotionState
++    inertia: WholeBodyInertiaState
++    contacts: MultiContactState | None
++    joint_model: JointModel
++    primary: frozenset[str]
++    allowed: frozenset[str]
++    phase: float  # normalized progress through the requested transfer interval
++    strength: float = 1.
++    shoulder_deg: float = 8.
++    spine_deg: float = 7.
++    pelvis_deg: float = 2.
++    sink_m: float = .009
++    balance_arm_deg: float = 11.
++    support_flexion_deg: float = 4.
++
++
++# [2026-12-23T15:19:12.9874492+08:00] WBCP-01 compensation_reference maps observed and requested motion to optional posture preferences without solving the body.
++def compensation_reference(plan: KinematicPlannedPose, request: CompensationRequest) -> tuple[dict, dict]:
++    """Return planning-field overrides and separate support advice. Never change a contact or actuator."""
++    r = request
++    if not isinstance(r, CompensationRequest):
++        raise TypeError("Expected CompensationRequest")
++    if not all(isfinite(x) and x >= 0 for x in (r.phase, r.strength, r.shoulder_deg, r.spine_deg,
++            r.pelvis_deg, r.sink_m, r.balance_arm_deg, r.support_flexion_deg)) or r.phase > 1:
++        raise ValueError("Invalid compensation phase or response scale")
++    history = isinstance(r.source, BodyMotionState)
++    pose = r.source.pose if history else r.source
++    if not isinstance(pose, BodyPoseSnapshot) or pose.bone_world_matrices is None:
++        raise TypeError("A joint-space observation is required")
++    dt = plan.dt
++    if dt is None or not isfinite(dt) or dt <= 0 or pose.frame is None:
++        raise ValueError("Missing frame or interval")
++    if plan.frame != pose.frame + int(history) or not isclose(
++            plan.time_seconds, pose.time_sec + (dt if history else 0.), abs_tol=1e-9, rel_tol=0.):
++        raise ValueError("Expected current initialization or preceding committed observation")
++    if history and r.contacts is None:
++        raise ValueError("Missing committed contact state")
++    if r.contacts is not None and (r.contacts.frame != pose.frame or r.contacts.time_sec != pose.time_sec):
++        raise ValueError("Contact source mismatch")
++    if r.inertia.frame != pose.frame or r.inertia.time_sec != pose.time_sec:
++        raise ValueError("Inertia source mismatch")
++    if r.primary & r.allowed or not (r.primary | r.allowed) <= pose.bone_world_matrices.keys():
++        raise ValueError("Unknown or overlapping primary and compensation bones")
++    supports = {} if r.contacts is None else r.contacts.effective_contacts
++    feet = [key for key in ("foot_L", "foot_R") if key in supports]
++    report = dict(source_frame=pose.frame, initialized=not history, phase=r.phase, supports=list(supports),
++                  rotation_delta_deg={}, support_advice={}, sink_m=0.)
++    if not r.primary or not r.allowed or not r.strength or r.phase in (0., 1.):
++        return {}, report
++
++    columns, _, _, jc = compute_body_geometric_jacobians(pose)
++    axes, _, angular = compute_body_centroidal_momentum_matrix(pose, r.inertia)
++    if axes != columns:
++        raise ValueError("Geometric and momentum columns differ")
++    measured = None
++    if history and r.source.velocity.measurement_interval_sec is not None:
++        if r.source.velocity.time_sec != pose.time_sec or r.source.velocity.measurement_interval_sec[1] != pose.time_sec:
++            raise ValueError("Velocity interval mismatch")
++        measured = map_velocity_to_columns(columns, r.source.velocity)
++
++    # FK offsets are compared in the local tangent frame used by the existing geometric maps.
++    goals = dict(plan.fk_joint_rotations_deg, spine=plan.spine_rotation_deg, pelvis=plan.pelvis_rotation_deg)
++    commanded = {}
++    for bone in sorted(r.primary.intersection(goals)):
++        desired = Euler(tuple(map(radians, goals[bone])), "XYZ").to_quaternion()
++        commanded[bone] = relative_angular_velocity(Quaternion(pose.joint_quats[bone]), desired, dt, frame="local")
++    tip = Vector((0., 0., 0.))
++    for limb in ("foot_L", "foot_R", "hand_L", "hand_R"):
++        bone = LIMB_TO_BONE_NAME[limb]
++        target = getattr(plan, limb)
++        if bone not in r.primary or target is None or target.is_locked or target.world_xyz is None:
++            continue
++        if limb.startswith("hand") and (not target.enabled or target.position_space != "WORLD"):
++            continue
++        actual = Matrix(pose.bone_world_matrices[bone]).translation
++        tip += Vector(linear_velocity(actual, target.world_xyz, dt))
++
++    # Project only primary columns. These are directional cues, never forces or joint torques.
++    drift = Vector((0., 0., 0.))
++    spin = Vector((0., 0., 0.))
++    for i, (kind, bone, axis) in enumerate(columns):
++        if kind != "JOINT_ROTATION" or bone not in r.primary:
++            continue
++        rate = measured[i] if measured is not None else 0.
++        if bone in commanded:
++            mix = .65 if measured is not None else 1.
++            rate = mix*commanded[bone]["XYZ".index(axis)] + (1.-mix)*rate
++        drift += Vector(jc[i])*rate
++        spin += Vector(angular[i])*rate
++    local = Quaternion(pose.root_orientation_quat).inverted()
++    drift, spin, tip = local @ drift, local @ spin, local @ tip
++    report.update(primary_com_cue=tuple(drift), primary_angular_cue=tuple(spin), endpoint_cue=tuple(tip),
++                  measured_interval=measured is not None)
++    if not all(isfinite(x) for v in (drift, spin, tip) for x in v):
++        raise ValueError("Nonfinite compensation input")
++    demand = tanh(drift.length/.09 + spin.length/2.5 + tip.length/1.8)
++    if demand < 1e-5:
++        return {}, report
++
++    # Express support bias in the observed body frame. No support assumptions at sequence entry.
++    bias = Vector((0., 0., 0.))
++    if feet:
++        center = sum((Vector(supports[key].world_position) for key in feet), Vector((0., 0., 0.))) / len(feet)
++        bias = local @ (center - Vector(r.inertia.com_world))
++    amplitude = r.strength * sin(pi*r.phase)**2 * demand
++    lateral = tanh(drift.x/.075 + tip.x/2.3)
++    fore = tanh(drift.y/.08 + tip.y/2. + spin.x/3.)
++    yaw = tanh(spin.z/1.7 - .45*lateral)
++    balance = tanh(bias.x/.13 - lateral + spin.y/3.)
++    base = amplitude * (1. if len(feet) == 2 else .55 if feet else 0.)
++    torso = amplitude * (1. if feet else .6)
++    twist = torso * r.spine_deg * (-.80*yaw + .20*fore)
++    lean = torso * r.spine_deg * (-.64*balance + .18*yaw)
++    changes = {}
++    fk = dict(plan.fk_joint_rotations_deg)
++    offsets = report["rotation_delta_deg"]
++    proposals = {"spine": (0., twist, lean),
++                 "pelvis": (0., base*r.pelvis_deg*(.65*yaw + .35*balance), 0.)}
++    for side, sign in (("L", -1.), ("R", 1.)):
++        hand = getattr(plan, "hand_"+side)
++        foot = "foot_"+side
++        if foot in feet and getattr(plan, foot).is_locked and "shin."+side in r.allowed:
++            report["support_advice"][foot] = dict(
++                additional_flexion_deg=base*r.support_flexion_deg*(1.+.35*sign*balance),
++                lateral_bias_m=bias.x, forward_bias_m=bias.y)
++        if "hand_"+side in supports or (hand is not None and (hand.enabled or hand.is_locked or hand.contact_intent)):
++            continue
++        reach = tanh(fore + sign*(yaw + twist/12.))
++        proposals["shoulder."+side] = (-torso*r.shoulder_deg*(.28+.18*sign*balance), 0.,
++                                       torso*r.shoulder_deg*sign*reach)
++        proposals["upper_arm."+side] = (torso*r.balance_arm_deg*(-.65*fore + sign*.55*yaw),
++                                         0., torso*r.balance_arm_deg*.45*balance)
++    for bone, delta in proposals.items():
++        if bone not in r.allowed or not any(delta):
++            continue
++        prior = goals.get(bone, (0., 0., 0.))
++        goal = tuple(a+b for a,b in zip(prior, delta))
++        if bone != "pelvis":
++            spec = r.joint_model.get_spec(bone)
++            if spec is None:
++                raise ValueError(f"Missing joint limits for {bone}")
++            if spec.validate_euler_rad(*map(radians, goal), tolerance_deg=degrees(ROM_CANDIDATE_TOLERANCE_RAD)) is not None:
++                report.setdefault("omitted_outside_rom", []).append(bone)
++                continue
++        offsets[bone] = delta
++        if bone in ("pelvis", "spine"):
++            changes[bone+"_rotation_deg"] = goal
++        else:
++            fk[bone] = goal
++    if fk != plan.fk_joint_rotations_deg:
++        changes["fk_joint_rotations_deg"] = fk
++    if "pelvis" in r.allowed and base:
++        x,y,z = plan.pelvis_location
++        report["sink_m"] = base*r.sink_m*(.65+.35*abs(fore))
++        changes["pelvis_location"] = (x, y-report["sink_m"], z)
++    return changes, report
