@@ -1,0 +1,69 @@
+5.1.1 HighSideKick B
+[CHARACTER] Built placeholder at start waypoint (0.0, -4.0, 0.0)
+[CHARACTER] Parts: Head, Torso, Pelvis, UpperArm_L, UpperArm_R, LowerArm_L, LowerArm_R, UpperLeg_L, UpperLeg_R, LowerLeg_L, LowerLeg_R, Foot_L, Foot_R
+[RIG] Created CharacterArmature with 19 bones at (0.0, -4.0, 0.0)
+[RIG] Bound 13 character parts to CharacterArmature bones
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[IK] Configured two-bone leg IK constraints, knee poles, and foot rotation controls for L/R
+[32mCOMMIT 1 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 2 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 3 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 4 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 5 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 6 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 7 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 8 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 9 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 10 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 11 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 12 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 13 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 14 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 15 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 16 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 17 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 18 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 19 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 20 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 21 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 22 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 23 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 24 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 25 {'foot_L': (-0.11000000685453415, -4.0, 0.0), 'foot_R': (0.10999999195337296, -4.0, 0.0)} [0m
+[32mCOMMIT 26 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 27 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 28 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 29 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 30 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 31 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 32 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 33 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 34 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 35 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[32mCOMMIT 36 {'foot_L': (-0.11000000685453415, -4.0, 0.0)} [0m
+[31mSTOP Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\output\wbcp_02\generate.py", line 159, in <module>
+    planner.execute(initial_state=initial)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\framework.py", line 2026, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\output\wbcp_02\generate.py", line 127, in execute
+    result = bridge.execute_frame(composed, keyframe=True, dt=1/fps)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=1; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 0.001969139168043443, 'foot_L_pole_plane': 0.0007609687745571136, 'foot_R_endpoint': 0.005213936623140948, 'foot_R_pole_plane': 0.0004315953701734543}
+ [0m
+Info: Saved copy as "Failure.blend"
+Blender 5.1.1 (hash b70da489d7f4 built 2026-04-14 01:37:22)
+
+Blender quit

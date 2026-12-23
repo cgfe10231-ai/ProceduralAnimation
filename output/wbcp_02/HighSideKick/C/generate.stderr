@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\output\wbcp_02\generate.py", line 159, in <module>
+    planner.execute(initial_state=initial)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\framework.py", line 2026, in execute
+    result = action.execute(action_entry_state, context)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\output\wbcp_02\generate.py", line 127, in execute
+    result = bridge.execute_frame(composed, keyframe=True, dt=1/fps)
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\kinematic_bridge.py", line 1532, in execute_frame
+    effective_planned, coordination_evidence = coordinate_articulated_planned_pose(
+                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        effective_planned, source_body, source_inertia, source_contact,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+        prefer_authored_motion=self.dynamics_config is None,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\64701\OneDrive\Desktop\ProceduralAnimation-wbcp-02\src\motion\whole_body_coordinator.py", line 1139, in coordinate_articulated_planned_pose
+    raise ValueError(f"ARTICULATED_INFEASIBLE: {termination}; iterations={iterations}; finite residuals={residuals!r}")
+ValueError: ARTICULATED_INFEASIBLE: no_improving_feasible_step; iterations=2; finite residuals={'shin.L_native_axis': 0.0, 'shin.R_native_axis': 0.0, 'foot_L_anchor': 0.0023028741722938735, 'foot_L_pole_plane': 0.0009563453495502472, 'foot_R_endpoint': 0.006479510458663366, 'foot_R_pole_plane': 0.0009018126875162125}
+
+Error: script failed, file: 'generate.py', exiting.
